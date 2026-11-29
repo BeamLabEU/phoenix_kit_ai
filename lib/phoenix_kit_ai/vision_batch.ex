@@ -137,6 +137,7 @@ defmodule PhoenixKitAI.VisionBatch do
          :ok <-
            Runs.validate_ceiling(Keyword.put(opts, :run, Guard.run_tag(opts[:run]) || "batch")),
          {:ok, endpoint} <- PhoenixKitAI.resolve_endpoint(endpoint) do
+      own_run? = is_nil(Guard.run_tag(opts[:run]))
       run_tag = Guard.run_tag(opts[:run]) || "batch-" <> UUIDv7.generate()
       step = Guard.run_tag(opts[:step]) || Atom.to_string(verb)
 
@@ -144,6 +145,9 @@ defmodule PhoenixKitAI.VisionBatch do
         opts
         |> Keyword.drop(@batch_keys)
         |> Keyword.merge(run: run_tag, step: step)
+        # A run of the batch's own has no rows from before it: the ceiling's
+        # reads start at the batch, not at the journal's first row.
+        |> then(&if(own_run?, do: Keyword.put_new(&1, :run_since, DateTime.utc_now()), else: &1))
 
       # A zero budget starts nothing.
       initial_stop = if budget && Decimal.compare(budget, 0) != :gt, do: :budget

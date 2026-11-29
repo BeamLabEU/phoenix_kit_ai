@@ -287,7 +287,9 @@ Repo-local aliases:
   row (without the subject). Who asks when it is not a user is
   `subject_key:` (any string, the row's `subject_key`, chain V7): with no
   user it selects the per-user spend caps (`Budget`), so visitors are capped
-  one by one. A `user_uuid:` that is not a user, on its own, still selects
+  one by one. A user's call that also names a subject is checked against
+  the user's caps, yet its row counts toward the subject's too (a tenant's
+  cap sees its users' spend; their own calls are not held to it). A `user_uuid:` that is not a user, on its own, still selects
   no per-user cap (unchanged) unless `config :phoenix_kit_ai,
   unknown_user_as_subject: true`, and task limits know users only: their
   `:user` scope ignores `subject_key:`.
@@ -333,7 +335,14 @@ Repo-local aliases:
   user) and the `metadata.provider_error.message` of rows written before those
   words moved to `provider_error_message`;
   the reasons and lift notes of blocks (`phoenix_kit_ai_guard_blocks`) are
-  written by people and no period covers them.
+  written by people and no period covers them. A row's `subject_key` (a
+  caller's own id for a visitor — pass an opaque or hashed one, never an
+  e-mail) goes with the row; the subject in a budget `limit_reached` event's
+  ref goes with the event, by the `guard_events` period. Reviews
+  (`phoenix_kit_ai_reviews`: the AI result in `payload` and
+  `metadata.proposed_payload`, which can echo user text) are under no gate
+  and no period, and every `ai` holder sees a preview of them on AI →
+  Reviews: a host removes decided ones itself.
 - Deleting and clearing do not shrink the table files: the space is reused
   after autovacuum. A large first run writes a burst of WAL (replicas,
   backups, disk). Nothing here runs `VACUUM`.
@@ -366,7 +375,10 @@ Repo-local aliases:
   "Has this page changed since the last crawl" is `PhoenixKitAI.ContentHashes`
   (a table, keyed on a hash of the extracted text, not on the request):
   `check/3` only reads, `record/4` writes — record after the processing
-  succeeded, or a failed page counts as done.
+  succeeded, or a failed page counts as done. A map's hash is over an
+  encoding of the module's own (length-prefixed, type-tagged), never
+  `term_to_binary`, whose bytes may change between OTP releases; a test pins
+  one hash literal — changing it re-marks every stored source as changed.
 - Clearing a field in the endpoint form must write `""`, not `nil`. The
   template's `@form.params[...] || @endpoint...` fallback treats `nil` as "no
   intent" and the old value reappears; `""` is truthy and wins.
@@ -777,7 +789,14 @@ provided the API exposes `<base_url>/chat/completions` and `/models`.
   than failed, `Runs.ceiling/3` / `run_ceiling/3` asks without a call,
   `vision_batch/3` stops with `stopped: :run_budget`. A ceiling without a
   run or not an amount is refused before the gate, with no row
-  (`Runs.validate_ceiling/1`). Not in the cache key.
+  (`Runs.validate_ceiling/1`), and so is a `run_since:` that is not a
+  `DateTime` (`{:invalid_run_since, :not_a_datetime}`). Not in the cache key.
+  Pass `run_since:` (the job's start, counted from the start of its second:
+  rows are stamped to the second): without it each check reads the tag's
+  whole history, unindexed; a run `vision_batch/3` tags itself starts at the
+  batch, and `process_image(verify:)`'s check is held to the edit's ceiling.
+  A journal that cannot be read lets the call through, logged, as the caps
+  do.
 - **Image embeddings**: `embed/3` takes images (`{:image, input}`,
   `%{image:, text:}`), checked and inlined by `Images.normalize_inputs/2`
   and sent as OpenRouter multimodal `content` inputs; the image bytes are
@@ -949,6 +968,14 @@ that very transaction to end. It needs a change in core's generator (a
 module asking for a non-transactional wrapper), not here. A host that
 edits its committed wrapper to `@disable_ddl_transaction true` still gets
 the plain build: the chain does not switch to `CONCURRENTLY` on its own.
+
+**V7 must run before the new code starts.** `Request` has a `subject_key`
+field, so on a V6 database every usage-row insert and every journal read
+fails (rows are lost, `Budget` fails open). V7's partial index on
+`phoenix_kit_ai_requests` is a plain `CREATE INDEX` too: measure the journal
+and pick a quiet window as for V2 (the index is empty, but the build still
+scans the table under a SHARE lock), and the prompt key's drop or rename
+takes a short `ACCESS EXCLUSIVE` lock.
 
 Between new code and the migration (code on V2, database still on V1) the
 capability snapshot cannot be loaded — its new columns are missing — and
@@ -1412,8 +1439,15 @@ Test database `phoenix_kit_ai_test`.
   (`config :phoenix_kit_ai, review_handlers: %{kind => module}`,
   `PhoenixKitAI.ReviewHandler`; a call's `on_decide:` fun wins) inside the
   same transaction: `{:error, _}`, a raise, throw or exit rolls the decision
-  back. With `scope:` it needs `ai.review` or `ai.manage` (or an Owner,
-  `Guard.may_review?/1`). AI → Reviews lists them for every `ai` holder and
+  back. An answer that wrote nothing (`:not_found`, `{:already_decided, _}`,
+  `:forbidden`, `:unknown_actor`) is returned as a value, so it leaves a
+  caller's surrounding transaction alone; a handler's failure rolls that
+  whole transaction back (Ecto's nested transactions are one). Strings and
+  the `payload` / `metadata` maps lose NUL characters on the way in, and an
+  edited payload reaches the handler string-keyed, as stored. `list/1` takes
+  `order: :oldest_first`; AI → Reviews lists pending ones that way and
+  reloads at most every half second on the topic. With `scope:` it needs
+  `ai.review` or `ai.manage` (or an Owner, `Guard.may_review?/1`). AI → Reviews lists them for every `ai` holder and
   decides with `ai.review` / `ai.manage`, checked per event through
   `Access.review_scope/1`; it implements `phoenix_kit_scope_changed/1`.
   Broadcasts `{:review_created | :review_decided, uuid}` on
@@ -1425,7 +1459,10 @@ Test database `phoenix_kit_ai_test`.
   of the fields it sent) and, after a successful persist, records it in
   `ContentHashes` under `"ai.translation:<resource_type>"`, key
   `<uuid>[@<scope>]:<lang>` (a failed pin write is logged, never fails the
-  job). `Translations.stale?/5` (`true` / `false` / `:unknown` without a
+  job; a language holding `:` is `{:error, :invalid_lang}`). `stale_languages/4`
+  and `translation_pins/3` read every pin of the resource by a prefix match
+  (which scans the type's pins under a non-C collation) unless the call names
+  `languages:`, read by exact keys — pass it in a loop over many resources. `Translations.stale?/5` (`true` / `false` / `:unknown` without a
   pin) and `stale_languages/4` compare it with the current source, so a
   re-crawl finds stale translations. Jobs without `source_hash` keep the
   args they always had.

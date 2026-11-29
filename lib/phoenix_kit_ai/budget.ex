@@ -221,8 +221,10 @@ defmodule PhoenixKitAI.Budget do
   # external subject, else nobody. With both, the user — when there is one:
   # a uuid that names no user has its rows written without it (under the
   # call's `subject_key`), so counting it would count nothing, and the
-  # caller who named a subject would never be capped. That costs one lookup,
-  # only for a call naming both while a per-user cap is set.
+  # caller who named a subject would never be capped. That costs one users
+  # lookup while a per-user cap is set, for a call naming both — and, with
+  # `unknown_user_as_subject` on, for every call naming a user (the uuid is
+  # its own subject then).
   defp who(opts, limits) do
     subject = PhoenixKitAI.Request.subject_key(opts[:subject_key])
     # Opt-in: a `user_uuid:` that is no user counts as the subject its rows

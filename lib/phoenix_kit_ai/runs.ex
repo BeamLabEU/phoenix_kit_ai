@@ -45,7 +45,15 @@ defmodule PhoenixKitAI.Runs do
   its own `budget:` (`stopped: :run_budget`).
   `{:error, :run_budget_without_run}` for a `run_budget:` without a usable
   `run:`, `{:error, {:invalid_run_budget, reason}}` for an amount that is not
-  one.
+  one, `{:error, {:invalid_run_since, :not_a_datetime}}` for a `run_since:`
+  that is not a `DateTime`.
+
+  Pass `run_since:` (the job's start) on any journal of size: the run tag has
+  no index, so without it every check reads all of the tag's history. A run
+  `vision_batch/3` tags itself starts at the batch. Rows are stamped to the
+  second, so `run_since:` counts from the start of its second. When the
+  journal cannot be read the check lets the call through (logged), as the
+  spend caps do.
   """
 
   import Ecto.Query, only: [from: 2, where: 3]
@@ -117,8 +125,8 @@ defmodule PhoenixKitAI.Runs do
   # cut at the length limit may end in a space the second pass trims), and
   # the rows carry the first normalisation.
   defp ceiling_of(tag, ceiling, since) do
-    with {:ok, ceiling} <- ceiling_amount(ceiling) do
-      spent = spent(tag, since)
+    with {:ok, ceiling} <- ceiling_amount(ceiling),
+         {:ok, spent} <- spent(tag, since) do
       remaining = Decimal.sub(ceiling, spent)
 
       {:ok,
@@ -145,8 +153,13 @@ defmodule PhoenixKitAI.Runs do
 
       budget ->
         with {:ok, tag} <- ceiling_run(opts[:run]),
-             {:ok, status} <- ceiling_of(tag, budget, since(opts)),
-             do: reached(status)
+             {:ok, status} <- ceiling_of(tag, budget, since(opts)) do
+          reached(status)
+        else
+          # A journal that cannot be read: open, like the spend caps.
+          {:error, :journal_unavailable} -> :ok
+          {:error, _reason} = error -> error
+        end
     end
   end
 
@@ -168,9 +181,13 @@ defmodule PhoenixKitAI.Runs do
       budget ->
         with {:ok, _tag} <- ceiling_run(opts[:run]),
              {:ok, _amount} <- ceiling_amount(budget),
-             do: :ok
+             do: check_since(opts[:run_since])
     end
   end
+
+  defp check_since(nil), do: :ok
+  defp check_since(%DateTime{}), do: :ok
+  defp check_since(_since), do: {:error, {:invalid_run_since, :not_a_datetime}}
 
   @doc """
   Whether an error is a run's ceiling (`{:run_budget_reached, run}`): the
@@ -197,10 +214,14 @@ defmodule PhoenixKitAI.Runs do
 
   defp since(opts) do
     case opts[:run_since] do
-      %DateTime{} = since -> since
+      %DateTime{} = since -> second(since)
       _ -> nil
     end
   end
+
+  # `inserted_at` is stamped to the second: a `since` of 12:00:00.400 must
+  # still count the row of 12:00:00.
+  defp second(%DateTime{} = at), do: DateTime.truncate(at, :second)
 
   defp ceiling_amount(value) do
     case Money.amount(value) do
@@ -225,7 +246,23 @@ defmodule PhoenixKitAI.Runs do
         nil -> query
       end
 
-    query |> PhoenixKit.RepoHelper.repo().one() |> Money.sum()
+    {:ok, query |> PhoenixKit.RepoHelper.repo().one() |> Money.sum()}
+  rescue
+    error ->
+      unread(error.__struct__)
+  catch
+    :exit, _reason -> unread(:exit)
+  end
+
+  defp unread(class) do
+    require Logger
+
+    Logger.warning(
+      "[PhoenixKitAI.Runs] a run's spend could not be read (#{inspect(class)}); " <>
+        "its ceiling is not checked for this call"
+    )
+
+    {:error, :journal_unavailable}
   end
 
   defp rows(tag, opts) do
@@ -258,7 +295,7 @@ defmodule PhoenixKitAI.Runs do
 
     query =
       case opts[:since] do
-        %DateTime{} = since -> where(query, [r], r.inserted_at >= ^since)
+        %DateTime{} = since -> where(query, [r], r.inserted_at >= ^second(since))
         _ -> query
       end
 

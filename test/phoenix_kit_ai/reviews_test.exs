@@ -240,4 +240,70 @@ defmodule PhoenixKitAI.ReviewsTest do
     {:ok, _} = Reviews.confirm(review)
     assert_receive {:review_decided, ^uuid}
   end
+
+  # Ecto's nested transactions share one: a rollback inside aborts the
+  # caller's. An answer that wrote nothing must not.
+  test "an answer that wrote nothing leaves the caller's transaction as it was" do
+    decided = review()
+    {:ok, _} = Reviews.confirm(decided)
+
+    assert {:ok, :kept} =
+             TestRepo.transaction(fn ->
+               assert {:error, {:already_decided, "confirmed"}} = Reviews.confirm(decided)
+               assert {:error, :not_found} = Reviews.confirm(Ecto.UUID.generate())
+
+               assert {:error, :unknown_actor} =
+                        Reviews.confirm(review(), actor_uuid: Ecto.UUID.generate())
+
+               :kept
+             end)
+
+    # A handler's failure does roll back the whole of it, as documented.
+    failing = review(%{payload: %{"fail" => true}})
+
+    assert {:error, :rollback} =
+             TestRepo.transaction(fn ->
+               {:error, {:on_decide_failed, :nope}} = Reviews.confirm(failing)
+               :not_reached
+             end)
+  end
+
+  test "NUL characters are dropped, not raised on: PostgreSQL refuses them" do
+    assert {:ok, review} =
+             Reviews.create(%{
+               kind: "test.kind",
+               subject_id: "a\u0000b",
+               payload: %{
+                 "text" => "an\u0000swer",
+                 "list" => ["x\u0000"],
+                 nested: %{"k" => "\u0000"}
+               }
+             })
+
+    stored = TestRepo.get!(Review, review.uuid)
+    assert stored.subject_id == "ab"
+    assert stored.payload == %{"text" => "answer", "list" => ["x"], "nested" => %{"k" => ""}}
+
+    assert {:ok, _} = Reviews.reject(review, note: "no\u0000pe")
+    assert TestRepo.get!(Review, review.uuid).decision_note == "nope"
+  end
+
+  test "the handler sees an edited payload as it is stored: string keys" do
+    review = review()
+
+    assert {:ok, %Review{payload: %{"text" => "Edited"}}} =
+             Reviews.confirm(review, payload: %{text: "Edited"})
+
+    uuid = review.uuid
+    assert_received {:decided, ^uuid, "confirmed", %{"text" => "Edited"}}
+  end
+
+  test "list/1 takes order: :oldest_first, as a queue is worked" do
+    first = review(%{kind: "test.order"})
+    second = review(%{kind: "test.order"})
+
+    assert [%{uuid: a}, %{uuid: b}] = Reviews.list(kind: "test.order", order: :oldest_first)
+    assert {a, b} == {first.uuid, second.uuid}
+    assert [%{uuid: ^b}, %{uuid: ^a}] = Reviews.list(kind: "test.order")
+  end
 end

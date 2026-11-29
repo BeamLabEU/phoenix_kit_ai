@@ -56,14 +56,42 @@ defmodule PhoenixKitAI.Review do
   def create_changeset(attrs) do
     %__MODULE__{}
     |> cast(attrs, [:kind, :subject_type, :subject_id, :request_uuid, :payload, :metadata])
+    # PostgreSQL refuses NUL in text and jsonb: an AI answer carrying one would
+    # raise on insert instead of being stored.
+    |> update_change(:kind, &(&1 |> clean_text() |> String.trim()))
+    |> update_change(:subject_type, &clean_text/1)
+    |> update_change(:subject_id, &clean_text/1)
+    |> update_change(:payload, &json_map/1)
+    |> update_change(:metadata, &json_map/1)
     |> validate_required([:kind])
-    |> update_change(:kind, &String.trim/1)
     # In code points, as the `character varying` columns count.
     |> validate_length(:kind, min: 1, max: 100, count: :codepoints)
     |> validate_length(:subject_type, max: 100, count: :codepoints)
     |> validate_length(:subject_id, max: 255, count: :codepoints)
     |> foreign_key_constraint(:request_uuid, name: :phoenix_kit_ai_reviews_request_uuid_fkey)
   end
+
+  @doc false
+  # A string as PostgreSQL stores it: NUL characters out, invalid UTF-8
+  # replaced.
+  @spec clean_text(String.t()) :: String.t()
+  def clean_text(text) when is_binary(text) do
+    text |> String.replace_invalid() |> String.replace(<<0>>, "")
+  end
+
+  @doc false
+  # A map as its JSON column stores and returns it: string keys, NUL out of
+  # every string, nested values the same way.
+  @spec json_map(map()) :: map()
+  def json_map(%{} = map), do: map |> clean_json() |> Jason.encode!() |> Jason.decode!()
+
+  defp clean_json(text) when is_binary(text), do: clean_text(text)
+  defp clean_json(list) when is_list(list), do: Enum.map(list, &clean_json/1)
+
+  defp clean_json(%{} = map) when not is_struct(map),
+    do: Map.new(map, fn {key, value} -> {clean_json(key), clean_json(value)} end)
+
+  defp clean_json(other), do: other
 
   @doc "The longest decision note kept."
   @spec note_max() :: pos_integer()

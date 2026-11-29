@@ -5494,7 +5494,10 @@ defmodule PhoenixKitAI do
       capture_request_content: opts[:capture_request_content],
       task: opts[:task],
       run: opts[:run],
-      step: opts[:step]
+      step: opts[:step],
+      # The check spends the run's money too, so it is held to its ceiling.
+      run_budget: opts[:run_budget],
+      run_since: opts[:run_since]
     ]
 
     case compare_images(checker, original, data, check_opts) do

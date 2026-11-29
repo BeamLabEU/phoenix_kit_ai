@@ -1,8 +1,9 @@
 defmodule PhoenixKitAI.Web.Reviews do
   @moduledoc """
   LiveView of the review envelope (`PhoenixKitAI.Reviews`): the AI results
-  apps have put up for a person's word, newest first, filtered by status
-  (pending by default) and kind. Every holder of the base `ai` permission
+  apps have put up for a person's word, filtered by status (pending by
+  default) and kind: pending ones oldest first, as a queue is worked, the
+  others newest first. Every holder of the base `ai` permission
   sees the list; confirming or rejecting needs `ai.review` or `ai.manage`
   (or an Owner),
   checked again on every event against the scope as it is now
@@ -26,6 +27,7 @@ defmodule PhoenixKitAI.Web.Reviews do
   @page_size 50
   @statuses ~w(pending confirmed rejected all)
   @payload_preview 400
+  @reload_delay_ms 500
 
   @impl true
   def mount(_params, session, socket) do
@@ -50,6 +52,7 @@ defmodule PhoenixKitAI.Web.Reviews do
       |> assign(:reviews, [])
       |> assign(:total, 0)
       |> assign(:pending_count, 0)
+      |> assign(:reload_scheduled, false)
 
     {:ok, socket}
   end
@@ -92,8 +95,19 @@ defmodule PhoenixKitAI.Web.Reviews do
   def handle_event("decide", _params, socket), do: {:noreply, socket}
 
   @impl true
-  def handle_info({event, _uuid}, socket) when event in [:review_created, :review_decided],
-    do: {:noreply, load(socket)}
+  # A batch of reviews created at once would reload the page once per
+  # review: changes are gathered for a moment and the page reloads once.
+  def handle_info({event, _uuid}, socket) when event in [:review_created, :review_decided] do
+    if socket.assigns.reload_scheduled do
+      {:noreply, socket}
+    else
+      Process.send_after(self(), :reload_reviews, @reload_delay_ms)
+      {:noreply, assign(socket, :reload_scheduled, true)}
+    end
+  end
+
+  def handle_info(:reload_reviews, socket),
+    do: {:noreply, socket |> assign(:reload_scheduled, false) |> load()}
 
   def handle_info(msg, socket) do
     Logger.debug("[PhoenixKitAI.Web.Reviews] unhandled message: #{MessageShape.describe(msg)}")
@@ -131,7 +145,10 @@ defmodule PhoenixKitAI.Web.Reviews do
       end)
 
     socket
-    |> assign(:reviews, Reviews.list(Keyword.put(filters, :limit, @page_size)))
+    |> assign(
+      :reviews,
+      Reviews.list(filters ++ [limit: @page_size, order: list_order(socket.assigns.status)])
+    )
     |> assign(:total, Reviews.count(filters))
     |> assign(:pending_count, Reviews.count(status: "pending"))
   rescue
@@ -142,6 +159,11 @@ defmodule PhoenixKitAI.Web.Reviews do
 
       socket |> assign(:reviews, []) |> assign(:total, 0)
   end
+
+  # The pending ones are a queue: the oldest first, so none waits unseen
+  # behind a stream of new ones.
+  defp list_order("pending"), do: :oldest_first
+  defp list_order(_status), do: :newest_first
 
   defp status_label("pending"), do: gettext("Pending")
   defp status_label("confirmed"), do: gettext("Confirmed")
@@ -277,7 +299,13 @@ defmodule PhoenixKitAI.Web.Reviews do
         </div>
       </div>
 
-      <p :if={@total > length(@reviews)} class="text-sm text-base-content/60">
+      <p :if={@total > length(@reviews) and @status == "pending"} class="text-sm text-base-content/60">
+        {gettext("Showing the oldest %{shown} of %{total}.",
+          shown: PhoenixKitAI.Numbers.integer(length(@reviews)),
+          total: PhoenixKitAI.Numbers.integer(@total)
+        )}
+      </p>
+      <p :if={@total > length(@reviews) and @status != "pending"} class="text-sm text-base-content/60">
         {gettext("Showing the newest %{shown} of %{total}.",
           shown: PhoenixKitAI.Numbers.integer(length(@reviews)),
           total: PhoenixKitAI.Numbers.integer(@total)

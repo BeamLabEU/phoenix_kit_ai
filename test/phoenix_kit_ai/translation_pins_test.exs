@@ -51,6 +51,23 @@ defmodule PhoenixKitAI.TranslationPinsTest do
       assert Translations.stale_languages("page", uuid, new) == ["de", "ru"]
       assert Translations.stale_languages("page", uuid, old) == ["et"]
       assert Map.keys(Translations.translation_pins("page", uuid)) == ["de", "et", "ru"]
+
+      # Named languages are read by their exact keys, with the same answer.
+      assert Translations.stale_languages("page", uuid, new, languages: ["de", "ru", "fr"]) ==
+               ["de", "ru"]
+
+      assert Map.keys(Translations.translation_pins("page", uuid, languages: ["et", "xx"])) ==
+               ["et"]
+    end
+
+    test "a language holding a colon is refused: it would read as another scope's pin" do
+      uuid = Ecto.UUID.generate()
+
+      assert {:error, :invalid_lang} =
+               Translations.pin_translation("page", uuid, "b:c", %{"body" => "x"}, scope: "a")
+
+      assert {:error, :invalid_lang} = Translations.pin_translation("page", uuid, "", "x")
+      assert Translations.translation_pins("page", uuid, scope: "a:b") == %{}
     end
 
     test "a host's own hash is the source, and scopes keep their own pins" do

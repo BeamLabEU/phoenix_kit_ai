@@ -69,14 +69,8 @@ defmodule PhoenixKitAI.ContentHashes do
     "sha256:" <> hex(:crypto.hash(:sha256, normalize(text, opts)))
   end
 
-  def hash(%{} = fields, opts) do
-    material =
-      fields
-      |> Enum.map(fn {key, value} -> {to_string(key), value_text(value, opts)} end)
-      |> Enum.sort()
-      |> :erlang.term_to_binary([:deterministic])
-
-    "sha256:" <> hex(:crypto.hash(:sha256, material))
+  def hash(%{} = fields, opts) when not is_struct(fields) do
+    "sha256:" <> hex(:crypto.hash(:sha256, encode_fields(fields, opts)))
   end
 
   @doc """
@@ -122,7 +116,7 @@ defmodule PhoenixKitAI.ContentHashes do
   def record(namespace, source_key, content, opts \\ []) do
     with :ok <- validate(namespace, source_key),
          {:ok, hash} <- stored_form(hash(content, opts)) do
-      now = Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
+      now = opts |> Keyword.get_lazy(:now, &DateTime.utc_now/0) |> usec()
       previous = get(namespace, source_key)
 
       status =
@@ -263,10 +257,64 @@ defmodule PhoenixKitAI.ContentHashes do
     end
   end
 
-  defp value_text(value, opts) when is_binary(value), do: normalize(value, opts)
-  defp value_text(nil, _opts), do: nil
-  defp value_text(value, opts) when is_map(value), do: {:map, hash(value, opts)}
-  defp value_text(value, _opts), do: {:term, value}
+  # The material a map of fields is hashed over: an encoding of our own,
+  # length-prefixed and tagged by type, so a stored hash stays what it was
+  # across OTP releases (`term_to_binary/2`, even `:deterministic`, promises
+  # no stable bytes between them) and a text never reads as a number, a list
+  # or a nested map. Keys are strings (`:title` and `"title"` are one key),
+  # in byte order.
+  defp encode_fields(fields, opts) do
+    pairs =
+      fields
+      |> Enum.map(fn {key, value} -> {to_string(key), value} end)
+      |> Enum.sort_by(&elem(&1, 0))
+
+    IO.iodata_to_binary([
+      "M",
+      Integer.to_string(length(pairs)),
+      ":"
+      | Enum.map(pairs, fn {key, value} -> [sized(key), encode_value(value, opts)] end)
+    ])
+  end
+
+  defp encode_value(text, opts) when is_binary(text), do: ["s", sized(normalize(text, opts))]
+  defp encode_value(nil, _opts), do: "n"
+  defp encode_value(true, _opts), do: "T"
+  defp encode_value(false, _opts), do: "F"
+
+  defp encode_value(value, _opts) when is_integer(value),
+    do: ["i", sized(Integer.to_string(value))]
+
+  defp encode_value(value, _opts) when is_float(value),
+    do: ["f", sized(:erlang.float_to_binary(value, [:short]))]
+
+  defp encode_value(value, _opts) when is_atom(value), do: ["a", sized(Atom.to_string(value))]
+
+  defp encode_value(values, opts) when is_list(values),
+    do: ["l", Integer.to_string(length(values)), ":" | Enum.map(values, &encode_value(&1, opts))]
+
+  defp encode_value(value, opts) when is_tuple(value),
+    do: ["t", encode_value(Tuple.to_list(value), opts)]
+
+  # A struct by what it says it is (`Decimal`, `Date`, `DateTime`…), else by
+  # its fields.
+  defp encode_value(%module{} = value, opts) do
+    case String.Chars.impl_for(value) do
+      nil -> ["S", sized(inspect(module)), encode_fields(Map.from_struct(value), opts)]
+      _impl -> ["S", sized(inspect(module)), sized(to_string(value))]
+    end
+  end
+
+  defp encode_value(%{} = value, opts), do: ["m", encode_fields(value, opts)]
+  # A pid, a reference, a function: no content to compare; its printed form.
+  defp encode_value(value, _opts), do: ["x", sized(inspect(value))]
+
+  defp sized(text), do: [Integer.to_string(byte_size(text)), ":", text]
+
+  # The columns are `utc_datetime_usec`, whose dump refuses a DateTime of
+  # lower precision (one parsed from ISO 8601 without a fraction, say).
+  defp usec(%DateTime{microsecond: {value, _precision}} = now),
+    do: %{now | microsecond: {value, 6}}
 
   defp bytes(text) when is_binary(text), do: byte_size(text)
 

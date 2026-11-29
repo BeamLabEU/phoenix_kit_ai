@@ -795,7 +795,21 @@ defmodule PhoenixKitAI.Translations do
   """
   @spec pin_translation(String.t(), String.t(), String.t(), ContentHashes.content(), keyword()) ::
           {:ok, ContentHash.t()} | {:error, term()}
-  def pin_translation(resource_type, resource_uuid, lang, source, opts \\ []) do
+  def pin_translation(resource_type, resource_uuid, lang, source, opts \\ [])
+
+  # `:` ends the key's resource part (`uuid[@scope]:lang`): a language
+  # holding one would read as another scope's pin.
+  def pin_translation(_resource_type, _resource_uuid, lang, _source, _opts)
+      when not is_binary(lang) or lang == "",
+      do: {:error, :invalid_lang}
+
+  def pin_translation(resource_type, resource_uuid, lang, source, opts) do
+    if String.contains?(lang, ":"),
+      do: {:error, :invalid_lang},
+      else: do_pin_translation(resource_type, resource_uuid, lang, source, opts)
+  end
+
+  defp do_pin_translation(resource_type, resource_uuid, lang, source, opts) do
     metadata =
       %{"target_lang" => lang, "resource_uuid" => resource_uuid}
       |> maybe_put("source_lang", opts[:source_lang])
@@ -845,7 +859,10 @@ defmodule PhoenixKitAI.Translations do
   The languages whose pinned translation of the resource was made from another
   source than `current`, sorted. Languages without a pin are not listed (their
   translation's source is unknown; `missing_languages/3` finds absent ones).
-  Options: `scope:`.
+  Options: `scope:`, `languages:` (the codes to look at — read by their exact
+  keys; without it every pin of the resource is read through a prefix match,
+  which on a large resource type scans that type's pins: pass it in a loop
+  over many resources).
   """
   @spec stale_languages(String.t(), String.t(), ContentHashes.content(), keyword()) :: [
           String.t()
@@ -854,7 +871,7 @@ defmodule PhoenixKitAI.Translations do
     current = source_hash(current)
 
     resource_type
-    |> pins(resource_uuid, opts[:scope])
+    |> pins(resource_uuid, opts[:scope], opts[:languages])
     |> Enum.reject(&(&1.content_hash == current))
     |> Enum.map(&pin_lang/1)
     |> Enum.sort()
@@ -862,12 +879,12 @@ defmodule PhoenixKitAI.Translations do
 
   @doc """
   Every pin of the resource, `%{lang => %{source_hash, translated_at,
-  source_lang}}`. Options: `scope:`.
+  source_lang}}`. Options: `scope:`, `languages:` (as in `stale_languages/4`).
   """
   @spec translation_pins(String.t(), String.t(), keyword()) :: %{String.t() => map()}
   def translation_pins(resource_type, resource_uuid, opts \\ []) do
     resource_type
-    |> pins(resource_uuid, opts[:scope])
+    |> pins(resource_uuid, opts[:scope], opts[:languages])
     |> Map.new(&{pin_lang(&1), pin_info(&1)})
   end
 
@@ -900,7 +917,24 @@ defmodule PhoenixKitAI.Translations do
       :ok
   end
 
-  defp pins(resource_type, resource_uuid, scope) do
+  # Named languages: their exact keys, which the unique index answers.
+  defp pins(resource_type, resource_uuid, scope, languages) when is_list(languages) do
+    namespace = pin_namespace(resource_type)
+
+    keys =
+      for lang <- languages,
+          is_binary(lang),
+          lang != "",
+          not String.contains?(lang, ":"),
+          do: pin_key(resource_uuid, scope, lang)
+
+    from(c in ContentHash, where: c.namespace == ^namespace and c.source_key in ^keys)
+    |> PhoenixKit.RepoHelper.repo().all()
+  end
+
+  # Every language: a prefix match, which a non-C collation cannot answer
+  # from the index past `namespace`, so it reads the type's pins.
+  defp pins(resource_type, resource_uuid, scope, _languages) do
     prefix = pin_key_prefix(resource_uuid, scope)
     namespace = pin_namespace(resource_type)
 

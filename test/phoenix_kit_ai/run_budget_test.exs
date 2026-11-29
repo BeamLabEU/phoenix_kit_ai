@@ -53,7 +53,8 @@ defmodule PhoenixKitAI.RunBudgetTest do
 
   defp rows(ep), do: TestRepo.all(from(r in Request, where: r.endpoint_uuid == ^ep.uuid))
 
-  test "the call that would pass the ceiling is refused, gracefully", %{endpoint: ep} do
+  test "the call after the ceiling was passed is refused, gracefully (the one passing it overshoots)",
+       %{endpoint: ep} do
     stub(0.5)
     opts = [run: "crawl-1", run_budget: "0.90"]
 
@@ -181,5 +182,41 @@ defmodule PhoenixKitAI.RunBudgetTest do
 
     assert {:error, {:invalid_run_budget, _}} =
              PhoenixKitAI.vision_batch(ep.uuid, [@jpeg], json: true, run_budget: "nope")
+  end
+
+  # `inserted_at` is stamped to the second: a `run_since:` inside that second
+  # still counts the row.
+  test "run_since: counts a row stamped earlier in the same second", %{endpoint: ep} do
+    stub(0.5)
+    assert {:ok, _} = PhoenixKitAI.ask(ep.uuid, "a", run: "same-second")
+    [%Request{inserted_at: stamped}] = rows(ep)
+
+    since = DateTime.add(stamped, 400_000, :microsecond)
+
+    assert {:ok, %{spent: spent}} = Runs.ceiling("same-second", "1", since: since)
+    assert Decimal.equal?(spent, Decimal.new("0.5"))
+  end
+
+  test "a run_since: that is not a DateTime is the caller's mistake: no row", %{endpoint: ep} do
+    stub(0.5)
+
+    for since <- ["2026-11-01T00:00:00Z", ~N[2026-11-01 00:00:00], 0] do
+      assert {:error, {:invalid_run_since, :not_a_datetime}} =
+               PhoenixKitAI.ask(ep.uuid, "a", run: "r", run_budget: "1", run_since: since)
+    end
+
+    refute_received :provider_called
+    assert rows(ep) == []
+  end
+
+  test "vision_batch under a run of its own and a ceiling runs (its reads start at the batch)", %{
+    endpoint: ep
+  } do
+    stub(0.5, ~s({"answer": "a cat"}))
+
+    assert {:ok, %{items: [%{status: :ok}]}} =
+             PhoenixKitAI.vision_batch(ep.uuid, [@jpeg], json: true, run_budget: "5")
+
+    [%Request{metadata: %{"run" => "batch-" <> _}}] = rows(ep)
   end
 end

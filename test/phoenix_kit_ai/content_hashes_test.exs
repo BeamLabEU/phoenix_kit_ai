@@ -41,6 +41,25 @@ defmodule PhoenixKitAI.ContentHashesTest do
       refute ContentHashes.hash(%{count: 1}) == ContentHashes.hash(%{count: "1"})
     end
 
+    # The material is an encoding of the module's own, not `term_to_binary`:
+    # a stored hash must read the same after an OTP upgrade. A change to this
+    # literal re-marks every stored source as changed.
+    test "a map's hash is pinned to a fixed encoding" do
+      fields = %{
+        "title" => "Café  au lait",
+        "tags" => ["a", 1, nil, true],
+        "price" => Decimal.new("9.50"),
+        "nested" => %{"n" => 1.5}
+      }
+
+      assert ContentHashes.hash(fields) ==
+               "sha256:0372f493a03d110eaaf199ed435d710c8524990cfadb6036cf24fe50013a97f6"
+
+      refute ContentHashes.hash(%{tags: ["a"]}) == ContentHashes.hash(%{tags: "a"})
+      refute ContentHashes.hash(%{flag: true}) == ContentHashes.hash(%{flag: "true"})
+      refute ContentHashes.hash(%{n: %{"a" => "b"}}) == ContentHashes.hash(%{n: [["a", "b"]]})
+    end
+
     test "{:hash, hash} passes a hash the caller already holds" do
       assert ContentHashes.hash({:hash, "sha256:abc"}) == "sha256:abc"
     end
@@ -81,6 +100,15 @@ defmodule PhoenixKitAI.ContentHashesTest do
       assert row.changed_at == t2
       assert row.metadata == %{"page_id" => 5}
       assert ContentHashes.stored_hash(@ns, "https://a.test/1") == other
+    end
+
+    test "now: without microseconds is stored, not raised on" do
+      now = ~U[2026-11-01 10:00:00Z]
+
+      assert {:ok, :new, %{changed_at: changed_at}} =
+               ContentHashes.record("test:now", "a", "x", now: now)
+
+      assert DateTime.compare(changed_at, now) == :eq
     end
 
     test "namespaces keep their own sources" do

@@ -60,7 +60,11 @@ defmodule PhoenixKitAI.Reviews do
 
   Called inside a transaction of the caller's, the decision commits — or
   not — with it, but the broadcast and the Activity entry below happen when
-  `decide/3` returns, before the caller's transaction commits.
+  `decide/3` returns, before the caller's transaction commits. An answer
+  that wrote nothing (`:not_found`, `{:already_decided, _}`, `:forbidden`,
+  `:unknown_actor`) leaves the caller's transaction as it was; a handler's
+  failure (`{:on_decide_failed, _}`) or a refused payload edit rolls back
+  the whole of it, as Ecto's nested transactions do.
 
   Every decision broadcasts `{:review_decided, uuid}` on
   `phoenix_kit:ai:reviews` (creation: `{:review_created, uuid}`) and writes an
@@ -123,7 +127,8 @@ defmodule PhoenixKitAI.Reviews do
   @doc """
   Reviews, newest first. Options: `status:` (a status or a list),
   `kind:`, `subject_type:`, `subject_id:`, `limit:` (default 50, at most 500),
-  `offset:`.
+  `offset:`, `order:` (`:newest_first`, the default, or `:oldest_first` —
+  how a queue of pending reviews is worked).
   """
   @spec list(keyword()) :: [Review.t()]
   def list(opts \\ []) do
@@ -131,7 +136,7 @@ defmodule PhoenixKitAI.Reviews do
 
     opts
     |> filtered()
-    |> order_by([r], desc: r.inserted_at, desc: r.uuid)
+    |> ordered(Keyword.get(opts, :order, :newest_first))
     |> limit(^limit)
     |> offset(^max(Keyword.get(opts, :offset, 0), 0))
     |> repo().all()
@@ -168,11 +173,9 @@ defmodule PhoenixKitAI.Reviews do
   def decide(uuid, decision, opts) when is_binary(uuid) do
     with {:ok, status} <- decision(decision),
          {:ok, uuid} <- cast_uuid(uuid) do
-      repo().transaction(fn -> decide_in_transaction(uuid, status, opts) end)
-      |> tap(fn
-        {:ok, review} -> after_decision(review, review.decided_by_uuid)
-        _ -> :ok
-      end)
+      fn -> decide_in_transaction(uuid, status, opts) end
+      |> repo().transaction()
+      |> decided()
     end
   end
 
@@ -180,15 +183,34 @@ defmodule PhoenixKitAI.Reviews do
 
   # ── internals ─────────────────────────────────────────────────────────
 
+  # Nothing was written: an answer, not a rollback, so a transaction of the
+  # caller's around this call is not aborted by it.
+  defp decided({:ok, {:error, _reason} = error}), do: error
+
+  defp decided({:ok, review}) do
+    after_decision(review, review.decided_by_uuid)
+    {:ok, review}
+  end
+
+  defp decided({:error, _reason} = error), do: error
+
+  # The checks and the conditional update write nothing when they fail, and
+  # their error is returned as the transaction's value; only a failure after
+  # the update (the payload edit, the handler) is a rollback.
   defp decide_in_transaction(uuid, status, opts) do
     with {:ok, actor_uuid} <- actor(opts),
-         {:ok, review} <- flip(uuid, status, actor_uuid, opts),
-         :ok <- run_handler(review, opts) do
-      review
-    else
-      {:error, reason} -> repo().rollback(reason)
+         {:ok, review} <- flip(uuid, status, actor_uuid, opts) do
+      with {:ok, review} <- maybe_edit_payload(review, status, Keyword.get(opts, :payload)),
+           :ok <- run_handler(review, opts) do
+        review
+      else
+        {:error, reason} -> repo().rollback(reason)
+      end
     end
   end
+
+  defp ordered(query, :oldest_first), do: order_by(query, [r], asc: r.inserted_at, asc: r.uuid)
+  defp ordered(query, _newest_first), do: order_by(query, [r], desc: r.inserted_at, desc: r.uuid)
 
   defp filtered(opts) do
     Enum.reduce(opts, from(r in Review), fn
@@ -283,7 +305,7 @@ defmodule PhoenixKitAI.Reviews do
 
     case repo().update_all(query, set: sets) do
       {1, [review]} ->
-        maybe_edit_payload(review, status, Keyword.get(opts, :payload))
+        {:ok, review}
 
       {0, _} ->
         case repo().get(Review, uuid) do
@@ -293,20 +315,28 @@ defmodule PhoenixKitAI.Reviews do
     end
   end
 
-  defp maybe_edit_payload(review, "confirmed", %{} = payload) when payload != review.payload do
-    # A review is decided once, so this is the first edit: what was proposed
-    # is the payload now, whatever the creator put in `metadata`.
-    metadata = Map.put(review.metadata || %{}, "proposed_payload", review.payload)
+  defp maybe_edit_payload(review, "confirmed", %{} = payload) do
+    # Stored as JSON, so compared and handed on as JSON: the handler sees the
+    # string-keyed map a later read returns, whatever keys the caller used.
+    payload = Review.json_map(payload)
 
-    review
-    |> Ecto.Changeset.change(payload: payload, metadata: metadata)
-    |> repo().update()
+    if payload == review.payload do
+      {:ok, review}
+    else
+      # A review is decided once, so this is the first edit: what was
+      # proposed is the payload now, whatever the creator put in `metadata`.
+      metadata = Map.put(review.metadata || %{}, "proposed_payload", review.payload)
+
+      review
+      |> Ecto.Changeset.change(payload: payload, metadata: metadata)
+      |> repo().update()
+    end
   end
 
   defp maybe_edit_payload(review, _status, _payload), do: {:ok, review}
 
   defp note(note) when is_binary(note) do
-    case String.trim(note) do
+    case note |> Review.clean_text() |> String.trim() do
       "" -> nil
       # In code points, as the column's CHECK (`char_length`) counts.
       text -> text |> String.codepoints() |> Enum.take(Review.note_max()) |> Enum.join()
