@@ -1,3 +1,28 @@
+## 0.32.0 - 2026-11-29
+
+**Migration V7 required — run it before starting the new code.** `PhoenixKitAI.Request` has a new `subject_key` column: on a V6 database every usage-row insert and every journal read fails. V7 builds a partial index on `phoenix_kit_ai_requests` with a plain `CREATE INDEX` (a SHARE lock while the table is scanned; usage rows wait) and drops or renames a duplicate prompt foreign key (a brief `ACCESS EXCLUSIVE` lock): on a large journal, run `mix phoenix_kit.update` in a quiet window.
+
+### Added
+
+- **`subject_key:` on every verb** — who asks when it is not a PhoenixKit user (a visitor, a tenant). Stored on the usage row (V7) and, with no user, it selects the per-user spend caps, so visitors are capped one by one. `config :phoenix_kit_ai, unknown_user_as_subject: true` makes a `user_uuid:` that names no user count as its own subject. Pass an opaque or hashed id, never an e-mail.
+- **A per-run ceiling: `run_budget:`** (dollars) with `run:` and `run_since:`. Once the run's successful rows cost that much, calls are refused with `{:error, {:run_budget_reached, run}}` (a refusal row); `Runs.ceiling_reached?/1` tells a job it is done, `Runs.ceiling/3` asks without a call, and `vision_batch/3` stops with `stopped: :run_budget`.
+- **`PhoenixKitAI.ContentHashes`** — "has this page changed since the last crawl": a stored hash per `(namespace, source_key)` (V7 table), `check/3` (reads only), `record/4`, `unchecked_since/3`.
+- **Translation pins:** each persisted translation remembers the source it was made from; `Translations.stale?/5`, `stale_languages/4` (`languages:` reads by exact keys) and `translation_pins/3` find translations a re-crawl made stale.
+- **`PhoenixKitAI.Fetch`** — one page for crawl-style input: robots.txt (RFC 9309), per-host pace, retries, a deadline, a size bound, and main-content extraction to clean text. Every connection (each redirect hop and robots.txt included) is pinned to an address checked as public (Mint, no pool). The host owns the crawl.
+- **The review envelope: `PhoenixKitAI.Reviews` and AI → Reviews.** An app puts an AI result up for a person's word; it is confirmed or rejected once, with the app's `on_decide` handler (`config :phoenix_kit_ai, review_handlers:`) in the decision's transaction. New sub-permission **`ai.review`** decides without the rest of `ai.manage`. V7 table `phoenix_kit_ai_reviews`.
+- **A Content-Security-Policy lint** (`test/csp_inline_tags_test.exs`) and AGENTS.md notes for running the module under a nonce-only host policy.
+
+### Changed
+
+- The "unsafe URL" error now reads "That URL cannot be fetched from here" (it is shared by the image verbs and Fetch). Fetch errors have page-neutral messages that never show the URL.
+- AI → Reviews lists pending reviews oldest first.
+- The Endpoints and Prompts pages' `:page` assign has a module-specific name.
+
+### Fixed
+
+- `up(version: n)` with `n < 5` on a database without core's AI tables (a fresh database under core 3.x) adopts them first instead of failing.
+- The duplicate foreign key on `phoenix_kit_ai_requests.prompt_uuid` is consolidated to one name (V7).
+
 ## 0.31.0 - 2026-11-23
 
 No migration.
