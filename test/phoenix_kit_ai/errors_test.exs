@@ -288,7 +288,7 @@ defmodule PhoenixKitAI.ErrorsTest do
                "Image too large: 30 bytes, the limit is 25"
 
       assert Errors.message({:unsafe_url, "http://127.0.0.1/x"}) ==
-               "That image URL cannot be fetched from here"
+               "That URL cannot be fetched from here"
 
       assert Errors.message({:fetch_failed, "https://x", 502}) ==
                "The image could not be downloaded"

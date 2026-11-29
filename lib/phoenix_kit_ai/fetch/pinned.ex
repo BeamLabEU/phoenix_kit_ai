@@ -19,8 +19,9 @@ defmodule PhoenixKitAI.Fetch.Pinned do
 
   Redirects, retries and robots.txt are `Fetch`'s: this module makes one
   request and answers `{:ok, %Req.Response{}}`, `{:error, exception}` for a
-  transport failure, or `{:refused, reason}` (`:blocked_host`, `:nxdomain`)
-  for a host it may not or cannot connect to.
+  transport failure (a host lookup that timed out or failed for the moment
+  included), or `{:refused, reason}` (`:blocked_host`, `:nxdomain`) for a
+  host it may not or cannot connect to.
   """
 
   alias PhoenixKit.Utils.PublicAddress
@@ -48,50 +49,103 @@ defmodule PhoenixKitAI.Fetch.Pinned do
     if default?, do: host, else: "#{host}:#{port}"
   end
 
-  # The lookup has no deadline of its own: it runs in a task the call
+  # The lookup has no deadline of its own: it runs in a process the call
   # abandons when its deadline comes.
   defp resolve_within(host, opts) do
-    task = Task.async(fn -> resolve(host, opts[:allow_internal] == true) end)
-
-    case Task.yield(task, max(remaining(opts), 1)) || Task.shutdown(task, :brutal_kill) do
-      {:ok, result} -> result
-      _ -> {:error, %Mint.TransportError{reason: :timeout}}
+    case resolve(host, opts[:allow_internal] == true, max(remaining(opts), 1)) do
+      {:error, reason} -> {:error, %Mint.TransportError{reason: reason}}
+      other -> other
     end
   end
 
   # ── address ──────────────────────────────────────────────────────────
 
   @doc false
-  # The address to connect to: only a host whose every address is public,
-  # or with `allow_internal?` any address it has.
-  @spec resolve(String.t() | nil, boolean()) :: {:ok, :inet.ip_address()} | {:refused, atom()}
-  def resolve(host, _allow_internal?) when host in [nil, ""], do: {:refused, :nxdomain}
+  # The address to connect to: only a host whose every address is public
+  # (`PublicAddress.public?/1`), or with `allow_internal?` any address it
+  # has. A name that does not exist is `{:refused, :nxdomain}`; a lookup
+  # that timed out or failed for the moment is `{:error, reason}`, a
+  # transport failure `Fetch` retries.
+  @spec resolve(String.t() | nil, boolean(), timeout()) ::
+          {:ok, :inet.ip_address()} | {:refused, atom()} | {:error, atom()}
+  def resolve(host, allow_internal?, timeout \\ 10_000)
 
-  def resolve(host, false) do
-    case PublicAddress.resolve_public(host) do
-      {:ok, ip} -> {:ok, ip}
-      {:error, reason} -> {:refused, reason}
+  def resolve(host, _allow_internal?, _timeout) when host in [nil, ""], do: {:refused, :nxdomain}
+
+  def resolve(host, allow_internal?, timeout) do
+    with {:ok, addresses} <- lookup(host, timeout) do
+      cond do
+        allow_internal? -> {:ok, prefer_v4(addresses)}
+        Enum.all?(addresses, &PublicAddress.public?/1) -> {:ok, prefer_v4(addresses)}
+        true -> {:refused, :blocked_host}
+      end
     end
   end
 
-  def resolve(host, true) do
-    charlist = host |> String.trim_leading("[") |> String.trim_trailing("]") |> to_charlist()
+  @doc false
+  # Every address `host` has (a literal address is itself), looked up in an
+  # unlinked process given `timeout` ms: a raise in it or its timeout never
+  # reaches the caller. `{:refused, :nxdomain}` for a name that does not
+  # exist, `{:error, reason}` for a lookup that could not be answered now.
+  @spec lookup(String.t(), timeout()) ::
+          {:ok, [:inet.ip_address(), ...]} | {:refused, :nxdomain} | {:error, atom()}
+  def lookup(host, timeout) when is_binary(host) do
+    host = host |> String.trim_leading("[") |> String.trim_trailing("]")
+
+    if String.valid?(host),
+      do: unlinked(fn -> addresses(host) end, timeout),
+      else: {:refused, :nxdomain}
+  end
+
+  defp addresses(host) do
+    charlist = String.to_charlist(host)
 
     case :inet.parse_strict_address(charlist) do
       {:ok, ip} ->
-        {:ok, ip}
+        {:ok, [ip]}
 
       {:error, _} ->
-        Enum.find_value([:inet, :inet6], {:refused, :nxdomain}, &address(charlist, &1))
+        by_name(charlist)
     end
   end
 
-  defp address(charlist, family) do
-    case :inet.getaddr(charlist, family) do
-      {:ok, ip} -> {:ok, ip}
-      {:error, _} -> nil
+  defp by_name(charlist) do
+    results = Enum.map([:inet, :inet6], &:inet.getaddrs(charlist, &1))
+
+    case Enum.flat_map(results, &found/1) do
+      [] -> failure(for {:error, reason} <- results, do: reason)
+      ips -> {:ok, ips}
     end
   end
+
+  defp found({:ok, ips}), do: ips
+  defp found({:error, _reason}), do: []
+
+  # No address in either family: a name that does not exist (or cannot be
+  # one), unless a family's lookup failed for the moment.
+  @permanent [:nxdomain, :einval, :eafnosupport, :enotsup, :formerr, :notimp, :refused]
+  defp failure(reasons) do
+    case Enum.find(reasons, &(&1 not in @permanent)) do
+      nil -> {:refused, :nxdomain}
+      reason -> {:error, reason}
+    end
+  end
+
+  defp unlinked(fun, timeout) do
+    {pid, ref} = spawn_monitor(fn -> exit({:result, fun.()}) end)
+
+    receive do
+      {:DOWN, ^ref, :process, ^pid, {:result, result}} -> result
+      {:DOWN, ^ref, :process, ^pid, _crash} -> {:refused, :nxdomain}
+    after
+      timeout ->
+        Process.demonitor(ref, [:flush])
+        Process.exit(pid, :kill)
+        {:error, :timeout}
+    end
+  end
+
+  defp prefer_v4(addresses), do: Enum.find(addresses, hd(addresses), &(tuple_size(&1) == 4))
 
   # ── the request ──────────────────────────────────────────────────────
 
@@ -115,7 +169,7 @@ defmodule PhoenixKitAI.Fetch.Pinned do
     path = if uri.path in [nil, ""], do: "/", else: uri.path
     path = if uri.query, do: path <> "?" <> uri.query, else: path
 
-    case Mint.HTTP.request(conn, "GET", path, headers, nil) do
+    case send_request(conn, path, headers) do
       {:ok, conn, ref} ->
         state = %{status: nil, headers: [], body: [], bytes: 0, done?: false}
         receive_loop(conn, ref, state, opts)
@@ -124,6 +178,16 @@ defmodule PhoenixKitAI.Fetch.Pinned do
         Mint.HTTP.close(conn)
         {:error, error}
     end
+  end
+
+  # Mint raises on a header it cannot send (a `headers:` or `user_agent:`
+  # value with a line break): the connection is closed all the same, and
+  # the raise is an error (its message, which can carry the header, is
+  # never read).
+  defp send_request(conn, path, headers) do
+    Mint.HTTP.request(conn, "GET", path, headers, nil)
+  rescue
+    error -> {:error, conn, error}
   end
 
   defp receive_loop(conn, ref, state, opts) do

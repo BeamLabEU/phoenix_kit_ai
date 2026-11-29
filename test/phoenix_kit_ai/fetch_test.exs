@@ -571,7 +571,7 @@ defmodule PhoenixKitAI.FetchTest do
       assert request =~ ~r/\r\nhost: localhost(:#{port})?\r\n/i
     end
 
-    test "an IPv6 literal goes to Host in brackets; a caller's deadline_at: nil is no deadline" do
+    test "an IPv6 literal goes to Host in brackets; deadline_at: nil falls back to deadline:" do
       {:ok, listen} =
         :gen_tcp.listen(0, [
           :binary,
@@ -893,6 +893,392 @@ defmodule PhoenixKitAI.FetchTest do
 
       %{text: text} = Extract.extract("<p>caf\xE9</p><script>never closed")
       assert text == "café"
+    end
+  end
+
+  describe "review fixes: robots matching" do
+    test "a hostile robots.txt is matched in linear time per rule" do
+      pairs = String.duplicate("*a", 2_000)
+
+      robots =
+        "User-agent: *\n" <>
+          Enum.map_join(1..60, "", fn _ -> "Disallow: /#{pairs}*b\n" end) <>
+          Enum.map_join(1..60, "", fn _ -> "Disallow: /#{pairs}$\n" end)
+
+      rules = Robots.parse(robots, "PhoenixKitAI")
+      assert length(rules.rules) == 120
+      path = "/" <> String.duplicate("a", 8_000)
+
+      {microseconds, verdicts} =
+        :timer.tc(fn ->
+          {Robots.allowed?(rules, path), Robots.allowed?(rules, path <> "b"),
+           Robots.allowed?(rules, "/" <> String.duplicate("a", 1_999))}
+        end)
+
+      # All a's: the `$` rules match (the path ends in an `a`); with a `b`
+      # the `*b` rules do; 1 999 a's are too few for 2 000 pieces.
+      assert verdicts == {false, false, true}
+      assert microseconds < 500_000
+    end
+
+    test "matching decides what trying every place of every * decides" do
+      :rand.seed(:exsss, {9, 3, 09})
+
+      for _ <- 1..3_000 do
+        pattern = "/" <> random_string(~w(a b *), 6) <> Enum.random(["", "$"])
+        path = "/" <> random_string(~w(a b), 10)
+
+        reference =
+          pattern
+          |> String.replace_suffix("$", "")
+          |> String.graphemes()
+          |> Enum.map_join(fn
+            "*" -> ".*"
+            char -> Regex.escape(char)
+          end)
+          |> then(&("\\A" <> &1 <> if(String.ends_with?(pattern, "$"), do: "\\z", else: "")))
+          |> Regex.compile!()
+
+        rules = Robots.parse("User-agent: *\nDisallow: #{pattern}\n", "PhoenixKitAI")
+
+        assert Robots.allowed?(rules, path) == not Regex.match?(reference, path),
+               "#{pattern} against #{path}"
+      end
+    end
+
+    test "the longest rule still wins, Allow on a tie, with wildcards on both sides" do
+      rules =
+        Robots.parse(
+          "User-agent: *\nDisallow: /*.pdf$\nAllow: /pub/*\nDisallow: /pub/*.pdf$\nAllow: /pub/*free.pdf$\n",
+          "PhoenixKitAI"
+        )
+
+      refute Robots.allowed?(rules, "/doc.pdf")
+      assert Robots.allowed?(rules, "/pub/doc.html")
+      refute Robots.allowed?(rules, "/pub/doc.pdf")
+      assert Robots.allowed?(rules, "/pub/x-free.pdf")
+
+      tie = Robots.parse("User-agent: *\nDisallow: /a*c\nAllow: /a*c\n", "PhoenixKitAI")
+      assert Robots.allowed?(tie, "/abc")
+    end
+  end
+
+  describe "review fixes: extraction" do
+    test "a void element never starts a drop: <br class=\"nav\"> is a line break" do
+      %{text: text} = Extract.extract(~s(<p>Intro<br class="nav">rest of the page</p>))
+      assert text == "Intro\n\nrest of the page"
+    end
+
+    test "a dropped element without its end tag ends where a browser ends it" do
+      %{text: text} =
+        Extract.extract(
+          ~s(<body><p class="comment-count">3 comments<p>Main text of the article.<p>More text.</body>)
+        )
+
+      assert text == "Main text of the article.\n\nMore text."
+
+      %{text: text} =
+        Extract.extract(
+          ~s(<body><ul><li class="share">Share<li>Other</ul><p>Main text of the article.</p></body>)
+        )
+
+      assert text == "- Other\n\nMain text of the article."
+
+      # Closed by its parent's end tag.
+      %{text: text} =
+        Extract.extract(
+          ~s(<body><div><ul><li class="share">Share</ul><p>Main text of the article.</p></div></body>)
+        )
+
+      assert text == "Main text of the article."
+
+      # A nested list inside the dropped item is part of it.
+      %{text: text} =
+        Extract.extract(
+          ~s(<body><ul><li class="share"><ul><li>Facebook<li>X</ul></li><li>Kept item</li></ul></body>)
+        )
+
+      assert text == "- Kept item"
+
+      # A <div> after a dropped <p> ends it; an element with a required end
+      # tag still ends only at its own.
+      %{text: text} =
+        Extract.extract(
+          ~s(<body><p class="share">Share<div>Main text.</div><div class="nav">Menu</span> still menu</div><p>After.</p></body>)
+        )
+
+      assert text == "Main text.\n\nAfter."
+    end
+
+    test "a heading that is a link is the title, not a row of links" do
+      %{text: text} =
+        Extract.extract(
+          ~s(<article><h1><a href="/p">The title of the post</a></h1><p>The body of the post, long enough to count.</p></article>)
+        )
+
+      assert text == "# The title of the post\n\nThe body of the post, long enough to count."
+    end
+
+    test "&#X41; is decoded like &#x41;" do
+      assert Extract.decode_entities("&#X41;&#x42;&#X1F600;") == "AB😀"
+    end
+  end
+
+  describe "review fixes: URLs, lookups and the connection" do
+    test "a host that is not UTF-8 is refused, also behind a redirect" do
+      assert {:error, {:unsafe_url, _}} =
+               Fetch.fetch("http://\xff/x", opts(allow_internal: false))
+
+      assert {:error, {:unsafe_url, _}} = Fetch.fetch("http://\xff/x", opts())
+
+      stub(&text(&1, "", 404), fn conn ->
+        conn |> Plug.Conn.put_resp_header("location", "http://\xff/x") |> text("", 302)
+      end)
+
+      assert {:error, {:unsafe_url, _}} = Fetch.fetch("https://bad-hop.test/start", opts())
+    end
+
+    test "a public hop redirecting inside is refused, for the page and for robots.txt" do
+      test = self()
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        send(test, {:hit, conn.host, conn.request_path})
+
+        case {conn.host, conn.request_path} do
+          {"93.184.216.34", "/robots.txt"} -> text(conn, "", 404)
+          {"93.184.216.34", "/start"} -> moved_to(conn, "http://127.0.0.1/admin")
+          {"93.184.216.35", "/robots.txt"} -> moved_to(conn, "http://10.0.0.1/robots.txt")
+          {"93.184.216.35", _} -> html(conn, "<p>page</p>")
+          _ -> html(conn, "<p>internal</p>")
+        end
+      end)
+
+      strict = opts(allow_internal: false)
+
+      assert {:error, {:unsafe_url, "http://127.0.0.1/admin"}} =
+               Fetch.fetch("https://93.184.216.34/start", strict)
+
+      # A robots.txt that sends us inside is not read there: it is
+      # unreadable, which disallows (RFC 9309 §2.3.1.3) — the page is not
+      # requested and nothing internal is.
+      assert {:error, {:disallowed_by_robots, _}} =
+               Fetch.fetch("https://93.184.216.35/page", strict)
+
+      HostState.clear()
+
+      assert {:ok, %{text: "page"}} =
+               Fetch.fetch(
+                 "https://93.184.216.35/page",
+                 opts(allow_internal: false, robots_unreachable: :allow)
+               )
+
+      hosts = collect_host_hits()
+      refute Enum.any?(hosts, fn {host, _path} -> host in ["127.0.0.1", "10.0.0.1"] end)
+      refute {"93.184.216.35", "/page"} in Enum.take(hosts, 3)
+    end
+
+    test "a host lookup runs unlinked and a timeout is a lookup failure, not a refusal" do
+      assert {:refused, :nxdomain} = Pinned.lookup("no-such-host.invalid", 5_000)
+      assert {:refused, :nxdomain} = Pinned.lookup("\xff", 5_000)
+      assert {:ok, [{127, 0, 0, 1}]} = Pinned.lookup("127.0.0.1", 5_000)
+      assert {:error, :timeout} = Pinned.lookup("a-name-not-answered-at-once.test", 0)
+      assert {:error, :timeout} = Pinned.resolve("a-name-not-answered-at-once.test", false, 0)
+      assert {:refused, :nxdomain} = Pinned.resolve("no-such-host.invalid", false)
+    end
+
+    test "a raise while sending the request closes the connection" do
+      port = serve(fn _ -> http(200, "<p>never</p>") end)
+
+      assert {:error, %{__exception__: true}} =
+               Pinned.get(
+                 "http://127.0.0.1:#{port}/",
+                 [{"x-number", 42}],
+                 allow_internal: true,
+                 timeout: 5_000
+               )
+
+      # Closed at once (an open socket would leave the server reading).
+      assert_receive {:request, ""}, 2_000
+    end
+
+    test "a header Mint refuses to send is not retried" do
+      calls = :counters.new(1, [])
+
+      port =
+        serve(fn _ ->
+          :counters.add(calls, 1, 1)
+          http(200, "<p>never</p>")
+        end)
+
+      assert {:error, {:fetch_failed, Mint.HTTPError}} =
+               Fetch.fetch(
+                 "http://127.0.0.1:#{port}/",
+                 pinned(headers: [{"x-bad", "a\r\nb"}], max_attempts: 3)
+               )
+
+      assert_receive {:request, _}, 2_000
+      refute_receive {:request, _}, 200
+    end
+  end
+
+  describe "review fixes: options, Retry-After and host keys" do
+    test "a numeric or boolean option of the wrong kind is its default, with a warning" do
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          options =
+            Fetch.options(
+              max_bytes: nil,
+              max_attempts: nil,
+              rate_limit_ms: nil,
+              robots_ttl: nil,
+              max_redirects: nil,
+              deadline: -1,
+              timeout: 0,
+              base_delay_ms: 1.5,
+              robots: "no",
+              allow_internal: nil,
+              robots_unreachable: :maybe,
+              headers: %{"x" => "y"},
+              user_agent: nil
+            )
+
+          assert options[:max_bytes] == 2_000_000
+          assert options[:max_attempts] == 3
+          assert options[:rate_limit_ms] == 1_000
+          assert options[:robots_ttl] == 3_600
+          assert options[:max_redirects] == 5
+          assert options[:deadline] == 60_000
+          assert options[:timeout] == 15_000
+          assert options[:base_delay_ms] == 500
+          assert options[:robots] == true
+          assert options[:allow_internal] == false
+          assert options[:robots_unreachable] == :deny
+          assert options[:headers] == []
+          assert options[:user_agent] =~ "PhoenixKitAI/"
+        end)
+
+      assert log =~ "option max_bytes"
+      assert log =~ "option rate_limit_ms"
+      assert log =~ "option headers"
+      refute log =~ ~s("x")
+
+      assert Fetch.options(max_redirects: 0, rate_limit_ms: 0)[:max_redirects] == 0
+
+      stub(&text(&1, "", 404), &html(&1, "<p>fine</p>"))
+
+      assert {:ok, %{text: "fine"}} =
+               Fetch.fetch(
+                 "https://nil-options.test/",
+                 opts(rate_limit_ms: nil, robots_ttl: nil, max_redirects: nil, max_bytes: nil)
+               )
+    end
+
+    test "a Retry-After past max_delay_ms is not waited for, and holds the host" do
+      counter = :counters.new(1, [])
+
+      stub(&text(&1, "", 404), fn conn ->
+        :counters.add(counter, 1, 1)
+        conn |> Plug.Conn.put_resp_header("retry-after", "120") |> text("slow down", 429)
+      end)
+
+      {microseconds, result} =
+        :timer.tc(fn -> Fetch.fetch("https://busy.test/p", opts(robots: false)) end)
+
+      assert result == {:error, {:http_status, 429}}
+      assert :counters.get(counter, 1) == 1
+      assert microseconds < 1_000_000
+
+      # The host's next slot is two minutes away: a later call ends at its
+      # deadline without asking.
+      assert {:error, :deadline} =
+               Fetch.fetch("https://busy.test/q", opts(robots: false, deadline: 300))
+
+      assert :counters.get(counter, 1) == 1
+    end
+
+    test "a Retry-After past the call's deadline ends the call with the answer" do
+      stub(&text(&1, "", 404), fn conn ->
+        conn |> Plug.Conn.put_resp_header("retry-after", "2") |> text("down", 503)
+      end)
+
+      {microseconds, result} =
+        :timer.tc(fn ->
+          Fetch.fetch("https://short.test/p", opts(robots: false, deadline: 1_000))
+        end)
+
+      assert result == {:error, {:http_status, 503}}
+      assert microseconds < 900_000
+    end
+
+    test "one host however it is written: case and a trailing dot share pace and robots.txt" do
+      stub(&text(&1, "User-agent: *\nDisallow: /private\n"), &html(&1, "<p>x</p>"))
+
+      assert {:ok, _} = Fetch.fetch("https://Case.Test./a", opts())
+
+      assert {:error, {:disallowed_by_robots, _}} =
+               Fetch.fetch("https://case.test/private", opts())
+
+      assert Enum.count(collect_hits(), &(&1 == "/robots.txt")) == 1
+
+      assert {:ok, _} =
+               Fetch.fetch("https://Pace.Test./a", opts(robots: false, rate_limit_ms: 5_000))
+
+      assert {:error, :deadline} =
+               Fetch.fetch(
+                 "https://pace.test/b",
+                 opts(robots: false, rate_limit_ms: 5_000, deadline: 300)
+               )
+    end
+  end
+
+  describe "review fixes: error texts" do
+    test "Fetch's errors read as a page's and never render the URL" do
+      url = "https://user:pass@example.test/p?token=secret"
+
+      for reason <- [
+            {:unsafe_url, url},
+            {:disallowed_by_robots, url},
+            {:redirect_without_location, url},
+            {:fetch_failed, :econnrefused},
+            {:fetch_failed, Mint.HTTPError},
+            :too_many_redirects,
+            :deadline,
+            {:http_status, 429},
+            {:too_large, 2_000_000},
+            {:unsupported_content_type, "image/png"},
+            {:unsupported_content_encoding, "gzip"},
+            {:invalid_run_since, "yesterday"}
+          ] do
+        message = PhoenixKitAI.Errors.message(reason)
+        refute message =~ "Unexpected error", inspect(reason)
+        refute message =~ "secret"
+        refute message =~ "pass"
+        refute message =~ "image", inspect(reason)
+      end
+
+      assert PhoenixKitAI.Errors.message({:http_status, 429}) =~ "429"
+
+      assert PhoenixKitAI.Errors.message({:invalid_run_since, :x}) ==
+               "The run's start time (run_since:) must be a DateTime"
+
+      # The image download keeps its wording.
+      assert PhoenixKitAI.Errors.message({:fetch_failed, :too_many_redirects}) ==
+               "The image could not be downloaded"
+    end
+  end
+
+  defp random_string(alphabet, max_length),
+    do: Enum.map_join(1..Enum.random(0..max_length)//1, fn _ -> Enum.random(alphabet) end)
+
+  defp moved_to(conn, location),
+    do: conn |> Plug.Conn.put_resp_header("location", location) |> text("", 302)
+
+  defp collect_host_hits(acc \\ []) do
+    receive do
+      {:hit, host, path} when is_binary(host) and is_binary(path) ->
+        collect_host_hits([{host, path} | acc])
+    after
+      0 -> Enum.reverse(acc)
     end
   end
 

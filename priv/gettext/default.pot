@@ -38,7 +38,7 @@ msgstr ""
 msgid "API Response (raw)"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:141
+#: lib/phoenix_kit_ai/errors.ex:144
 #, elixir-autogen, elixir-format
 msgid "API error: %{status}"
 msgstr ""
@@ -203,7 +203,7 @@ msgstr ""
 msgid "Connecting…"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:145
+#: lib/phoenix_kit_ai/errors.ex:148
 #, elixir-autogen, elixir-format
 msgid "Connection error: %{reason}"
 msgstr ""
@@ -213,7 +213,7 @@ msgstr ""
 msgid "Content"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:152
+#: lib/phoenix_kit_ai/errors.ex:155
 #, elixir-autogen, elixir-format
 msgid "Content must be a string"
 msgstr ""
@@ -493,7 +493,7 @@ msgstr ""
 msgid "Endpoint enabled"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:126
+#: lib/phoenix_kit_ai/errors.ex:129
 #, elixir-autogen, elixir-format
 msgid "Endpoint has no model configured"
 msgstr ""
@@ -623,7 +623,7 @@ msgstr ""
 msgid "Image Generation"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:125
+#: lib/phoenix_kit_ai/errors.ex:128
 #, elixir-autogen, elixir-format
 msgid "Input cannot be empty"
 msgstr ""
@@ -665,7 +665,7 @@ msgstr ""
 msgid "Invalid endpoint identifier"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:151
+#: lib/phoenix_kit_ai/errors.ex:154
 #, elixir-autogen, elixir-format
 msgid "Invalid prompt identifier"
 msgstr ""
@@ -739,7 +739,7 @@ msgstr ""
 msgid "Message"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:155
+#: lib/phoenix_kit_ai/errors.ex:158
 #, elixir-autogen, elixir-format
 msgid "Missing prompt variables: %{vars}"
 msgstr ""
@@ -847,7 +847,7 @@ msgstr ""
 msgid "No integration"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:135
+#: lib/phoenix_kit_ai/errors.ex:138
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:1753
 #, elixir-autogen, elixir-format
 msgid "No integration configured for this endpoint. Set up the API key in Settings → Integrations."
@@ -998,22 +998,22 @@ msgstr ""
 msgid "Prompt enabled"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:159
+#: lib/phoenix_kit_ai/errors.ex:162
 #, elixir-autogen, elixir-format
 msgid "Prompt error: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:150
+#: lib/phoenix_kit_ai/errors.ex:153
 #, elixir-autogen, elixir-format
 msgid "Prompt has no content"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:149
+#: lib/phoenix_kit_ai/errors.ex:152
 #, elixir-autogen, elixir-format
 msgid "Prompt is disabled"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:148
+#: lib/phoenix_kit_ai/errors.ex:151
 #: lib/phoenix_kit_ai/web/prompt_form.ex:63
 #: lib/phoenix_kit_ai/web/prompts.ex:128
 #: lib/phoenix_kit_ai/web/prompts.ex:148
@@ -1295,7 +1295,7 @@ msgstr ""
 msgid "The %{provider} integration is not connected — requests will fail until you connect it in Settings → Integrations."
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:122
+#: lib/phoenix_kit_ai/errors.ex:125
 #, elixir-autogen, elixir-format
 msgid "The TTS provider returned an unreadable audio response."
 msgstr ""
@@ -1305,7 +1305,7 @@ msgstr ""
 msgid "The integration is not currently connected. Open it in Settings → Integrations to test."
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:129
+#: lib/phoenix_kit_ai/errors.ex:132
 #, elixir-autogen, elixir-format
 msgid "The integration used by this endpoint has been deleted. Please select a new one in the endpoint settings."
 msgstr ""
@@ -1438,7 +1438,7 @@ msgstr ""
 msgid "Type your message to the AI..."
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:373
+#: lib/phoenix_kit_ai/errors.ex:406
 #, elixir-autogen, elixir-format
 msgid "Unexpected error: %{reason}"
 msgstr ""
@@ -1818,7 +1818,7 @@ msgstr ""
 msgid "Remove"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:119
+#: lib/phoenix_kit_ai/errors.ex:122
 #: lib/phoenix_kit_ai/web/playground.ex:990
 #, elixir-autogen, elixir-format
 msgid "The model returned no image"
@@ -1860,7 +1860,7 @@ msgstr ""
 msgid "Endpoint's model"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:186
+#: lib/phoenix_kit_ai/errors.ex:189
 #, elixir-autogen, elixir-format
 msgid "Image operation %{operation} needs %{key}"
 msgstr ""
@@ -1881,7 +1881,7 @@ msgstr ""
 msgid "Model (override)"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:162
+#: lib/phoenix_kit_ai/errors.ex:165
 #, elixir-autogen, elixir-format
 msgid "Not supported by this provider"
 msgstr ""
@@ -1907,17 +1907,17 @@ msgstr ""
 msgid "Send one or more images to an image-capable endpoint. The first image is the one being edited; the rest are references. Pick operations, add an instruction, or both — they become one prompt, and options are fitted to what the model accepts."
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:189
+#: lib/phoenix_kit_ai/errors.ex:192
 #, elixir-autogen, elixir-format
 msgid "The model did not answer with JSON"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:171
+#: lib/phoenix_kit_ai/errors.ex:174
 #, elixir-autogen, elixir-format
 msgid "The model does not accept %{option} = %{value}"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:163
+#: lib/phoenix_kit_ai/errors.ex:166
 #, elixir-autogen, elixir-format
 msgid "This operation needs a reference image"
 msgstr ""
@@ -1927,38 +1927,33 @@ msgstr ""
 msgid "This provider publishes no image model list"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:175
+#: lib/phoenix_kit_ai/errors.ex:178
 #, elixir-autogen, elixir-format
 msgid "Too many images: %{count} given, the model takes at most %{max}"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:182
+#: lib/phoenix_kit_ai/errors.ex:185
 #, elixir-autogen, elixir-format
 msgid "Unknown image operation: %{operation}"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:273
+#: lib/phoenix_kit_ai/errors.ex:276
 #, elixir-autogen, elixir-format
 msgid "Image operations %{first} and %{second} cannot be combined"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:296
+#: lib/phoenix_kit_ai/errors.ex:299
 #, elixir-autogen, elixir-format
 msgid "Image too large: %{bytes} bytes, the limit is %{max}"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:299
-#, elixir-autogen, elixir-format
-msgid "That image URL cannot be fetched from here"
-msgstr ""
-
-#: lib/phoenix_kit_ai/errors.ex:301
-#: lib/phoenix_kit_ai/errors.ex:302
+#: lib/phoenix_kit_ai/errors.ex:308
+#: lib/phoenix_kit_ai/errors.ex:309
 #, elixir-autogen, elixir-format
 msgid "The image could not be downloaded"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:282
+#: lib/phoenix_kit_ai/errors.ex:285
 #, elixir-autogen, elixir-format
 msgid "The provider refused this content: %{reason}"
 msgstr ""
@@ -2096,7 +2091,7 @@ msgstr ""
 msgid "That file is too large (8 MB at most)"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:270
+#: lib/phoenix_kit_ai/errors.ex:273
 #, elixir-autogen, elixir-format
 msgid "The provider's model list could not be fetched"
 msgstr ""
@@ -2106,7 +2101,7 @@ msgstr ""
 msgid "The provider's model list could not be fetched; options were not checked"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:196
+#: lib/phoenix_kit_ai/errors.ex:199
 #, elixir-autogen, elixir-format
 msgid "The provider's model list does not include %{model}"
 msgstr ""
@@ -2131,17 +2126,17 @@ msgstr ""
 msgid "Upscale"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:200
+#: lib/phoenix_kit_ai/errors.ex:203
 #, elixir-autogen, elixir-format
 msgid "The AI budget for the last 24 hours has been used up"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:206
+#: lib/phoenix_kit_ai/errors.ex:209
 #, elixir-autogen, elixir-format
 msgid "This endpoint's budget for the last 24 hours has been used up"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:209
+#: lib/phoenix_kit_ai/errors.ex:212
 #, elixir-autogen, elixir-format
 msgid "You have used your AI allowance for the last 24 hours"
 msgstr ""
@@ -2233,7 +2228,7 @@ msgstr ""
 msgid "Variables:"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:212
+#: lib/phoenix_kit_ai/errors.ex:215
 #, elixir-autogen, elixir-format
 msgid "You have made as many AI requests as allowed for the last 24 hours"
 msgstr ""
@@ -2427,7 +2422,7 @@ msgstr ""
 msgid "Fits"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:250
+#: lib/phoenix_kit_ai/errors.ex:253
 #, elixir-autogen, elixir-format
 msgid "It is not known whether the endpoint's model can do what this task needs (%{needs}). Mark the model's capabilities on the endpoint first."
 msgstr ""
@@ -2464,7 +2459,7 @@ msgstr ""
 msgid "No module declares an AI task."
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:263
+#: lib/phoenix_kit_ai/errors.ex:266
 #, elixir-autogen, elixir-format
 msgid "No provider of this model accepts all the request's parameters (%{params}). Remove the ones it does not support from the endpoint."
 msgstr ""
@@ -2497,7 +2492,7 @@ msgstr ""
 msgid "Tasks"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:244
+#: lib/phoenix_kit_ai/errors.ex:247
 #, elixir-autogen, elixir-format
 msgid "The endpoint's model cannot do what this task needs: %{needs}"
 msgstr ""
@@ -2527,7 +2522,7 @@ msgstr ""
 msgid "tools"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:257
+#: lib/phoenix_kit_ai/errors.ex:260
 #, elixir-autogen, elixir-format
 msgid "No provider of this model accepts all the request's parameters. Remove the ones it does not support from the endpoint."
 msgstr ""
@@ -2660,7 +2655,7 @@ msgstr ""
 msgid "free — the operator's limits and terms apply"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:746
+#: lib/phoenix_kit_ai/guard_events.ex:761
 #, elixir-autogen, elixir-format
 msgid "%{email} has reached the %{name} (%{limit}) in the AI task %{task}."
 msgstr ""
@@ -2675,7 +2670,7 @@ msgstr ""
 msgid "A limit must be a whole number, or dollars for money"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:670
+#: lib/phoenix_kit_ai/guard_events.ex:685
 #, elixir-autogen, elixir-format
 msgid "A user"
 msgstr ""
@@ -2690,7 +2685,7 @@ msgstr ""
 msgid "Add a person…"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:773
+#: lib/phoenix_kit_ai/guard_events.ex:788
 #, elixir-autogen, elixir-format
 msgid "An AI spending cap (%{cap}) refused a call. Calls are refused until spending is below it."
 msgstr ""
@@ -2838,17 +2833,17 @@ msgstr ""
 msgid "Task, a month"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:739
+#: lib/phoenix_kit_ai/guard_events.ex:754
 #, elixir-autogen, elixir-format
 msgid "The AI task %{task} has reached its %{name} (%{limit})."
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:732
+#: lib/phoenix_kit_ai/guard_events.ex:747
 #, elixir-autogen, elixir-format
 msgid "The AI task %{task} has used %{used} of its %{name} (%{limit})."
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:787
+#: lib/phoenix_kit_ai/guard_events.ex:802
 #, elixir-autogen, elixir-format
 msgid "The AI task %{task} uses the endpoint %{endpoint}, whose model now lacks: %{needs}."
 msgstr ""
@@ -2858,7 +2853,7 @@ msgstr ""
 msgid "The change was not saved"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:224
+#: lib/phoenix_kit_ai/errors.ex:227
 #, elixir-autogen, elixir-format
 msgid "This AI task has reached its %{name}"
 msgstr ""
@@ -2893,17 +2888,17 @@ msgstr ""
 msgid "Watchers saved"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:725
+#: lib/phoenix_kit_ai/guard_events.ex:740
 #, elixir-autogen, elixir-format
 msgid "You have reached your %{name} (%{limit}) in the AI task %{task}."
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:230
+#: lib/phoenix_kit_ai/errors.ex:233
 #, elixir-autogen, elixir-format
 msgid "You have reached your %{name} in this AI task"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:718
+#: lib/phoenix_kit_ai/guard_events.ex:733
 #, elixir-autogen, elixir-format
 msgid "You have used %{used} of your %{name} (%{limit}) in the AI task %{task}."
 msgstr ""
@@ -2914,47 +2909,47 @@ msgstr ""
 msgid "You may not change the AI task guard"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:693
+#: lib/phoenix_kit_ai/guard_events.ex:708
 #, elixir-autogen, elixir-format
 msgid "daily request limit"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:691
+#: lib/phoenix_kit_ai/guard_events.ex:706
 #, elixir-autogen, elixir-format
 msgid "daily spending limit"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:695
+#: lib/phoenix_kit_ai/guard_events.ex:710
 #, elixir-autogen, elixir-format
 msgid "daily token limit"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:694
+#: lib/phoenix_kit_ai/guard_events.ex:709
 #, elixir-autogen, elixir-format
 msgid "monthly request limit"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:692
+#: lib/phoenix_kit_ai/guard_events.ex:707
 #, elixir-autogen, elixir-format
 msgid "monthly spending limit"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:696
+#: lib/phoenix_kit_ai/guard_events.ex:711
 #, elixir-autogen, elixir-format
 msgid "monthly token limit"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:781
+#: lib/phoenix_kit_ai/guard_events.ex:796
 #, elixir-autogen, elixir-format
 msgid "one endpoint"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:783
+#: lib/phoenix_kit_ai/guard_events.ex:798
 #, elixir-autogen, elixir-format
 msgid "one user's calls"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:782
+#: lib/phoenix_kit_ai/guard_events.ex:797
 #, elixir-autogen, elixir-format
 msgid "one user's spending"
 msgstr ""
@@ -2964,7 +2959,7 @@ msgstr ""
 msgid "only a holder of ai.manage may declare capabilities while only verified models are allowed"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:779
+#: lib/phoenix_kit_ai/guard_events.ex:794
 #, elixir-autogen, elixir-format
 msgid "the whole site"
 msgstr ""
@@ -3034,17 +3029,17 @@ msgstr ""
 msgid "Without a catalogue (OpenAI, xAI, Z.ai) the capabilities have to be marked on the endpoint, or the calls are refused."
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:802
+#: lib/phoenix_kit_ai/guard_events.ex:817
 #, elixir-autogen, elixir-format
 msgid "%{email} asked the AI task %{task} for something outside its purpose. The flags are on the AI tasks page."
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:837
+#: lib/phoenix_kit_ai/guard_events.ex:852
 #, elixir-autogen, elixir-format
 msgid "%{email} is blocked from the AI task %{task}."
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:841
+#: lib/phoenix_kit_ai/guard_events.ex:856
 #, elixir-autogen, elixir-format
 msgid "%{email} is no longer blocked from the AI task %{task}."
 msgstr ""
@@ -3171,7 +3166,7 @@ msgstr ""
 msgid "That person is blocked from this task already"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:795
+#: lib/phoenix_kit_ai/guard_events.ex:810
 #, elixir-autogen, elixir-format
 msgid "The AI task %{task} was asked for something outside its purpose. The flags are on the AI tasks page."
 msgstr ""
@@ -3181,12 +3176,12 @@ msgstr ""
 msgid "The person cannot use the tasks of the group %{group} until the block is lifted."
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:817
+#: lib/phoenix_kit_ai/guard_events.ex:832
 #, elixir-autogen, elixir-format
 msgid "Unusual use of the AI task %{task} by %{email}: %{rule}."
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:810
+#: lib/phoenix_kit_ai/guard_events.ex:825
 #, elixir-autogen, elixir-format
 msgid "Unusual use of the AI task %{task}: %{rule}."
 msgstr ""
@@ -3201,32 +3196,32 @@ msgstr ""
 msgid "Why (seen by those who manage the guard)"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:844
+#: lib/phoenix_kit_ai/guard_events.ex:859
 #, elixir-autogen, elixir-format
 msgid "You are blocked from the AI task %{task} until an administrator lifts the block."
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:241
+#: lib/phoenix_kit_ai/errors.ex:244
 #, elixir-autogen, elixir-format
 msgid "You are blocked from this AI task until an administrator lifts the block"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:850
+#: lib/phoenix_kit_ai/guard_events.ex:865
 #, elixir-autogen, elixir-format
 msgid "You are no longer blocked from the AI task %{task}."
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:826
+#: lib/phoenix_kit_ai/guard_events.ex:841
 #, elixir-autogen, elixir-format
 msgid "a call from a place the task does not expect"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:832
+#: lib/phoenix_kit_ai/guard_events.ex:847
 #, elixir-autogen, elixir-format
 msgid "a call of more than %{limit} tokens"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:829
+#: lib/phoenix_kit_ai/guard_events.ex:844
 #, elixir-autogen, elixir-format
 msgid "more than %{limit} calls in an hour"
 msgstr ""
@@ -3643,22 +3638,22 @@ msgstr ""
 msgid "Too many AI requests are waiting; try again shortly"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:221
+#: lib/phoenix_kit_ai/errors.ex:224
 #, elixir-autogen, elixir-format
 msgid "AI requests are paused until the latest database update has run"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:215
+#: lib/phoenix_kit_ai/errors.ex:218
 #, elixir-autogen, elixir-format
 msgid "AI spending limits need an update before AI requests can run again"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:218
+#: lib/phoenix_kit_ai/errors.ex:221
 #, elixir-autogen, elixir-format
 msgid "This task's spending limit needs an update before it can run again"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:702
+#: lib/phoenix_kit_ai/guard_events.ex:717
 #, elixir-autogen, elixir-format
 msgid "needs to be set again in dollars"
 msgstr ""
@@ -3730,7 +3725,7 @@ msgstr ""
 msgid "Some AI tasks were declared twice; the second declaration is not used:"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:238
+#: lib/phoenix_kit_ai/errors.ex:241
 #, elixir-autogen, elixir-format
 msgid "This AI task's module is switched off, so the task cannot run"
 msgstr ""
@@ -3740,92 +3735,92 @@ msgstr ""
 msgid "The AI module is switched off."
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:319
+#: lib/phoenix_kit_ai/errors.ex:352
 #, elixir-autogen, elixir-format
 msgid "A journal cleanup is already running"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:332
+#: lib/phoenix_kit_ai/errors.ex:365
 #, elixir-autogen, elixir-format
 msgid "Counting what would be deleted took too long"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:316
+#: lib/phoenix_kit_ai/errors.ex:349
 #, elixir-autogen, elixir-format
 msgid "Invalid retention period for %{kind}"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:305
+#: lib/phoenix_kit_ai/errors.ex:338
 #, elixir-autogen, elixir-format
 msgid "The AI module is disabled"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:322
+#: lib/phoenix_kit_ai/errors.ex:355
 #, elixir-autogen, elixir-format
 msgid "The retention periods were changed by someone else; reload the page"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:304
+#: lib/phoenix_kit_ai/errors.ex:337
 #, elixir-autogen, elixir-format
 msgid "You are not allowed to do this"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:378
+#: lib/phoenix_kit_ai/errors.ex:411
 #, elixir-autogen, elixir-format
 msgid "guard events"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:377
+#: lib/phoenix_kit_ai/errors.ex:410
 #, elixir-autogen, elixir-format
 msgid "journal entries"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:376
+#: lib/phoenix_kit_ai/errors.ex:409
 #, elixir-autogen, elixir-format
 msgid "the content of journal entries"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:308
+#: lib/phoenix_kit_ai/errors.ex:341
 #, elixir-autogen, elixir-format
 msgid "The cleanup boundary for %{kind} is in the future"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:325
+#: lib/phoenix_kit_ai/errors.ex:358
 #, elixir-autogen, elixir-format
 msgid "The table %{table} references the AI journal or the guard events in a way that would block or spread the deletion; nothing was deleted"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:312
+#: lib/phoenix_kit_ai/errors.ex:345
 #, elixir-autogen, elixir-format
 msgid "The cleanup boundary for %{kind} is not a date and time"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:343
+#: lib/phoenix_kit_ai/errors.ex:376
 #, elixir-autogen, elixir-format
 msgid "Choose what to clean up"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:342
+#: lib/phoenix_kit_ai/errors.ex:375
 #, elixir-autogen, elixir-format
 msgid "The journal cleanup could not be queued"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:366
+#: lib/phoenix_kit_ai/errors.ex:399
 #, elixir-autogen, elixir-format
 msgid "The journal cleanup failed"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:340
+#: lib/phoenix_kit_ai/errors.ex:373
 #, elixir-autogen, elixir-format
 msgid "The retention periods are being saved by someone else; try again"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:337
+#: lib/phoenix_kit_ai/errors.ex:370
 #, elixir-autogen, elixir-format
 msgid "The retention periods could not be saved"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:334
+#: lib/phoenix_kit_ai/errors.ex:367
 #, elixir-autogen, elixir-format
 msgid "Unknown kind of journal retention"
 msgstr ""
@@ -4204,22 +4199,22 @@ msgid_plural "years"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/phoenix_kit_ai/errors.ex:355
+#: lib/phoenix_kit_ai/errors.ex:388
 #, elixir-autogen, elixir-format
 msgid "A cleanup boundary was in the future; nothing was deleted"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:358
+#: lib/phoenix_kit_ai/errors.ex:391
 #, elixir-autogen, elixir-format
 msgid "A cleanup boundary was not a date and time; nothing was deleted"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:350
+#: lib/phoenix_kit_ai/errors.ex:383
 #, elixir-autogen, elixir-format
 msgid "A table references the AI journal or the guard events in a way that would block or spread the deletion; nothing was deleted"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:346
+#: lib/phoenix_kit_ai/errors.ex:379
 #, elixir-autogen, elixir-format
 msgid "Counting what would be deleted failed"
 msgstr ""
@@ -4229,7 +4224,7 @@ msgstr ""
 msgid "Someone else changed the retention periods; the card shows them now"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:361
+#: lib/phoenix_kit_ai/errors.ex:394
 #, elixir-autogen, elixir-format
 msgid "The cleanup job's arguments could not be read; nothing was deleted"
 msgstr ""
@@ -4348,7 +4343,7 @@ msgid_plural "%{count} off-purpose flag reasons older than %{date} will be clear
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/phoenix_kit_ai/errors.ex:114
+#: lib/phoenix_kit_ai/errors.ex:117
 #, elixir-autogen, elixir-format
 msgid "A batch cannot run %{verb}"
 msgstr ""
@@ -4379,8 +4374,8 @@ msgid "The budget must be an amount in dollars"
 msgstr ""
 
 #: lib/phoenix_kit_ai/errors.ex:94
-#: lib/phoenix_kit_ai/errors.ex:106
-#: lib/phoenix_kit_ai/errors.ex:111
+#: lib/phoenix_kit_ai/errors.ex:109
+#: lib/phoenix_kit_ai/errors.ex:114
 #, elixir-autogen, elixir-format
 msgid "The item failed with an internal error"
 msgstr ""
@@ -4395,7 +4390,7 @@ msgstr ""
 msgid "The answer for this item was missing from its group's answer"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:193
+#: lib/phoenix_kit_ai/errors.ex:196
 #, elixir-autogen, elixir-format
 msgid "The answer was cut off at the output limit; allow more output tokens (max_tokens)"
 msgstr ""
@@ -4420,17 +4415,17 @@ msgstr ""
 msgid "confirm: must be true or a list of images"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:766
+#: lib/phoenix_kit_ai/guard_events.ex:781
 #, elixir-autogen, elixir-format
 msgid "An AI spending cap (%{cap}) refused a call. Calls are refused until the month turns or the cap is raised."
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:203
+#: lib/phoenix_kit_ai/errors.ex:206
 #, elixir-autogen, elixir-format
 msgid "The AI budget for this month has been used up"
 msgstr ""
 
-#: lib/phoenix_kit_ai/guard_events.ex:780
+#: lib/phoenix_kit_ai/guard_events.ex:795
 #, elixir-autogen, elixir-format
 msgid "the whole site, per month"
 msgstr ""
@@ -4482,12 +4477,12 @@ msgstr ""
 msgid "Needed by tasks that write down or understand what was said."
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:286
+#: lib/phoenix_kit_ai/errors.ex:289
 #, elixir-autogen, elixir-format
 msgid "Recording too large: %{bytes} bytes, the limit is %{max}"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:293
+#: lib/phoenix_kit_ai/errors.ex:296
 #, elixir-autogen, elixir-format
 msgid "The recording must be bytes, a map with data:, or a data URL"
 msgstr ""
@@ -4507,12 +4502,12 @@ msgstr ""
 msgid "The model's answer was empty"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:364
+#: lib/phoenix_kit_ai/errors.ex:397
 #, elixir-autogen, elixir-format
 msgid "The periods changed after this cleanup was queued; nothing was deleted"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:279
+#: lib/phoenix_kit_ai/errors.ex:282
 #, elixir-autogen, elixir-format
 msgid "The provider refused this content"
 msgstr ""
@@ -4909,7 +4904,7 @@ msgstr ""
 msgid "The check found changes"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:290
+#: lib/phoenix_kit_ai/errors.ex:293
 #, elixir-autogen, elixir-format
 msgid "The recording's format could not be detected; pass it as format:"
 msgstr ""
@@ -4998,7 +4993,7 @@ msgstr ""
 msgid "e.g. et, en, ru"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:392
+#: lib/phoenix_kit_ai/errors.ex:425
 #, elixir-autogen, elixir-format
 msgid "unknown"
 msgstr ""
@@ -5138,4 +5133,59 @@ msgstr ""
 #: lib/phoenix_kit_ai/web/reviews.ex:224
 #, elixir-autogen, elixir-format
 msgid "You can see the reviews; deciding them needs the permission to decide AI reviews."
+msgstr ""
+
+#: lib/phoenix_kit_ai/errors.ex:323
+#, elixir-autogen, elixir-format
+msgid "Fetching the page took longer than its deadline allows"
+msgstr ""
+
+#: lib/phoenix_kit_ai/errors.ex:305
+#, elixir-autogen, elixir-format
+msgid "That URL cannot be fetched from here"
+msgstr ""
+
+#: lib/phoenix_kit_ai/errors.ex:312
+#, elixir-autogen, elixir-format
+msgid "The page could not be downloaded"
+msgstr ""
+
+#: lib/phoenix_kit_ai/errors.ex:329
+#, elixir-autogen, elixir-format
+msgid "The page is larger than %{max} bytes"
+msgstr ""
+
+#: lib/phoenix_kit_ai/errors.ex:332
+#, elixir-autogen, elixir-format
+msgid "The page is not HTML or plain text"
+msgstr ""
+
+#: lib/phoenix_kit_ai/errors.ex:320
+#, elixir-autogen, elixir-format
+msgid "The page redirected too many times"
+msgstr ""
+
+#: lib/phoenix_kit_ai/errors.ex:318
+#, elixir-autogen, elixir-format
+msgid "The page redirected without saying where to"
+msgstr ""
+
+#: lib/phoenix_kit_ai/errors.ex:335
+#, elixir-autogen, elixir-format
+msgid "The page was sent compressed, which is not supported"
+msgstr ""
+
+#: lib/phoenix_kit_ai/errors.ex:107
+#, elixir-autogen, elixir-format
+msgid "The run's start time (run_since:) must be a DateTime"
+msgstr ""
+
+#: lib/phoenix_kit_ai/errors.ex:326
+#, elixir-autogen, elixir-format
+msgid "The site answered with HTTP status %{status}"
+msgstr ""
+
+#: lib/phoenix_kit_ai/errors.ex:315
+#, elixir-autogen, elixir-format
+msgid "The site's robots.txt does not allow fetching this page"
 msgstr ""

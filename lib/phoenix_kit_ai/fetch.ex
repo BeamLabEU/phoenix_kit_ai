@@ -17,7 +17,8 @@ defmodule PhoenixKitAI.Fetch do
 
     1. **The URL is checked** like an image URL (`Providers.HTTP.host_class/2`):
        http(s) only, and a host that is or resolves to an internal address —
-       or does not resolve at all — is refused (`{:error, {:unsafe_url, url}}`)
+       or does not resolve at all — is refused (`{:error, {:unsafe_url, url}}`;
+       a lookup that times out is left to the connection, which retries it)
        unless `allow_internal: true` (or `config :phoenix_kit_ai, :fetch,
        allow_internal: true`). Every redirect hop is checked again; at most
        `max_redirects:`. The connection is pinned (`PhoenixKitAI.Fetch.Pinned`,
@@ -36,13 +37,20 @@ defmodule PhoenixKitAI.Fetch do
        RFC 9309 asks — `robots_unreachable: :allow` turns that around. Only
        its first 512 000 bytes are read. `robots: false` skips it (your own
        sites).
-    3. **The host's rate limit**: requests to one host start at least
-       `rate_limit_ms:` apart on this node (the robots.txt `Crawl-delay`
+    3. **The host's rate limit**: requests to one host (its name in any
+       case, with or without a trailing dot) start at least `rate_limit_ms:`
+       apart on this node (the robots.txt `Crawl-delay`
        raises it, up to `max_crawl_delay_ms:`). The caller sleeps for its slot.
-    4. **Retries**: a transport error, a timeout, 408, 425, 429, 500, 502,
-       503 or 504 is tried again up to `max_attempts:` in all, waiting
-       `base_delay_ms × 2^(n-1)` (at most `max_delay_ms:`), or the
-       `Retry-After` seconds when the server names them (capped the same).
+    4. **Retries**: a transport error (a host lookup that timed out
+       included), a timeout, 408, 425, 429, 500, 502, 503 or 504 is tried
+       again up to `max_attempts:` in all, waiting `base_delay_ms × 2^(n-1)`
+       (at most `max_delay_ms:`), or the `Retry-After` seconds when the
+       server names them. A `Retry-After` longer than `max_delay_ms:` or
+       than the call has left is not retried: the answer is the result
+       (`{:error, {:http_status, 429}}`), and a 429 or 503 that names a wait
+       also holds the host's next slot on this node until it is over (an
+       hour at most), so a later call to it within that time ends at its
+       deadline instead of asking again.
     5. **The deadline**: the whole call — robots.txt, the host's slot,
        retries and their backoff, redirects — ends within `deadline:`
        milliseconds (60 000), else `{:error, :deadline}`. A robots.txt read
@@ -90,7 +98,8 @@ defmodule PhoenixKitAI.Fetch do
   `headers:` (extra request headers for the original origin), `req_options:` (`Req` options, used
   only when they — or `config :phoenix_kit_ai, :req_options` — name a
   `plug:`: tests stub with `Req.Test` through it; the pinned connection
-  takes no Req options).
+  takes no Req options). A value of the wrong kind is the option's default,
+  with a warning.
 
   ## Scope
 
@@ -104,6 +113,7 @@ defmodule PhoenixKitAI.Fetch do
 
   require Logger
 
+  alias PhoenixKit.Utils.PublicAddress
   alias PhoenixKitAI.Fetch.{Extract, HostState, Pinned, Robots}
   alias PhoenixKitAI.Providers.HTTP
 
@@ -134,6 +144,21 @@ defmodule PhoenixKitAI.Fetch do
   @unreachable_ttl_ms 5 * 60_000
   @robots_max_bytes 512_000
   @retry_statuses [408, 425, 429, 500, 502, 503, 504]
+  # The statuses whose `Retry-After` holds the host back for later calls too,
+  # and how long at most.
+  @hold_statuses [429, 503]
+  @max_hold_ms 60 * 60_000
+
+  @non_negative [
+    :robots_ttl,
+    :rate_limit_ms,
+    :max_crawl_delay_ms,
+    :base_delay_ms,
+    :max_delay_ms,
+    :max_redirects
+  ]
+  @positive [:max_attempts, :timeout, :max_bytes, :deadline]
+  @booleans [:robots, :allow_internal, :keep_html]
   @html_types ["text/html", "application/xhtml+xml"]
 
   @type page :: %{
@@ -187,36 +212,82 @@ defmodule PhoenixKitAI.Fetch do
   defp options_for(opts) do
     opts = options(opts)
 
-    deadline =
-      case opts[:deadline] do
-        ms when is_integer(ms) and ms > 0 -> ms
-        _ -> 60_000
-      end
-
     case opts[:deadline_at] do
       at when is_integer(at) -> opts
-      _ -> Keyword.put(opts, :deadline_at, System.monotonic_time(:millisecond) + deadline)
+      _ -> Keyword.put(opts, :deadline_at, System.monotonic_time(:millisecond) + opts[:deadline])
     end
   end
 
   defp remaining(opts), do: max(opts[:deadline_at] - System.monotonic_time(:millisecond), 0)
 
-  @doc "The options a call runs with: the call's over `config :phoenix_kit_ai, :fetch` over the defaults."
+  @doc """
+  The options a call runs with: the call's over `config :phoenix_kit_ai,
+  :fetch` over the defaults. A value of the wrong kind (`max_bytes: nil`, a
+  negative `rate_limit_ms:`, `robots: "no"`) is the default, with a
+  warning naming the option.
+  """
   @spec options(keyword()) :: keyword()
   def options(opts) do
     config = Application.get_env(:phoenix_kit_ai, :fetch, [])
     config = if Keyword.keyword?(config), do: config, else: []
 
-    @defaults |> Keyword.merge(config) |> Keyword.merge(opts)
+    @defaults |> Keyword.merge(config) |> Keyword.merge(opts) |> validated()
   end
+
+  defp validated(opts) do
+    Enum.reduce(@defaults, opts, fn {key, default}, opts ->
+      case expected(key, opts[key]) do
+        :ok ->
+          opts
+
+        {:expected, what} ->
+          # The option's name, never its value: a header or user agent can
+          # carry a credential.
+          Logger.warning(
+            "[PhoenixKitAI.Fetch] option #{key}: expected #{what}; using its default"
+          )
+
+          Keyword.put(opts, key, default)
+      end
+    end)
+  end
+
+  defp expected(key, value) when key in @non_negative,
+    do: if(is_integer(value) and value >= 0, do: :ok, else: {:expected, "an integer >= 0"})
+
+  defp expected(key, value) when key in @positive,
+    do: if(is_integer(value) and value > 0, do: :ok, else: {:expected, "an integer > 0"})
+
+  defp expected(key, value) when key in @booleans,
+    do: if(is_boolean(value), do: :ok, else: {:expected, "true or false"})
+
+  defp expected(:robots_unreachable, value),
+    do: if(value in [:allow, :deny], do: :ok, else: {:expected, ":allow or :deny"})
+
+  defp expected(:user_agent, value),
+    do: if(is_binary(value) and value != "", do: :ok, else: {:expected, "a string"})
+
+  defp expected(:headers, value) do
+    if is_list(value) and Enum.all?(value, &header?/1),
+      do: :ok,
+      else: {:expected, "a list of {name, value} strings"}
+  end
+
+  defp expected(:req_options, value),
+    do: if(is_list(value), do: :ok, else: {:expected, "a keyword list"})
+
+  defp header?({name, value}) when is_binary(value), do: is_binary(name) or is_atom(name)
+  defp header?(_header), do: false
 
   # ── checks ───────────────────────────────────────────────────────────
 
+  # A host that is not UTF-8 is no name (and no address): refused before
+  # anything turns it into a charlist.
   defp check_url(url, opts) do
     case URI.parse(url) do
       %URI{scheme: scheme, host: host} = uri
       when scheme in ["http", "https"] and is_binary(host) and host != "" ->
-        check_host(uri, url, opts)
+        if String.valid?(host), do: check_host(uri, url, opts), else: {:error, {:unsafe_url, url}}
 
       _ ->
         {:error, {:unsafe_url, url}}
@@ -229,11 +300,38 @@ defmodule PhoenixKitAI.Fetch do
     cond do
       timeout == 0 -> {:error, :deadline}
       opts[:allow_internal] == true -> {:ok, uri}
-      HTTP.host_class(uri.host, timeout: timeout) == :public -> {:ok, uri}
-      remaining(opts) == 0 -> {:error, :deadline}
-      true -> {:error, {:unsafe_url, url}}
+      true -> host_verdict(uri, url, timeout, opts)
     end
   end
+
+  # An internal name or address is refused; a name is looked up and every
+  # address it has must be public. A lookup that timed out or failed for
+  # the moment refuses nothing: the connection resolves the name again and
+  # checks every address itself (`Fetch.Pinned`), and its failure there is a
+  # transport error, retried.
+  defp host_verdict(uri, url, timeout, opts) do
+    case HTTP.host_class(uri.host, resolve: false) do
+      :public ->
+        {:ok, uri}
+
+      :internal ->
+        {:error, {:unsafe_url, url}}
+
+      :unresolved ->
+        uri.host |> Pinned.lookup(timeout) |> lookup_verdict(uri, url, opts)
+    end
+  end
+
+  defp lookup_verdict({:ok, addresses}, uri, url, _opts) do
+    if Enum.all?(addresses, &PublicAddress.public?/1),
+      do: {:ok, uri},
+      else: {:error, {:unsafe_url, url}}
+  end
+
+  defp lookup_verdict({:error, _for_now}, uri, _url, opts),
+    do: if(remaining(opts) == 0, do: {:error, :deadline}, else: {:ok, uri})
+
+  defp lookup_verdict({:refused, _reason}, _uri, url, _opts), do: {:error, {:unsafe_url, url}}
 
   defp check_robots(uri, opts) do
     with false <- opts[:robots] == false,
@@ -276,7 +374,11 @@ defmodule PhoenixKitAI.Fetch do
     end
   end
 
-  defp robots_key(uri, opts), do: {origin(uri), agent_token(opts[:user_agent])}
+  defp robots_key(uri, opts),
+    do: {origin(%{uri | host: host_key(uri.host)}), agent_token(opts[:user_agent])}
+
+  # One host however it is written: `Example.COM.` is `example.com`.
+  defp host_key(host), do: host |> to_string() |> String.downcase() |> String.trim_trailing(".")
 
   defp read_robots(origin, opts) do
     # robots.txt is fetched once, without retries: its absence or failure has
@@ -377,15 +479,12 @@ defmodule PhoenixKitAI.Fetch do
   end
 
   defp attempted(result, url, opts, n) do
-    max_attempts = opts[:max_attempts]
-
     case result do
       {:refused, _reason} ->
         {:error, {:unsafe_url, url}}
 
-      {:ok, %Req.Response{status: status} = response}
-      when status in @retry_statuses and n < max_attempts ->
-        retry(url, opts, n, retry_after(response))
+      {:ok, %Req.Response{status: status} = response} when status in @retry_statuses ->
+        retry_or_stop(response, url, opts, n)
 
       {:ok, %Req.Response{body: {:too_large, _seen}}} ->
         {:error, {:too_large, opts[:max_bytes]}}
@@ -398,14 +497,48 @@ defmodule PhoenixKitAI.Fetch do
     end
   end
 
-  # A transport failure: retried while attempts and the deadline last.
+  # A server that names a wait (`Retry-After`) longer than `max_delay_ms:`
+  # or than the call has left is not asked again: its answer is the
+  # result, and the host's next slot on this node moves to the end of the
+  # wait (an hour at most), so later calls do not ask before then either.
+  defp retry_or_stop(response, url, opts, n) do
+    wait = retry_after(response)
+    hold(url, response, wait)
+
+    cond do
+      is_integer(wait) and (wait * 1_000 > opts[:max_delay_ms] or wait * 1_000 >= remaining(opts)) ->
+        {:ok, response, n}
+
+      n < opts[:max_attempts] ->
+        retry(url, opts, n, wait)
+
+      true ->
+        {:ok, response, n}
+    end
+  end
+
+  defp hold(url, %Req.Response{status: status}, seconds)
+       when status in @hold_statuses and is_integer(seconds) and seconds > 0 do
+    HostState.hold(host_key(URI.parse(url).host), min(seconds * 1_000, @max_hold_ms))
+  end
+
+  defp hold(_url, _response, _seconds), do: :ok
+
+  # A transport failure: retried while attempts and the deadline last. Any
+  # other error (a header Mint refuses to send) is the same next time.
   defp failed(reason, url, opts, n) do
     cond do
       remaining(opts) == 0 -> {:error, :deadline}
-      n < opts[:max_attempts] -> retry(url, opts, n, nil)
+      n < opts[:max_attempts] and transport_error?(reason) -> retry(url, opts, n, nil)
       true -> {:error, {:fetch_failed, transport_tag(reason)}}
     end
   end
+
+  # A `Mint.HTTPError` is a request Mint would not send (an invalid header)
+  # or an answer that is not HTTP: neither changes on a second try.
+  defp transport_error?(%Mint.TransportError{}), do: true
+  defp transport_error?(%Req.TransportError{}), do: true
+  defp transport_error?(_reason), do: false
 
   defp retry(url, opts, n, retry_after) do
     with :ok <- backoff(n, retry_after, opts), do: attempt(url, opts, n + 1)
@@ -457,7 +590,7 @@ defmodule PhoenixKitAI.Fetch do
   end
 
   defp wait_for_slot(url, opts) do
-    host = URI.parse(url).host || ""
+    host = host_key(URI.parse(url).host)
     interval = interval(url, opts)
 
     case HostState.reserve(host, interval, opts[:deadline_at]) do

@@ -158,27 +158,59 @@ defmodule PhoenixKitAI.Fetch.Robots do
 
   # ── matching ─────────────────────────────────────────────────────────
 
-  # Google's robots matcher: the set of path positions the pattern so far
-  # can end at, advanced octet by octet — O(pattern × path), no regex to
-  # backtrack or compile.
-  defp matches?(pattern, path), do: match_from(pattern, path, [0], byte_size(path))
+  # The literal pieces between `*` are found leftmost first, each after the
+  # one before: the first anchored at the start, after a trailing `$` the
+  # last anchored at the end. Taking the leftmost place of a piece never
+  # loses a match a later place would have, so this decides the same as
+  # trying every place — linear in the path per rule (`:binary.match/3`),
+  # where advancing a set of positions octet by octet was pattern × path.
+  defp matches?(pattern, path) do
+    {pattern, anchored?} =
+      if String.ends_with?(pattern, "$"),
+        do: {binary_part(pattern, 0, byte_size(pattern) - 1), true},
+        else: {pattern, false}
 
-  defp match_from(_pattern, _path, [], _size), do: false
-  defp match_from(<<>>, _path, _positions, _size), do: true
-  defp match_from("$", _path, positions, size), do: size in positions
+    [first | rest] = :binary.split(pattern, "*", [:global])
 
-  defp match_from(<<"*", rest::binary>>, path, [lowest | _], size),
-    do: match_from(rest, path, Enum.to_list(lowest..size//1), size)
+    cond do
+      not String.starts_with?(path, first) -> false
+      rest == [] and anchored? -> path == first
+      rest == [] -> true
+      anchored? -> anchored_tail?(path, byte_size(first), rest)
+      true -> find_pieces(path, byte_size(first), rest) != nil
+    end
+  end
 
-  defp match_from(<<char, rest::binary>>, path, positions, size) do
-    next = for p <- positions, p < size, :binary.at(path, p) == char, do: p + 1
-    match_from(rest, path, next, size)
+  # The pieces before the last found in order, and the last one the path's
+  # end, starting no earlier than where they left off.
+  defp anchored_tail?(path, from, pieces) do
+    {middle, [last]} = Enum.split(pieces, -1)
+
+    case find_pieces(path, from, middle) do
+      nil ->
+        false
+
+      after_middle ->
+        byte_size(path) - byte_size(last) >= after_middle and String.ends_with?(path, last)
+    end
+  end
+
+  # Where the pieces end, each found leftmost after the one before; nil
+  # when one is not there.
+  defp find_pieces(_path, from, []), do: from
+  defp find_pieces(path, from, ["" | rest]), do: find_pieces(path, from, rest)
+
+  defp find_pieces(path, from, [piece | rest]) do
+    case :binary.match(path, piece, scope: {from, byte_size(path) - from}) do
+      {at, len} -> find_pieces(path, at + len, rest)
+      :nomatch -> nil
+    end
   end
 
   # RFC 9309 §2.2.2: compared percent-encoded — a non-ASCII (or control or
   # space) octet encoded, an encoded unreserved character decoded, the hex
   # of every other escape upper-cased.
-  # Consecutive `*` are one (and would each cost a pass of the matcher).
+  # Consecutive `*` are one.
   defp normalize(text) do
     text
     |> String.replace(~r/\*{2,}/, "*")

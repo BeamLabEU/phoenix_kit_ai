@@ -103,6 +103,9 @@ defmodule PhoenixKitAI.Errors do
   def message({:invalid_run_budget, _reason}),
     do: gettext("The run budget must be an amount in dollars")
 
+  def message({:invalid_run_since, _value}),
+    do: gettext("The run's start time (run_since:) must be a DateTime")
+
   def message({:exception, _kind}), do: gettext("The item failed with an internal error")
 
   # One request of `embed_many/3` raised or exited. The reason can carry a
@@ -296,10 +299,42 @@ defmodule PhoenixKitAI.Errors do
     gettext("Image too large: %{bytes} bytes, the limit is %{max}", bytes: bytes, max: max)
   end
 
-  def message({:unsafe_url, _url}), do: gettext("That image URL cannot be fetched from here")
+  # Shared by the image verbs and `PhoenixKitAI.Fetch`. None of these renders
+  # the URL: it can carry a query string, a user and password, or a target
+  # a remote server chose.
+  def message({:unsafe_url, _url}), do: gettext("That URL cannot be fetched from here")
 
+  # Only the image download returns these two.
   def message({:fetch_failed, _url, _reason}), do: gettext("The image could not be downloaded")
-  def message({:fetch_failed, _reason}), do: gettext("The image could not be downloaded")
+
+  def message({:fetch_failed, :too_many_redirects}),
+    do: gettext("The image could not be downloaded")
+
+  # `PhoenixKitAI.Fetch`: a page.
+  def message({:fetch_failed, _reason}), do: gettext("The page could not be downloaded")
+
+  def message({:disallowed_by_robots, _url}),
+    do: gettext("The site's robots.txt does not allow fetching this page")
+
+  def message({:redirect_without_location, _url}),
+    do: gettext("The page redirected without saying where to")
+
+  def message(:too_many_redirects), do: gettext("The page redirected too many times")
+
+  def message(:deadline),
+    do: gettext("Fetching the page took longer than its deadline allows")
+
+  def message({:http_status, status}) when is_integer(status),
+    do: gettext("The site answered with HTTP status %{status}", status: status)
+
+  def message({:too_large, max}) when is_integer(max),
+    do: gettext("The page is larger than %{max} bytes", max: PhoenixKitAI.Numbers.integer(max))
+
+  def message({:unsupported_content_type, _type}),
+    do: gettext("The page is not HTML or plain text")
+
+  def message({:unsupported_content_encoding, _encoding}),
+    do: gettext("The page was sent compressed, which is not supported")
 
   def message(:forbidden), do: gettext("You are not allowed to do this")
   def message(:module_disabled), do: gettext("The AI module is disabled")

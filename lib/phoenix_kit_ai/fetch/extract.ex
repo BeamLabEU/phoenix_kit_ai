@@ -17,11 +17,16 @@ defmodule PhoenixKitAI.Fetch.Extract do
        `class` / `id` / `role` names boilerplate (`menu`, `sidebar`, `cookie`,
        `breadcrumb`, `share`, `comment`, `banner`, …) unless it also names
        content (`article`, `content`, `main`, `post`, `entry`, `body`, `text`).
+       A void element (`<br class="nav">`) is never dropped that way; one
+       whose end tag may be left out (`p`, `li`, `dt`, `dd`, `tr`, `td`,
+       `th`, `option`) ends where a browser ends it — at the next `<p>` or
+       `<div>` after a `<p>`, the next item of its list, its parent's end tag.
     4. When the page marks its main content (`main`, `article`,
        `role="main"`) and that holds at least a fifth of the text, only it is
        kept.
     5. A short block that is mostly link text (a row of links outside any
-       `nav`) is dropped.
+       `nav`) is dropped — not a heading (a post's title linking to the
+       post) and not preformatted text.
 
   The text keeps the structure a model reads well: blocks separated by a blank
   line, headings as `#`…`######`, list items as `- `, entities decoded,
@@ -33,6 +38,22 @@ defmodule PhoenixKitAI.Fetch.Extract do
   @void ~w(area base br col embed hr img input link meta param source track wbr)
   @block ~w(address article blockquote body dd details div dl dt figcaption figure h1 h2 h3 h4 h5 h6 hr li main ol p pre section summary table tbody td tfoot th thead tr ul br)
   @main ~w(main article)
+
+  # Elements whose end tag may be left out: the opening tags that end one,
+  # and the elements that, open inside it, hold a nested one instead.
+  @cells {~w(td th tr tbody thead tfoot), ~w(table)}
+  @implied_end %{
+    "p" =>
+      {~w(address article aside blockquote details div dl fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hr main menu nav ol p pre section table ul),
+       []},
+    "li" => {~w(li), ~w(ul ol menu)},
+    "dt" => {~w(dt dd), ~w(dl)},
+    "dd" => {~w(dt dd), ~w(dl)},
+    "tr" => {~w(tr tbody thead tfoot), ~w(table)},
+    "td" => @cells,
+    "th" => @cells,
+    "option" => {~w(option optgroup), []}
+  }
 
   @type t :: %{
           text: String.t(),
@@ -278,7 +299,8 @@ defmodule PhoenixKitAI.Fetch.Extract do
 
   # ── stage 3: blocks ──────────────────────────────────────────────────
 
-  # The walk's state: the open drop (tag name and depth of the same name),
+  # The walk's state: the open drop (tag name, depth of the same name and
+  # the count of each other name opened inside it),
   # the open main-content elements (each its tag name and the depth of
   # that name inside it, innermost first), how deep inside a link it is, the block being
   # filled (its kind and text) and the blocks done (newest first).
@@ -306,7 +328,7 @@ defmodule PhoenixKitAI.Fetch.Extract do
     end
   end
 
-  defp step(_text, %{drop: {_, _}} = state), do: state
+  defp step(_text, %{drop: {_, _, _}} = state), do: state
 
   defp step(text, state) do
     text = decode_entities(text)
@@ -314,24 +336,27 @@ defmodule PhoenixKitAI.Fetch.Extract do
     if state.link > 0, do: %{state | links: [state.links, text]}, else: state
   end
 
-  # Inside a dropped element only its own name's depth matters.
-  defp on_tag({:open, name, _attrs}, %{drop: {name, depth}} = state),
-    do: if(name in @void, do: state, else: %{state | drop: {name, depth + 1}})
+  # Inside a dropped element: the depth of its own name, and how many of
+  # each other name were opened inside it.
+  defp on_tag(tag, %{drop: {_, _, _} = drop} = state) do
+    case in_drop(tag, drop) do
+      {:inside, drop} -> %{state | drop: drop}
+      :closed -> %{state | drop: nil}
+      # Ended by a tag that belongs outside it: the tag counts there.
+      :ended -> on_tag(tag, %{state | drop: nil})
+    end
+  end
 
-  defp on_tag({:close, name}, %{drop: {name, 1}} = state), do: %{state | drop: nil}
-
-  defp on_tag({:close, name}, %{drop: {name, depth}} = state),
-    do: %{state | drop: {name, depth - 1}}
-
-  defp on_tag(_tag, %{drop: {_, _}} = state), do: state
-
+  # A void element never starts a drop (nothing would close it): a
+  # `<br class="nav">` is a line break.
   defp on_tag({:open, name, attrs}, state) do
     cond do
       name in @void and name != "br" ->
         state
 
-      name in @boilerplate or (unlikely?(attrs) and name not in ["body", "html", "main"]) ->
-        state |> flush() |> Map.put(:drop, {name, 1})
+      name not in @void and
+          (name in @boilerplate or (unlikely?(attrs) and name not in ["body", "html", "main"])) ->
+        state |> flush() |> Map.put(:drop, {name, 1, %{}})
 
       true ->
         state
@@ -344,6 +369,44 @@ defmodule PhoenixKitAI.Fetch.Extract do
     state
     |> then(&if(name in @block, do: flush(&1), else: &1))
     |> close(name)
+  end
+
+  # A dropped element whose end tag may be left out (`<p>`, `<li>`, a table
+  # cell…) ends where a browser ends it: at an opening tag that implies its
+  # end (a `<p>` or a `<div>` after a `<p>`, the next `<li>` of its list),
+  # or at the closing tag of an element it is inside. Any other element
+  # ends only at its own closing tag.
+  defp in_drop({:open, tag, _attrs}, {name, depth, inner} = drop) do
+    cond do
+      implied_end?(name, tag, inner) -> :ended
+      tag in @void -> {:inside, drop}
+      tag == name -> {:inside, {name, depth + 1, inner}}
+      true -> {:inside, {name, depth, Map.update(inner, tag, 1, &(&1 + 1))}}
+    end
+  end
+
+  defp in_drop({:close, name}, {name, 1, _inner}), do: :closed
+  defp in_drop({:close, name}, {name, depth, inner}), do: {:inside, {name, depth - 1, inner}}
+
+  defp in_drop({:close, tag}, {name, depth, inner} = drop) do
+    case Map.get(inner, tag, 0) do
+      0 when is_map_key(@implied_end, name) -> :ended
+      0 -> {:inside, drop}
+      n -> {:inside, {name, depth, Map.put(inner, tag, n - 1)}}
+    end
+  end
+
+  # `tag` opening inside a dropped `name` ends it: one of the tags that end
+  # it, and none of the elements that would hold a nested one (a `<ul>`
+  # inside a dropped `<li>`) open inside it.
+  defp implied_end?(name, tag, inner) do
+    case @implied_end do
+      %{^name => {enders, holders}} ->
+        tag in enders and Enum.all?(holders, &(Map.get(inner, &1, 0) == 0))
+
+      _ ->
+        false
+    end
   end
 
   defp open(state, "a", _attrs), do: %{state | link: state.link + 1}
@@ -400,8 +463,9 @@ defmodule PhoenixKitAI.Fetch.Extract do
   defp close(state, "a"), do: %{state | link: max(state.link - 1, 0)}
 
   # The kind a list item, heading or preformatted block gave lasts until it
-  # closes, so a `<p>` inside an `<li>` is still the item.
-  defp close(state, name) when name in ~w(li h1 h2 h3 h4 h5 h6 pre),
+  # closes, so a `<p>` inside an `<li>` is still the item; a list's end
+  # ends an item left without its `</li>`.
+  defp close(state, name) when name in ~w(li ul ol menu h1 h2 h3 h4 h5 h6 pre),
     do: %{state | kind: :p, main: close_main(state.main, name)}
 
   defp close(state, name), do: %{state | main: close_main(state.main, name)}
@@ -467,10 +531,11 @@ defmodule PhoenixKitAI.Fetch.Extract do
 
   # A row of links: mostly link text and short. A long paragraph full of
   # links is still text.
-  defp link_row?(%{chars: chars, link_chars: links, kind: kind}) when kind not in [:pre],
-    do: chars < 300 and links * 2 > chars
-
-  defp link_row?(_block), do: false
+  # A heading that is a link (a post's title linking to the post) is the
+  # title, and preformatted text is never a row of links.
+  defp link_row?(%{kind: :pre}), do: false
+  defp link_row?(%{kind: {:h, _}}), do: false
+  defp link_row?(%{chars: chars, link_chars: links}), do: chars < 300 and links * 2 > chars
 
   defp render(%{kind: :li, text: text}), do: "- " <> text
   defp render(%{kind: {:h, n}, text: text}), do: String.duplicate("#", n) <> " " <> text
@@ -499,7 +564,7 @@ defmodule PhoenixKitAI.Fetch.Extract do
     end
   end
 
-  defp compile(:entity), do: ~r/&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z][a-zA-Z0-9]*);/
+  defp compile(:entity), do: ~r/&(#[xX][0-9a-fA-F]+|#[0-9]+|[a-zA-Z][a-zA-Z0-9]*);/
 
   # A name starts only where no name character precedes it, and nothing
   # backtracks into it: otherwise a long name with no usable value after it

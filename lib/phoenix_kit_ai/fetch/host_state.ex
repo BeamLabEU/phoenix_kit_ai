@@ -42,6 +42,18 @@ defmodule PhoenixKitAI.Fetch.HostState do
     :exit, _ -> 0
   end
 
+  @doc """
+  Holds `host` back for `ms` milliseconds from now: no slot for it starts
+  earlier (a slot already later stays). A server's `Retry-After`. `:ok`
+  when the process is not running.
+  """
+  @spec hold(String.t(), non_neg_integer()) :: :ok
+  def hold(host, ms) when is_binary(host) and is_integer(ms) do
+    if running?(), do: GenServer.call(__MODULE__, {:hold, host, ms}), else: :ok
+  catch
+    :exit, _ -> :ok
+  end
+
   @doc "The cached robots rules of `origin`, or nil (none, expired, or no process)."
   @spec robots(term()) :: term() | nil
   def robots(origin) do
@@ -105,6 +117,17 @@ defmodule PhoenixKitAI.Fetch.HostState do
   defp schedule_prune, do: Process.send_after(self(), :prune, @prune_every_ms)
 
   @impl GenServer
+  def handle_call({:hold, host, ms}, _from, state) do
+    until = System.monotonic_time(:millisecond) + max(ms, 0)
+
+    case :ets.lookup(@table, {:next, host}) do
+      [{_, next}] when next >= until -> :ok
+      _ -> :ets.insert(@table, {{:next, host}, until})
+    end
+
+    {:reply, :ok, state}
+  end
+
   def handle_call({:reserve, host, interval_ms, deadline_at}, _from, state) do
     now = System.monotonic_time(:millisecond)
 
