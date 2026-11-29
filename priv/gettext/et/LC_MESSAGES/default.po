@@ -1438,7 +1438,7 @@ msgstr "Sisesta tekst, mida ette lugeda…"
 msgid "Type your message to the AI..."
 msgstr "Sisesta oma sõnum AI-le…"
 
-#: lib/phoenix_kit_ai/errors.ex:406
+#: lib/phoenix_kit_ai/errors.ex:408
 #, elixir-autogen, elixir-format
 msgid "Unexpected error: %{reason}"
 msgstr "Ootamatu viga: %{reason}"
@@ -1747,7 +1747,7 @@ msgstr[1] "tokenit"
 #: lib/phoenix_kit_ai/web/playground.ex:70
 #: lib/phoenix_kit_ai/web/prompt_form.ex:36
 #: lib/phoenix_kit_ai/web/prompts.ex:62
-#: lib/phoenix_kit_ai/web/reviews.ex:38
+#: lib/phoenix_kit_ai/web/reviews.ex:40
 #: lib/phoenix_kit_ai/web/tasks.ex:63
 #, elixir-autogen, elixir-format
 msgid "AI"
@@ -1948,7 +1948,7 @@ msgid "Image too large: %{bytes} bytes, the limit is %{max}"
 msgstr "Pilt on liiga suur: %{bytes} baiti, piir on %{max}"
 
 #: lib/phoenix_kit_ai/errors.ex:308
-#: lib/phoenix_kit_ai/errors.ex:309
+#: lib/phoenix_kit_ai/errors.ex:311
 #, elixir-autogen, elixir-format
 msgid "The image could not be downloaded"
 msgstr "Pilti ei õnnestunud alla laadida"
@@ -3735,92 +3735,92 @@ msgstr "Selle AI-ülesande moodul on välja lülitatud, seega ülesannet ei saa 
 msgid "The AI module is switched off."
 msgstr "AI-moodul on välja lülitatud."
 
-#: lib/phoenix_kit_ai/errors.ex:352
+#: lib/phoenix_kit_ai/errors.ex:354
 #, elixir-autogen, elixir-format
 msgid "A journal cleanup is already running"
 msgstr "Logi puhastamine juba käib"
 
-#: lib/phoenix_kit_ai/errors.ex:365
+#: lib/phoenix_kit_ai/errors.ex:367
 #, elixir-autogen, elixir-format
 msgid "Counting what would be deleted took too long"
 msgstr "Kustutatava loendamine võttis liiga kaua aega"
 
-#: lib/phoenix_kit_ai/errors.ex:349
+#: lib/phoenix_kit_ai/errors.ex:351
 #, elixir-autogen, elixir-format
 msgid "Invalid retention period for %{kind}"
 msgstr "Vigane säilitustähtaeg: %{kind}"
 
-#: lib/phoenix_kit_ai/errors.ex:338
+#: lib/phoenix_kit_ai/errors.ex:340
 #, elixir-autogen, elixir-format
 msgid "The AI module is disabled"
 msgstr "AI-moodul on välja lülitatud"
 
-#: lib/phoenix_kit_ai/errors.ex:355
+#: lib/phoenix_kit_ai/errors.ex:357
 #, elixir-autogen, elixir-format
 msgid "The retention periods were changed by someone else; reload the page"
 msgstr "Säilitustähtaegu muutis keegi teine; laadi leht uuesti"
 
-#: lib/phoenix_kit_ai/errors.ex:337
+#: lib/phoenix_kit_ai/errors.ex:339
 #, elixir-autogen, elixir-format
 msgid "You are not allowed to do this"
 msgstr "Sul pole selleks õigust"
 
-#: lib/phoenix_kit_ai/errors.ex:411
+#: lib/phoenix_kit_ai/errors.ex:413
 #, elixir-autogen, elixir-format
 msgid "guard events"
 msgstr "valve sündmused"
 
-#: lib/phoenix_kit_ai/errors.ex:410
+#: lib/phoenix_kit_ai/errors.ex:412
 #, elixir-autogen, elixir-format
 msgid "journal entries"
 msgstr "logikirjed"
 
-#: lib/phoenix_kit_ai/errors.ex:409
+#: lib/phoenix_kit_ai/errors.ex:411
 #, elixir-autogen, elixir-format
 msgid "the content of journal entries"
 msgstr "logikirjete sisu"
 
-#: lib/phoenix_kit_ai/errors.ex:341
+#: lib/phoenix_kit_ai/errors.ex:343
 #, elixir-autogen, elixir-format
 msgid "The cleanup boundary for %{kind} is in the future"
 msgstr "Puhastuse piir (%{kind}) on tulevikus"
 
-#: lib/phoenix_kit_ai/errors.ex:358
+#: lib/phoenix_kit_ai/errors.ex:360
 #, elixir-autogen, elixir-format
 msgid "The table %{table} references the AI journal or the guard events in a way that would block or spread the deletion; nothing was deleted"
 msgstr "Tabel %{table} viitab AI-logile või valve sündmustele viisil, mis takistaks kustutamist või laiendaks seda teistele andmetele; midagi ei kustutatud"
 
-#: lib/phoenix_kit_ai/errors.ex:345
+#: lib/phoenix_kit_ai/errors.ex:347
 #, elixir-autogen, elixir-format
 msgid "The cleanup boundary for %{kind} is not a date and time"
 msgstr "Puhastuse piir (%{kind}) ei ole kuupäev ja kellaaeg"
 
-#: lib/phoenix_kit_ai/errors.ex:376
+#: lib/phoenix_kit_ai/errors.ex:378
 #, elixir-autogen, elixir-format
 msgid "Choose what to clean up"
 msgstr "Vali, mida puhastada"
 
-#: lib/phoenix_kit_ai/errors.ex:375
+#: lib/phoenix_kit_ai/errors.ex:377
 #, elixir-autogen, elixir-format
 msgid "The journal cleanup could not be queued"
 msgstr "Logi puhastamist ei õnnestunud järjekorda panna"
 
-#: lib/phoenix_kit_ai/errors.ex:399
+#: lib/phoenix_kit_ai/errors.ex:401
 #, elixir-autogen, elixir-format
 msgid "The journal cleanup failed"
 msgstr "Logi puhastamine ebaõnnestus"
 
-#: lib/phoenix_kit_ai/errors.ex:373
+#: lib/phoenix_kit_ai/errors.ex:375
 #, elixir-autogen, elixir-format
 msgid "The retention periods are being saved by someone else; try again"
 msgstr "Säilitustähtaegu salvestab praegu keegi teine; proovi uuesti"
 
-#: lib/phoenix_kit_ai/errors.ex:370
+#: lib/phoenix_kit_ai/errors.ex:372
 #, elixir-autogen, elixir-format
 msgid "The retention periods could not be saved"
 msgstr "Säilitustähtaegu ei õnnestunud salvestada"
 
-#: lib/phoenix_kit_ai/errors.ex:367
+#: lib/phoenix_kit_ai/errors.ex:369
 #, elixir-autogen, elixir-format
 msgid "Unknown kind of journal retention"
 msgstr "Tundmatu logi säilitamise liik"
@@ -4199,22 +4199,22 @@ msgid_plural "years"
 msgstr[0] "aasta"
 msgstr[1] "aastat"
 
-#: lib/phoenix_kit_ai/errors.ex:388
+#: lib/phoenix_kit_ai/errors.ex:390
 #, elixir-autogen, elixir-format
 msgid "A cleanup boundary was in the future; nothing was deleted"
 msgstr "Puhastuse piir oli tulevikus; midagi ei kustutatud"
 
-#: lib/phoenix_kit_ai/errors.ex:391
+#: lib/phoenix_kit_ai/errors.ex:393
 #, elixir-autogen, elixir-format
 msgid "A cleanup boundary was not a date and time; nothing was deleted"
 msgstr "Puhastuse piir polnud kuupäev ja kellaaeg; midagi ei kustutatud"
 
-#: lib/phoenix_kit_ai/errors.ex:383
+#: lib/phoenix_kit_ai/errors.ex:385
 #, elixir-autogen, elixir-format
 msgid "A table references the AI journal or the guard events in a way that would block or spread the deletion; nothing was deleted"
 msgstr "Mõni tabel viitab AI-logile või valve sündmustele nii, et kustutamine blokeeritaks või laieneks sellele; midagi ei kustutatud"
 
-#: lib/phoenix_kit_ai/errors.ex:379
+#: lib/phoenix_kit_ai/errors.ex:381
 #, elixir-autogen, elixir-format
 msgid "Counting what would be deleted failed"
 msgstr "Kustutatava loendamine ebaõnnestus"
@@ -4224,7 +4224,7 @@ msgstr "Kustutatava loendamine ebaõnnestus"
 msgid "Someone else changed the retention periods; the card shows them now"
 msgstr "Keegi teine muutis säilitustähtaegu; kaart näitab nüüd neid"
 
-#: lib/phoenix_kit_ai/errors.ex:394
+#: lib/phoenix_kit_ai/errors.ex:396
 #, elixir-autogen, elixir-format
 msgid "The cleanup job's arguments could not be read; nothing was deleted"
 msgstr "Puhastustöö parameetreid ei õnnestunud lugeda; midagi ei kustutatud"
@@ -4502,7 +4502,7 @@ msgstr "Rahasumma on dollarites koos kümnendkohaga, näiteks 20.00"
 msgid "The model's answer was empty"
 msgstr "Mudeli vastus oli tühi"
 
-#: lib/phoenix_kit_ai/errors.ex:397
+#: lib/phoenix_kit_ai/errors.ex:399
 #, elixir-autogen, elixir-format
 msgid "The periods changed after this cleanup was queued; nothing was deleted"
 msgstr "Perioodid muutusid pärast selle puhastuse järjekorda panemist; midagi ei kustutatud"
@@ -4993,7 +4993,7 @@ msgstr "nt Klient tellib vineeri. Kirjuta mõõdud kujul 2500×1250 ja paksused 
 msgid "e.g. et, en, ru"
 msgstr "nt et, en, ru"
 
-#: lib/phoenix_kit_ai/errors.ex:425
+#: lib/phoenix_kit_ai/errors.ex:427
 #, elixir-autogen, elixir-format
 msgid "unknown"
 msgstr "tundmatu"
@@ -5023,99 +5023,99 @@ msgstr "Käivituse eelarve peab olema summa dollarites"
 msgid "This run has spent its budget; it stops here for now"
 msgstr "See käivitus on oma eelarve ära kasutanud; see peatub praegu siin"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:44
+#: lib/phoenix_kit_ai/web/reviews.ex:46
 #, elixir-autogen, elixir-format
 msgid "AI results waiting for a person to confirm or reject them"
 msgstr "Tehisintellekti tulemused, mis ootavad, et keegi need kinnitaks või tagasi lükkaks"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:149
+#: lib/phoenix_kit_ai/web/reviews.ex:171
 #, elixir-autogen, elixir-format
 msgid "All"
 msgstr "Kõik"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:271
+#: lib/phoenix_kit_ai/web/reviews.ex:293
 #, elixir-autogen, elixir-format
 msgid "Confirm"
 msgstr "Kinnita"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:147
+#: lib/phoenix_kit_ai/web/reviews.ex:169
 #, elixir-autogen, elixir-format
 msgid "Confirmed"
 msgstr "Kinnitatud"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:252
+#: lib/phoenix_kit_ai/web/reviews.ex:274
 #, elixir-autogen, elixir-format
 msgid "Decided %{at}"
 msgstr "Otsustatud %{at}"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:228
+#: lib/phoenix_kit_ai/web/reviews.ex:250
 #, elixir-autogen, elixir-format
 msgid "No reviews here."
 msgstr "Siin ülevaatusi pole."
 
-#: lib/phoenix_kit_ai/web/reviews.ex:268
+#: lib/phoenix_kit_ai/web/reviews.ex:290
 #, elixir-autogen, elixir-format
 msgid "Note (optional)"
 msgstr "Märkus (valikuline)"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:146
+#: lib/phoenix_kit_ai/web/reviews.ex:168
 #, elixir-autogen, elixir-format
 msgid "Pending"
 msgstr "Ootel"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:274
+#: lib/phoenix_kit_ai/web/reviews.ex:296
 #, elixir-autogen, elixir-format
 msgid "Reject"
 msgstr "Lükka tagasi"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:148
+#: lib/phoenix_kit_ai/web/reviews.ex:170
 #, elixir-autogen, elixir-format
 msgid "Rejected"
 msgstr "Tagasi lükatud"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:104
+#: lib/phoenix_kit_ai/web/reviews.ex:118
 #, elixir-autogen, elixir-format
 msgid "Review confirmed"
 msgstr "Ülevaatus kinnitatud"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:107
+#: lib/phoenix_kit_ai/web/reviews.ex:121
 #, elixir-autogen, elixir-format
 msgid "Review rejected"
 msgstr "Ülevaatus tagasi lükatud"
 
 #: lib/phoenix_kit_ai.ex:1260
-#: lib/phoenix_kit_ai/web/reviews.ex:41
+#: lib/phoenix_kit_ai/web/reviews.ex:43
 #, elixir-autogen, elixir-format
 msgid "Reviews"
 msgstr "Ülevaatused"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:219
+#: lib/phoenix_kit_ai/web/reviews.ex:241
 #, elixir-autogen, elixir-format
 msgid "Show every kind"
 msgstr "Näita kõiki liike"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:281
+#: lib/phoenix_kit_ai/web/reviews.ex:309
 #, elixir-autogen, elixir-format
 msgid "Showing the newest %{shown} of %{total}."
 msgstr "Näidatakse %{total}-st %{shown} uusimat."
 
-#: lib/phoenix_kit_ai/web/reviews.ex:117
+#: lib/phoenix_kit_ai/web/reviews.ex:131
 #, elixir-autogen, elixir-format
 msgid "The app could not apply this decision; the review is still pending"
 msgstr "Rakendus ei saanud seda otsust rakendada; ülevaatus on endiselt ootel"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:124
+#: lib/phoenix_kit_ai/web/reviews.ex:138
 #, elixir-autogen, elixir-format
 msgid "The review could not be decided"
 msgstr "Ülevaatust ei õnnestunud otsustada"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:110
+#: lib/phoenix_kit_ai/web/reviews.ex:124
 #, elixir-autogen, elixir-format
 msgid "This review has already been decided"
 msgstr "See ülevaatus on juba otsustatud"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:88
-#: lib/phoenix_kit_ai/web/reviews.ex:121
+#: lib/phoenix_kit_ai/web/reviews.ex:91
+#: lib/phoenix_kit_ai/web/reviews.ex:135
 #, elixir-autogen, elixir-format
 msgid "You may not decide AI reviews"
 msgstr "Sa ei tohi tehisintellekti ülevaatusi otsustada"
@@ -5130,12 +5130,12 @@ msgstr "Kinnita või lükka tagasi tehisintellekti tulemused, mis ootavad lehel 
 msgid "Decide AI reviews"
 msgstr "Tehisintellekti ülevaatuste otsustamine"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:224
+#: lib/phoenix_kit_ai/web/reviews.ex:246
 #, elixir-autogen, elixir-format
 msgid "You can see the reviews; deciding them needs the permission to decide AI reviews."
 msgstr "Sa näed ülevaatusi; nende otsustamiseks on vaja tehisintellekti ülevaatuste otsustamise õigust."
 
-#: lib/phoenix_kit_ai/errors.ex:323
+#: lib/phoenix_kit_ai/errors.ex:325
 #, elixir-autogen, elixir-format
 msgid "Fetching the page took longer than its deadline allows"
 msgstr "Lehe allalaadimine kestis kauem, kui tähtaeg lubab"
@@ -5145,32 +5145,32 @@ msgstr "Lehe allalaadimine kestis kauem, kui tähtaeg lubab"
 msgid "That URL cannot be fetched from here"
 msgstr "Seda URL-i ei saa siit alla laadida"
 
-#: lib/phoenix_kit_ai/errors.ex:312
+#: lib/phoenix_kit_ai/errors.ex:314
 #, elixir-autogen, elixir-format
 msgid "The page could not be downloaded"
 msgstr "Lehte ei õnnestunud alla laadida"
 
-#: lib/phoenix_kit_ai/errors.ex:329
+#: lib/phoenix_kit_ai/errors.ex:331
 #, elixir-autogen, elixir-format
 msgid "The page is larger than %{max} bytes"
 msgstr "Leht on suurem kui %{max} baiti"
 
-#: lib/phoenix_kit_ai/errors.ex:332
+#: lib/phoenix_kit_ai/errors.ex:334
 #, elixir-autogen, elixir-format
 msgid "The page is not HTML or plain text"
 msgstr "Leht ei ole HTML ega lihttekst"
 
-#: lib/phoenix_kit_ai/errors.ex:320
+#: lib/phoenix_kit_ai/errors.ex:322
 #, elixir-autogen, elixir-format
 msgid "The page redirected too many times"
 msgstr "Leht suunas edasi liiga mitu korda"
 
-#: lib/phoenix_kit_ai/errors.ex:318
+#: lib/phoenix_kit_ai/errors.ex:320
 #, elixir-autogen, elixir-format
 msgid "The page redirected without saying where to"
 msgstr "Leht suunas edasi, ütlemata kuhu"
 
-#: lib/phoenix_kit_ai/errors.ex:335
+#: lib/phoenix_kit_ai/errors.ex:337
 #, elixir-autogen, elixir-format
 msgid "The page was sent compressed, which is not supported"
 msgstr "Leht saadeti tihendatuna, mida ei toetata"
@@ -5180,12 +5180,17 @@ msgstr "Leht saadeti tihendatuna, mida ei toetata"
 msgid "The run's start time (run_since:) must be a DateTime"
 msgstr "Käivituse algusaeg (run_since:) peab olema DateTime"
 
-#: lib/phoenix_kit_ai/errors.ex:326
+#: lib/phoenix_kit_ai/errors.ex:328
 #, elixir-autogen, elixir-format
 msgid "The site answered with HTTP status %{status}"
 msgstr "Sait vastas HTTP olekukoodiga %{status}"
 
-#: lib/phoenix_kit_ai/errors.ex:315
+#: lib/phoenix_kit_ai/errors.ex:317
 #, elixir-autogen, elixir-format
 msgid "The site's robots.txt does not allow fetching this page"
 msgstr "Saidi robots.txt ei luba seda lehte alla laadida"
+
+#: lib/phoenix_kit_ai/web/reviews.ex:303
+#, elixir-autogen, elixir-format
+msgid "Showing the oldest %{shown} of %{total}."
+msgstr "Näidatakse %{total}-st %{shown} vanimat."

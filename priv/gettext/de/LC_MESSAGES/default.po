@@ -1438,7 +1438,7 @@ msgstr "Text zum Vorlesen eingeben…"
 msgid "Type your message to the AI..."
 msgstr "Nachricht an die KI eingeben…"
 
-#: lib/phoenix_kit_ai/errors.ex:406
+#: lib/phoenix_kit_ai/errors.ex:408
 #, elixir-autogen, elixir-format
 msgid "Unexpected error: %{reason}"
 msgstr "Unerwarteter Fehler: %{reason}"
@@ -1747,7 +1747,7 @@ msgstr[1] "Token"
 #: lib/phoenix_kit_ai/web/playground.ex:70
 #: lib/phoenix_kit_ai/web/prompt_form.ex:36
 #: lib/phoenix_kit_ai/web/prompts.ex:62
-#: lib/phoenix_kit_ai/web/reviews.ex:38
+#: lib/phoenix_kit_ai/web/reviews.ex:40
 #: lib/phoenix_kit_ai/web/tasks.ex:63
 #, elixir-autogen, elixir-format
 msgid "AI"
@@ -1948,7 +1948,7 @@ msgid "Image too large: %{bytes} bytes, the limit is %{max}"
 msgstr "Bild zu groß: %{bytes} Byte, das Limit ist %{max}"
 
 #: lib/phoenix_kit_ai/errors.ex:308
-#: lib/phoenix_kit_ai/errors.ex:309
+#: lib/phoenix_kit_ai/errors.ex:311
 #, elixir-autogen, elixir-format
 msgid "The image could not be downloaded"
 msgstr "Das Bild konnte nicht heruntergeladen werden"
@@ -3735,92 +3735,92 @@ msgstr "Das Modul dieser KI-Aufgabe ist ausgeschaltet, daher kann die Aufgabe ni
 msgid "The AI module is switched off."
 msgstr "Das KI-Modul ist ausgeschaltet."
 
-#: lib/phoenix_kit_ai/errors.ex:352
+#: lib/phoenix_kit_ai/errors.ex:354
 #, elixir-autogen, elixir-format
 msgid "A journal cleanup is already running"
 msgstr "Eine Protokollbereinigung läuft bereits"
 
-#: lib/phoenix_kit_ai/errors.ex:365
+#: lib/phoenix_kit_ai/errors.ex:367
 #, elixir-autogen, elixir-format
 msgid "Counting what would be deleted took too long"
 msgstr "Das Zählen dessen, was gelöscht würde, hat zu lange gedauert"
 
-#: lib/phoenix_kit_ai/errors.ex:349
+#: lib/phoenix_kit_ai/errors.ex:351
 #, elixir-autogen, elixir-format
 msgid "Invalid retention period for %{kind}"
 msgstr "Ungültige Aufbewahrungsdauer für %{kind}"
 
-#: lib/phoenix_kit_ai/errors.ex:338
+#: lib/phoenix_kit_ai/errors.ex:340
 #, elixir-autogen, elixir-format
 msgid "The AI module is disabled"
 msgstr "Das KI-Modul ist deaktiviert"
 
-#: lib/phoenix_kit_ai/errors.ex:355
+#: lib/phoenix_kit_ai/errors.ex:357
 #, elixir-autogen, elixir-format
 msgid "The retention periods were changed by someone else; reload the page"
 msgstr "Die Aufbewahrungsdauern wurden von jemand anderem geändert; laden Sie die Seite neu"
 
-#: lib/phoenix_kit_ai/errors.ex:337
+#: lib/phoenix_kit_ai/errors.ex:339
 #, elixir-autogen, elixir-format
 msgid "You are not allowed to do this"
 msgstr "Dazu sind Sie nicht berechtigt"
 
-#: lib/phoenix_kit_ai/errors.ex:411
+#: lib/phoenix_kit_ai/errors.ex:413
 #, elixir-autogen, elixir-format
 msgid "guard events"
 msgstr "Ereignisse der Aufgabenwache"
 
-#: lib/phoenix_kit_ai/errors.ex:410
+#: lib/phoenix_kit_ai/errors.ex:412
 #, elixir-autogen, elixir-format
 msgid "journal entries"
 msgstr "Protokolleinträge"
 
-#: lib/phoenix_kit_ai/errors.ex:409
+#: lib/phoenix_kit_ai/errors.ex:411
 #, elixir-autogen, elixir-format
 msgid "the content of journal entries"
 msgstr "den Inhalt der Protokolleinträge"
 
-#: lib/phoenix_kit_ai/errors.ex:341
+#: lib/phoenix_kit_ai/errors.ex:343
 #, elixir-autogen, elixir-format
 msgid "The cleanup boundary for %{kind} is in the future"
 msgstr "Die Bereinigungsgrenze für %{kind} liegt in der Zukunft"
 
-#: lib/phoenix_kit_ai/errors.ex:358
+#: lib/phoenix_kit_ai/errors.ex:360
 #, elixir-autogen, elixir-format
 msgid "The table %{table} references the AI journal or the guard events in a way that would block or spread the deletion; nothing was deleted"
 msgstr "Die Tabelle %{table} verweist so auf das KI-Protokoll oder die Ereignisse der Aufgabenwache, dass das Löschen blockiert oder ausgeweitet würde; es wurde nichts gelöscht"
 
-#: lib/phoenix_kit_ai/errors.ex:345
+#: lib/phoenix_kit_ai/errors.ex:347
 #, elixir-autogen, elixir-format
 msgid "The cleanup boundary for %{kind} is not a date and time"
 msgstr "Die Bereinigungsgrenze für %{kind} ist kein Datum mit Uhrzeit"
 
-#: lib/phoenix_kit_ai/errors.ex:376
+#: lib/phoenix_kit_ai/errors.ex:378
 #, elixir-autogen, elixir-format
 msgid "Choose what to clean up"
 msgstr "Wählen Sie, was bereinigt werden soll"
 
-#: lib/phoenix_kit_ai/errors.ex:375
+#: lib/phoenix_kit_ai/errors.ex:377
 #, elixir-autogen, elixir-format
 msgid "The journal cleanup could not be queued"
 msgstr "Die Protokollbereinigung konnte nicht in die Warteschlange gestellt werden"
 
-#: lib/phoenix_kit_ai/errors.ex:399
+#: lib/phoenix_kit_ai/errors.ex:401
 #, elixir-autogen, elixir-format
 msgid "The journal cleanup failed"
 msgstr "Die Protokollbereinigung ist fehlgeschlagen"
 
-#: lib/phoenix_kit_ai/errors.ex:373
+#: lib/phoenix_kit_ai/errors.ex:375
 #, elixir-autogen, elixir-format
 msgid "The retention periods are being saved by someone else; try again"
 msgstr "Die Aufbewahrungsdauern werden gerade von jemand anderem gespeichert; versuchen Sie es erneut"
 
-#: lib/phoenix_kit_ai/errors.ex:370
+#: lib/phoenix_kit_ai/errors.ex:372
 #, elixir-autogen, elixir-format
 msgid "The retention periods could not be saved"
 msgstr "Die Aufbewahrungsdauern konnten nicht gespeichert werden"
 
-#: lib/phoenix_kit_ai/errors.ex:367
+#: lib/phoenix_kit_ai/errors.ex:369
 #, elixir-autogen, elixir-format
 msgid "Unknown kind of journal retention"
 msgstr "Unbekannte Art der Protokollaufbewahrung"
@@ -4199,22 +4199,22 @@ msgid_plural "years"
 msgstr[0] "Jahr"
 msgstr[1] "Jahre"
 
-#: lib/phoenix_kit_ai/errors.ex:388
+#: lib/phoenix_kit_ai/errors.ex:390
 #, elixir-autogen, elixir-format
 msgid "A cleanup boundary was in the future; nothing was deleted"
 msgstr "Eine Bereinigungsgrenze lag in der Zukunft; es wurde nichts gelöscht"
 
-#: lib/phoenix_kit_ai/errors.ex:391
+#: lib/phoenix_kit_ai/errors.ex:393
 #, elixir-autogen, elixir-format
 msgid "A cleanup boundary was not a date and time; nothing was deleted"
 msgstr "Eine Bereinigungsgrenze war kein Datum mit Uhrzeit; es wurde nichts gelöscht"
 
-#: lib/phoenix_kit_ai/errors.ex:383
+#: lib/phoenix_kit_ai/errors.ex:385
 #, elixir-autogen, elixir-format
 msgid "A table references the AI journal or the guard events in a way that would block or spread the deletion; nothing was deleted"
 msgstr "Eine Tabelle verweist so auf das KI-Protokoll oder die Ereignisse der Aufgabenwache, dass das Löschen blockiert oder ausgeweitet würde; es wurde nichts gelöscht"
 
-#: lib/phoenix_kit_ai/errors.ex:379
+#: lib/phoenix_kit_ai/errors.ex:381
 #, elixir-autogen, elixir-format
 msgid "Counting what would be deleted failed"
 msgstr "Das Zählen dessen, was gelöscht würde, ist fehlgeschlagen"
@@ -4224,7 +4224,7 @@ msgstr "Das Zählen dessen, was gelöscht würde, ist fehlgeschlagen"
 msgid "Someone else changed the retention periods; the card shows them now"
 msgstr "Jemand anderes hat die Aufbewahrungsdauern geändert; die Karte zeigt sie jetzt an"
 
-#: lib/phoenix_kit_ai/errors.ex:394
+#: lib/phoenix_kit_ai/errors.ex:396
 #, elixir-autogen, elixir-format
 msgid "The cleanup job's arguments could not be read; nothing was deleted"
 msgstr "Die Argumente des Bereinigungsjobs konnten nicht gelesen werden; es wurde nichts gelöscht"
@@ -4502,7 +4502,7 @@ msgstr "Ein Geldbetrag wird in Dollar mit Dezimalpunkt angegeben, zum Beispiel 2
 msgid "The model's answer was empty"
 msgstr "Die Antwort des Modells war leer"
 
-#: lib/phoenix_kit_ai/errors.ex:397
+#: lib/phoenix_kit_ai/errors.ex:399
 #, elixir-autogen, elixir-format
 msgid "The periods changed after this cleanup was queued; nothing was deleted"
 msgstr "Die Dauern haben sich geändert, nachdem diese Bereinigung in die Warteschlange gestellt wurde; es wurde nichts gelöscht"
@@ -4993,7 +4993,7 @@ msgstr "z. B. Ein Kunde bestellt Sperrholz. Schreibe Maße als 2500×1250 und St
 msgid "e.g. et, en, ru"
 msgstr "z. B. et, en, ru"
 
-#: lib/phoenix_kit_ai/errors.ex:425
+#: lib/phoenix_kit_ai/errors.ex:427
 #, elixir-autogen, elixir-format
 msgid "unknown"
 msgstr "unbekannt"
@@ -5023,99 +5023,99 @@ msgstr "Das Laufbudget muss ein Betrag in Dollar sein"
 msgid "This run has spent its budget; it stops here for now"
 msgstr "Dieser Lauf hat sein Budget ausgeschöpft; er endet vorerst hier"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:44
+#: lib/phoenix_kit_ai/web/reviews.ex:46
 #, elixir-autogen, elixir-format
 msgid "AI results waiting for a person to confirm or reject them"
 msgstr "KI-Ergebnisse, die darauf warten, dass jemand sie bestätigt oder ablehnt"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:149
+#: lib/phoenix_kit_ai/web/reviews.ex:171
 #, elixir-autogen, elixir-format
 msgid "All"
 msgstr "Alle"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:271
+#: lib/phoenix_kit_ai/web/reviews.ex:293
 #, elixir-autogen, elixir-format
 msgid "Confirm"
 msgstr "Bestätigen"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:147
+#: lib/phoenix_kit_ai/web/reviews.ex:169
 #, elixir-autogen, elixir-format
 msgid "Confirmed"
 msgstr "Bestätigt"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:252
+#: lib/phoenix_kit_ai/web/reviews.ex:274
 #, elixir-autogen, elixir-format
 msgid "Decided %{at}"
 msgstr "Entschieden %{at}"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:228
+#: lib/phoenix_kit_ai/web/reviews.ex:250
 #, elixir-autogen, elixir-format
 msgid "No reviews here."
 msgstr "Hier gibt es keine Prüfungen."
 
-#: lib/phoenix_kit_ai/web/reviews.ex:268
+#: lib/phoenix_kit_ai/web/reviews.ex:290
 #, elixir-autogen, elixir-format
 msgid "Note (optional)"
 msgstr "Notiz (optional)"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:146
+#: lib/phoenix_kit_ai/web/reviews.ex:168
 #, elixir-autogen, elixir-format
 msgid "Pending"
 msgstr "Offen"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:274
+#: lib/phoenix_kit_ai/web/reviews.ex:296
 #, elixir-autogen, elixir-format
 msgid "Reject"
 msgstr "Ablehnen"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:148
+#: lib/phoenix_kit_ai/web/reviews.ex:170
 #, elixir-autogen, elixir-format
 msgid "Rejected"
 msgstr "Abgelehnt"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:104
+#: lib/phoenix_kit_ai/web/reviews.ex:118
 #, elixir-autogen, elixir-format
 msgid "Review confirmed"
 msgstr "Prüfung bestätigt"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:107
+#: lib/phoenix_kit_ai/web/reviews.ex:121
 #, elixir-autogen, elixir-format
 msgid "Review rejected"
 msgstr "Prüfung abgelehnt"
 
 #: lib/phoenix_kit_ai.ex:1260
-#: lib/phoenix_kit_ai/web/reviews.ex:41
+#: lib/phoenix_kit_ai/web/reviews.ex:43
 #, elixir-autogen, elixir-format
 msgid "Reviews"
 msgstr "Prüfungen"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:219
+#: lib/phoenix_kit_ai/web/reviews.ex:241
 #, elixir-autogen, elixir-format
 msgid "Show every kind"
 msgstr "Alle Arten anzeigen"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:281
+#: lib/phoenix_kit_ai/web/reviews.ex:309
 #, elixir-autogen, elixir-format
 msgid "Showing the newest %{shown} of %{total}."
 msgstr "Die neuesten %{shown} von %{total} werden angezeigt."
 
-#: lib/phoenix_kit_ai/web/reviews.ex:117
+#: lib/phoenix_kit_ai/web/reviews.ex:131
 #, elixir-autogen, elixir-format
 msgid "The app could not apply this decision; the review is still pending"
 msgstr "Die App konnte diese Entscheidung nicht umsetzen; die Prüfung ist weiterhin offen"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:124
+#: lib/phoenix_kit_ai/web/reviews.ex:138
 #, elixir-autogen, elixir-format
 msgid "The review could not be decided"
 msgstr "Über die Prüfung konnte nicht entschieden werden"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:110
+#: lib/phoenix_kit_ai/web/reviews.ex:124
 #, elixir-autogen, elixir-format
 msgid "This review has already been decided"
 msgstr "Über diese Prüfung wurde bereits entschieden"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:88
-#: lib/phoenix_kit_ai/web/reviews.ex:121
+#: lib/phoenix_kit_ai/web/reviews.ex:91
+#: lib/phoenix_kit_ai/web/reviews.ex:135
 #, elixir-autogen, elixir-format
 msgid "You may not decide AI reviews"
 msgstr "Sie dürfen nicht über KI-Prüfungen entscheiden"
@@ -5130,12 +5130,12 @@ msgstr "Die KI-Ergebnisse bestätigen oder ablehnen, die unter KI → Prüfungen
 msgid "Decide AI reviews"
 msgstr "Über KI-Prüfungen entscheiden"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:224
+#: lib/phoenix_kit_ai/web/reviews.ex:246
 #, elixir-autogen, elixir-format
 msgid "You can see the reviews; deciding them needs the permission to decide AI reviews."
 msgstr "Sie können die Prüfungen sehen; um über sie zu entscheiden, brauchen Sie die Berechtigung, über KI-Prüfungen zu entscheiden."
 
-#: lib/phoenix_kit_ai/errors.ex:323
+#: lib/phoenix_kit_ai/errors.ex:325
 #, elixir-autogen, elixir-format
 msgid "Fetching the page took longer than its deadline allows"
 msgstr "Das Abrufen der Seite hat länger gedauert, als die Frist erlaubt"
@@ -5145,32 +5145,32 @@ msgstr "Das Abrufen der Seite hat länger gedauert, als die Frist erlaubt"
 msgid "That URL cannot be fetched from here"
 msgstr "Diese URL kann von hier aus nicht abgerufen werden"
 
-#: lib/phoenix_kit_ai/errors.ex:312
+#: lib/phoenix_kit_ai/errors.ex:314
 #, elixir-autogen, elixir-format
 msgid "The page could not be downloaded"
 msgstr "Die Seite konnte nicht heruntergeladen werden"
 
-#: lib/phoenix_kit_ai/errors.ex:329
+#: lib/phoenix_kit_ai/errors.ex:331
 #, elixir-autogen, elixir-format
 msgid "The page is larger than %{max} bytes"
 msgstr "Die Seite ist größer als %{max} Bytes"
 
-#: lib/phoenix_kit_ai/errors.ex:332
+#: lib/phoenix_kit_ai/errors.ex:334
 #, elixir-autogen, elixir-format
 msgid "The page is not HTML or plain text"
 msgstr "Die Seite ist weder HTML noch reiner Text"
 
-#: lib/phoenix_kit_ai/errors.ex:320
+#: lib/phoenix_kit_ai/errors.ex:322
 #, elixir-autogen, elixir-format
 msgid "The page redirected too many times"
 msgstr "Die Seite hat zu oft weitergeleitet"
 
-#: lib/phoenix_kit_ai/errors.ex:318
+#: lib/phoenix_kit_ai/errors.ex:320
 #, elixir-autogen, elixir-format
 msgid "The page redirected without saying where to"
 msgstr "Die Seite hat weitergeleitet, ohne das Ziel anzugeben"
 
-#: lib/phoenix_kit_ai/errors.ex:335
+#: lib/phoenix_kit_ai/errors.ex:337
 #, elixir-autogen, elixir-format
 msgid "The page was sent compressed, which is not supported"
 msgstr "Die Seite wurde komprimiert gesendet, was nicht unterstützt wird"
@@ -5180,12 +5180,17 @@ msgstr "Die Seite wurde komprimiert gesendet, was nicht unterstützt wird"
 msgid "The run's start time (run_since:) must be a DateTime"
 msgstr "Die Startzeit des Laufs (run_since:) muss ein DateTime sein"
 
-#: lib/phoenix_kit_ai/errors.ex:326
+#: lib/phoenix_kit_ai/errors.ex:328
 #, elixir-autogen, elixir-format
 msgid "The site answered with HTTP status %{status}"
 msgstr "Die Website hat mit dem HTTP-Status %{status} geantwortet"
 
-#: lib/phoenix_kit_ai/errors.ex:315
+#: lib/phoenix_kit_ai/errors.ex:317
 #, elixir-autogen, elixir-format
 msgid "The site's robots.txt does not allow fetching this page"
 msgstr "Die robots.txt der Website erlaubt das Abrufen dieser Seite nicht"
+
+#: lib/phoenix_kit_ai/web/reviews.ex:303
+#, elixir-autogen, elixir-format
+msgid "Showing the oldest %{shown} of %{total}."
+msgstr "Die ältesten %{shown} von %{total} werden angezeigt."
