@@ -105,10 +105,11 @@ defmodule PhoenixKitAI.Web.EndpointFormTest do
 
       {:ok, _view, html} = live(conn, "/en/admin/ai/endpoints/#{endpoint.uuid}/edit")
 
-      # Header trail: AI / Endpoints / <name as text> / Edit.
+      # Header trail: AI / Endpoints / <name>; the tab reads "Edit <name>".
       assert html =~ ~r{<a href="[^"]*/admin/ai/endpoints">Endpoints</a>}
-      assert html =~ ~s(<span class="crumb"><span>Editable</span></span>)
-      assert html =~ "<h1>Edit</h1>"
+      refute html =~ ~s(<span class="crumb"><span>Editable</span></span>)
+      assert html =~ ~s(<span aria-hidden="true">Editable</span>)
+      assert html =~ ~s(<span class="sr-only">Edit Editable</span>)
       assert html =~ ~r/<button[^>]+type="submit"[^>]+phx-disable-with/
     end
 

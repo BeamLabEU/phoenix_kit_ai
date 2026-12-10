@@ -66,16 +66,32 @@ defmodule PhoenixKitAI.Web.PromptForm do
       prompt ->
         changeset = AI.change_prompt(prompt)
 
-        # The prompt has no page of its own (the list is it), so its
-        # crumb is text; the title is the action only.
+        # The header names the prompt (the trail stops at the list); the
+        # tab keeps "Edit <name>".
         socket
-        |> assign(:page_crumbs, [prompts_crumb(), %{label: prompt.name}])
-        |> assign(:page_title, gettext("Edit"))
+        |> assign(:page_crumbs, [prompts_crumb()])
+        |> assign_edit_titles(prompt.name)
         |> assign(:prompt, prompt)
         |> assign(:form, to_form(changeset))
         |> assign(:extracted_variables, prompt.variables || [])
     end
   end
+
+  # Edit page: the tab reads "Edit <name>", the header shows the name.
+  defp assign_edit_titles(socket, name) do
+    name = if is_binary(name) and String.trim(name) != "", do: name, else: gettext("Untitled")
+
+    socket
+    |> assign(:page_title, gettext("Edit %{name}", name: name))
+    |> assign(:page_heading, name)
+  end
+
+  # Core clears `page_heading` on a live patch within the page; a patch
+  # that keeps the same prompt must put it back.
+  defp keep_edit_heading(%{assigns: %{prompt: %{name: name}}} = socket),
+    do: assign_edit_titles(socket, name)
+
+  defp keep_edit_heading(socket), do: socket
 
   defp prompts_crumb do
     %{label: gettext("Prompts"), path: PhoenixKitAI.Routes.ai_path() <> "/prompts"}
@@ -90,7 +106,7 @@ defmodule PhoenixKitAI.Web.PromptForm do
     # safe under `push_patch` between two edit URLs in the same LV
     # process (no caller does this today, but cheap insurance).
     if socket.assigns.loaded_id == params["id"] do
-      {:noreply, socket}
+      {:noreply, keep_edit_heading(socket)}
     else
       handle_initial_params(params, socket)
     end

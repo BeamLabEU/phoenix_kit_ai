@@ -745,11 +745,11 @@ defmodule PhoenixKitAI.Web.EndpointForm do
         connected = active && Integrations.connected?(active)
         selected_uuids = picker_selected_uuids(active, orphaned_integration_uuid)
 
-        # The endpoint has no page of its own (the list is it), so its
-        # crumb is text; the title is the action only.
+        # The header names the endpoint (the trail stops at the list); the
+        # tab keeps "Edit <name>".
         socket
-        |> assign(:page_crumbs, [endpoints_crumb(), %{label: endpoint.name}])
-        |> assign(:page_title, gettext("Edit"))
+        |> assign(:page_crumbs, [endpoints_crumb()])
+        |> assign_edit_titles(endpoint.name)
         |> assign(:page_subtitle, gettext("Update your AI endpoint configuration"))
         |> assign(:endpoint, endpoint)
         |> assign(:form, to_form(changeset))
@@ -820,6 +820,22 @@ defmodule PhoenixKitAI.Web.EndpointForm do
     end
   end
 
+  # Edit page: the tab reads "Edit <name>", the header shows the name.
+  defp assign_edit_titles(socket, name) do
+    name = if is_binary(name) and String.trim(name) != "", do: name, else: gettext("Untitled")
+
+    socket
+    |> assign(:page_title, gettext("Edit %{name}", name: name))
+    |> assign(:page_heading, name)
+  end
+
+  # Core clears `page_heading` on a live patch within the page; a patch
+  # that keeps the same endpoint must put it back.
+  defp keep_edit_heading(%{assigns: %{endpoint: %{name: name}}} = socket),
+    do: assign_edit_titles(socket, name)
+
+  defp keep_edit_heading(socket), do: socket
+
   defp endpoints_crumb do
     %{label: gettext("Endpoints"), path: PhoenixKitAI.Routes.ai_path() <> "/endpoints"}
   end
@@ -886,7 +902,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
     # is reused across `/endpoints/A/edit` → `/endpoints/B/edit` (no
     # caller does this today, but cheap to be safe for future routes).
     if socket.assigns.loaded_id == params["id"] do
-      {:noreply, socket}
+      {:noreply, keep_edit_heading(socket)}
     else
       handle_initial_params(params, socket)
     end

@@ -24,10 +24,11 @@ defmodule PhoenixKitAI.Web.PromptFormTest do
 
       {:ok, _view, html} = live(conn, "/en/admin/ai/prompts/#{prompt.uuid}/edit")
 
-      # Header trail: AI / Prompts / <name as text> / Edit.
+      # Header trail: AI / Prompts / <name>; the tab reads "Edit <name>".
       assert html =~ ~r{<a href="[^"]*/admin/ai/prompts">Prompts</a>}
-      assert html =~ ~s(<span class="crumb"><span>Editable Prompt</span></span>)
-      assert html =~ "<h1>Edit</h1>"
+      refute html =~ ~s(<span class="crumb"><span>Editable Prompt</span></span>)
+      assert html =~ ~s(<span aria-hidden="true">Editable Prompt</span>)
+      assert html =~ ~s(<span class="sr-only">Edit Editable Prompt</span>)
       assert html =~ ~r/<button[^>]+type="submit"[^>]+phx-disable-with/
     end
 
