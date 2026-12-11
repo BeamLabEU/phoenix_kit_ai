@@ -201,11 +201,21 @@ defmodule PhoenixKitAI.AnthropicRulesTest do
       # Built-in providers win over module contributions. Replace the cached
       # definition in this synchronous test to exercise non-default headers.
       providers = Enum.reject(Providers.all(), &(&1.key == "anthropic"))
+      replaced = RegistryProvider.integration_providers() ++ providers
 
-      :persistent_term.put(
-        {Providers, :all},
-        RegistryProvider.integration_providers() ++ providers
-      )
+      # Core 3.11 keeps one list per language under a generation; older
+      # cores keep a bare list. `Providers.all/0` above warmed the entry for
+      # this process's language, so every list it holds is replaced.
+      cached =
+        case :persistent_term.get({Providers, :all}) do
+          {generation, %{} = by_locale} ->
+            {generation, Map.new(by_locale, fn {locale, _list} -> {locale, replaced} end)}
+
+          list when is_list(list) ->
+            replaced
+        end
+
+      :persistent_term.put({Providers, :all}, cached)
 
       on_exit(&Providers.clear_cache/0)
       stub_models()
