@@ -38,7 +38,10 @@ defmodule PhoenixKitAI.Test.Layouts do
         <span :if={!crumb[:path]}>{crumb.label}</span>
       </span>
     </nav>
-    <h1 :if={assigns[:page_title]}>{@page_title}</h1>
+    <h1 :if={assigns[:page_title] && heading_shown?(assigns)}>
+      <span aria-hidden="true">{@page_heading}</span><span class="sr-only">{@page_title}</span>
+    </h1>
+    <h1 :if={assigns[:page_title] && !heading_shown?(assigns)}>{@page_title}</h1>
     <p :if={assigns[:page_subtitle]}>{@page_subtitle}</p>
     <div :if={msg = Phoenix.Flash.get(@flash, :info)} id="flash-info" role="alert">{msg}</div>
     <div :if={msg = Phoenix.Flash.get(@flash, :error)} id="flash-error" role="alert">{msg}</div>
@@ -48,6 +51,11 @@ defmodule PhoenixKitAI.Test.Layouts do
     {@inner_content}
     """
   end
+
+  # Core shows `page_heading` (when set and not "") in the header instead of
+  # `page_title`, keeping the full `page_title` as screen-reader text.
+  defp heading_shown?(assigns),
+    do: assigns[:page_heading] not in [nil, ""] and assigns[:page_heading] != assigns[:page_title]
 
   # Phoenix's error pipeline will try to render "<status>.html" from the
   # layouts module if a LiveView raises during mount. Forward everything
