@@ -32,6 +32,31 @@ defmodule PhoenixKitAI.Web.PromptFormTest do
       assert html =~ ~r/<button[^>]+type="submit"[^>]+phx-disable-with/
     end
 
+    test "a patch that keeps the prompt keeps its name in the header", %{conn: conn} do
+      prompt = fixture_prompt(name: "Editable Prompt")
+      path = "/en/admin/ai/prompts/#{prompt.uuid}/edit"
+
+      {:ok, view, _html} = live(conn, path)
+
+      # Core clears `page_heading` on a patch (mirrored by the test hook);
+      # the page puts it back for the prompt it still shows.
+      html = render_patch(view, path <> "?again=1")
+
+      assert html =~ ~s(<span aria-hidden="true">Editable Prompt</span>)
+      assert html =~ ~s(<span class="sr-only">Edit Editable Prompt</span>)
+    end
+
+    test "a patch to the new-prompt form leaves no prompt's name behind", %{conn: conn} do
+      prompt = fixture_prompt(name: "Editable Prompt")
+
+      {:ok, view, _html} = live(conn, "/en/admin/ai/prompts/#{prompt.uuid}/edit")
+
+      html = render_patch(view, "/en/admin/ai/prompts/new")
+
+      assert html =~ "<h1>New prompt</h1>"
+      refute html =~ "Edit Editable Prompt"
+    end
+
     test "redirects with a translated error flash when the prompt doesn't exist",
          %{conn: conn} do
       missing_uuid = "01234567-89ab-7def-8000-000000000000"

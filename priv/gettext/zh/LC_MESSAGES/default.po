@@ -26,9 +26,9 @@ msgstr "AI 翻译"
 msgid "AI Translation"
 msgstr "AI 翻译"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:934
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:926
 #: lib/phoenix_kit_ai/web/playground.ex:168
-#: lib/phoenix_kit_ai/web/prompt_form.ex:127
+#: lib/phoenix_kit_ai/web/prompt_form.ex:119
 #, elixir-autogen, elixir-format
 msgid "AI module is not enabled"
 msgstr "AI 模块未启用"
@@ -137,7 +137,7 @@ msgstr "无法翻译源语言。"
 msgid "Change Model"
 msgstr "更换模型"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2495
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2487
 #, elixir-autogen, elixir-format
 msgid "Chat / Completion"
 msgstr "聊天 / 补全"
@@ -162,8 +162,8 @@ msgstr "从下方列表中选择模型"
 msgid "Clear"
 msgstr "清除"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:243
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:244
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:245
 #: lib/phoenix_kit_ai/web/endpoint_form.html.heex:378
 #: lib/phoenix_kit_ai/web/endpoint_form.html.heex:379
 #, elixir-autogen, elixir-format
@@ -191,7 +191,7 @@ msgstr "连接"
 msgid "Connect a %{provider} integration above to load available models"
 msgstr "在上方连接 %{provider} 集成以加载可用模型"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:421
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:422
 #: lib/phoenix_kit_ai/web/playground.html.heex:205
 #, elixir-autogen, elixir-format
 msgid "Connected"
@@ -261,7 +261,7 @@ msgstr "创建第一个提示词"
 msgid "Create Prompt"
 msgstr "创建提示词"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:846
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:838
 #, elixir-autogen, elixir-format
 msgid "Create a new AI endpoint with provider credentials, model selection, and parameters"
 msgstr "创建新的 AI 端点：提供商凭据、模型选择和参数"
@@ -276,7 +276,7 @@ msgstr "创建一个"
 msgid "Create reusable prompt templates with variable substitution."
 msgstr "创建可复用的提示词模板，支持变量替换。"
 
-#: lib/phoenix_kit_ai/web/prompt_form.ex:42
+#: lib/phoenix_kit_ai/web/prompt_form.ex:43
 #, elixir-autogen, elixir-format
 msgid "Create reusable prompts with variable substitution"
 msgstr "创建可复用的提示词，支持变量替换"
@@ -286,7 +286,7 @@ msgstr "创建可复用的提示词，支持变量替换"
 msgid "Create your first AI endpoint to get started."
 msgstr "创建您的第一个 AI 端点以开始使用。"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:348
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:349
 #: lib/phoenix_kit_ai/web/endpoints.ex:75
 #: lib/phoenix_kit_ai/web/prompts.ex:43
 #: lib/phoenix_kit_ai/web/prompts.html.heex:93
@@ -502,14 +502,14 @@ msgid "Endpoint is disabled"
 msgstr "端点已停用"
 
 #: lib/phoenix_kit_ai/errors.ex:36
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:737
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:738
 #: lib/phoenix_kit_ai/web/endpoints.ex:772
 #: lib/phoenix_kit_ai/web/endpoints.ex:793
 #, elixir-autogen, elixir-format
 msgid "Endpoint not found"
 msgstr "未找到端点"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:120
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:121
 #, elixir-autogen, elixir-format
 msgid "Enter model ID (e.g., anthropic/claude-3-haiku)"
 msgstr "输入模型 ID（例如 anthropic/claude-3-haiku）"
@@ -616,7 +616,7 @@ msgstr "从响应中隐藏"
 msgid "If a variable isn't provided when the prompt is used, it stays as-is in the output (e.g.,"
 msgstr "如果使用提示词时未提供某个变量，它会原样保留在输出中（例如"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2501
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2493
 #, elixir-autogen, elixir-format
 msgid "Image Generation"
 msgstr "图像生成"
@@ -846,7 +846,7 @@ msgid "No integration"
 msgstr "无集成"
 
 #: lib/phoenix_kit_ai/errors.ex:138
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1769
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1761
 #, elixir-autogen, elixir-format
 msgid "No integration configured for this endpoint. Set up the API key in Settings → Integrations."
 msgstr "此端点未配置集成。请在“设置 → 集成”中设置 API 密钥。"
@@ -871,7 +871,7 @@ msgstr "此提供商没有可选设置。"
 msgid "No requests match the current filters"
 msgstr "没有符合当前筛选条件的请求"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:424
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:425
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:94
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:316
 #: lib/phoenix_kit_ai/web/playground.html.heex:200
@@ -976,7 +976,7 @@ msgstr "提示词（可选）"
 msgid "Prompt Template (editable)"
 msgstr "提示词模板（可编辑）"
 
-#: lib/phoenix_kit_ai/web/prompt_form.ex:178
+#: lib/phoenix_kit_ai/web/prompt_form.ex:170
 #, elixir-autogen, elixir-format
 msgid "Prompt created successfully"
 msgstr "提示词已创建"
@@ -1012,14 +1012,14 @@ msgid "Prompt is disabled"
 msgstr "提示词已停用"
 
 #: lib/phoenix_kit_ai/errors.ex:151
-#: lib/phoenix_kit_ai/web/prompt_form.ex:63
+#: lib/phoenix_kit_ai/web/prompt_form.ex:64
 #: lib/phoenix_kit_ai/web/prompts.ex:128
 #: lib/phoenix_kit_ai/web/prompts.ex:148
 #, elixir-autogen, elixir-format
 msgid "Prompt not found"
 msgstr "未找到提示词"
 
-#: lib/phoenix_kit_ai/web/prompt_form.ex:177
+#: lib/phoenix_kit_ai/web/prompt_form.ex:169
 #, elixir-autogen, elixir-format
 msgid "Prompt updated successfully"
 msgstr "提示词已更新"
@@ -1167,7 +1167,7 @@ msgstr "正在发送…"
 msgid "Sent as the system message before the user prompt. Supports {{variables}} too."
 msgstr "作为系统消息在用户提示词之前发送。同样支持 {{variables}}。"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:132
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:133
 #, elixir-autogen, elixir-format
 msgid "Set Model"
 msgstr "设置模型"
@@ -1184,7 +1184,7 @@ msgstr "设置"
 msgid "Settings → Integrations"
 msgstr "设置 → 集成"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:127
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:128
 #, elixir-autogen, elixir-format
 msgid "Setting…"
 msgstr "正在设置…"
@@ -1194,9 +1194,9 @@ msgstr "正在设置…"
 msgid "Slug"
 msgstr "Slug"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1708
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1965
-#: lib/phoenix_kit_ai/web/prompt_form.ex:195
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1700
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1957
+#: lib/phoenix_kit_ai/web/prompt_form.ex:187
 #, elixir-autogen, elixir-format
 msgid "Something went wrong. Please try again."
 msgstr "出错了，请重试。"
@@ -1277,7 +1277,7 @@ msgstr "系统提示词（可选）"
 msgid "Test endpoints and prompts interactively"
 msgstr "以交互方式测试端点和提示词"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2497
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2489
 #, elixir-autogen, elixir-format
 msgid "Text-to-Speech"
 msgstr "语音合成"
@@ -1288,7 +1288,7 @@ msgstr "语音合成"
 msgid "Text-to-Speech model"
 msgstr "语音合成模型"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1781
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1773
 #, elixir-autogen, elixir-format
 msgid "The %{provider} integration is not connected — requests will fail until you connect it in Settings → Integrations."
 msgstr "%{provider} 集成未连接——在您于“设置 → 集成”中连接它之前，请求都会失败。"
@@ -1318,7 +1318,7 @@ msgstr "集成上次验证失败。请在“设置 → 集成”中打开它重�
 msgid "The pinned integration was deleted. Edit the endpoint and select a new one."
 msgstr "所绑定的集成已被删除。请编辑端点并选择新的集成。"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1758
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1750
 #, elixir-autogen, elixir-format
 msgid "The selected integration is not connected — requests will fail until you connect it in Settings → Integrations."
 msgstr "所选集成未连接——在您于“设置 → 集成”中连接它之前，请求都会失败。"
@@ -1454,7 +1454,7 @@ msgstr "更新端点"
 msgid "Update Prompt"
 msgstr "更新提示词"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:753
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:754
 #, elixir-autogen, elixir-format
 msgid "Update your AI endpoint configuration"
 msgstr "更新您的 AI 端点配置"
@@ -1649,19 +1649,19 @@ msgstr "——两种写法都可以"
 msgid "— won't be detected as a variable"
 msgstr "——不会被识别为变量"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:241
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:242
 #: lib/phoenix_kit_ai/web/endpoint_form.html.heex:376
 #: lib/phoenix_kit_ai/web/endpoint_form.html.heex:716
 #, elixir-autogen, elixir-format
 msgid "…"
 msgstr "…"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1723
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1715
 #, elixir-autogen, elixir-format
 msgid "Endpoint created successfully"
 msgstr "端点已创建"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1724
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1716
 #, elixir-autogen, elixir-format
 msgid "Endpoint updated successfully"
 msgstr "端点已更新"
@@ -1734,10 +1734,10 @@ msgid_plural "tokens"
 msgstr[0] "token"
 
 #: lib/phoenix_kit_ai.ex:1254
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:688
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:689
 #: lib/phoenix_kit_ai/web/endpoints.ex:130
 #: lib/phoenix_kit_ai/web/playground.ex:70
-#: lib/phoenix_kit_ai/web/prompt_form.ex:36
+#: lib/phoenix_kit_ai/web/prompt_form.ex:37
 #: lib/phoenix_kit_ai/web/prompts.ex:62
 #: lib/phoenix_kit_ai/web/reviews.ex:40
 #: lib/phoenix_kit_ai/web/tasks.ex:63
@@ -1746,7 +1746,7 @@ msgid "AI"
 msgstr "AI"
 
 #: lib/phoenix_kit_ai.ex:1255
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:840
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:832
 #: lib/phoenix_kit_ai/web/endpoints.ex:97
 #, elixir-autogen, elixir-format
 msgid "Endpoints"
@@ -1760,7 +1760,7 @@ msgid "Playground"
 msgstr "测试场"
 
 #: lib/phoenix_kit_ai.ex:1256
-#: lib/phoenix_kit_ai/web/prompt_form.ex:97
+#: lib/phoenix_kit_ai/web/prompt_form.ex:89
 #: lib/phoenix_kit_ai/web/prompts.ex:65
 #, elixir-autogen, elixir-format
 msgid "Prompts"
@@ -2132,14 +2132,14 @@ msgstr "此端点过去 24 小时的预算已用完"
 msgid "You have used your AI allowance for the last 24 hours"
 msgstr "您已用完过去 24 小时的 AI 额度"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:691
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:721
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:692
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:722
 #, elixir-autogen, elixir-format
 msgid "New endpoint"
 msgstr "新建端点"
 
-#: lib/phoenix_kit_ai/web/prompt_form.ex:39
-#: lib/phoenix_kit_ai/web/prompt_form.ex:54
+#: lib/phoenix_kit_ai/web/prompt_form.ex:40
+#: lib/phoenix_kit_ai/web/prompt_form.ex:55
 #, elixir-autogen, elixir-format
 msgid "New prompt"
 msgstr "新建提示词"
@@ -2224,7 +2224,7 @@ msgstr "变量："
 msgid "You have made as many AI requests as allowed for the last 24 hours"
 msgstr "您在过去 24 小时内的 AI 请求次数已达上限"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2509
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2501
 #, elixir-autogen, elixir-format
 msgid "%{name} (%{count} model)"
 msgid_plural "%{name} (%{count} models)"
@@ -2318,8 +2318,8 @@ msgstr "中（约 50%）"
 msgid "Minimal (~10%)"
 msgstr "最低（约 10%）"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1878
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2084
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1870
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2076
 #, elixir-autogen, elixir-format
 msgid "No API key configured"
 msgstr "未配置 API 密钥"
@@ -3244,12 +3244,12 @@ msgstr "此 AI 任务中使用过的模型"
 msgid "Limits per user are set by the task's module"
 msgstr "每个用户的限额由该 AI 任务的模块设置"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:400
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:401
 #, elixir-autogen, elixir-format
 msgid "Add one in Settings → Integrations"
 msgstr "请在“设置 → 集成”中添加"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:422
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:423
 #, elixir-autogen, elixir-format
 msgid "Auth failed"
 msgstr "认证失败"
@@ -3259,27 +3259,27 @@ msgstr "认证失败"
 msgid "Context: unknown"
 msgstr "上下文：未知"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:379
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:380
 #, elixir-autogen, elixir-format
 msgid "Integration deleted"
 msgstr "集成已删除"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:398
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:399
 #, elixir-autogen, elixir-format
 msgid "No integrations configured."
 msgstr "未配置任何集成。"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:423
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:424
 #, elixir-autogen, elixir-format
 msgid "Not tested"
 msgstr "未测试"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:287
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:288
 #, elixir-autogen, elixir-format
 msgid "Search integrations..."
 msgstr "搜索集成…"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:383
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:384
 #, elixir-autogen, elixir-format
 msgid "The selected integration no longer exists. Please choose a different one."
 msgstr "所选集成已不存在。请另选一个。"
@@ -3527,18 +3527,18 @@ msgstr "手动输入"
 msgid "price entered by hand"
 msgstr "手动输入的价格"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2518
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2510
 #, elixir-autogen, elixir-format
 msgid "%{count} model from %{provider}"
 msgid_plural "%{count} models from %{provider}"
 msgstr[0] "来自 %{provider} 的 %{count} 个模型"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:295
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:296
 #, elixir-autogen, elixir-format
 msgid "Connections"
 msgstr "连接"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:380
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:381
 #, elixir-autogen, elixir-format
 msgid "Missing"
 msgstr "缺失"
@@ -3563,12 +3563,12 @@ msgstr "标价"
 msgid "list price, may be out of date"
 msgstr "标价，可能已过时"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1307
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1299
 #, elixir-autogen, elixir-format
 msgid "Enter a price in dollars, for example 0.60 — a number from 0 up to 10 000."
 msgstr "请输入美元价格，例如 0.60——0 到 10 000 之间的数字。"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1304
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1296
 #, elixir-autogen, elixir-format
 msgid "Enter both prices, or leave both empty."
 msgstr "请填写两项价格，或都留空。"
@@ -3674,9 +3674,9 @@ msgstr "此端点仍在使用集成系统推出之前保存的 API 密钥。请�
 msgid "You don't have permission to do that."
 msgstr "您无权执行此操作。"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:633
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:649
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1244
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:634
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:650
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1236
 #, elixir-autogen, elixir-format
 msgid "You don't have permission to manage AI endpoints."
 msgstr "您无权管理 AI 端点。"
@@ -4577,12 +4577,12 @@ msgstr "%{model} 将通过语音识别 API（/audio/transcriptions）接收录�
 msgid "%{model} takes audio: the recording goes to it in a chat message."
 msgstr "%{model} 可接收音频：录音将以聊天消息的形式发送给它。"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:219
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:220
 #, elixir-autogen, elixir-format
 msgid "%{price}/M in"
 msgstr "输入 %{price}/百万"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:223
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:224
 #, elixir-autogen, elixir-format
 msgid "%{price}/M out"
 msgstr "输出 %{price}/百万"
@@ -4602,12 +4602,12 @@ msgstr "%{size} MB"
 msgid "%{size} kB"
 msgstr "%{size} KB"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:211
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:212
 #, elixir-autogen, elixir-format
 msgid "%{tokens} ctx"
 msgstr "上下文 %{tokens}"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:215
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:216
 #, elixir-autogen, elixir-format
 msgid "%{tokens} out"
 msgstr "输出 %{tokens}"
@@ -4663,32 +4663,32 @@ msgstr "复制"
 msgid "Disabled prompts cannot be used for AI calls"
 msgstr "已停用的提示词无法用于 AI 调用"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2202
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2194
 #, elixir-autogen, elixir-format
 msgid "Dutch"
 msgstr "荷兰语"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2196
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2188
 #, elixir-autogen, elixir-format
 msgid "English (UK)"
 msgstr "英语（英国）"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2195
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2187
 #, elixir-autogen, elixir-format
 msgid "English (US)"
 msgstr "英语（美国）"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2197
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2189
 #, elixir-autogen, elixir-format
 msgid "French"
 msgstr "法语"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2343
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2335
 #, elixir-autogen, elixir-format
 msgid "Frequency Penalty"
 msgstr "频率惩罚"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2199
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2191
 #, elixir-autogen, elixir-format
 msgid "German"
 msgstr "德语"
@@ -4698,7 +4698,7 @@ msgstr "德语"
 msgid "Instructions (optional)"
 msgstr "指令（可选）"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2200
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2192
 #, elixir-autogen, elixir-format
 msgid "Italian"
 msgstr "意大利语"
@@ -4713,7 +4713,7 @@ msgstr "语言（可选）"
 msgid "Language hint: %{language}"
 msgstr "语言提示：%{language}"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2316
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2308
 #, elixir-autogen, elixir-format
 msgid "Max Tokens"
 msgstr "最大 token 数"
@@ -4724,12 +4724,12 @@ msgid "Max output: %{tokens} token"
 msgid_plural "Max output: %{tokens} tokens"
 msgstr[0] "最大输出：%{tokens} token"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:608
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:609
 #, elixir-autogen, elixir-format
 msgid "Max: %{tokens}"
 msgstr "最大：%{tokens}"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:610
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:611
 #, elixir-autogen, elixir-format
 msgid "Model default"
 msgstr "模型默认值"
@@ -4759,8 +4759,8 @@ msgstr "没有人验证过 %{model} 能接收音频。调用仍会进行；无�
 msgid "One file at a time"
 msgstr "一次只能选择一个文件"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:91
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2384
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:92
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2376
 #, elixir-autogen, elixir-format
 msgid "One per line"
 msgstr "每行一个"
@@ -4775,17 +4775,17 @@ msgstr "路径"
 msgid "Pick a file"
 msgstr "选择文件"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2201
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2193
 #, elixir-autogen, elixir-format
 msgid "Portuguese"
 msgstr "葡萄牙语"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2353
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2345
 #, elixir-autogen, elixir-format
 msgid "Presence Penalty"
 msgstr "存在惩罚"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2376
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2368
 #, elixir-autogen, elixir-format
 msgid "Random"
 msgstr "随机"
@@ -4815,12 +4815,12 @@ msgstr "录音"
 msgid "Recording here needs PhoenixKit 3.4 or later. Pick a file instead."
 msgstr "在此录音需要 PhoenixKit 3.4 或更高版本。请改为选择文件。"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2363
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2355
 #, elixir-autogen, elixir-format
 msgid "Repetition Penalty"
 msgstr "重复惩罚"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2373
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2365
 #, elixir-autogen, elixir-format
 msgid "Seed"
 msgstr "种子"
@@ -4831,7 +4831,7 @@ msgid "Showing %{shown} of %{count} request"
 msgid_plural "Showing %{shown} of %{count} requests"
 msgstr[0] "显示 %{count} 个请求中的 %{shown} 个"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2198
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2190
 #, elixir-autogen, elixir-format
 msgid "Spanish"
 msgstr "西班牙语"
@@ -4846,12 +4846,12 @@ msgstr "语音转文字"
 msgid "Speech-to-text API"
 msgstr "语音识别 API"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2381
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2373
 #, elixir-autogen, elixir-format
 msgid "Stop Sequences"
 msgstr "停止序列"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2305
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2297
 #, elixir-autogen, elixir-format
 msgid "Temperature"
 msgstr "温度"
@@ -4886,12 +4886,12 @@ msgstr "文字已填入上方的聊天消息中。"
 msgid "Too large to play back here."
 msgstr "文件过大，无法在此播放。"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2334
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2326
 #, elixir-autogen, elixir-format
 msgid "Top K"
 msgstr "Top K"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2324
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2316
 #, elixir-autogen, elixir-format
 msgid "Top P"
 msgstr "Top P"
@@ -5160,14 +5160,13 @@ msgstr "该网站的 robots.txt 不允许获取此页面"
 msgid "Showing the oldest %{shown} of %{total}."
 msgstr "显示 %{total} 条中最早的 %{shown} 条。"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:828
-#: lib/phoenix_kit_ai/web/prompt_form.ex:85
+#: lib/phoenix_kit_ai/web/page_heading.ex:30
 #, elixir-autogen, elixir-format
 msgid "Edit %{name}"
 msgstr "编辑 %{name}"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:825
-#: lib/phoenix_kit_ai/web/prompt_form.ex:82
+#: lib/phoenix_kit_ai/web/page_heading.ex:39
+#: lib/phoenix_kit_ai/web/page_heading.ex:44
 #, elixir-autogen, elixir-format
 msgid "Untitled"
 msgstr "未命名"

@@ -17,6 +17,7 @@ defmodule PhoenixKitAI.Test.Hooks do
 
   import Phoenix.Component, only: [assign: 3]
 
+  alias Phoenix.LiveView
   alias PhoenixKit.Users.Auth
   alias PhoenixKit.Users.Auth.Scope
 
@@ -38,6 +39,8 @@ defmodule PhoenixKitAI.Test.Hooks do
           Map.get(session, "phoenix_kit_test_scope")
       end
 
+    socket = attach_page_heading_reset(socket)
+
     case scope do
       nil ->
         {:cont, socket}
@@ -49,6 +52,25 @@ defmodule PhoenixKitAI.Test.Hooks do
           |> assign(:phoenix_kit_current_user, user)
 
         {:cont, socket}
+    end
+  end
+
+  # Core's admin `on_mount` (from BeamLabEU/phoenix_kit#1105 on) clears
+  # `page_heading` on every `handle_params` after the first, before the
+  # page's own runs, so a heading set for one live action never sticks to
+  # another. Mirrored here, as `Test.Layouts` mirrors core's header: a page
+  # that does not put its heading back on a patch loses it in a test as it
+  # does in production.
+  defp attach_page_heading_reset(socket) do
+    socket
+    |> LiveView.put_private(:page_heading_reset, :first)
+    |> LiveView.attach_hook(:page_heading_reset, :handle_params, &reset_page_heading/3)
+  end
+
+  defp reset_page_heading(_params, _uri, socket) do
+    case socket.private[:page_heading_reset] do
+      :first -> {:cont, LiveView.put_private(socket, :page_heading_reset, :seen)}
+      _seen -> {:cont, assign(socket, :page_heading, nil)}
     end
   end
 end

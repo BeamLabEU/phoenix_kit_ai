@@ -17,6 +17,7 @@ defmodule PhoenixKitAI.Web.PromptForm do
   alias PhoenixKitAI.Prompt
   alias PhoenixKitAI.Web.AuthHelpers
   alias PhoenixKitAI.Web.MessageShape
+  alias PhoenixKitAI.Web.PageHeading
 
   # ===========================================
   # LIFECYCLE
@@ -70,26 +71,17 @@ defmodule PhoenixKitAI.Web.PromptForm do
         # tab keeps "Edit <name>".
         socket
         |> assign(:page_crumbs, [prompts_crumb()])
-        |> assign_edit_titles(prompt.name)
+        |> PageHeading.assign_edit(prompt.name)
         |> assign(:prompt, prompt)
         |> assign(:form, to_form(changeset))
         |> assign(:extracted_variables, prompt.variables || [])
     end
   end
 
-  # Edit page: the tab reads "Edit <name>", the header shows the name.
-  defp assign_edit_titles(socket, name) do
-    name = if is_binary(name) and String.trim(name) != "", do: name, else: gettext("Untitled")
-
-    socket
-    |> assign(:page_title, gettext("Edit %{name}", name: name))
-    |> assign(:page_heading, name)
-  end
-
   # Core clears `page_heading` on a live patch within the page; a patch
   # that keeps the same prompt must put it back.
   defp keep_edit_heading(%{assigns: %{prompt: %{name: name}}} = socket),
-    do: assign_edit_titles(socket, name)
+    do: PageHeading.assign_edit(socket, name)
 
   defp keep_edit_heading(socket), do: socket
 

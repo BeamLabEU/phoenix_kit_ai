@@ -113,6 +113,31 @@ defmodule PhoenixKitAI.Web.EndpointFormTest do
       assert html =~ ~r/<button[^>]+type="submit"[^>]+phx-disable-with/
     end
 
+    test "a patch that keeps the endpoint keeps its name in the header", %{conn: conn} do
+      endpoint = fixture_endpoint(name: "Editable")
+      path = "/en/admin/ai/endpoints/#{endpoint.uuid}/edit"
+
+      {:ok, view, _html} = live(conn, path)
+
+      # Core clears `page_heading` on a patch (mirrored by the test hook);
+      # the page puts it back for the endpoint it still shows.
+      html = render_patch(view, path <> "?again=1")
+
+      assert html =~ ~s(<span aria-hidden="true">Editable</span>)
+      assert html =~ ~s(<span class="sr-only">Edit Editable</span>)
+    end
+
+    test "a patch to the new-endpoint form leaves no endpoint's name behind", %{conn: conn} do
+      endpoint = fixture_endpoint(name: "Editable")
+
+      {:ok, view, _html} = live(conn, "/en/admin/ai/endpoints/#{endpoint.uuid}/edit")
+
+      html = render_patch(view, "/en/admin/ai/endpoints/new")
+
+      assert html =~ "<h1>New endpoint</h1>"
+      refute html =~ "Edit Editable"
+    end
+
     test "redirects with a translated error flash when the endpoint doesn't exist",
          %{conn: conn} do
       missing_uuid = "01234567-89ab-7def-8000-000000000000"

@@ -26,9 +26,9 @@ msgstr "Traduci con l'IA"
 msgid "AI Translation"
 msgstr "Traduzione IA"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:934
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:926
 #: lib/phoenix_kit_ai/web/playground.ex:168
-#: lib/phoenix_kit_ai/web/prompt_form.ex:127
+#: lib/phoenix_kit_ai/web/prompt_form.ex:119
 #, elixir-autogen, elixir-format
 msgid "AI module is not enabled"
 msgstr "Il modulo IA non è attivato"
@@ -137,7 +137,7 @@ msgstr "Impossibile tradurre la lingua di origine."
 msgid "Change Model"
 msgstr "Cambia modello"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2495
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2487
 #, elixir-autogen, elixir-format
 msgid "Chat / Completion"
 msgstr "Chat / completamento"
@@ -162,8 +162,8 @@ msgstr "Scegli un modello dall'elenco qui sotto"
 msgid "Clear"
 msgstr "Azzera"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:243
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:244
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:245
 #: lib/phoenix_kit_ai/web/endpoint_form.html.heex:378
 #: lib/phoenix_kit_ai/web/endpoint_form.html.heex:379
 #, elixir-autogen, elixir-format
@@ -191,7 +191,7 @@ msgstr "Connetti"
 msgid "Connect a %{provider} integration above to load available models"
 msgstr "Collega un'integrazione %{provider} qui sopra per caricare i modelli disponibili"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:421
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:422
 #: lib/phoenix_kit_ai/web/playground.html.heex:205
 #, elixir-autogen, elixir-format
 msgid "Connected"
@@ -261,7 +261,7 @@ msgstr "Crea il primo prompt"
 msgid "Create Prompt"
 msgstr "Crea prompt"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:846
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:838
 #, elixir-autogen, elixir-format
 msgid "Create a new AI endpoint with provider credentials, model selection, and parameters"
 msgstr "Crea un nuovo endpoint IA con le credenziali del provider, la scelta del modello e i parametri"
@@ -276,7 +276,7 @@ msgstr "Creane uno"
 msgid "Create reusable prompt templates with variable substitution."
 msgstr "Crea template di prompt riutilizzabili con sostituzione di variabili."
 
-#: lib/phoenix_kit_ai/web/prompt_form.ex:42
+#: lib/phoenix_kit_ai/web/prompt_form.ex:43
 #, elixir-autogen, elixir-format
 msgid "Create reusable prompts with variable substitution"
 msgstr "Crea prompt riutilizzabili con sostituzione di variabili"
@@ -286,7 +286,7 @@ msgstr "Crea prompt riutilizzabili con sostituzione di variabili"
 msgid "Create your first AI endpoint to get started."
 msgstr "Crea il tuo primo endpoint IA per iniziare."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:348
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:349
 #: lib/phoenix_kit_ai/web/endpoints.ex:75
 #: lib/phoenix_kit_ai/web/prompts.ex:43
 #: lib/phoenix_kit_ai/web/prompts.html.heex:93
@@ -502,14 +502,14 @@ msgid "Endpoint is disabled"
 msgstr "L'endpoint è disattivato"
 
 #: lib/phoenix_kit_ai/errors.ex:36
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:737
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:738
 #: lib/phoenix_kit_ai/web/endpoints.ex:772
 #: lib/phoenix_kit_ai/web/endpoints.ex:793
 #, elixir-autogen, elixir-format
 msgid "Endpoint not found"
 msgstr "Endpoint non trovato"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:120
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:121
 #, elixir-autogen, elixir-format
 msgid "Enter model ID (e.g., anthropic/claude-3-haiku)"
 msgstr "Inserisci l'ID del modello (ad es. anthropic/claude-3-haiku)"
@@ -616,7 +616,7 @@ msgstr "Nascondi dalla risposta"
 msgid "If a variable isn't provided when the prompt is used, it stays as-is in the output (e.g.,"
 msgstr "Se una variabile non viene fornita quando si usa il prompt, resta così com'è nel risultato (ad es."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2501
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2493
 #, elixir-autogen, elixir-format
 msgid "Image Generation"
 msgstr "Generazione di immagini"
@@ -846,7 +846,7 @@ msgid "No integration"
 msgstr "Nessuna integrazione"
 
 #: lib/phoenix_kit_ai/errors.ex:138
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1769
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1761
 #, elixir-autogen, elixir-format
 msgid "No integration configured for this endpoint. Set up the API key in Settings → Integrations."
 msgstr "Nessuna integrazione configurata per questo endpoint. Imposta la chiave API in «Impostazioni → Integrazioni»."
@@ -871,7 +871,7 @@ msgstr "Nessuna impostazione opzionale per questo provider."
 msgid "No requests match the current filters"
 msgstr "Nessuna richiesta corrisponde ai filtri attuali"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:424
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:425
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:94
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:316
 #: lib/phoenix_kit_ai/web/playground.html.heex:200
@@ -976,7 +976,7 @@ msgstr "Prompt (opzionale)"
 msgid "Prompt Template (editable)"
 msgstr "Template del prompt (modificabile)"
 
-#: lib/phoenix_kit_ai/web/prompt_form.ex:178
+#: lib/phoenix_kit_ai/web/prompt_form.ex:170
 #, elixir-autogen, elixir-format
 msgid "Prompt created successfully"
 msgstr "Prompt creato"
@@ -1012,14 +1012,14 @@ msgid "Prompt is disabled"
 msgstr "Il prompt è disattivato"
 
 #: lib/phoenix_kit_ai/errors.ex:151
-#: lib/phoenix_kit_ai/web/prompt_form.ex:63
+#: lib/phoenix_kit_ai/web/prompt_form.ex:64
 #: lib/phoenix_kit_ai/web/prompts.ex:128
 #: lib/phoenix_kit_ai/web/prompts.ex:148
 #, elixir-autogen, elixir-format
 msgid "Prompt not found"
 msgstr "Prompt non trovato"
 
-#: lib/phoenix_kit_ai/web/prompt_form.ex:177
+#: lib/phoenix_kit_ai/web/prompt_form.ex:169
 #, elixir-autogen, elixir-format
 msgid "Prompt updated successfully"
 msgstr "Prompt aggiornato"
@@ -1167,7 +1167,7 @@ msgstr "Invio…"
 msgid "Sent as the system message before the user prompt. Supports {{variables}} too."
 msgstr "Inviato come messaggio di sistema prima del prompt dell'utente. Supporta anche le {{variables}}."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:132
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:133
 #, elixir-autogen, elixir-format
 msgid "Set Model"
 msgstr "Imposta il modello"
@@ -1184,7 +1184,7 @@ msgstr "Impostazioni"
 msgid "Settings → Integrations"
 msgstr "Impostazioni → Integrazioni"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:127
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:128
 #, elixir-autogen, elixir-format
 msgid "Setting…"
 msgstr "Applicazione…"
@@ -1194,9 +1194,9 @@ msgstr "Applicazione…"
 msgid "Slug"
 msgstr "Slug"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1708
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1965
-#: lib/phoenix_kit_ai/web/prompt_form.ex:195
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1700
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1957
+#: lib/phoenix_kit_ai/web/prompt_form.ex:187
 #, elixir-autogen, elixir-format
 msgid "Something went wrong. Please try again."
 msgstr "Qualcosa è andato storto. Riprova."
@@ -1277,7 +1277,7 @@ msgstr "Prompt di sistema (opzionale)"
 msgid "Test endpoints and prompts interactively"
 msgstr "Prova endpoint e prompt in modo interattivo"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2497
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2489
 #, elixir-autogen, elixir-format
 msgid "Text-to-Speech"
 msgstr "Sintesi vocale"
@@ -1288,7 +1288,7 @@ msgstr "Sintesi vocale"
 msgid "Text-to-Speech model"
 msgstr "Modello di sintesi vocale"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1781
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1773
 #, elixir-autogen, elixir-format
 msgid "The %{provider} integration is not connected — requests will fail until you connect it in Settings → Integrations."
 msgstr "L'integrazione %{provider} non è collegata: le richieste falliranno finché non la colleghi in «Impostazioni → Integrazioni»."
@@ -1318,7 +1318,7 @@ msgstr "L'ultima verifica dell'integrazione non è riuscita. Aprila in «Imposta
 msgid "The pinned integration was deleted. Edit the endpoint and select a new one."
 msgstr "L'integrazione associata è stata eliminata. Modifica l'endpoint e selezionane una nuova."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1758
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1750
 #, elixir-autogen, elixir-format
 msgid "The selected integration is not connected — requests will fail until you connect it in Settings → Integrations."
 msgstr "L'integrazione selezionata non è collegata: le richieste falliranno finché non la colleghi in «Impostazioni → Integrazioni»."
@@ -1456,7 +1456,7 @@ msgstr "Aggiorna l'endpoint"
 msgid "Update Prompt"
 msgstr "Aggiorna il prompt"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:753
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:754
 #, elixir-autogen, elixir-format
 msgid "Update your AI endpoint configuration"
 msgstr "Aggiorna la configurazione del tuo endpoint IA"
@@ -1651,19 +1651,19 @@ msgstr "— funzionano entrambi"
 msgid "— won't be detected as a variable"
 msgstr "— non verrà riconosciuto come variabile"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:241
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:242
 #: lib/phoenix_kit_ai/web/endpoint_form.html.heex:376
 #: lib/phoenix_kit_ai/web/endpoint_form.html.heex:716
 #, elixir-autogen, elixir-format
 msgid "…"
 msgstr "…"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1723
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1715
 #, elixir-autogen, elixir-format
 msgid "Endpoint created successfully"
 msgstr "Endpoint creato"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1724
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1716
 #, elixir-autogen, elixir-format
 msgid "Endpoint updated successfully"
 msgstr "Endpoint aggiornato"
@@ -1740,10 +1740,10 @@ msgstr[0] "token"
 msgstr[1] "token"
 
 #: lib/phoenix_kit_ai.ex:1254
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:688
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:689
 #: lib/phoenix_kit_ai/web/endpoints.ex:130
 #: lib/phoenix_kit_ai/web/playground.ex:70
-#: lib/phoenix_kit_ai/web/prompt_form.ex:36
+#: lib/phoenix_kit_ai/web/prompt_form.ex:37
 #: lib/phoenix_kit_ai/web/prompts.ex:62
 #: lib/phoenix_kit_ai/web/reviews.ex:40
 #: lib/phoenix_kit_ai/web/tasks.ex:63
@@ -1752,7 +1752,7 @@ msgid "AI"
 msgstr "IA"
 
 #: lib/phoenix_kit_ai.ex:1255
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:840
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:832
 #: lib/phoenix_kit_ai/web/endpoints.ex:97
 #, elixir-autogen, elixir-format
 msgid "Endpoints"
@@ -1766,7 +1766,7 @@ msgid "Playground"
 msgstr "Playground"
 
 #: lib/phoenix_kit_ai.ex:1256
-#: lib/phoenix_kit_ai/web/prompt_form.ex:97
+#: lib/phoenix_kit_ai/web/prompt_form.ex:89
 #: lib/phoenix_kit_ai/web/prompts.ex:65
 #, elixir-autogen, elixir-format
 msgid "Prompts"
@@ -2139,14 +2139,14 @@ msgstr "Il budget di questo endpoint per le ultime 24 ore è esaurito"
 msgid "You have used your AI allowance for the last 24 hours"
 msgstr "Hai esaurito la tua quota di IA per le ultime 24 ore"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:691
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:721
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:692
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:722
 #, elixir-autogen, elixir-format
 msgid "New endpoint"
 msgstr "Nuovo endpoint"
 
-#: lib/phoenix_kit_ai/web/prompt_form.ex:39
-#: lib/phoenix_kit_ai/web/prompt_form.ex:54
+#: lib/phoenix_kit_ai/web/prompt_form.ex:40
+#: lib/phoenix_kit_ai/web/prompt_form.ex:55
 #, elixir-autogen, elixir-format
 msgid "New prompt"
 msgstr "Nuovo prompt"
@@ -2231,7 +2231,7 @@ msgstr "Variabili:"
 msgid "You have made as many AI requests as allowed for the last 24 hours"
 msgstr "Hai fatto tutte le richieste all'IA consentite per le ultime 24 ore"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2509
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2501
 #, elixir-autogen, elixir-format
 msgid "%{name} (%{count} model)"
 msgid_plural "%{name} (%{count} models)"
@@ -2329,8 +2329,8 @@ msgstr "Medio (~50%)"
 msgid "Minimal (~10%)"
 msgstr "Minimo (~10%)"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1878
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2084
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1870
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2076
 #, elixir-autogen, elixir-format
 msgid "No API key configured"
 msgstr "Nessuna chiave API configurata"
@@ -3255,12 +3255,12 @@ msgstr "Modelli usati in questa attività"
 msgid "Limits per user are set by the task's module"
 msgstr "I limiti per utente sono impostati dal modulo dell'attività"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:400
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:401
 #, elixir-autogen, elixir-format
 msgid "Add one in Settings → Integrations"
 msgstr "Aggiungine una in «Impostazioni → Integrazioni»"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:422
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:423
 #, elixir-autogen, elixir-format
 msgid "Auth failed"
 msgstr "Autenticazione non riuscita"
@@ -3270,27 +3270,27 @@ msgstr "Autenticazione non riuscita"
 msgid "Context: unknown"
 msgstr "Contesto: sconosciuto"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:379
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:380
 #, elixir-autogen, elixir-format
 msgid "Integration deleted"
 msgstr "Integrazione eliminata"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:398
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:399
 #, elixir-autogen, elixir-format
 msgid "No integrations configured."
 msgstr "Nessuna integrazione configurata."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:423
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:424
 #, elixir-autogen, elixir-format
 msgid "Not tested"
 msgstr "Non testato"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:287
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:288
 #, elixir-autogen, elixir-format
 msgid "Search integrations..."
 msgstr "Cerca integrazioni…"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:383
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:384
 #, elixir-autogen, elixir-format
 msgid "The selected integration no longer exists. Please choose a different one."
 msgstr "L'integrazione selezionata non esiste più. Scegline un'altra."
@@ -3538,19 +3538,19 @@ msgstr "inserito a mano"
 msgid "price entered by hand"
 msgstr "prezzo inserito a mano"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2518
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2510
 #, elixir-autogen, elixir-format
 msgid "%{count} model from %{provider}"
 msgid_plural "%{count} models from %{provider}"
 msgstr[0] "%{count} modello di %{provider}"
 msgstr[1] "%{count} modelli di %{provider}"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:295
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:296
 #, elixir-autogen, elixir-format
 msgid "Connections"
 msgstr "Connessioni"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:380
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:381
 #, elixir-autogen, elixir-format
 msgid "Missing"
 msgstr "Mancante"
@@ -3575,12 +3575,12 @@ msgstr "prezzo di listino"
 msgid "list price, may be out of date"
 msgstr "prezzo di listino, potrebbe non essere aggiornato"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1307
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1299
 #, elixir-autogen, elixir-format
 msgid "Enter a price in dollars, for example 0.60 — a number from 0 up to 10 000."
 msgstr "Inserisci un prezzo in dollari, ad esempio 0.60: un numero da 0 a 10 000."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1304
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1296
 #, elixir-autogen, elixir-format
 msgid "Enter both prices, or leave both empty."
 msgstr "Inserisci entrambi i prezzi o lasciali entrambi vuoti."
@@ -3686,9 +3686,9 @@ msgstr "Questo endpoint usa ancora una chiave API salvata prima del sistema dell
 msgid "You don't have permission to do that."
 msgstr "Non hai il permesso di farlo."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:633
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:649
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1244
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:634
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:650
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1236
 #, elixir-autogen, elixir-format
 msgid "You don't have permission to manage AI endpoints."
 msgstr "Non hai il permesso di gestire gli endpoint IA."
@@ -4605,12 +4605,12 @@ msgstr "%{model} riceve la registrazione tramite l'API di riconoscimento vocale 
 msgid "%{model} takes audio: the recording goes to it in a chat message."
 msgstr "%{model} accetta l'audio: la registrazione gli viene inviata in un messaggio di chat."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:219
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:220
 #, elixir-autogen, elixir-format
 msgid "%{price}/M in"
 msgstr "%{price}/M input"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:223
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:224
 #, elixir-autogen, elixir-format
 msgid "%{price}/M out"
 msgstr "%{price}/M output"
@@ -4630,12 +4630,12 @@ msgstr "%{size} MB"
 msgid "%{size} kB"
 msgstr "%{size} kB"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:211
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:212
 #, elixir-autogen, elixir-format
 msgid "%{tokens} ctx"
 msgstr "%{tokens} contesto"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:215
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:216
 #, elixir-autogen, elixir-format
 msgid "%{tokens} out"
 msgstr "%{tokens} output"
@@ -4692,32 +4692,32 @@ msgstr "Copia"
 msgid "Disabled prompts cannot be used for AI calls"
 msgstr "I prompt disattivati non possono essere usati nelle chiamate all'IA"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2202
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2194
 #, elixir-autogen, elixir-format
 msgid "Dutch"
 msgstr "Olandese"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2196
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2188
 #, elixir-autogen, elixir-format
 msgid "English (UK)"
 msgstr "Inglese (Regno Unito)"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2195
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2187
 #, elixir-autogen, elixir-format
 msgid "English (US)"
 msgstr "Inglese (USA)"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2197
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2189
 #, elixir-autogen, elixir-format
 msgid "French"
 msgstr "Francese"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2343
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2335
 #, elixir-autogen, elixir-format
 msgid "Frequency Penalty"
 msgstr "Penalità di frequenza"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2199
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2191
 #, elixir-autogen, elixir-format
 msgid "German"
 msgstr "Tedesco"
@@ -4727,7 +4727,7 @@ msgstr "Tedesco"
 msgid "Instructions (optional)"
 msgstr "Istruzioni (opzionali)"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2200
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2192
 #, elixir-autogen, elixir-format
 msgid "Italian"
 msgstr "Italiano"
@@ -4742,7 +4742,7 @@ msgstr "Lingua (opzionale)"
 msgid "Language hint: %{language}"
 msgstr "Lingua indicata: %{language}"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2316
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2308
 #, elixir-autogen, elixir-format
 msgid "Max Tokens"
 msgstr "Max token"
@@ -4754,12 +4754,12 @@ msgid_plural "Max output: %{tokens} tokens"
 msgstr[0] "Output massimo: %{tokens} token"
 msgstr[1] "Output massimo: %{tokens} token"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:608
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:609
 #, elixir-autogen, elixir-format
 msgid "Max: %{tokens}"
 msgstr "Max: %{tokens}"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:610
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:611
 #, elixir-autogen, elixir-format
 msgid "Model default"
 msgstr "Predefinito del modello"
@@ -4789,8 +4789,8 @@ msgstr "Nessuno ha verificato che %{model} accetti l'audio. La chiamata viene es
 msgid "One file at a time"
 msgstr "Un file alla volta"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:91
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2384
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:92
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2376
 #, elixir-autogen, elixir-format
 msgid "One per line"
 msgstr "Una per riga"
@@ -4805,17 +4805,17 @@ msgstr "Percorso"
 msgid "Pick a file"
 msgstr "Scegli un file"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2201
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2193
 #, elixir-autogen, elixir-format
 msgid "Portuguese"
 msgstr "Portoghese"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2353
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2345
 #, elixir-autogen, elixir-format
 msgid "Presence Penalty"
 msgstr "Penalità di presenza"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2376
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2368
 #, elixir-autogen, elixir-format
 msgid "Random"
 msgstr "Casuale"
@@ -4845,12 +4845,12 @@ msgstr "Registrazione"
 msgid "Recording here needs PhoenixKit 3.4 or later. Pick a file instead."
 msgstr "Per registrare qui serve PhoenixKit 3.4 o successivo. Scegli invece un file."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2363
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2355
 #, elixir-autogen, elixir-format
 msgid "Repetition Penalty"
 msgstr "Penalità di ripetizione"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2373
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2365
 #, elixir-autogen, elixir-format
 msgid "Seed"
 msgstr "Seed"
@@ -4862,7 +4862,7 @@ msgid_plural "Showing %{shown} of %{count} requests"
 msgstr[0] "Visualizzazione di %{shown} su %{count} richiesta"
 msgstr[1] "Visualizzazione di %{shown} su %{count} richieste"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2198
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2190
 #, elixir-autogen, elixir-format
 msgid "Spanish"
 msgstr "Spagnolo"
@@ -4877,12 +4877,12 @@ msgstr "Voce in testo"
 msgid "Speech-to-text API"
 msgstr "API di riconoscimento vocale"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2381
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2373
 #, elixir-autogen, elixir-format
 msgid "Stop Sequences"
 msgstr "Sequenze di stop"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2305
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2297
 #, elixir-autogen, elixir-format
 msgid "Temperature"
 msgstr "Temperatura"
@@ -4917,12 +4917,12 @@ msgstr "Il testo è nel messaggio della chat qui sopra."
 msgid "Too large to play back here."
 msgstr "Troppo grande per essere riprodotto qui."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2334
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2326
 #, elixir-autogen, elixir-format
 msgid "Top K"
 msgstr "Top K"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2324
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2316
 #, elixir-autogen, elixir-format
 msgid "Top P"
 msgstr "Top P"
@@ -5193,14 +5193,13 @@ msgstr "Il robots.txt del sito non consente di scaricare questa pagina"
 msgid "Showing the oldest %{shown} of %{total}."
 msgstr "Sono mostrate le %{shown} più vecchie su %{total}."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:828
-#: lib/phoenix_kit_ai/web/prompt_form.ex:85
+#: lib/phoenix_kit_ai/web/page_heading.ex:30
 #, elixir-autogen, elixir-format
 msgid "Edit %{name}"
 msgstr "Modifica %{name}"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:825
-#: lib/phoenix_kit_ai/web/prompt_form.ex:82
+#: lib/phoenix_kit_ai/web/page_heading.ex:39
+#: lib/phoenix_kit_ai/web/page_heading.ex:44
 #, elixir-autogen, elixir-format
 msgid "Untitled"
 msgstr "Senza titolo"

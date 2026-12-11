@@ -141,6 +141,18 @@ Repo-local aliases:
   `priv/gettext/` with no compile error. Admin LiveViews do not wrap templates
   in `LayoutWrapper`. Admin assigns available: `@phoenix_kit_current_scope`,
   `@current_locale`, `@url_path`.
+- **Edit pages are named by their record** (core's header-trail rule,
+  BeamLabEU/phoenix_kit#1105): the trail stops at the list (`page_crumbs:
+  [Endpoints]`, no record crumb), the tab reads "Edit <name>" (`page_title`)
+  and the header shows the name alone (`page_heading`), "Untitled" when the
+  name is blank. `PhoenixKitAI.Web.PageHeading.assign_edit/2` assigns both;
+  core's own `PhoenixKitWeb.PageHeading` is newer than this module's core
+  floor, so it is not called. Core's admin `on_mount` clears `page_heading`
+  on every `handle_params/3` after the first, so the page assigns it where
+  the record is loaded and again on a patch that keeps the record
+  (`keep_edit_heading/1` in both forms); `Test.Hooks` mirrors that reset. A
+  core without `page_heading` (3.11.0 and older) shows `page_title` in the
+  header ("Endpoints / Edit <name>"). New-record pages set no heading.
 - **Gettext backend** is this module's own `PhoenixKitAI.Gettext`
   (`otp_app: :phoenix_kit_ai`), catalogues in this repo's `priv/gettext/`
   (`en`, `de`, `es`, `et`, `fr`, `it`, `ru`, `zh` — the languages core ships,
@@ -447,6 +459,7 @@ lib/phoenix_kit_ai/
   components/ai_translate*       reusable translate button/glue components
   web/                           admin LiveViews: Endpoints, EndpointForm, Prompts, PromptForm, Playground, Tasks;
                                  journal_retention.ex + components/journal_retention_card.ex (the Usage tab's retention card); access.ex (rights now, per event);
+                                 page_heading.ex (an edit page's tab title and header name);
                                  components/message_content.ex (a stored message's content parts on the request details);
                                  components/dictate.ex (speech into a page: core's recorder, then `transcribe/3`)
 ```
