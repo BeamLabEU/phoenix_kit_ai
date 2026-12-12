@@ -16,9 +16,9 @@ is no hardcoded provider whitelist. Implements the `PhoenixKit.Module`
 behaviour for auto-discovery by the host application; it is a library, and the
 host supplies endpoint and router (`config/` exists only for tests).
 
-- **Depends on:** `phoenix_kit` `>= 3.5.0 and < 4.0.0` (Hex; floor 3.5.0, the
-  minimum core every module requires, ceiling open through 3.x. Core 3.x does
-  not create this module's tables). No sibling
+- **Depends on:** `phoenix_kit` `>= 3.12.0 and < 4.0.0` (Hex; floor 3.12.0,
+  the first core with `PhoenixKitWeb.PageHeading`, ceiling open through 3.x.
+  Core 3.x does not create this module's tables). No sibling
   `phoenix_kit_*` deps. Non-kit deps: `phoenix_live_view` `~> 1.1`, `gettext` `~> 1.0`, `xai`
   `~> 0.2` (realtime voice only — `Xai.Realtime`; `gun` is deliberately
   not added so cowlib's CVE surface stays out of the tree), `mint` `~> 1.6`
@@ -145,14 +145,14 @@ Repo-local aliases:
   BeamLabEU/phoenix_kit#1105): the trail stops at the list (`page_crumbs:
   [Endpoints]`, no record crumb), the tab reads "Edit <name>" (`page_title`)
   and the header shows the name alone (`page_heading`), "Untitled" when the
-  name is blank. `PhoenixKitAI.Web.PageHeading.assign_edit/2` assigns both;
-  core's own `PhoenixKitWeb.PageHeading` is newer than this module's core
-  floor, so it is not called. Core's admin `on_mount` clears `page_heading`
-  on every `handle_params/3` after the first, so the page assigns it where
-  the record is loaded and again on a patch that keeps the record
-  (`keep_edit_heading/1` in both forms); `Test.Hooks` mirrors that reset. A
-  core without `page_heading` (3.11.0 and older) shows `page_title` in the
-  header ("Endpoints / Edit <name>"). New-record pages set no heading.
+  name is blank. Core's `PhoenixKitWeb.PageHeading.assign_edit/3` assigns
+  both, in core's own catalogue (so in every language core ships, `pl` and
+  `uk` included); no `path:` is passed, since the edit page is the record's
+  only page. Core's admin `on_mount` clears `page_heading` (and
+  `page_heading_path`) on every `handle_params/3` after the first, so the
+  page assigns it where the record is loaded and again on a patch that keeps
+  the record (`keep_edit_heading/1` in both forms); `Test.Hooks` mirrors
+  that reset. New-record pages set no heading.
 - **Gettext backend** is this module's own `PhoenixKitAI.Gettext`
   (`otp_app: :phoenix_kit_ai`), catalogues in this repo's `priv/gettext/`
   (`en`, `de`, `es`, `et`, `fr`, `it`, `ru`, `zh` — the languages core ships,
@@ -459,7 +459,6 @@ lib/phoenix_kit_ai/
   components/ai_translate*       reusable translate button/glue components
   web/                           admin LiveViews: Endpoints, EndpointForm, Prompts, PromptForm, Playground, Tasks;
                                  journal_retention.ex + components/journal_retention_card.ex (the Usage tab's retention card); access.ex (rights now, per event);
-                                 page_heading.ex (an edit page's tab title and header name);
                                  components/message_content.ex (a stored message's content parts on the request details);
                                  components/dictate.ex (speech into a page: core's recorder, then `transcribe/3`)
 ```
@@ -645,7 +644,7 @@ so the context function gets that same, current scope.
 | `:embedding_models_ttl` | `3_600` | Seconds the live embedding model list is kept |
 | `:req_options` | `[]` | Extra `Req` opts appended to every HTTP call — tests use it for `Req.Test` plug stubs |
 | `:realtime_module` | `Xai.Realtime` | Swappable realtime client; tests point it at a Mox mock of `Xai.RealtimeBehaviour` |
-| `:audio_recorder` | `PhoenixKitWeb.Components.Core.AudioRecorder` | The recorder `Dictate` and the Playground render (core 3.4 on); tests point it at a stand-in that delivers a clip on a click, since no browser records in them |
+| `:audio_recorder` | `PhoenixKitWeb.Components.Core.AudioRecorder` | The recorder `Dictate` and the Playground render; tests point it at a stand-in that delivers a clip on a click, since no browser records in them |
 | `:provider_adapters` | `%{}` | Provider key → `PhoenixKitAI.Provider` module, merged over the built-in adapters (add a provider without touching this module) |
 | `:image_operations` | `%{}` | Extra or replacement image operations for `PhoenixKitAI.Images.Operations` (string or atom keys) |
 | `:max_image_bytes` | `25_000_000` | Largest image accepted as input or fetched as output by the image verbs |
@@ -1069,8 +1068,6 @@ Test database `phoenix_kit_ai_test`.
 - `test/phoenix_kit_ai_test.exs` covers the behaviour callbacks: `module_key/0`,
   `module_name/0`, `version/0`, `admin_tabs/0`, `css_sources/0`, `js_sources/0`,
   `permission_metadata/0`.
-- i18n tests are skipped unless core exports `PhoenixKit.Dashboard.Tab.localized_label/1`;
-  the current core floor is well past that, so the exclusion is a formality.
 - `Xai.RealtimeBehaviour` is mocked with Mox via the `:realtime_module` app env.
 
 ## Feature notes
@@ -1499,13 +1496,12 @@ Test database `phoenix_kit_ai_test`.
   in a live component never reaches the page), and `{:dictation_failed, id,
   reason}` goes only to a page with `show_error={false}`: a message a LiveView has
   no clause for crashes it. `{:dictated, …}` needs a clause on any page that defines
-  `handle_info/2`, `into` or not. The recorder is looked up at render, so the module
-  still compiles and runs on a core without it (nothing to record with is shown); a
+  `handle_info/2`, `into` or not. The recorder module is read from the
+  `:audio_recorder` env at render (a module that does not exist there raises); a
   raise in the task reaches `Task`'s crash report, as in any `start_async`, whatever
   our own log line leaves out. `into` is the `PhoenixKitAIDictate` hook.
 - Playground speech to text (the "Speech to text" card, `Web.Playground`): one
-  clip, recorded with core's recorder (`Dictate.recorder/1`, so a core without it
-  shows a note and keeps the file picker) or picked as a file (`:stt_file`,
+  clip, recorded with core's recorder (`Dictate.recorder/1`) or picked as a file (`:stt_file`,
   `audio/*`, up to `Transcription.max_bytes/0`, read as soon as it is up), kept
   until removed so it runs again with another model (suggestions: the capability
   cache's models with `audio_input: :yes` at the endpoint's base URL), language,
@@ -1592,13 +1588,9 @@ The module works under a host policy that allows inline code by nonce only
   `priv/static/assets/phoenix_kit_ai.js`. The bundle reaches the browser
   through the host's `:phoenix_kit_js_sources` compiler.
 - Keep executable scripts in the hook bundle. A new inline `<style>` carries
-  the page's nonce. Core's
-  `PhoenixKitWeb.CSP.nonce/1` is newer than this module's core floor, so read
-  it through a feature-detecting helper `lib/phoenix_kit_ai/web/csp.ex`
-  (`Code.ensure_loaded?/1` + `function_exported?/3` + `apply/3`, `nil` on an
-  older core; reference: `phoenix_kit_hello_world`). The module has no caller,
-  so the helper does not exist yet. Never raise the core floor for it, and
-  never put a nonce into a cached body or an e-mail.
+  the page's nonce: `nonce={PhoenixKitWeb.CSP.nonce(:style)}`, called directly
+  (the core floor has it; `nil` when the host sets no nonce). The module has
+  no caller yet. Never put a nonce into a cached body or an e-mail.
 - A `<style>` the bundle creates is stamped before insertion:
   `window.PhoenixKitInternals && window.PhoenixKitInternals.adoptStyle && window.PhoenixKitInternals.adoptStyle(el)`.
 - The Playground needs more than script and style sources from a host that

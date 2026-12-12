@@ -1,3 +1,17 @@
+## 0.33.0 - 2026-12-12
+
+Requires PhoenixKit core 3.12.0 or later: update the two together (`mix deps.update phoenix_kit phoenix_kit_ai`, then `mix phoenix_kit.update` for core's own migration). No migration in this module.
+
+### Changed
+
+- **The `phoenix_kit` requirement is `>= 3.12.0 and < 4.0.0`** (was `>= 3.5.0`).
+- **The edit pages are named by their record.** Editing an endpoint or a prompt shows its name in the admin header (the trail stops at the list: "AI / Endpoints", then the name) and "Edit <name>" in the browser tab; a record without a name reads "Untitled". The titles come from core's `PhoenixKitWeb.PageHeading`, so they are translated in every language core ships, Polish and Ukrainian included.
+- The Playground and the `Dictate` component always render core's audio recorder. The note "Recording here needs PhoenixKit 3.4 or later" and the fallback behind it are gone with the cores that needed them.
+
+### Removed
+
+- `PhoenixKitAI.Web.Components.Dictate.recorder_available?/0` (undocumented; every supported core has the recorder).
+
 ## 0.32.0 - 2026-11-29
 
 **Migration V7 required — run it before starting the new code.** `PhoenixKitAI.Request` has a new `subject_key` column: on a V6 database every usage-row insert and every journal read fails. V7 builds a partial index on `phoenix_kit_ai_requests` with a plain `CREATE INDEX` (a SHARE lock while the table is scanned; usage rows wait) and drops or renames a duplicate prompt foreign key (a brief `ACCESS EXCLUSIVE` lock): on a large journal, run `mix phoenix_kit.update` in a quiet window.

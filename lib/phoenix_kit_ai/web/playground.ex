@@ -31,7 +31,6 @@ defmodule PhoenixKitAI.Web.Playground do
   alias PhoenixKitAI.Realtime.Session
   alias PhoenixKitAI.RequestLog
   alias PhoenixKitAI.Transcription
-  alias PhoenixKitAI.Web.Components.Dictate
   alias PhoenixKitAI.Web.MessageShape
 
   # Speech to text: the recorder's id (its messages name it), how many
@@ -127,7 +126,6 @@ defmodule PhoenixKitAI.Web.Playground do
       |> assign(:stt_running, false)
       |> assign(:stt_error, nil)
       |> assign(:stt_results, [])
-      |> assign(:recorder_available, Dictate.recorder_available?())
       |> assign_stt_hint()
       |> allow_upload(:stt_file,
         accept: @stt_accept,

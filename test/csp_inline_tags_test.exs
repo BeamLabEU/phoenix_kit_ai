@@ -3,9 +3,9 @@ defmodule PhoenixKitAI.CSPInlineTagsTest do
   The pages of this module work under a host Content-Security-Policy that allows inline code
   by nonce only (`script-src 'self' 'nonce-…'`). The module renders no inline `<style>` /
   `<script>` and no inline event handler; this test keeps it that way. An inline style added
-  later carries the page's nonce through a feature-detecting `PhoenixKitAI.Web.CSP` helper
-  (see AGENTS.md, "Content-Security-Policy"); a handler has no nonce, so a `phx-` binding or
-  a hook in the module's bundle does that work.
+  later carries the page's nonce from core's `PhoenixKitWeb.CSP.nonce/1` (see AGENTS.md,
+  "Content-Security-Policy"); a handler has no nonce, so a `phx-` binding or a hook in the
+  module's bundle does that work.
 
   Modelled on core's `test/phoenix_kit_web/csp_inline_tags_test.exs`.
   """
@@ -41,18 +41,18 @@ defmodule PhoenixKitAI.CSPInlineTagsTest do
       Map.has_key?(attributes, "src") or
         attributes[":type"] == "{Phoenix.LiveView.ColocatedHook}"
     else
-      (attributes["nonce"] || "") =~ ~r/^\{\s*(?:PhoenixKitAI\.Web\.)?CSP\.nonce\(/
+      (attributes["nonce"] || "") =~ ~r/^\{\s*(?:PhoenixKitWeb\.)?CSP\.nonce\(/
     end
   end
 
   test "tag permissions belong to the relevant element and attribute" do
     assert allowed_tag?(~s(<script src="/app.js">))
     assert allowed_tag?("<script :type={Phoenix.LiveView.ColocatedHook}>")
-    assert allowed_tag?("<style nonce={PhoenixKitAI.Web.CSP.nonce(assigns)}>")
+    assert allowed_tag?("<style nonce={PhoenixKitWeb.CSP.nonce(:style)}>")
     refute allowed_tag?("<style src='/app.css'>")
     refute allowed_tag?(~s(<SCRIPT data-src="/app.js">))
     refute allowed_tag?(~s(<script title=" src='/app.js' ">))
-    refute allowed_tag?("<script nonce={CSP.nonce(assigns)}>")
+    refute allowed_tag?("<script nonce={CSP.nonce(:script)}>")
   end
 
   # `nonce={…}` is HEEx. In a plain string it is rendered as written, a literal attribute
@@ -62,7 +62,7 @@ defmodule PhoenixKitAI.CSPInlineTagsTest do
       for path <- Path.wildcard("lib/**/*.ex"),
           lines = path |> File.read!() |> code_lines(),
           {line, number} <- lines,
-          line =~ ~r/\bnonce\s*=\s*\{\s*(?:PhoenixKitAI\.Web\.)?CSP\.nonce\(/,
+          line =~ ~r/\bnonce\s*=\s*\{\s*(?:PhoenixKitWeb\.)?CSP\.nonce\(/,
           not in_heex?(lines, number),
           do: "#{path}:#{number}"
 
@@ -79,22 +79,6 @@ defmodule PhoenixKitAI.CSPInlineTagsTest do
       {opener, _} -> opener =~ ~s(~H""")
       nil -> false
     end
-  end
-
-  # Core's module is newer than the core floor: a direct call would not compile against the
-  # floor. The module has no caller today; one added later goes through a helper at
-  # `lib/phoenix_kit_ai/web/csp.ex`, the only file allowed to name core's module.
-  test "PhoenixKitWeb.CSP is called through the feature-detecting helper only" do
-    offenders =
-      for path <- Path.wildcard("lib/**/*.{ex,heex}"),
-          path != "lib/phoenix_kit_ai/web/csp.ex",
-          {line, number} <- path |> File.read!() |> code_lines(),
-          not (line =~ ~r/^\s*#/),
-          line =~ ~r/PhoenixKitWeb\.CSP\.[a-z_]+\(/ or
-            line =~ ~r/on_mount\(?\s*PhoenixKitWeb\.CSP\b/,
-          do: "#{path}:#{number}"
-
-    assert offenders == [], Enum.join(offenders, "\n")
   end
 
   # `onclick="…"`, `onclick='…'`, `onclick={…}`, and the same with spaces around `=` for the

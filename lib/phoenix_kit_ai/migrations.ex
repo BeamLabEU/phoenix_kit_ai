@@ -31,7 +31,7 @@ defmodule PhoenixKitAI.Migrations do
   `down/1` never drops them.
   V4's guard (core's V223 `cost` column) is satisfied by this chain's own copy;
   on a database whose core copy predates V223 it still stops, as before.
-  The core floor stays `~> 2.64`, which carries every version above.
+  The module's core floor (3.x) is past every core version named above.
 
   ## Tables (V1)
 

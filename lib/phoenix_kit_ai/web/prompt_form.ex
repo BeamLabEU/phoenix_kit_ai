@@ -17,7 +17,7 @@ defmodule PhoenixKitAI.Web.PromptForm do
   alias PhoenixKitAI.Prompt
   alias PhoenixKitAI.Web.AuthHelpers
   alias PhoenixKitAI.Web.MessageShape
-  alias PhoenixKitAI.Web.PageHeading
+  alias PhoenixKitWeb.PageHeading
 
   # ===========================================
   # LIFECYCLE

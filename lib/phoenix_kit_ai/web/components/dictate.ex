@@ -61,10 +61,10 @@ defmodule PhoenixKitAI.Web.Components.Dictate do
 
   ## The recorder
 
-  `PhoenixKitWeb.Components.Core.AudioRecorder`, looked up when the page renders
-  because this module also runs on a core from before it: there the component shows
-  nothing to record with, like the recorder itself where a browser cannot record. It
-  delivers here through `target`, since a live component has no `handle_info/2`.
+  `PhoenixKitWeb.Components.Core.AudioRecorder`. It delivers here through `target`,
+  since a live component has no `handle_info/2`. `config :phoenix_kit_ai,
+  :audio_recorder` names another module with the same `audio_recorder/1` and
+  `error_message/1` (the tests' stand-in: no browser records in them).
   """
 
   use Phoenix.LiveComponent
@@ -274,19 +274,9 @@ defmodule PhoenixKitAI.Web.Components.Dictate do
   defp dom_id(id), do: "#{id}-dictate"
 
   @doc false
-  # Core's `<.audio_recorder>` where the running core has it (3.4 on), else
-  # nothing. Public for the Playground, which records with it too.
-  def recorder(assigns) do
-    if recorder_available?() do
-      recorder_module().audio_recorder(assigns)
-    else
-      ~H""
-    end
-  end
-
-  @doc false
-  @spec recorder_available?() :: boolean()
-  def recorder_available?, do: Code.ensure_loaded?(recorder_module())
+  # Core's `<.audio_recorder>`. Public for the Playground, which records with
+  # it too.
+  def recorder(assigns), do: recorder_module().audio_recorder(assigns)
 
   defp recorder_module, do: Application.get_env(:phoenix_kit_ai, :audio_recorder, @recorder)
 end

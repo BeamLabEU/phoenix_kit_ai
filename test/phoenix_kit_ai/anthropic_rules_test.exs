@@ -203,19 +203,13 @@ defmodule PhoenixKitAI.AnthropicRulesTest do
       providers = Enum.reject(Providers.all(), &(&1.key == "anthropic"))
       replaced = RegistryProvider.integration_providers() ++ providers
 
-      # Core 3.11 keeps one list per language under a generation; older
-      # cores keep a bare list. `Providers.all/0` above warmed the entry for
-      # this process's language, so every list it holds is replaced.
-      cached =
-        case :persistent_term.get({Providers, :all}) do
-          {generation, %{} = by_locale} ->
-            {generation, Map.new(by_locale, fn {locale, _list} -> {locale, replaced} end)}
+      # Core keeps one list per language under a generation. `Providers.all/0`
+      # above warmed the entry for this process's language, so every list it
+      # holds is replaced.
+      {generation, %{} = by_locale} = :persistent_term.get({Providers, :all})
+      replaced_lists = Map.new(by_locale, fn {locale, _list} -> {locale, replaced} end)
 
-          list when is_list(list) ->
-            replaced
-        end
-
-      :persistent_term.put({Providers, :all}, cached)
+      :persistent_term.put({Providers, :all}, {generation, replaced_lists})
 
       on_exit(&Providers.clear_cache/0)
       stub_models()

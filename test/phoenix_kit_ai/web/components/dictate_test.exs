@@ -389,17 +389,6 @@ defmodule PhoenixKitAI.Web.Components.DictateTest do
     assert has_element?(view, ~s(#voice[data-seconds="180"]), "Dictate")
   end
 
-  test "with core's recorder missing, nothing is shown to record with", %{
-    conn: conn,
-    endpoint: endpoint
-  } do
-    Application.put_env(:phoenix_kit_ai, :audio_recorder, Does.Not.Exist)
-
-    view = mount_with(conn, endpoint: endpoint.uuid)
-    refute has_element?(view, "#voice")
-    assert has_element?(view, "#voice-dictate")
-  end
-
   describe "into" do
     test "pushes the words to the field and still tells the page", %{
       conn: conn,

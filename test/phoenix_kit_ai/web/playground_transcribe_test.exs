@@ -201,18 +201,6 @@ defmodule PhoenixKitAI.Web.PlaygroundTranscribeTest do
       # nothing to write down yet
       assert has_element?(view, "#playground-transcribe-form button[type=submit][disabled]")
     end
-
-    test "without core's recorder, says so and still takes a file", %{
-      conn: conn,
-      endpoint: endpoint
-    } do
-      Application.put_env(:phoenix_kit_ai, :audio_recorder, PhoenixKitAI.NoSuchRecorder)
-      view = open(conn, endpoint)
-
-      refute has_element?(view, "#playground-stt-recorder")
-      assert render(view) =~ "Recording here needs PhoenixKit 3.4 or later"
-      assert has_element?(view, "#playground-transcribe-form input[type=file]")
-    end
   end
 
   describe "a recording" do

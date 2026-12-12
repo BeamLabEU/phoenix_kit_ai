@@ -28,7 +28,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
   alias PhoenixKitAI.Web.AuthHelpers
   alias PhoenixKitAI.Web.Components.CapabilityBadges
   alias PhoenixKitAI.Web.MessageShape
-  alias PhoenixKitAI.Web.PageHeading
+  alias PhoenixKitWeb.PageHeading
 
   # ===========================================
   # FUNCTION COMPONENTS

@@ -70,7 +70,7 @@ Run `mix deps.get` and start the server. The module appears in:
 ### Hex package
 
 ```elixir
-{:phoenix_kit_ai, "~> 0.30"}
+{:phoenix_kit_ai, "~> 0.33"}
 ```
 
 ## API usage

@@ -131,7 +131,7 @@
                  message where the cursor was, as if typed. It writes down
                  with the Speech to text card's settings. --%>
             <.live_component
-              :if={@selected_endpoint && @recorder_available}
+              :if={@selected_endpoint}
               module={PhoenixKitAI.Web.Components.Dictate}
               id="playground-dictate"
               endpoint={@selected_endpoint}
@@ -469,9 +469,6 @@
                 <.live_file_input upload={@uploads.stt_file} class="sr-only" />
               </label>
             </div>
-            <p :if={!@recorder_available} class="text-xs text-base-content/60">
-              {gettext("Recording here needs PhoenixKit 3.4 or later. Pick a file instead.")}
-            </p>
             <p :for={err <- upload_errors(@uploads.stt_file)} class="text-xs text-error" role="alert">
               {PhoenixKitAI.Web.Playground.upload_error_label(err)}
             </p>
