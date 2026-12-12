@@ -4,6 +4,19 @@ defmodule PhoenixKitAI.Web.PlaygroundTest do
   alias PhoenixKitAI.Images.ImageModels
 
   describe "mount" do
+    test "selecting an endpoint mounts core's recorders for dictation and transcription",
+         %{conn: conn} do
+      endpoint = fixture_endpoint(model: "google/gemini-2.5-flash")
+      {:ok, view, _html} = live(conn, "/en/admin/ai/playground")
+      refute has_element?(view, ~s([phx-hook="AudioRecorder"]))
+
+      render_change(view, "change", %{"endpoint_uuid" => endpoint.uuid})
+
+      for id <- ~w(playground-dictate playground-stt-recorder) do
+        assert has_element?(view, ~s(##{id} [phx-hook="AudioRecorder"][data-format="wav_16k"]))
+      end
+    end
+
     test "renders the playground heading + configuration card", %{conn: conn} do
       {:ok, _view, html} = live(conn, "/en/admin/ai/playground")
       # Header trail: section AI -> /admin/ai, title = this page only.

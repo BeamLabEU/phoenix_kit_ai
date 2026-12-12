@@ -12,9 +12,8 @@ auto-discovery by a parent Phoenix application.
 
 ## Features
 
-- **Endpoint Management** — Unified configuration combining provider
-  credentials, model selection, and generation parameters across three
-  built-in providers (OpenRouter, Mistral, DeepSeek)
+- **Endpoint Management** — Choose a provider connection, model and
+  generation parameters from the providers registered with PhoenixKit
 - **Prompt Templates** — Reusable prompts with `{{Variable}}` substitution
   syntax, live preview, and variable validation
 - **Completions API** — Single-turn (`ask/3`), multi-turn (`complete/3`),
@@ -24,7 +23,7 @@ auto-discovery by a parent Phoenix application.
   `/audio/transcriptions` model)
 - **Reasoning capture** — Chain-of-thought from reasoning models
   (DeepSeek-R1, Mistral Magistral, OpenAI o-series, Anthropic extended
-  thinking) automatically persisted to request metadata
+  thinking) stored in request metadata when content capture is enabled
 - **Usage Tracking** — Every API call logged with tokens, cost
   (US dollars), latency, status, and full caller context
 - **Admin UI** — one `AI` tab with six subtabs: Endpoints, Prompts,
@@ -42,16 +41,21 @@ auto-discovery by a parent Phoenix application.
 
 ## Quick start
 
-Add to your parent app's `mix.exs`:
+PhoenixKitAI 0.33 requires PhoenixKit `>= 3.12.0 and < 4.0.0`.
+Add the Hex dependency to your Phoenix app's `mix.exs`.
 
 ```elixir
-{:phoenix_kit_ai, "~> 0.1"}
+{:phoenix_kit_ai, "~> 0.33"}
 ```
 
-Run `mix deps.get` and start the server. The module appears in:
+For a new installation, run `mix deps.get`. When upgrading from 0.32,
+update both packages with `mix deps.update phoenix_kit phoenix_kit_ai`.
+In either case, run `mix phoenix_kit.update` and apply the migrations
+before starting the server. PhoenixKitAI owns its database tables.
+The AI schema stays at V7 for this upgrade.
 
 - **Admin sidebar** — AI with subtabs for Endpoints, Prompts, Playground,
-  Usage, and Tasks
+  Usage, Tasks, and Reviews
 - **Admin → Modules** — toggle on/off
 - **Admin → Roles** — grant/revoke access per role
 - **Admin → Settings → Integrations** — set up at least one provider
@@ -59,18 +63,12 @@ Run `mix deps.get` and start the server. The module appears in:
   registry with the `:ai_completions` capability works). The endpoint
   form's picker filters to whichever provider is selected on the dropdown.
 
-## Installation
-
 ### Local development
+
+To use a local checkout, replace the Hex dependency with this entry.
 
 ```elixir
 {:phoenix_kit_ai, path: "../phoenix_kit_ai"}
-```
-
-### Hex package
-
-```elixir
-{:phoenix_kit_ai, "~> 0.33"}
 ```
 
 ## API usage
@@ -176,8 +174,7 @@ row keeps the audio's format, size and length, never the audio.
 `PhoenixKitAI.Web.Components.Dictate` puts a recording button on a page and gives
 the page the words: core's audio recorder, `transcribe/3` off the LiveView process,
 the busy state and the error messages, with no upload or JavaScript of your own.
-It needs a core with `PhoenixKitWeb.Components.Core.AudioRecorder`; on an older one
-it shows nothing to record with.
+Every supported PhoenixKit version includes `PhoenixKitWeb.Components.Core.AudioRecorder`.
 
 ```heex
 <.live_component
@@ -960,11 +957,13 @@ holds the rest:
   retention" above)
 - **`phoenix_kit_ai_guard_blocks`** — people blocked from a group of AI
   tasks, with who set and lifted each block; one active per group and person
+- **`phoenix_kit_ai_content_hashes`** — the last recorded content hash for
+  each namespace and source key
+- **`phoenix_kit_ai_reviews`** — AI results awaiting review and their decisions
 
-It also adds one index to core's `phoenix_kit_ai_requests`:
-`((metadata->>'task'), inserted_at)`. It is built inside the migration's
-transaction, not concurrently, and AI usage rows wait while it builds: on a
-large journal, measure it first and update in a quiet window.
+The request journal has indexes for task and subject lookups. Migrations
+build them inside a transaction, so usage writes wait during the build.
+For a large journal, measure the build time and update in a quiet window.
 
 ## Admin pages
 
@@ -977,7 +976,7 @@ large journal, measure it first and update in a quiet window.
 | Playground | `/admin/ai/playground` | Interactive testing with live variables |
 | Usage | `/admin/ai/usage` | Dashboard stats and request history |
 | Tasks | `/admin/ai/tasks` | Declared AI tasks, their needs, endpoints and fitness; limits, use, watchers; off-purpose flags and blocks (changes need `ai.manage`) |
-| Reviews | `/admin/ai/reviews` | AI results apps put up for review (`PhoenixKitAI.Reviews`), by status and kind; confirming or rejecting needs `ai.manage` |
+| Reviews | `/admin/ai/reviews` | AI results apps put up for review (`PhoenixKitAI.Reviews`), by status and kind; confirming or rejecting needs `ai.review` or `ai.manage` |
 
 ## Supported providers
 

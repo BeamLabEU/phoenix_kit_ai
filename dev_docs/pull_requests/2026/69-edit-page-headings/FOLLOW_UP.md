@@ -22,3 +22,11 @@ See [the review](CLAUDE_REVIEW.md).
   core that renders the heading has the reset.
 
 Gate: `mix precommit` clean; `mix test` 7 doctests, 2899 tests, 0 failures.
+
+## GPT review of the 0.33.0 candidate (2026-12-12)
+
+The [release review](GPT_REVIEW.md) covers the switch to PhoenixKit
+3.12.0 and the fixes for record selection, stale form state, prompt
+logging and variable lookup. The candidate now uses core's heading
+helper and translations directly. The notes above about older core
+versions describe the original merge.

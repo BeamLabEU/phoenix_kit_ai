@@ -721,8 +721,10 @@ provided the API exposes `<base_url>/chat/completions` and `/models`.
   `models_loading_slow` (10s hint) / `models_error` with Retry, all consolidated
   in `start/stop_model_fetch_indicators/1`. Neither round-trip runs in the
   LiveView process: validation is a supervised task, the `/models` fetch is
-  `start_async(:model_fetch)`, and a result for a connection or model type
-  the operator has left is dropped.
+  keyed by `{:model_fetch, endpoint_id, connection_uuid, model_type}` in
+  `start_async/3`. Both success and failure are ignored after a change of
+  endpoint, connection or model type. Two endpoints can share credentials
+  and still use different model catalogues.
 - The chat model list keeps every model whose only output is text
   (`output_modalities == ["text"]`, or the right side of `modality`), so
   models that also take images are in it. Each card carries the model's

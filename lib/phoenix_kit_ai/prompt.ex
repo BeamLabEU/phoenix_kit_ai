@@ -135,13 +135,15 @@ defmodule PhoenixKitAI.Prompt do
       :last_used_at,
       :metadata
     ])
+    # validate_required drops a cleared :content from changes. Extract first
+    # so the preview doesn't fall back to the saved template while editing.
+    |> auto_extract_variables()
     |> validate_required([:name, :content])
     |> validate_length(:name, min: 1, max: 100)
     |> validate_length(:description, max: 500)
     |> unique_constraint(:name, name: :phoenix_kit_ai_prompts_name_uidx)
     |> unique_constraint(:slug, name: :phoenix_kit_ai_prompts_slug_uidx)
     |> maybe_generate_slug()
-    |> auto_extract_variables()
   end
 
   @doc """
@@ -535,10 +537,10 @@ defmodule PhoenixKitAI.Prompt do
       when is_map(provided) and is_map(defaults) do
     variables
     |> Enum.reduce(provided, fn var, acc ->
-      if Map.has_key?(acc, var) or Map.has_key?(acc, String.to_atom(var)) do
+      if Map.has_key?(acc, var) or match?({:ok, _}, fetch_atom_key(acc, var)) do
         acc
       else
-        Map.put(acc, var, Map.get(defaults, var) || Map.get(defaults, String.to_atom(var)))
+        Map.put(acc, var, variable_value(defaults, var))
       end
     end)
   end
@@ -570,31 +572,35 @@ defmodule PhoenixKitAI.Prompt do
     system_prompt = get_field(changeset, :system_prompt) || ""
     content = get_field(changeset, :content) || ""
 
-    combined = system_prompt <> "\n" <> content
+    put_change(changeset, :variables, extract_variables(system_prompt <> "\n" <> content))
+  end
 
-    if String.trim(combined) != "" do
-      variables = extract_variables(combined)
-      put_change(changeset, :variables, variables)
-    else
-      changeset
+  defp get_variable_value(variables, name, default) do
+    case variable_value(variables, name) do
+      nil -> default
+      value -> to_string(value)
     end
   end
 
-  defp get_variable_value(variables, var_name, default) do
-    # Try string key first, then atom key
-    case Map.get(variables, var_name) do
+  defp variable_value(variables, name) do
+    case Map.get(variables, name) do
       nil ->
-        case Map.get(variables, String.to_atom(var_name)) do
-          nil -> default
-          value -> to_string(value)
+        case fetch_atom_key(variables, name) do
+          {:ok, value} -> value
+          :error -> nil
         end
 
       value ->
-        to_string(value)
+        value
     end
+  end
+
+  # An atom key supplied by a caller already exists. Never intern a name
+  # from a template, even when the caller supplied no binding for it.
+  defp fetch_atom_key(variables, name) do
+    Map.fetch(variables, String.to_existing_atom(name))
   rescue
-    # String.to_atom can fail for invalid atoms, fall back to default
-    ArgumentError -> default
+    ArgumentError -> :error
   end
 
   defp maybe_add_ellipsis(text, original_length) when original_length > 100, do: text <> "..."

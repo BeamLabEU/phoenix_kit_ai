@@ -31,9 +31,8 @@ defmodule PhoenixKitAI.Web.PromptForm do
       socket
       |> assign(:project_title, nil)
       |> assign(:current_path, Routes.path("/admin/ai"))
-      |> assign(:extracted_variables, [])
       |> assign(:prompt, nil)
-      |> assign(:form, to_form(AI.change_prompt(%Prompt{})))
+      |> assign_form(AI.change_prompt(%Prompt{}))
       |> assign(:page_section, gettext("AI"))
       |> assign(:page_section_path, PhoenixKitAI.Routes.ai_path())
       |> assign(:page_crumbs, [prompts_crumb()])
@@ -54,7 +53,7 @@ defmodule PhoenixKitAI.Web.PromptForm do
     |> assign(:page_crumbs, [prompts_crumb()])
     |> assign(:page_title, gettext("New prompt"))
     |> assign(:prompt, nil)
-    |> assign(:form, to_form(changeset))
+    |> assign_form(changeset)
   end
 
   defp load_prompt(socket, id) do
@@ -73,8 +72,7 @@ defmodule PhoenixKitAI.Web.PromptForm do
         |> assign(:page_crumbs, [prompts_crumb()])
         |> PageHeading.assign_edit(prompt.name)
         |> assign(:prompt, prompt)
-        |> assign(:form, to_form(changeset))
-        |> assign(:extracted_variables, prompt.variables || [])
+        |> assign_form(changeset)
     end
   end
 
@@ -91,26 +89,24 @@ defmodule PhoenixKitAI.Web.PromptForm do
 
   @impl true
   def handle_params(params, _url, socket) do
-    # `:loaded_id` tracks which `params["id"]` the LV currently has data
-    # for. `:unloaded` is the initial sentinel from `mount/3`; `nil`
-    # means "loaded as the new-prompt form"; a binary UUID means "loaded
-    # for that prompt". Re-loads only when the id actually changes —
-    # safe under `push_patch` between two edit URLs in the same LV
-    # process (no caller does this today, but cheap insurance).
-    if socket.assigns.loaded_id == params["id"] do
+    # Only the edit route has a path id. Query parameters on /new must
+    # never select an existing record for the next save.
+    id = if socket.assigns.live_action == :edit, do: params["id"]
+
+    if socket.assigns.loaded_id == id do
       {:noreply, keep_edit_heading(socket)}
     else
-      handle_initial_params(params, socket)
+      handle_initial_params(id, socket)
     end
   end
 
-  defp handle_initial_params(params, socket) do
+  defp handle_initial_params(id, socket) do
     if AI.enabled?() do
       socket =
         socket
         |> assign(:project_title, Settings.get_project_title())
-        |> load_prompt(params["id"])
-        |> assign(:loaded_id, params["id"])
+        |> load_prompt(id)
+        |> assign(:loaded_id, id)
 
       {:noreply, socket}
     else
@@ -131,16 +127,7 @@ defmodule PhoenixKitAI.Web.PromptForm do
       (socket.assigns.prompt || %Prompt{})
       |> AI.change_prompt(params)
 
-    # Extract variables from content for preview
-    content = params["content"] || ""
-    extracted_variables = Prompt.extract_variables(content)
-
-    socket =
-      socket
-      |> assign(:form, to_form(changeset))
-      |> assign(:extracted_variables, extracted_variables)
-
-    {:noreply, socket}
+    {:noreply, assign_form(socket, changeset)}
   end
 
   @impl true
@@ -151,6 +138,14 @@ defmodule PhoenixKitAI.Web.PromptForm do
   # ===========================================
   # PRIVATE HELPERS
   # ===========================================
+
+  # Use the same variables the changeset will persist, including those
+  # present only in the system prompt.
+  defp assign_form(socket, changeset) do
+    socket
+    |> assign(:form, to_form(changeset))
+    |> assign(:extracted_variables, Ecto.Changeset.get_field(changeset, :variables, []))
+  end
 
   defp save_prompt(socket, params) do
     opts = actor_opts(socket)
@@ -175,13 +170,13 @@ defmodule PhoenixKitAI.Web.PromptForm do
          |> push_navigate(to: PhoenixKitAI.Routes.ai_path() <> "/prompts")}
 
       {:error, changeset} ->
-        {:noreply, assign(socket, :form, to_form(changeset))}
+        {:noreply, assign_form(socket, changeset)}
     end
   rescue
     e ->
       Logger.error(
         "Prompt save failed: " <>
-          Exception.format(:error, e, __STACKTRACE__)
+          MessageShape.describe_exit({e, __STACKTRACE__})
       )
 
       {:noreply, put_flash(socket, :error, gettext("Something went wrong. Please try again."))}

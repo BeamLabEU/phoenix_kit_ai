@@ -31,6 +31,8 @@ defmodule PhoenixKitAI.Realtime.Session do
 
   require Logger
 
+  alias PhoenixKitAI.Web.MessageShape
+
   @default_realtime_module Xai.Realtime
 
   @type start_opts :: [
@@ -139,7 +141,7 @@ defmodule PhoenixKitAI.Realtime.Session do
   # expect (mirrors PhoenixKitAI.Web.Playground's own handle_info/2 default).
   def handle_info(msg, state) do
     Logger.debug(fn ->
-      "[PhoenixKitAI.Realtime.Session] unhandled handle_info: #{inspect(msg)}"
+      "[PhoenixKitAI.Realtime.Session] unhandled handle_info: #{MessageShape.describe(msg)}"
     end)
 
     {:noreply, state}
@@ -159,12 +161,14 @@ defmodule PhoenixKitAI.Realtime.Session do
   defp log_send_error(_op, :ok), do: :ok
 
   defp log_send_error(op, {:error, reason}) do
-    Logger.warning("[PhoenixKitAI.Realtime.Session] #{op} failed: #{inspect(reason)}")
+    Logger.warning(
+      "[PhoenixKitAI.Realtime.Session] #{op} failed: #{MessageShape.describe(reason)}"
+    )
   end
 
   defp log_send_error(op, other) do
     Logger.warning(
-      "[PhoenixKitAI.Realtime.Session] #{op} returned unexpected value: #{inspect(other)}"
+      "[PhoenixKitAI.Realtime.Session] #{op} returned unexpected value: #{MessageShape.describe(other)}"
     )
   end
 end

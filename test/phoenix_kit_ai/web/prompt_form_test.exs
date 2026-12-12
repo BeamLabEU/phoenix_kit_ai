@@ -4,6 +4,14 @@ defmodule PhoenixKitAI.Web.PromptFormTest do
   alias PhoenixKit.Utils.Slug
 
   describe "new" do
+    test "a query id cannot turn creation into an edit", %{conn: conn} do
+      prompt = fixture_prompt()
+      {:ok, _view, html} = live(conn, "/en/admin/ai/prompts/new?id=#{prompt.uuid}")
+
+      assert html =~ "<h1>New prompt</h1>"
+      refute html =~ prompt.name
+    end
+
     test "renders the create prompt form with phx-disable-with on submit",
          %{conn: conn} do
       {:ok, _view, html} = live(conn, "/en/admin/ai/prompts/new")
@@ -18,6 +26,15 @@ defmodule PhoenixKitAI.Web.PromptFormTest do
   end
 
   describe "edit" do
+    test "clearing both fields removes all detected variables", %{conn: conn} do
+      prompt = fixture_prompt(system_prompt: "{{Role}}")
+      {:ok, view, html} = live(conn, "/en/admin/ai/prompts/#{prompt.uuid}/edit")
+      assert html =~ "Detected Variables"
+
+      params = %{"content" => "", "system_prompt" => ""}
+      refute render_change(view, "validate", %{"prompt" => params}) =~ "Detected Variables"
+    end
+
     test "renders the edit form for an existing prompt with phx-disable-with",
          %{conn: conn} do
       prompt = fixture_prompt(name: "Editable Prompt")
@@ -47,14 +64,17 @@ defmodule PhoenixKitAI.Web.PromptFormTest do
     end
 
     test "a patch to the new-prompt form leaves no prompt's name behind", %{conn: conn} do
-      prompt = fixture_prompt(name: "Editable Prompt")
+      prompt = fixture_prompt(name: "Editable Prompt", content: "Hi {{OldVariable}}")
 
-      {:ok, view, _html} = live(conn, "/en/admin/ai/prompts/#{prompt.uuid}/edit")
+      {:ok, view, initial} = live(conn, "/en/admin/ai/prompts/#{prompt.uuid}/edit")
+      assert initial =~ "Detected Variables"
 
       html = render_patch(view, "/en/admin/ai/prompts/new")
 
       assert html =~ "<h1>New prompt</h1>"
       refute html =~ "Edit Editable Prompt"
+      refute html =~ "Detected Variables"
+      refute html =~ "OldVariable"
     end
 
     test "redirects with a translated error flash when the prompt doesn't exist",
@@ -69,6 +89,33 @@ defmodule PhoenixKitAI.Web.PromptFormTest do
   end
 
   describe "save" do
+    test "save exceptions keep the submitted text out of the log", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/en/admin/ai/prompts/new")
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          html = render_hook(view, "save", %{"prompt" => "private prompt text"})
+          assert html =~ "Something went wrong"
+        end)
+
+      assert log =~ "Prompt save failed"
+      refute log =~ "private prompt text"
+    end
+
+    test "the variable preview follows both fields through validation and failed saves", %{
+      conn: conn
+    } do
+      {:ok, view, _html} = live(conn, "/en/admin/ai/prompts/new")
+      params = %{"system_prompt" => "{{Role}}", "content" => "{{Name}}"}
+      render_change(view, "validate", %{"prompt" => params})
+      assert has_element?(view, ".badge", "{{Role}}")
+      assert has_element?(view, ".badge", "{{Name}}")
+
+      render_hook(view, "save", %{"prompt" => %{"content" => "{{Updated}}"}})
+      assert has_element?(view, ".badge", "{{Updated}}")
+      refute has_element?(view, ".badge", "{{Role}}")
+    end
+
     test "successful save persists, navigates to /prompts, and logs `prompt.created`",
          %{conn: conn} do
       {:ok, view, _html} = live(conn, "/en/admin/ai/prompts/new")

@@ -46,6 +46,23 @@ defmodule PhoenixKitAI.PromptTest do
   # ============================================================================
 
   describe "render/2" do
+    test "missing variables stay as strings during rendering and default lookup" do
+      name = "Unbound_#{System.unique_integer([:positive])}"
+      prompt = %Prompt{content: "{{#{name}}}", variables: [name]}
+
+      assert Prompt.render(prompt, %{}) == {:ok, prompt.content}
+      assert Prompt.merge_with_defaults(prompt, %{}, %{name => "value"}) == %{name => "value"}
+      assert_raise ArgumentError, fn -> String.to_existing_atom(name) end
+    end
+
+    test "defaults respect provided atom keys and false values" do
+      prompt = %Prompt{variables: ["Ready", "Title", "Count"]}
+      defaults = %{"Ready" => false, "Title" => "fallback", Count: 3}
+
+      assert Prompt.merge_with_defaults(prompt, %{Title: "kept"}, defaults) ==
+               %{"Ready" => false, "Count" => 3, Title: "kept"}
+    end
+
     test "replaces variables with string key values" do
       prompt = %Prompt{content: "Hello {{Name}}!"}
       assert Prompt.render(prompt, %{"Name" => "World"}) == {:ok, "Hello World!"}

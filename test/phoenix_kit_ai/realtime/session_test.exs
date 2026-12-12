@@ -20,7 +20,7 @@ defmodule PhoenixKitAI.Realtime.SessionTest do
 
   describe "start_link/1" do
     test "connects via the realtime module and forwards audio chunks + events to the live view pid" do
-      ws_pid = unlinked_pid()
+      ws_pid = self()
 
       expect(RealtimeMock, :connect_tts, fn opts ->
         assert opts[:api_key] == "test-key"
@@ -47,6 +47,10 @@ defmodule PhoenixKitAI.Realtime.SessionTest do
       assert_receive {:xai_audio_chunk, "chunk-1"}
       assert_receive {:xai_realtime_event, %{"type" => "audio.done"}}
       assert Process.alive?(session_pid)
+      expect(RealtimeMock, :close, fn ^ws_pid -> :ok end)
+      ref = Process.monitor(session_pid)
+      Session.close(session_pid)
+      assert_receive {:DOWN, ^ref, :process, ^session_pid, :normal}, 1_000
     end
 
     test "returns the connect error instead of starting" do
@@ -73,7 +77,7 @@ defmodule PhoenixKitAI.Realtime.SessionTest do
 
   describe "send_text/2, finish/1, close/1" do
     test "forward to the realtime module, and close stops the session" do
-      ws_pid = unlinked_pid()
+      ws_pid = self()
 
       expect(RealtimeMock, :connect_tts, fn _opts -> {:ok, ws_pid} end)
       expect(RealtimeMock, :send_text, fn ^ws_pid, "hello" -> :ok end)
@@ -99,9 +103,44 @@ defmodule PhoenixKitAI.Realtime.SessionTest do
     end
   end
 
+  test "unexpected messages and failed sends log only their shape" do
+    previous = Logger.level()
+    Logger.configure(level: :debug)
+    on_exit(fn -> Logger.configure(level: previous) end)
+
+    ws_pid = self()
+    expect(RealtimeMock, :connect_tts, fn _opts -> {:ok, ws_pid} end)
+    expect(RealtimeMock, :send_text, fn ^ws_pid, text -> {:error, {:closed, text}} end)
+    expect(RealtimeMock, :send_text_done, fn ^ws_pid -> "private payload" end)
+    expect(RealtimeMock, :close, fn ^ws_pid -> :ok end)
+
+    {:ok, session} =
+      Session.start_link(
+        live_view_pid: self(),
+        api_key: "test-key",
+        realtime_module: RealtimeMock,
+        enabled?: fn -> true end
+      )
+
+    log =
+      ExUnit.CaptureLog.capture_log([level: :debug], fn ->
+        ref = Process.monitor(session)
+        send(session, {:unexpected, "private payload"})
+        Session.send_text(session, "private payload")
+        Session.finish(session)
+        Session.close(session)
+        assert_receive {:DOWN, ^ref, :process, ^session, :normal}, 1_000
+      end)
+
+    assert log =~ "unhandled handle_info: {:unexpected, …}/2"
+    assert log =~ "send_text failed: {:closed, …}/2"
+    assert log =~ "send_text_done returned unexpected value: binary"
+    refute log =~ "private payload"
+  end
+
   describe "the AI module switch" do
     test "a send while the module is off closes the connection and stops the session" do
-      ws_pid = unlinked_pid()
+      ws_pid = self()
 
       expect(RealtimeMock, :connect_tts, fn _opts -> {:ok, ws_pid} end)
       expect(RealtimeMock, :close, fn ^ws_pid -> :ok end)
@@ -126,7 +165,7 @@ defmodule PhoenixKitAI.Realtime.SessionTest do
 
   describe "owning live view cleanup" do
     test "closes the connection and stops when the live view process goes down" do
-      ws_pid = unlinked_pid()
+      ws_pid = self()
       live_view_pid = unlinked_pid()
 
       expect(RealtimeMock, :connect_tts, fn _opts -> {:ok, ws_pid} end)

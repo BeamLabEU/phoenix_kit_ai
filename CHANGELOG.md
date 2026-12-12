@@ -12,6 +12,15 @@ Requires PhoenixKit core 3.12.0 or later: update the two together (`mix deps.upd
 
 - `PhoenixKitAI.Web.Components.Dictate.recorder_available?/0` (undocumented; every supported core has the recorder).
 
+### Fixed
+
+- The new endpoint and prompt forms ignore an `id` query parameter that could make a save update an existing record.
+- Switching endpoints clears the previous model picker and ignores late catalogue results from the previous endpoint, even when both share a connection.
+- The prompt variable preview includes the system prompt and stays in sync after validation, failed saves and navigation.
+- Prompt save exceptions log the exception type and location without exposing submitted text.
+- Realtime voice sessions omit message contents and provider error details from logs when a send fails or an unexpected message arrives.
+- Prompt rendering and default lookup no longer create atoms from placeholder names. A `false` default keeps its value.
+
 ## 0.32.0 - 2026-11-29
 
 **Migration V7 required — run it before starting the new code.** `PhoenixKitAI.Request` has a new `subject_key` column: on a V6 database every usage-row insert and every journal read fails. V7 builds a partial index on `phoenix_kit_ai_requests` with a plain `CREATE INDEX` (a SHARE lock while the table is scanned; usage rows wait) and drops or renames a duplicate prompt foreign key (a brief `ACCESS EXCLUSIVE` lock): on a large journal, run `mix phoenix_kit.update` in a quiet window.

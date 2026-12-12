@@ -669,18 +669,8 @@ defmodule PhoenixKitAI.Web.EndpointForm do
       |> assign(:provider_connections, [])
       |> assign(:provider_options, Endpoint.provider_options())
       |> assign(:current_provider, "openrouter")
-      |> assign(:models, [])
-      |> assign(:models_grouped, [])
-      |> assign(:models_loading, false)
-      |> assign(:models_loading_slow, false)
-      |> assign(:model_fetch_slow_timer, nil)
-      |> assign(:models_error, nil)
-      |> assign(:selected_model, nil)
-      |> assign(:selected_provider, nil)
-      |> assign(:provider_models, [])
+      |> reset_model_picker()
       |> assign(:model_type, :text)
-      |> assign(:voices, [])
-      |> assign(:selected_speaker, nil)
       |> assign(:endpoint, nil)
       |> assign(:active_connection, nil)
       |> assign(:selected_uuids, [])
@@ -723,6 +713,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
     |> assign(:page_subtitle, new_endpoint_subtitle())
     |> assign(:endpoint, nil)
     |> assign(:model_source_endpoint, source)
+    |> assign(:model_type, model_type_for(attrs["model"]))
     |> assign(:form, to_form(AI.change_endpoint(%Endpoint{}, attrs)))
     |> assign(:active_connection, active)
     |> assign(:selected_uuids, List.wrap(active))
@@ -753,6 +744,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
         |> PageHeading.assign_edit(endpoint.name)
         |> assign(:page_subtitle, gettext("Update your AI endpoint configuration"))
         |> assign(:endpoint, endpoint)
+        |> assign(:model_source_endpoint, nil)
         |> assign(:form, to_form(changeset))
         |> assign(:active_connection, active)
         |> assign(:selected_uuids, selected_uuids)
@@ -877,6 +869,21 @@ defmodule PhoenixKitAI.Web.EndpointForm do
     end
   end
 
+  # A catalogue and its selected card and voices all belong to one
+  # connection, model type and endpoint. Drop them together.
+  defp reset_model_picker(socket) do
+    socket
+    |> stop_model_fetch_indicators()
+    |> assign(:models, [])
+    |> assign(:models_grouped, [])
+    |> assign(:models_error, nil)
+    |> assign(:selected_model, nil)
+    |> assign(:selected_provider, nil)
+    |> assign(:provider_models, [])
+    |> assign(:voices, [])
+    |> assign(:selected_speaker, nil)
+  end
+
   defp maybe_fetch_models_on_load(socket, connected) when connected in [nil, false], do: socket
 
   defp maybe_fetch_models_on_load(socket, _connected) do
@@ -886,21 +893,18 @@ defmodule PhoenixKitAI.Web.EndpointForm do
 
   @impl true
   def handle_params(params, _url, socket) do
-    # `:loaded_id` tracks which `params["id"]` the LV currently has data
-    # for. `:unloaded` is the initial sentinel set in `mount/3`; `nil`
-    # means "loaded as the new-endpoint form"; a binary UUID means
-    # "loaded for that endpoint". Re-loads only when the id actually
-    # changes — handles the `push_patch` case where the same LV process
-    # is reused across `/endpoints/A/edit` → `/endpoints/B/edit` (no
-    # caller does this today, but cheap to be safe for future routes).
-    if socket.assigns.loaded_id == params["id"] do
+    # Query parameters can prefill /new, but only the edit route selects
+    # a stored endpoint. Keep unsaved changes on same-record patches.
+    id = if socket.assigns.live_action == :edit, do: params["id"]
+
+    if socket.assigns.loaded_id == id do
       {:noreply, keep_edit_heading(socket)}
     else
-      handle_initial_params(params, socket)
+      handle_initial_params(id, params, socket)
     end
   end
 
-  defp handle_initial_params(params, socket) do
+  defp handle_initial_params(id, params, socket) do
     if AI.enabled?() do
       connections = load_all_provider_connections()
 
@@ -909,9 +913,11 @@ defmodule PhoenixKitAI.Web.EndpointForm do
         |> assign(:project_title, Settings.get_project_title())
         |> assign(:site_url, Settings.get_setting("site_url"))
         |> assign(:provider_connections, connections)
-        |> load_endpoint(params["id"], params)
+        |> reset_model_picker()
+        |> assign(:pricing_error, nil)
+        |> load_endpoint(id, params)
         |> refresh_provider_options(connections)
-        |> assign(:loaded_id, params["id"])
+        |> assign(:loaded_id, id)
         # While only verified models are allowed, declaring capabilities
         # needs ai.manage (`PhoenixKitAI.update_endpoint/3` checks it again).
         |> assign(:may_declare, not Guard.verified_only?() or Access.may_manage?(socket))
@@ -1104,10 +1110,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
       |> assign(:active_connection, nil)
       |> assign(:selected_uuids, [])
       |> assign(:integration_connected, false)
-      |> assign(:models, [])
-      |> assign(:models_grouped, [])
-      |> stop_model_fetch_indicators()
-      |> assign(:models_error, nil)
+      |> reset_model_picker()
 
     {:noreply, socket}
   end
@@ -1140,14 +1143,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
       |> assign(:active_connection, uuid)
       |> assign(:selected_uuids, [uuid])
       |> assign(:integration_connected, connected)
-      |> assign(:models, [])
-      |> assign(:models_grouped, [])
-      |> assign(:models_error, nil)
-      |> assign(:selected_provider, nil)
-      |> assign(:provider_models, [])
-      |> assign(:selected_model, nil)
-      |> assign(:voices, [])
-      |> assign(:selected_speaker, nil)
+      |> reset_model_picker()
 
     # Reload models with new connection. With nothing to fetch, a spinner
     # left by the previous connection's fetch is cleared here — that
@@ -1196,14 +1192,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
       socket
       |> assign(:form, to_form(changeset))
       |> assign(:model_type, parse_model_type(type))
-      |> assign(:selected_model, nil)
-      |> assign(:selected_provider, nil)
-      |> assign(:provider_models, [])
-      |> assign(:models, [])
-      |> assign(:models_grouped, [])
-      |> assign(:voices, [])
-      |> assign(:selected_speaker, nil)
-      |> assign(:models_error, nil)
+      |> reset_model_picker()
 
     if socket.assigns[:integration_connected] do
       send(self(), :fetch_models_from_integration)
@@ -1414,15 +1403,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
         |> assign(:active_connection, nil)
         |> assign(:selected_uuids, [])
         |> assign(:integration_connected, false)
-        |> assign(:models, [])
-        |> assign(:models_grouped, [])
-        |> assign(:selected_model, nil)
-        |> assign(:selected_provider, nil)
-        |> assign(:provider_models, [])
-        |> assign(:voices, [])
-        |> assign(:selected_speaker, nil)
-        |> stop_model_fetch_indicators()
-        |> assign(:models_error, nil)
+        |> reset_model_picker()
         |> maybe_reset_tts_model_type(new_provider)
         |> pick_connection(connection)
 
@@ -1542,7 +1523,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
   # gone away will be dropped by the uuid guards when it lands, so the
   # loading state it would have cleared is cleared here.
   defp settle_fetch_for_lost_connection(socket, was, now) when was != now,
-    do: stop_model_fetch_indicators(socket)
+    do: reset_model_picker(socket)
 
   defp settle_fetch_for_lost_connection(socket, _was, _now), do: socket
 
@@ -1931,32 +1912,28 @@ defmodule PhoenixKitAI.Web.EndpointForm do
     {:noreply, socket}
   end
 
-  # Model fetch finished. The result is applied only while the picker
-  # still shows the connection and model type it was fetched for —
-  # switching either starts a fetch of its own, and a late answer for
-  # the previous selection must not repopulate the grid.
+  # Two endpoints may share a connection but have different base URLs.
+  # Ignore stale failures as well as successes when the picker changes.
   @impl true
-  def handle_async(:model_fetch, {:ok, {uuid, model_type, result}}, socket) do
-    if socket.assigns[:active_connection] == uuid and socket.assigns.model_type == model_type do
-      {:noreply, apply_model_fetch(socket, result)}
+  def handle_async({:model_fetch, id, uuid, type}, result, socket) do
+    if socket.assigns.loaded_id == id and socket.assigns.active_connection == uuid and
+         socket.assigns.model_type == type do
+      {:noreply, finish_model_fetch(socket, result)}
     else
       {:noreply, socket}
     end
   end
 
-  # The fetch task died. Clear the spinner and offer Retry rather than
-  # leaving the picker loading forever.
-  def handle_async(:model_fetch, {:exit, reason}, socket) do
+  defp finish_model_fetch(socket, {:ok, result}), do: apply_model_fetch(socket, result)
+
+  defp finish_model_fetch(socket, {:exit, reason}) do
     Logger.warning(fn ->
       "[PhoenixKitAI.Web.EndpointForm] model fetch crashed: #{MessageShape.describe_exit(reason)}"
     end)
 
-    socket =
-      socket
-      |> stop_model_fetch_indicators()
-      |> assign(:models_error, gettext("Something went wrong. Please try again."))
-
-    {:noreply, socket}
+    socket
+    |> stop_model_fetch_indicators()
+    |> assign(:models_error, gettext("Something went wrong. Please try again."))
   end
 
   # Private helpers
@@ -1990,8 +1967,8 @@ defmodule PhoenixKitAI.Web.EndpointForm do
       fallback_provider: socket.assigns[:current_provider]
     ]
 
-    start_async(socket, :model_fetch, fn ->
-      {uuid, model_type, fetch_models_and_voices(uuid, model_type, base_url, fetch_opts)}
+    start_async(socket, {:model_fetch, socket.assigns.loaded_id, uuid, model_type}, fn ->
+      fetch_models_and_voices(uuid, model_type, base_url, fetch_opts)
     end)
   end
 
@@ -2109,17 +2086,12 @@ defmodule PhoenixKitAI.Web.EndpointForm do
   # Infer an existing endpoint's type from its saved model id so editing
   # a TTS/image-gen endpoint opens on the right filter (and shows the
   # voice / size+quality fields). Mirrors Endpoint.kind/1's heuristic.
-  defp model_type_for(model) when is_binary(model) do
-    downcased = String.downcase(model)
-
-    cond do
-      String.contains?(downcased, "tts") -> :tts
-      String.contains?(downcased, "dall-e") or String.contains?(downcased, "image") -> :image_gen
-      true -> :text
+  defp model_type_for(model) do
+    case Endpoint.kind(model) do
+      type when type in [:tts, :image_gen] -> type
+      _ -> :text
     end
   end
-
-  defp model_type_for(_), do: :text
 
   # --- TTS voice cascade (speaker → mood) -------------------------------
   #

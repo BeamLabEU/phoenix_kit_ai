@@ -5,6 +5,14 @@ defmodule PhoenixKitAI.Web.EndpointFormTest do
   alias PhoenixKitAI.Web.EndpointForm
 
   describe "new" do
+    test "a query id cannot turn creation into an edit", %{conn: conn} do
+      endpoint = fixture_endpoint()
+      {:ok, _view, html} = live(conn, "/en/admin/ai/endpoints/new?id=#{endpoint.uuid}")
+
+      assert html =~ "<h1>New endpoint</h1>"
+      refute html =~ endpoint.name
+    end
+
     test "renders the create form with submit button + phx-disable-with", %{conn: conn} do
       {:ok, _view, html} = live(conn, "/en/admin/ai/endpoints/new")
 
@@ -128,13 +136,22 @@ defmodule PhoenixKitAI.Web.EndpointFormTest do
     end
 
     test "a patch to the new-endpoint form leaves no endpoint's name behind", %{conn: conn} do
-      endpoint = fixture_endpoint(name: "Editable")
+      connection = seed_openrouter_connection("tts-edit")
+
+      endpoint =
+        fixture_endpoint(
+          name: "Editable",
+          model: "openai/tts-1",
+          integration_uuid: connection.uuid
+        )
 
       {:ok, view, _html} = live(conn, "/en/admin/ai/endpoints/#{endpoint.uuid}/edit")
+      assert has_element?(view, "#endpoint-model-type option[value=tts][selected]")
 
-      html = render_patch(view, "/en/admin/ai/endpoints/new")
+      html = render_patch(view, "/en/admin/ai/endpoints/new?integration_uuid=#{connection.uuid}")
 
       assert html =~ "<h1>New endpoint</h1>"
+      assert has_element?(view, "#endpoint-model-type option[value=text][selected]")
       refute html =~ "Edit Editable"
     end
 

@@ -20,8 +20,28 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
 
   setup do
     Application.put_env(:phoenix_kit_ai, :realtime_module, RealtimeMock)
-    on_exit(fn -> Application.delete_env(:phoenix_kit_ai, :realtime_module) end)
+
+    # Picking xAI also requests the voice catalogue over HTTP, independently
+    # of the mock WebSocket. The voice-list tests supply their own responses.
+    Application.put_env(:phoenix_kit_ai, :req_options,
+      plug: fn conn -> Req.Test.json(conn, %{"voices" => []}) end,
+      retry: false
+    )
+
+    on_exit(fn ->
+      Application.delete_env(:phoenix_kit_ai, :realtime_module)
+      Application.delete_env(:phoenix_kit_ai, :req_options)
+    end)
+
     :ok
+  end
+
+  # Session.close/1 is a cast. Finish it while this test still owns Mox.
+  defp disconnect(view) do
+    ws_pid = self()
+    expect(RealtimeMock, :close, fn ^ws_pid -> :ok end)
+    render_click(view, "stop_voice")
+    wait_until(fn -> render(view) =~ "Not connected" end)
   end
 
   defp select_endpoint(view, endpoint) do
@@ -72,8 +92,6 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
         plug: {Req.Test, __MODULE__},
         retry: false
       )
-
-      on_exit(fn -> Application.delete_env(:phoenix_kit_ai, :req_options) end)
 
       previous = Logger.level()
       Logger.configure(level: :debug)
@@ -127,11 +145,13 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
       endpoint =
         fixture_endpoint(provider: "xai", model: "grok-4.5", api_key: "xai-test-key")
 
+      ws_pid = self()
+
       expect(RealtimeMock, :connect_tts, fn opts ->
         assert opts[:api_key] == "xai-test-key"
         assert opts[:voice] == "eve"
         assert opts[:codec] == "pcm"
-        {:ok, spawn(fn -> Process.sleep(:infinity) end)}
+        {:ok, ws_pid}
       end)
 
       {:ok, view, _html} = live(conn, "/en/admin/ai/playground")
@@ -139,6 +159,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
 
       html = render_click(view, "start_voice")
       assert html =~ "Connected"
+      disconnect(view)
     end
 
     test "shows an error flash when no endpoint is selected", %{conn: conn} do
@@ -151,8 +172,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
   describe "speak_voice" do
     test "sends text and signals done through the realtime module", %{conn: conn} do
       endpoint = fixture_endpoint(provider: "xai", model: "grok-4.5")
-      ws_pid = spawn(fn -> Process.sleep(:infinity) end)
-      test_pid = self()
+      ws_pid = self()
 
       # `Session.send_text/2` and `finish/1` are GenServer CASTS: the LiveView
       # handler returns before the session process has consumed them, so
@@ -162,12 +182,12 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
       expect(RealtimeMock, :connect_tts, fn _opts -> {:ok, ws_pid} end)
 
       expect(RealtimeMock, :send_text, fn ^ws_pid, "Hello there" ->
-        send(test_pid, :text_sent)
+        send(ws_pid, :text_sent)
         :ok
       end)
 
       expect(RealtimeMock, :send_text_done, fn ^ws_pid ->
-        send(test_pid, :text_done)
+        send(ws_pid, :text_done)
         :ok
       end)
 
@@ -179,6 +199,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
 
       assert_receive :text_sent, 1_000
       assert_receive :text_done, 1_000
+      disconnect(view)
     end
   end
 
@@ -198,7 +219,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
 
     test "speaking after the module is switched off ends the session", %{conn: conn} do
       endpoint = fixture_endpoint(provider: "xai", model: "grok-4.5")
-      ws_pid = spawn(fn -> Process.sleep(:infinity) end)
+      ws_pid = self()
 
       expect(RealtimeMock, :connect_tts, fn _opts -> {:ok, ws_pid} end)
       expect(RealtimeMock, :close, fn ^ws_pid -> :ok end)
@@ -219,9 +240,11 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
     test "pushes each audio chunk to the client as base64", %{conn: conn} do
       endpoint = fixture_endpoint(provider: "xai", model: "grok-4.5")
 
+      ws_pid = self()
+
       expect(RealtimeMock, :connect_tts, fn opts ->
         opts[:on_audio].(<<1, 2, 3>>)
-        {:ok, spawn(fn -> Process.sleep(:infinity) end)}
+        {:ok, ws_pid}
       end)
 
       {:ok, view, _html} = live(conn, "/en/admin/ai/playground")
@@ -229,27 +252,22 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
       render_click(view, "start_voice")
 
       assert_push_event(view, "xai-audio-chunk", %{data: "AQID"})
+      disconnect(view)
     end
   end
 
   describe "stop_voice" do
     test "resets to idle once the session closes", %{conn: conn} do
       endpoint = fixture_endpoint(provider: "xai", model: "grok-4.5")
-      ws_pid = spawn(fn -> Process.sleep(:infinity) end)
+      ws_pid = self()
 
       expect(RealtimeMock, :connect_tts, fn _opts -> {:ok, ws_pid} end)
-      expect(RealtimeMock, :close, fn ^ws_pid -> :ok end)
 
       {:ok, view, _html} = live(conn, "/en/admin/ai/playground")
       select_endpoint(view, endpoint)
       render_click(view, "start_voice")
 
-      render_click(view, "stop_voice")
-
-      # `close/1` is a cast and the LiveView's own `Process.monitor/1` of
-      # the session pid resolves asynchronously — poll briefly for the
-      # `:DOWN`-driven reset instead of asserting on a single render.
-      wait_until(fn -> render(view) =~ "Not connected" end)
+      disconnect(view)
     end
   end
 end

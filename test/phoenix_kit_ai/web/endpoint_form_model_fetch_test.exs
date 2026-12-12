@@ -72,6 +72,23 @@ defmodule PhoenixKitAI.Web.EndpointFormModelFetchTest do
   end
 
   describe "validation results" do
+    test "patching to another endpoint drops the previous connection's models", %{conn: conn} do
+      connection = seed_openrouter_connection("other-connection")
+
+      endpoint =
+        fixture_endpoint(name: "Other", model: "other/model", integration_uuid: connection.uuid)
+
+      {view, uuid} = form_awaiting_validation(conn, stub_models(&models_ok/1))
+      send(view.pid, {:validation_done, uuid, :ok})
+      assert render_async(view, 2_000) =~ "Claude 3 Haiku"
+      render_hook(view, "select_model", %{"model" => "anthropic/claude-3-haiku"})
+
+      html = render_patch(view, "/en/admin/ai/endpoints/#{endpoint.uuid}/edit")
+      assert html =~ "Edit Other"
+      assert html =~ "other/model"
+      refute html =~ "Claude 3 Haiku"
+    end
+
     for {label, result} <- [
           {":ok", :ok},
           {"{:ok, note}", {:ok, %{fact: "us-east-1"}}},
@@ -154,6 +171,21 @@ defmodule PhoenixKitAI.Web.EndpointFormModelFetchTest do
   end
 
   describe "the model fetch" do
+    test "late results and crashes from another endpoint using the same connection are ignored",
+         %{conn: conn} do
+      connection = seed_openrouter_connection("shared")
+      previous = fixture_endpoint(integration_uuid: connection.uuid)
+      current = fixture_endpoint(integration_uuid: connection.uuid)
+      {:ok, view, _html} = live(conn, "/en/admin/ai/endpoints/#{previous.uuid}/edit")
+      render_patch(view, "/en/admin/ai/endpoints/#{current.uuid}/edit")
+      socket = :sys.get_state(view.pid).socket
+      key = {:model_fetch, previous.uuid, connection.uuid, :text}
+
+      for result <- [{:ok, {:error, :no_api_key}}, {:exit, :timeout}] do
+        assert {:noreply, ^socket} = EndpointForm.handle_async(key, result, socket)
+      end
+    end
+
     test "says so when the connection's key is gone by the time it runs", %{conn: conn} do
       stub = stub_models(&models_ok/1)
       %{uuid: uuid} = seed_openrouter_connection("nokey-#{System.unique_integer([:positive])}")
@@ -455,7 +487,7 @@ defmodule PhoenixKitAI.Web.EndpointFormModelFetchTest do
         capture_log(fn ->
           assert {:noreply, updated} =
                    EndpointForm.handle_async(
-                     :model_fetch,
+                     {:model_fetch, nil, nil, :text},
                      {:exit, reason},
                      socket
                    )
