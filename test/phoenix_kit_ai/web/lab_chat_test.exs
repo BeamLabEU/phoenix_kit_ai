@@ -1,8 +1,8 @@
 defmodule PhoenixKitAI.Web.LabChatTest do
   @moduledoc """
-  AI → Lab, the Chat and Voice tabs: starting a chat with two models, the
-  conversation side by side, going on from the history, the title, and the
-  Voice tab in the same frame.
+  AI → Lab, the Conversation tab, turn by turn: starting a chat with two
+  models, the conversation side by side, going on from the history, the
+  title, and replies read aloud.
   """
   use PhoenixKitAI.LiveCase, async: false
 
@@ -70,7 +70,7 @@ defmodule PhoenixKitAI.Web.LabChatTest do
   } do
     {:ok, view, html} = live(conn, "/en/admin/ai/lab/chat")
     assert html =~ "New chat"
-    assert has_element?(view, "#ai-lab-tabs a[aria-selected=true]", "Chat")
+    assert has_element?(view, "#ai-lab-tabs a[aria-selected=true]", "Conversation")
 
     view |> element("button", "Add a model") |> render_click()
 
@@ -143,35 +143,78 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     assert render(view) =~ "New chat"
   end
 
-  test "the Voice tab lists voice sessions only, and opens one with its lines", %{
-    conn: conn,
-    endpoint: e
-  } do
-    {:ok, chat} =
-      Experiments.start_chat(%{label: "Kept chat", targets: [%{endpoint_uuid: e.uuid}]})
+  test "replies read aloud: each answer is spoken and kept with it", %{conn: conn, endpoint: e} do
+    Application.put_env(:phoenix_kit_ai, :experiment_files, MarkupFiles)
+    Application.put_env(:phoenix_kit_ai, :markup_test_pid, self())
+    on_exit(fn -> Application.delete_env(:phoenix_kit_ai, :experiment_files) end)
+    test_pid = self()
 
-    {:ok, item} = Experiments.record_voice_line(nil, "Hello from the lab", %{voice: "eve"})
-    {:ok, item} = Experiments.record_voice_line(item, "Second line")
-    assert item.input["lines"] == ["Hello from the lab", "Second line"]
+    Req.Test.stub(__MODULE__, fn conn ->
+      {:ok, raw, conn} = Plug.Conn.read_body(conn)
+      body = Jason.decode!(raw)
 
-    {:ok, view, html} = live(conn, "/en/admin/ai/lab/voice")
-    assert has_element?(view, "#live-voice-panel")
-    assert has_element?(view, "#ai-lab-tabs a[aria-selected=true]", "Voice")
-    assert has_element?(view, "#lab-item-#{item.uuid}")
-    refute html =~ "Kept chat"
+      if body["stream"] do
+        send(
+          test_pid,
+          {:spoken, body["model"], body["audio"]["voice"], List.last(body["messages"])["content"]}
+        )
 
-    view |> element("#lab-history-all") |> render_click()
-    assert has_element?(view, "#lab-item-#{chat.uuid}")
+        audio = %{"data" => Base.encode64(<<1, 2, 3, 4>>)}
 
-    {:ok, view, _} = live(conn, "/en/admin/ai/lab/voice/#{item.uuid}")
-    assert has_element?(view, "#lab-item-#{item.uuid} .bg-base-200, #lab-item-#{item.uuid}")
-    voice = find_live_child(view, "live-voice-view")
-    assert render(voice) =~ "Second line"
+        Plug.Conn.send_resp(
+          conn,
+          200,
+          "data: " <>
+            Jason.encode!(%{"choices" => [%{"delta" => %{"audio" => audio}}]}) <>
+            "\n\ndata: [DONE]\n\n"
+        )
+      else
+        Req.Test.json(conn, %{
+          "model" => body["model"],
+          "choices" => [%{"message" => %{"role" => "assistant", "content" => "Hello there"}}],
+          "usage" => %{"prompt_tokens" => 3, "completion_tokens" => 2}
+        })
+      end
+    end)
 
-    assert {:error, {:live_redirect, %{to: to}}} =
-             live(conn, "/en/admin/ai/lab/voice/#{chat.uuid}")
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat")
+    assert has_element?(view, "#lab-conversation-modes a[aria-current=page]", "Turn by turn")
+    assert has_element?(view, "button", "Record a voice message")
 
-    assert to =~ "/admin/ai/lab/chat/#{chat.uuid}"
+    view |> form("#lab-chat-form", %{"s" => %{"reply_as" => "voice"}}) |> render_change()
+    assert has_element?(view, "input[name='s[voice_model]']")
+
+    view
+    |> form("#lab-chat-form", %{
+      "s" => %{"reply_as" => "voice", "voice" => "coral"},
+      "t" => %{"0" => %{"endpoint_uuid" => e.uuid, "model" => ""}},
+      "message" => "Hi"
+    })
+    |> render_change()
+
+    view |> form("#lab-chat-form") |> render_submit()
+
+    assert_receive {:spoken, "openai/gpt-audio-mini", "coral", "Hello there"}, 2_000
+    assert_receive {:stored, _name, "audio/wav", <<"RIFF", _::binary>>}, 2_000
+
+    [chat] = Experiments.list(kind: "chat")
+    chat = wait_done(chat.uuid)
+    assert chat.input["reply_as"] == "voice"
+    [r] = chat.results
+
+    assert %{"text" => "Hello there", "audio" => %{"kind" => "audio"}} =
+             Experiments.reply_to(r, 0)
+  end
+
+  defp wait_done(uuid, tries \\ 40) do
+    chat = Experiments.get(uuid)
+
+    if chat.status == "done" or tries == 0 do
+      chat
+    else
+      Process.sleep(50)
+      wait_done(uuid, tries - 1)
+    end
   end
 
   test "an attached image is marked up and the marked copy takes its place", %{conn: conn} do

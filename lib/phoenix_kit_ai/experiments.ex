@@ -51,7 +51,7 @@ defmodule PhoenixKitAI.Experiments do
   @doc """
   Experiments, newest first: `user:` (a user uuid), `starred: true`,
   `q:` (title, note, or any text of the input: message, system prompt, a
-  chat's messages), `kind:` (`"compose"`, `"chat"` or `"voice"`), `limit:` (50),
+  chat's messages), `kind:` (`"compose"` or `"chat"`), `limit:` (50),
   `before:`.
   """
   def list(opts \\ []) do
@@ -230,38 +230,34 @@ defmodule PhoenixKitAI.Experiments do
     )
   end
 
-  # ── voice sessions ───────────────────────────────────────────────────
+  # ── live calls ───────────────────────────────────────────────────
 
   @doc """
-  Keeps what was spoken in a live voice session (`kind: "voice"`, the
-  Lab's Voice tab): `input["lines"]`, the voice and the endpoint. No
-  answers are kept (the audio streams to the browser only). `nil` starts
-  a new item; an item appends the line.
+  Starts the record of a live voice call (the Lab's Conversation, Live): a
+  chat (`kind: "chat"`) with `input["live"]` true and one model, the
+  voice agent. What the person said is added as messages
+  (`record_heard/2`), what the agent said as its replies (`record_said/2`);
+  the audio is not kept.
   """
-  def record_voice_line(item, text, attrs \\ %{}, opts \\ [])
-
-  def record_voice_line(nil, text, attrs, opts) when is_binary(text) do
+  def start_live(attrs, opts \\ []) do
     attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
-    line = String.slice(text, 0, 4000)
 
-    exp =
-      insert_experiment!(
-        %{
-          "kind" => "voice",
-          "input" => %{"lines" => [line], "voice" => attrs["voice"]}
-        },
-        [%{"endpoint_uuid" => attrs["endpoint_uuid"], "model" => nil}],
-        opts
-      )
+    input =
+      %{"system" => attrs["system"] || "", "live" => true, "voice" => attrs["voice"]}
+      |> Map.put("turns", [])
 
-    repo().update_all(from(e in Experiment, where: e.uuid == ^exp.uuid), set: [status: "done"])
+    target = %{"endpoint_uuid" => attrs["endpoint_uuid"], "model" => attrs["model"]}
+
+    {:ok, exp} =
+      repo().transaction(fn -> insert_chat!(attrs["label"], input, [target], opts) end)
+
     broadcast(exp.uuid)
     {:ok, get(exp.uuid)}
   end
 
-  def record_voice_line(%Experiment{kind: "voice", uuid: uuid}, text, _attrs, _opts)
-      when is_binary(text) do
-    line = String.slice(text, 0, 4000)
+  @doc "Adds what the person said in a live call as a message."
+  def record_heard(%Experiment{uuid: uuid}, text) when is_binary(text) do
+    turn = %{"text" => String.slice(text, 0, 8000), "spoken" => true, "attachments" => []}
     now = NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
 
     from(e in Experiment,
@@ -271,10 +267,10 @@ defmodule PhoenixKitAI.Experiments do
           updated_at: ^now,
           input:
             fragment(
-              "jsonb_set(?, '{lines}', coalesce(?->'lines', '[]'::jsonb) || to_jsonb(?::text))",
+              "jsonb_set(?, '{turns}', coalesce(?->'turns', '[]'::jsonb) || jsonb_build_array(?::jsonb))",
               e.input,
               e.input,
-              ^line
+              ^turn
             )
         ]
       ]
@@ -285,7 +281,34 @@ defmodule PhoenixKitAI.Experiments do
     {:ok, get(uuid)}
   end
 
-  def record_voice_line(_item, _text, _attrs, _opts), do: {:error, :not_a_voice_item}
+  @doc """
+  Adds what the agent said in a live call: its reply to the last message
+  (`"turn"` -1 before anyone spoke); a second answer to the same message
+  (after an interruption) is added to the first.
+  """
+  def record_said(%Experiment{uuid: uuid}, text) when is_binary(text) do
+    exp = get(uuid)
+    turn = length(exp.input["turns"] || []) - 1
+
+    case exp.results do
+      [r | _] ->
+        replies = get_in(r.output_json || %{}, ["replies"]) || []
+        text = String.slice(text, 0, 8000)
+
+        replies =
+          case Enum.split_with(replies, &(&1["turn"] == turn)) do
+            {[old], rest} -> rest ++ [Map.put(old, "text", old["text"] <> "\n" <> text)]
+            _ -> replies ++ [SafeJSON.safe(%{"text" => text, "turn" => turn})]
+          end
+
+        update_result(r, %{status: "ok", output: text, output_json: %{"replies" => replies}})
+        broadcast(uuid)
+        {:ok, get(uuid)}
+
+      _ ->
+        {:error, :no_models}
+    end
+  end
 
   # ── chats ────────────────────────────────────────────────────────────
 
@@ -448,15 +471,48 @@ defmodule PhoenixKitAI.Experiments do
         messages = system_message(exp.input["system"]) ++ thread(r, turns, media)
 
         with {:ok, response} <- PhoenixKitAI.complete(endpoint.uuid, messages, call_opts) do
-          {:ok,
-           %{
-             output: content(response),
-             request_uuid: response["request_uuid"],
-             model: response["model"]
-           }}
+          answer = %{
+            output: content(response),
+            request_uuid: response["request_uuid"],
+            model: response["model"]
+          }
+
+          {:ok, maybe_speak_reply(answer, exp, endpoint, call_opts)}
         end
     end
   end
+
+  # "Reply as voice": the model's answer, read aloud by a speaking model
+  # (`input["voice_model"]`, on the same connection) and kept with the reply.
+  # A reply that could not be spoken keeps its text and says why.
+  @default_voice_model "openai/gpt-audio-mini"
+
+  defp maybe_speak_reply(
+         %{output: text} = answer,
+         %{input: %{"reply_as" => "voice"}} = exp,
+         endpoint,
+         call_opts
+       )
+       when is_binary(text) and text != "" do
+    input = exp.input
+    model = blank_nil(input["voice_model"]) || @default_voice_model
+
+    opts =
+      call_opts
+      |> Keyword.drop([:max_tokens, :temperature, :model])
+      |> Keyword.put(:step, to_string(call_opts[:step]) <> ":voice")
+      |> put_text(:voice, input["voice"])
+
+    with {:ok, spoken} <- PhoenixKitAI.speak(%{endpoint | model: model}, text, opts),
+         {:ok, kept} <- keep_audio(spoken, exp, call_opts[:user_uuid]) do
+      Map.merge(answer, %{audio: kept, voice_cost: spoken[:cost]})
+    else
+      {:error, %{"message" => message}} -> Map.put(answer, :audio_error, message)
+      {:error, reason} -> Map.put(answer, :audio_error, Errors.message(reason))
+    end
+  end
+
+  defp maybe_speak_reply(answer, _exp, _endpoint, _call_opts), do: answer
 
   @doc """
   A chat model's reply to message `i` (0-based), or nil: replies carry the
@@ -492,13 +548,16 @@ defmodule PhoenixKitAI.Experiments do
 
   defp reply_entry({:ok, map}, elapsed) do
     row = map[:request_uuid] && PhoenixKitAI.get_request(map[:request_uuid])
+    cost = add_cost(money(map[:cost]) || (row && row.cost), money(map[:voice_cost]))
 
     %{
       "text" => map[:output] || "",
       "model" => map[:model],
       "latency_ms" => elapsed,
-      "cost" => (cost = money(map[:cost]) || (row && row.cost)) && Decimal.to_string(cost),
-      "request_uuid" => row && row.uuid
+      "cost" => cost && Decimal.to_string(cost),
+      "request_uuid" => row && row.uuid,
+      "audio" => map[:audio],
+      "audio_error" => map[:audio_error]
     }
     |> Map.reject(fn {_k, v} -> is_nil(v) end)
   end
@@ -506,6 +565,10 @@ defmodule PhoenixKitAI.Experiments do
   defp reply_entry({:skip, message}, _elapsed), do: %{"error" => message, "skipped" => true}
   defp reply_entry({:error, %{"message" => message}}, _elapsed), do: %{"error" => message}
   defp reply_entry({:error, reason}, _elapsed), do: %{"error" => Errors.message(reason)}
+
+  defp add_cost(nil, b), do: b
+  defp add_cost(a, nil), do: a
+  defp add_cost(a, b), do: Decimal.add(a, b)
 
   # Each model's row is its own: only its task writes it. A reply already
   # there for the message (a late answer after "No answer") is kept.

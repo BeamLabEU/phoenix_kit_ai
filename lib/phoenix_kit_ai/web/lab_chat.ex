@@ -42,7 +42,7 @@ defmodule PhoenixKitAI.Web.LabChat do
        chat: nil,
        watching: nil,
        targets: default_targets(endpoints),
-       setup: %{"label" => "", "system" => ""},
+       setup: blank_setup(),
        message: "",
        attachments: [],
        storing: 0,
@@ -63,6 +63,9 @@ defmodule PhoenixKitAI.Web.LabChat do
   @impl true
   def handle_params(%{"uuid" => uuid}, _url, socket) do
     case Lab.visible(socket, uuid) do
+      %{kind: "chat", input: %{"live" => true}} = call ->
+        {:noreply, push_navigate(socket, to: Lab.path(call))}
+
       %{kind: "chat"} = chat ->
         {:noreply, socket |> watch(chat.uuid) |> assign(chat: chat, error: nil)}
 
@@ -123,7 +126,7 @@ defmodule PhoenixKitAI.Web.LabChat do
      |> drop_uploads()
      |> assign(
        chat: nil,
-       setup: %{"label" => "", "system" => ""},
+       setup: blank_setup(),
        message: "",
        attachments: [],
        composer: socket.assigns.composer + 1,
@@ -135,8 +138,14 @@ defmodule PhoenixKitAI.Web.LabChat do
   def handle_event("change", params, socket) do
     setup =
       case params["s"] do
-        %{} = s -> Map.merge(socket.assigns.setup, Map.take(strings(s), ["label", "system"]))
-        _ -> socket.assigns.setup
+        %{} = s ->
+          Map.merge(
+            socket.assigns.setup,
+            Map.take(strings(s), ~w(label system reply_as voice_model voice))
+          )
+
+        _ ->
+          socket.assigns.setup
       end
 
     {:noreply,
@@ -245,7 +254,12 @@ defmodule PhoenixKitAI.Web.LabChat do
       Experiments.start_chat(
         %{
           label: a.setup["label"],
-          input: %{"system" => String.trim(a.setup["system"] || "")},
+          input: %{
+            "system" => String.trim(a.setup["system"] || ""),
+            "reply_as" => if(a.setup["reply_as"] == "voice", do: "voice", else: "text"),
+            "voice_model" => String.trim(a.setup["voice_model"] || ""),
+            "voice" => String.trim(a.setup["voice"] || "")
+          },
           targets: targets
         },
         user_uuid: PhoenixKitWeb.Actor.uuid(socket)
@@ -401,6 +415,17 @@ defmodule PhoenixKitAI.Web.LabChat do
 
   defp thumb(_), do: nil
 
+  defp blank_setup,
+    do: %{"label" => "", "system" => "", "reply_as" => "text", "voice_model" => "", "voice" => ""}
+
+  defp clip_url(%{"file_uuid" => uuid}) when is_binary(uuid) do
+    URLSigner.signed_url(uuid, "original")
+  rescue
+    _ -> nil
+  end
+
+  defp clip_url(_clip), do: nil
+
   defp money(nil), do: "—"
 
   # A reply can cost a fraction of a hundred-thousandth of a dollar.
@@ -446,6 +471,7 @@ defmodule PhoenixKitAI.Web.LabChat do
       history_all={@history_all}
       current_uuid={@chat && @chat.uuid}
     >
+      <Lab.conversation_modes live={false} />
       <%!-- an open chat --%>
       <div :if={@chat} class="card bg-base-100 border border-base-300" id="lab-chat">
         <div class="card-body p-4 gap-3">
@@ -498,13 +524,16 @@ defmodule PhoenixKitAI.Web.LabChat do
                   </div>
                   <% reply = Experiments.reply_to(r, i) %>
                   <div class="chat chat-start">
-                    <div :if={reply && reply["text"]} class="chat-bubble text-sm whitespace-pre-wrap break-words">{reply["text"]}</div>
+                    <div :if={reply && reply["text"]} class="chat-bubble text-sm whitespace-pre-wrap break-words">
+                      <audio :if={clip_url(reply["audio"])} controls preload="none" src={clip_url(reply["audio"])} class="w-56 max-w-full mb-1 block"></audio>{reply["text"]}
+                    </div>
                     <div :if={reply && reply["error"]} class={["chat-bubble text-sm", if(reply["skipped"], do: "chat-bubble-warning", else: "chat-bubble-error")]}>
                       {reply["error"]}
                     </div>
                     <div :if={!reply && busy?(@chat)} class="chat-bubble"><span class="loading loading-dots loading-sm"></span></div>
                     <div :if={reply && reply["text"]} class="chat-footer text-xs opacity-50">
                       {seconds(reply["latency_ms"])} · {money(reply["cost"])}
+                      <span :if={reply["audio_error"]} class="text-warning">· {gettext("not spoken: %{reason}", reason: reply["audio_error"])}</span>
                     </div>
                   </div>
                 </div>
@@ -535,6 +564,28 @@ defmodule PhoenixKitAI.Web.LabChat do
                 <textarea name="s[system]" rows="3" class="textarea textarea-bordered w-full text-sm" phx-debounce="400">{@setup["system"]}</textarea>
               </div>
             </details>
+            <div class="space-y-2" id="lab-chat-reply-as">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-medium">{gettext("Reply as")}</span>
+                <div class="join" role="radiogroup" aria-label={gettext("Reply as")}>
+                  <label :for={{v, label, icon} <- [{"text", gettext("Text"), "hero-document-text"}, {"voice", gettext("Voice"), "hero-speaker-wave"}]}
+                    class={["btn btn-sm join-item gap-1", if(@setup["reply_as"] == v, do: "btn-primary", else: "btn-outline")]}>
+                    <input type="radio" name="s[reply_as]" value={v} checked={@setup["reply_as"] == v} class="sr-only" />
+                    <.icon name={icon} class="w-4 h-4" /> {label}
+                  </label>
+                </div>
+              </div>
+              <div :if={@setup["reply_as"] == "voice"} class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem] items-end">
+                <label class="form-control">
+                  <span class="label-text text-xs">{gettext("Speaking model (reads each answer aloud)")}</span>
+                  <input type="text" name="s[voice_model]" value={@setup["voice_model"]} placeholder="openai/gpt-audio-mini" class="input input-sm input-bordered font-mono text-xs" phx-debounce="400" />
+                </label>
+                <label class="form-control">
+                  <span class="label-text text-xs">{gettext("Voice (optional)")}</span>
+                  <input type="text" name="s[voice]" value={@setup["voice"]} placeholder="alloy, coral…" class="input input-sm input-bordered" phx-debounce="400" />
+                </label>
+              </div>
+            </div>
             <div class="space-y-2">
               <div class="flex items-center gap-2">
                 <span class="text-sm font-medium flex-1">{gettext("Models")} ({length(@targets)})</span>
@@ -570,7 +621,7 @@ defmodule PhoenixKitAI.Web.LabChat do
               id={@recorder_id}
               format={:wav_16k}
               max_seconds={300}
-              label={gettext("Attach a recording")}
+              label={gettext("Record a voice message")}
               busy={false}
               errors={:inline}
               target={nil}

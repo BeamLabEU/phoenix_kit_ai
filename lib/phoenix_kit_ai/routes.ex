@@ -50,11 +50,13 @@ defmodule PhoenixKitAI.Routes do
         as: :ai_lab_chat_show_localized
       )
 
-      live("/admin/ai/lab/voice", PhoenixKitAI.Web.LabVoice, :index, as: :ai_lab_voice_localized)
+      live("/admin/ai/lab/live", PhoenixKitAI.Web.LabLive, :index, as: :ai_lab_live_localized)
 
-      live("/admin/ai/lab/voice/:uuid", PhoenixKitAI.Web.LabVoice, :show,
-        as: :ai_lab_voice_show_localized
+      live("/admin/ai/lab/live/:uuid", PhoenixKitAI.Web.LabLive, :show,
+        as: :ai_lab_live_show_localized
       )
+
+      live("/admin/ai/lab/voice", PhoenixKitAI.Web.LabLive, :index, as: :ai_lab_voice_localized)
 
       live("/admin/ai/lab/:uuid", PhoenixKitAI.Web.Experiments, :show, as: :ai_lab_run_localized)
 
@@ -105,8 +107,9 @@ defmodule PhoenixKitAI.Routes do
 
       live("/admin/ai/lab/chat/:uuid", PhoenixKitAI.Web.LabChat, :show, as: :ai_lab_chat_show)
 
-      live("/admin/ai/lab/voice", PhoenixKitAI.Web.LabVoice, :index, as: :ai_lab_voice)
-      live("/admin/ai/lab/voice/:uuid", PhoenixKitAI.Web.LabVoice, :show, as: :ai_lab_voice_show)
+      live("/admin/ai/lab/live", PhoenixKitAI.Web.LabLive, :index, as: :ai_lab_live)
+      live("/admin/ai/lab/live/:uuid", PhoenixKitAI.Web.LabLive, :show, as: :ai_lab_live_show)
+      live("/admin/ai/lab/voice", PhoenixKitAI.Web.LabLive, :index, as: :ai_lab_voice)
 
       live("/admin/ai/lab/:uuid", PhoenixKitAI.Web.Experiments, :show, as: :ai_lab_run)
 

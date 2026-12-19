@@ -94,8 +94,8 @@ defmodule PhoenixKitAI.TranslationDefectsTest do
 
     test "a sample of formerly-formal imperatives are now informal" do
       Gettext.with_locale(AIGettext, "et", fn ->
-        assert Gettext.dgettext(AIGettext, "default", "Please select an endpoint") ==
-                 "Palun vali lõpp-punkt"
+        assert Gettext.dgettext(AIGettext, "default", "Pick an xAI endpoint first.") ==
+                 "Vali kõigepealt xAI lõpp-punkt."
 
         assert Gettext.dgettext(AIGettext, "default", "Leave blank to inherit.") ==
                  "Jäta tühjaks, et pärida väärtus."

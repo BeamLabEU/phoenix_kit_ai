@@ -138,7 +138,7 @@ defmodule PhoenixKitAI.Realtime.Session do
   end
 
   # Catch-all for unmatched messages — never silently swallow one we didn't
-  # expect (mirrors PhoenixKitAI.Web.LiveVoice's own handle_info/2 default).
+  # expect.
   def handle_info(msg, state) do
     Logger.debug(fn ->
       "[PhoenixKitAI.Realtime.Session] unhandled handle_info: #{MessageShape.describe(msg)}"

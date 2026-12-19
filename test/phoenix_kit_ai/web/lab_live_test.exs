@@ -1,0 +1,147 @@
+defmodule PhoenixKitAI.Web.LabLiveTest do
+  @moduledoc """
+  AI → Lab, Conversation, Live: a live voice call with xAI's voice agent
+  (mocked), kept in the history as a conversation of both sides' words.
+  """
+  use PhoenixKitAI.LiveCase, async: false
+
+  import Mox
+
+  alias PhoenixKitAI.Experiments
+  alias PhoenixKitAI.Test.RealtimeMock
+
+  setup :set_mox_global
+  setup :verify_on_exit!
+
+  setup do
+    PhoenixKitAI.enable_system()
+    Application.put_env(:phoenix_kit_ai, :realtime_module, RealtimeMock)
+    Application.put_env(:phoenix_kit_ai, :req_options, plug: {Req.Test, __MODULE__}, retry: false)
+    # The voice list: none, so the built-in voices stay.
+    Req.Test.stub(__MODULE__, fn conn -> Plug.Conn.send_resp(conn, 500, "{}") end)
+
+    on_exit(fn ->
+      Application.delete_env(:phoenix_kit_ai, :realtime_module)
+      Application.delete_env(:phoenix_kit_ai, :req_options)
+    end)
+
+    :ok
+  end
+
+  test "without an xAI endpoint the page says what it needs", %{conn: conn} do
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/live")
+    assert has_element?(view, "#lab-conversation-modes a[aria-current=page]", "Live")
+    assert has_element?(view, "#ai-lab-tabs a[aria-selected=true]", "Conversation")
+    talk = find_live_child(view, "live-talk-new")
+    assert has_element?(talk, "#live-talk-no-endpoint")
+  end
+
+  test "the old Voice address opens the live call", %{conn: conn} do
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/voice")
+    assert has_element?(view, "#live-call-panel")
+  end
+
+  test "a call: start, microphone up, speech and words back, kept in the history", %{conn: conn} do
+    endpoint = fixture_endpoint(%{provider: "xai", model: "grok-4", api_key: "xai-key"})
+    ws = spawn(fn -> Process.sleep(:infinity) end)
+    test_pid = self()
+
+    expect(RealtimeMock, :connect_realtime, fn opts ->
+      assert opts[:api_key] == "xai-key"
+      assert opts[:model] == "grok-voice-latest"
+      send(test_pid, {:on_event, opts[:on_event]})
+      {:ok, ws}
+    end)
+
+    stub(RealtimeMock, :send_event, fn ^ws, event ->
+      send(test_pid, {:sent, event})
+      :ok
+    end)
+
+    stub(RealtimeMock, :close, fn ^ws -> :ok end)
+
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/live")
+    talk = find_live_child(view, "live-talk-new")
+    assert has_element?(talk, "#live-talk-call [data-talk-start]")
+
+    talk
+    |> form("#live-talk-setup", %{"s" => %{"voice" => "ara", "system" => "Be brief"}})
+    |> render_change()
+
+    render_hook(talk, "start", %{})
+    assert_receive {:sent, %{"type" => "session.update", "session" => session}}
+    assert session["voice"] == "ara"
+    assert session["instructions"] == "Be brief"
+    assert_receive {:on_event, on_event}
+
+    [item] = Experiments.list(kind: "chat")
+    assert item.input["live"] == true
+    assert assert_patch(view) =~ "/admin/ai/lab/live/#{item.uuid}"
+
+    on_event.(%{"type" => "session.updated"})
+    assert_push_event(talk, "talk-ready", %{})
+    assert render(talk) =~ "End the call"
+
+    render_hook(talk, "audio", %{"data" => "bWlj"})
+    assert_receive {:sent, %{"type" => "input_audio_buffer.append", "audio" => "bWlj"}}
+
+    on_event.(%{
+      "type" => "conversation.item.input_audio_transcription.completed",
+      "transcript" => "What is in the library?"
+    })
+
+    on_event.(%{"type" => "response.output_audio.delta", "delta" => "UENN"})
+    assert_push_event(talk, "talk-audio", %{data: "UENN"})
+
+    on_event.(%{"type" => "response.output_audio_transcript.delta", "delta" => "Mostly "})
+    assert render(talk) =~ "Mostly"
+
+    on_event.(%{
+      "type" => "response.output_audio_transcript.done",
+      "transcript" => "Mostly photos."
+    })
+
+    on_event.(%{"type" => "input_audio_buffer.speech_started"})
+    assert_push_event(talk, "talk-interrupt", %{})
+
+    html = render(talk)
+    assert html =~ "What is in the library?"
+    assert html =~ "Mostly photos."
+
+    item = Experiments.get(item.uuid)
+    assert [%{"text" => "What is in the library?", "spoken" => true}] = item.input["turns"]
+    [r] = item.results
+    assert %{"text" => "Mostly photos."} = Experiments.reply_to(r, 0)
+
+    render_hook(talk, "stop", %{})
+    assert_push_event(talk, "talk-stopped", %{}, 1_000)
+
+    # Reopened: the transcript, and the chat address sends it here.
+    {:ok, again, _} = live(conn, "/en/admin/ai/lab/live/#{item.uuid}")
+    assert render(find_live_child(again, "live-talk-#{item.uuid}")) =~ "Mostly photos."
+
+    assert {:error, {:live_redirect, %{to: to}}} =
+             live(conn, "/en/admin/ai/lab/chat/#{item.uuid}")
+
+    assert to =~ "/admin/ai/lab/live/#{item.uuid}"
+    _ = endpoint
+  end
+
+  test "a refused microphone says so and starts nothing", %{conn: conn} do
+    fixture_endpoint(%{provider: "xai", model: "grok-4", api_key: "xai-key"})
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/live")
+    talk = find_live_child(view, "live-talk-new")
+    render_hook(talk, "mic_error", %{"name" => "NotAllowedError"})
+    assert render(talk) =~ "did not allow the microphone"
+    assert Experiments.list(kind: "chat") == []
+  end
+
+  test "a failed connection says so", %{conn: conn} do
+    fixture_endpoint(%{provider: "xai", model: "grok-4", api_key: "xai-key"})
+    expect(RealtimeMock, :connect_realtime, fn _opts -> {:error, :unauthorized} end)
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/live")
+    talk = find_live_child(view, "live-talk-new")
+    render_hook(talk, "start", %{})
+    assert render(talk) =~ "Could not connect"
+  end
+end

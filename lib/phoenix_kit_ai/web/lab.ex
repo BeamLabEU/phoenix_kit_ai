@@ -4,12 +4,14 @@ defmodule PhoenixKitAI.Web.Lab do
   column, `lab/1`), the history's state and events, who may see which item,
   and the addresses.
 
-  Tabs: Compare (`PhoenixKitAI.Web.Experiments`: one message to several
-  models, kept as a *run*), Chat (`PhoenixKitAI.Web.LabChat`: a conversation
-  with one to four models side by side, kept as a *chat*) and Voice
-  (`PhoenixKitAI.Web.LabVoice`: xAI's realtime voice, each session kept
-  as a *voice* item with the lines spoken). The history lists the current
-  tab's items; "All" lists every kind, and an item opens in its own tab.
+  Tabs: One-shot (`PhoenixKitAI.Web.Experiments`: one message to several
+  models, kept as a *run*) and Conversation, in two modes: turn by turn
+  (`PhoenixKitAI.Web.LabChat`: one to four models side by side, typed or
+  voice messages, text or spoken replies) and Live
+  (`PhoenixKitAI.Web.LabLive`: a live voice call with xAI's voice agent).
+  Both are kept as a *chat* (a live one with `input["live"]`). The history
+  lists the current tab's items; "All" lists both kinds, and an item opens
+  in its own tab and mode.
 
   A tab's LiveView calls `mount_history/2`, routes the history events
   (`"history_search"`, `"history_all"`, `"star"`) to `handle_history/3`,
@@ -31,15 +33,15 @@ defmodule PhoenixKitAI.Web.Lab do
   @doc "A tab's address, or an item's in its tab."
   def path(:compose), do: Routes.path("/admin/ai/lab")
   def path(:chat), do: Routes.path("/admin/ai/lab/chat")
-  def path(:voice), do: Routes.path("/admin/ai/lab/voice")
+  def path(:live), do: Routes.path("/admin/ai/lab/live")
 
+  def path(%{kind: "chat", input: %{"live" => true}, uuid: uuid}), do: path(:live, uuid)
   def path(%{kind: "chat", uuid: uuid}), do: path(:chat, uuid)
-  def path(%{kind: "voice", uuid: uuid}), do: path(:voice, uuid)
   def path(%{uuid: uuid}), do: path(:compose, uuid)
 
   def path(:compose, uuid), do: Routes.path("/admin/ai/lab/#{uuid}")
   def path(:chat, uuid), do: Routes.path("/admin/ai/lab/chat/#{uuid}")
-  def path(:voice, uuid), do: Routes.path("/admin/ai/lab/voice/#{uuid}")
+  def path(:live, uuid), do: Routes.path("/admin/ai/lab/live/#{uuid}")
 
   # ── who sees what ────────────────────────────────────────────────────
 
@@ -71,7 +73,7 @@ defmodule PhoenixKitAI.Web.Lab do
 
   # ── history ──────────────────────────────────────────────────────────
 
-  @doc "The history's assigns for a tab (`:compose`, `:chat` or `:voice`)."
+  @doc "The history's assigns for a tab (`:compose` or `:chat`)."
   def mount_history(socket, tab) do
     socket
     |> Phoenix.Component.assign(
@@ -91,7 +93,6 @@ defmodule PhoenixKitAI.Web.Lab do
       cond do
         a.history_all -> nil
         a.lab_tab == :chat -> "chat"
-        a.lab_tab == :voice -> "voice"
         true -> "compose"
       end
 
@@ -228,7 +229,7 @@ defmodule PhoenixKitAI.Web.Lab do
                 <.link navigate={path(e)} class="flex-1 min-w-0">
                   <span class="flex items-center gap-1 text-sm">
                     <.icon
-                      name={kind_icon(e.kind)}
+                      name={kind_icon(e)}
                       class="w-3.5 h-3.5 shrink-0 opacity-50"
                     />
                     <span class={["truncate", !e.label && "opacity-80"]}>{title(e)}</span>
@@ -264,19 +265,51 @@ defmodule PhoenixKitAI.Web.Lab do
   end
 
   defp new_label(:chat), do: gettext("New chat")
-  defp new_label(:voice), do: gettext("New voice session")
   defp new_label(_tab), do: gettext("New run")
 
-  defp kind_icon("chat"), do: "hero-chat-bubble-left-right"
-  defp kind_icon("voice"), do: "hero-speaker-wave"
-  defp kind_icon(_kind), do: "hero-squares-2x2"
+  defp kind_icon(%{kind: "chat", input: %{"live" => true}}), do: "hero-phone"
+  defp kind_icon(%{kind: "chat"}), do: "hero-chat-bubble-left-right"
+  defp kind_icon(_item), do: "hero-squares-2x2"
 
   defp tabs do
     [
-      {:compose, gettext("Compare"), "hero-squares-2x2"},
-      {:chat, gettext("Chat"), "hero-chat-bubble-left-right"},
-      {:voice, gettext("Voice"), "hero-speaker-wave"}
+      {:compose, gettext("One-shot"), "hero-squares-2x2"},
+      {:chat, gettext("Conversation"), "hero-chat-bubble-left-right"}
     ]
+  end
+
+  @doc """
+  The Conversation tab's two modes: turn by turn (several models, typed or
+  voice messages) and Live (a live voice call).
+  """
+  attr(:live, :boolean, default: false)
+
+  def conversation_modes(assigns) do
+    ~H"""
+    <div class="flex flex-wrap items-center gap-3 mb-3" id="lab-conversation-modes">
+      <div class="join" role="group" aria-label={gettext("Conversation mode")}>
+        <.link
+          navigate={path(:chat)}
+          class={["btn btn-sm join-item gap-1", if(@live, do: "btn-outline", else: "btn-primary")]}
+          aria-current={if(!@live, do: "page")}
+        >
+          <.icon name="hero-chat-bubble-left-right" class="w-4 h-4" /> {gettext("Turn by turn")}
+        </.link>
+        <.link
+          navigate={path(:live)}
+          class={["btn btn-sm join-item gap-1", if(@live, do: "btn-primary", else: "btn-outline")]}
+          aria-current={if(@live, do: "page")}
+        >
+          <.icon name="hero-phone" class="w-4 h-4" /> {gettext("Live")}
+        </.link>
+      </div>
+      <span class="text-xs opacity-70">
+        {if @live,
+          do: gettext("Talk and hear the answer as it is spoken; interrupt any time. One model (xAI's voice agent)."),
+          else: gettext("Type or record a message; one to four models answer side by side, in text or aloud.")}
+      </span>
+    </div>
+    """
   end
 
   @doc "An item's title: its label, else the start of what was asked."
@@ -285,14 +318,7 @@ defmodule PhoenixKitAI.Web.Lab do
   def title(%{kind: "chat", input: input}) do
     case input["turns"] do
       [%{"text" => text} | _] when is_binary(text) and text != "" -> String.slice(text, 0, 70)
-      _ -> gettext("(new chat)")
-    end
-  end
-
-  def title(%{kind: "voice", input: input}) do
-    case input["lines"] do
-      [line | _] when is_binary(line) and line != "" -> String.slice(line, 0, 70)
-      _ -> gettext("(new voice session)")
+      _ -> if(input["live"], do: gettext("(live call)"), else: gettext("(new chat)"))
     end
   end
 
@@ -310,8 +336,10 @@ defmodule PhoenixKitAI.Web.Lab do
       " · " <> ngettext("%{count} model", "%{count} models", length(e.results))
   end
 
-  defp item_line(%{kind: "voice"} = e),
-    do: ngettext("%{count} line", "%{count} lines", length(e.input["lines"] || []))
+  defp item_line(%{kind: "chat", input: %{"live" => true}} = e),
+    do:
+      gettext("Live call") <>
+        " · " <> ngettext("%{count} message", "%{count} messages", length(e.input["turns"] || []))
 
   defp item_line(e), do: ngettext("%{count} model", "%{count} models", length(e.results))
 end

@@ -1,0 +1,123 @@
+defmodule PhoenixKitAI.Web.LabLive do
+  @moduledoc """
+  AI → Lab, Conversation tab, Live: a live voice call with xAI's voice agent
+  (`PhoenixKitAI.Web.LiveTalk`, its own LiveView process) inside the Lab's
+  frame. Each call is kept as a conversation (`input["live"]`) with the
+  words of both sides; reopened from the history it shows its transcript,
+  and Start begins a new call.
+  """
+  use PhoenixKitWeb, :live_view
+  use Gettext, backend: PhoenixKitAI.Gettext
+
+  require Logger
+
+  alias PhoenixKitAI.Experiments
+  alias PhoenixKitAI.Web.{Lab, MessageShape}
+
+  @impl true
+  def mount(_params, _session, socket) do
+    if connected?(socket), do: Experiments.subscribe()
+
+    {:ok,
+     socket
+     |> assign(
+       page_title: gettext("Lab"),
+       page_section: gettext("AI"),
+       page_section_path: PhoenixKitAI.Routes.ai_path(),
+       page_crumbs: [],
+       current_path: Lab.path(:live),
+       item: nil,
+       own_item: nil,
+       panel_id: "live-talk-new"
+     )
+     |> Lab.mount_history(:chat)}
+  end
+
+  @impl true
+  def handle_params(%{"uuid" => uuid}, _url, socket) do
+    case Lab.visible(socket, uuid) do
+      %{kind: "chat", input: %{"live" => true}} = item ->
+        {:noreply, socket |> assign(item: item) |> panel_for(uuid)}
+
+      %{} = other ->
+        {:noreply, push_navigate(socket, to: Lab.path(other))}
+
+      nil ->
+        {:noreply,
+         socket
+         |> put_flash(:error, gettext("That conversation no longer exists."))
+         |> push_patch(to: Lab.path(:live))}
+    end
+  end
+
+  def handle_params(_params, _url, socket),
+    do: {:noreply, socket |> assign(item: nil) |> panel_for(nil)}
+
+  # The call panel is mounted again (a new id) only for another item: the
+  # item the running call created keeps the panel, and its connection.
+  defp panel_for(%{assigns: %{own_item: uuid}} = socket, uuid) when is_binary(uuid), do: socket
+
+  defp panel_for(socket, uuid),
+    do: assign(socket, own_item: nil, panel_id: "live-talk-" <> (uuid || "new"))
+
+  @doc false
+  def phoenix_kit_scope_changed(socket), do: Lab.load_history(socket)
+
+  @impl true
+  def handle_event("new", _params, socket),
+    do: {:noreply, push_navigate(socket, to: Lab.path(:live))}
+
+  def handle_event(event, params, socket), do: Lab.handle_history(event, params, socket)
+
+  @impl true
+  def handle_info({:experiment_updated, _uuid}, socket),
+    do: {:noreply, Lab.schedule_reload(socket)}
+
+  def handle_info(:reload_history, socket), do: {:noreply, Lab.reload(socket)}
+
+  # The call was kept as a new conversation: the address follows it, as a
+  # patch, so the call panel and its connection stay.
+  def handle_info({:live_item, uuid}, socket) when is_binary(uuid) do
+    {:noreply,
+     socket
+     |> assign(item: Lab.visible(socket, uuid), own_item: uuid)
+     |> push_patch(to: Lab.path(:live, uuid))}
+  end
+
+  def handle_info(msg, socket) do
+    Logger.debug("[PhoenixKitAI.Web.LabLive] unexpected message: #{MessageShape.describe(msg)}")
+    {:noreply, socket}
+  end
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <Lab.lab
+      tab={:chat}
+      history={@history}
+      history_q={@history_q}
+      history_starred={@history_starred}
+      history_all={@history_all}
+      current_uuid={@item && @item.uuid}
+    >
+      <Lab.conversation_modes live={true} />
+      <div class="card bg-base-100 border border-base-300" id="live-call-panel">
+        <div class="card-body p-4 gap-2">
+          <h2 class="font-semibold">{gettext("Live call")}</h2>
+          <p class="text-xs opacity-60">
+            {gettext("Talk with xAI's voice agent: it listens, answers in speech, and you can interrupt it. One model at a time.")}
+          </p>
+          {live_render(@socket, PhoenixKitAI.Web.LiveTalk,
+            id: @panel_id,
+            session:
+              PhoenixKitWeb.CSP.nested_session(%{
+                "item_uuid" => @item && @item.uuid,
+                "user_uuid" => PhoenixKitWeb.Actor.uuid(@socket)
+              })
+          )}
+        </div>
+      </div>
+    </Lab.lab>
+    """
+  end
+end

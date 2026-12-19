@@ -30,16 +30,17 @@ host supplies endpoint and router (`config/` exists only for tests).
   through the `PhoenixKitAI` context module.
 - **Admin surface:** one parent tab `AI` at `ai` with six subtabs —
   `ai/endpoints`, `ai/prompts`, `ai/lab`,
-  `ai/usage`, `ai/tasks`, `ai/reviews`. The Lab has three tabs in one frame
+  `ai/usage`, `ai/tasks`, `ai/reviews`. The Lab has two tabs in one frame
   (`Web.Lab`: the tab bar and the history column, filtered by tab, "All"
-  for both kinds): **Compare** (`Web.Experiments`, a *run* at
+  for both kinds): **One-shot** (`Web.Experiments`, a *run* at
   `ai/lab/<uuid>`; the old `ai/playground[/<uuid>]` and
-  `ai/experiments[/<uuid>]` addresses still open it), **Chat**
-  (`Web.LabChat`, `ai/lab/chat[/<uuid>]`) and **Voice** (`Web.LabVoice`,
-  `ai/lab/voice[/<uuid>]`: xAI's realtime voice, `Web.LiveVoice` as a
-  `live_render/3` child; each session kept as a *voice* item of the lines
-  typed, `Experiments.record_voice_line/4`, the audio not kept). An item opened in the wrong tab's
-  address is sent to its own. Sub-routes for the new/edit forms come from
+  `ai/experiments[/<uuid>]` addresses still open it) and **Conversation**,
+  in two modes (`Lab.conversation_modes/1`): turn by turn (`Web.LabChat`,
+  `ai/lab/chat[/<uuid>]`) and Live (`Web.LabLive`, `ai/lab/live[/<uuid>]`,
+  the old `ai/lab/voice` too: a live voice call with xAI's voice agent,
+  `Web.LiveTalk` as a `live_render/3` child). Both are kept as a *chat*, a
+  live one with `input["live"]`. An item opened in the wrong tab's or
+  mode's address is sent to its own. Sub-routes for the new/edit forms come from
   `route_module/0`.
 - **Module key** `"ai"`; settings prefix `ai_`.
 
@@ -271,7 +272,7 @@ Repo-local aliases:
   `priv/static/assets/phoenix_kit_ai.js` — `PhoenixKitAIManualModelInput` and
   `PhoenixKitAIModelGridSearch` for the endpoint form, `PhoenixKitAIScrollIntoView`
   (no page uses it since the chat card left the Playground; kept for its shape), `PhoenixKitAIDictate` on
-  `Dictate`'s root when it has an `into`, `PhoenixKitAIImageMarkup` (the Lab's "Mark up": boxes, arrows and a pen on an attached image, the image in as a data URL, the marked copy back as one in `markup_save`; stored beside the original by `Files.store_bytes/4`, named "… (marked)", `marked_from` the original's file uuid, and sent in its place), `XaiVoiceStream` for realtime audio (`Web.LiveVoice`). The scroll hook is the shape to copy for a page-level
+  `Dictate`'s root when it has an `into`, `PhoenixKitAIImageMarkup` (the Lab's "Mark up": boxes, arrows and a pen on an attached image, the image in as a data URL, the marked copy back as one in `markup_save`; stored beside the original by `Files.store_bytes/4`, named "… (marked)", `marked_from` the original's file uuid, and sent in its place), `PhoenixKitAILiveTalk` for the live call (`Web.LiveTalk`: Start and End clicks, the microphone at the context's own rate resampled to 24 kHz 16-bit PCM and pushed as `audio` pieces of ~100 ms, the agent's `talk-audio` pieces played back to back, `talk-interrupt` stopping them; `ScriptProcessorNode`, so no worklet file a strict CSP would have to allow). The scroll hook is the shape to copy for a page-level
   listener: the cards dispatch `phx:scroll-into-view` on themselves via
   `phx-mounted` and it bubbles to the container hook, which binds in
   `mounted()` and unbinds in `destroyed()`. A `document.addEventListener` in
@@ -471,10 +472,11 @@ lib/phoenix_kit_ai/
   ai_model.ex routes.ex          model struct; admin sub-routes
   gettext.ex                     PhoenixKitAI.Gettext backend
   tts_pricing.ex                 hand-maintained TTS rate table
-  realtime/session.ex            one xAI realtime WebSocket per Live voice panel (`Web.LiveVoice`)
+  realtime/session.ex            one xAI streaming text-to-speech WebSocket (`connect_tts`); no page uses it since the Voice tab left
+  realtime/talk.ex               one live voice call with xAI's voice agent (`connect_realtime`) per `Web.LiveTalk`
   translat*.ex translate_worker.ex   generic AI-translation pipeline
   components/ai_translate*       reusable translate button/glue components
-  web/                           admin LiveViews: Endpoints, EndpointForm, Prompts, PromptForm, Lab (the frame), Experiments (Compare), LabChat, LabVoice, LiveVoice, Tasks;
+  web/                           admin LiveViews: Endpoints, EndpointForm, Prompts, PromptForm, Lab (the frame), Experiments (One-shot), LabChat, LabLive, LiveTalk, Tasks;
                                  journal_retention.ex + components/journal_retention_card.ex (the Usage tab's retention card); access.ex (rights now, per event);
                                  components/message_content.ex (a stored message's content parts on the request details);
                                  components/dictate.ex (speech into a page: core's recorder, then `transcribe/3`)
@@ -492,7 +494,7 @@ Notes on the less obvious modules:
   slash-less model ids like Mistral's and DeepSeek's) and the three-tier
   credential resolution. `/models` gets a 15s timeout; chat gets 120s in
   `Completion`.
-- `realtime/session.ex` is a `GenServer` under the `DynamicSupervisor`
+- `realtime/session.ex` and `realtime/talk.ex` are `GenServer`s under the `DynamicSupervisor`
   contributed by `children/0`, `restart: :temporary`. The WebSocket links to the
   session, not the LiveView, so a socket crash only kills the session; the
   reverse direction is handled by monitoring the LiveView pid, because
@@ -1165,10 +1167,10 @@ Test database `phoenix_kit_ai_test`.
   the call path checked `ai_enabled` before. `TranslateWorker` does not
   retry it (not in `retryable?/1`): the job is discarded with a terminal
   `task_disabled` event. No task and an undeclared key are unaffected.
-  The realtime voice session runs no task, so it checks the switch itself:
-  the Playground refuses to start or speak while the AI module is off
-  (closing an open session, with a flash), and `Realtime.Session` closes
-  and stops on any send while it is off (`enabled?:` option).
+  The realtime voice sessions run no task, so they check the switch
+  themselves: the Lab's live call refuses to start while the AI module is
+  off, and `Realtime.Session` / `Realtime.Talk` close and stop on any send
+  while it is off (`enabled?:` option).
 - Task limits (`PhoenixKitAI.TaskLimits`): scope `:task` (every call of
   the task) and `:user` (one user in it) × money (dollars) / requests
   / tokens × calendar day / month in the site time zone. In force, cell by
@@ -1590,10 +1592,15 @@ Test database `phoenix_kit_ai_test`.
   box (`v[...]`), the filled text is what is sent, and `input["template"]`
   keeps the prompt uuid, the unfilled text and the values, so a reopened
   experiment shows the template again; a run counts one use of the prompt.
-  The message has a `Dictate` (`experiments-dictate`, into
-  `experiment-message`) on the first model's endpoint.
 - Chats (`Experiments.start_chat/2`, `send_turn/3`, `kind: "chat"`, the
-  Lab's Chat tab): one to four models, each keeping its own conversation.
+  Lab's Conversation tab, turn by turn): one to four models, each keeping its own conversation.
+  A message can be typed or a recording ("Record a voice message", sent
+  as audio to models that take it). With `input["reply_as"] == "voice"`
+  each answer is also read aloud by a speaking model on the same
+  connection (`input["voice_model"]`, default `openai/gpt-audio-mini`,
+  `input["voice"]`), the clip kept in the AI Playground library as the
+  reply's `"audio"` and its cost added to the reply's; a reply that could
+  not be spoken keeps its text and says why (`"audio_error"`).
   `input["turns"]` holds the messages (text and attachments); each model's
   result holds its replies in `output_json["replies"]`, each naming the
   message it answers (`"turn"`, read with `reply_to/2`), so an
@@ -1604,6 +1611,29 @@ Test database `phoenix_kit_ai_test`.
   replies), tagged `run: "experiment:<uuid>"`, `step: "<position>:<turns>"`.
   The history's search reads the whole input as text (`input::text`), so it
   finds a chat's messages too.
+- Live calls (the Lab's Conversation tab, Live; `Web.LabLive` around
+  `Web.LiveTalk`, `Realtime.Talk`): a voice call with xAI's voice agent
+  (`grok-voice-latest` unless the page names another model), one model,
+  on an endpoint whose provider declares realtime voice. `Talk` connects
+  with `Xai.Realtime.connect_realtime/1` and sends `session.update`
+  (instructions, voice, `turn_detection: server_vad`, `audio/pcm` at
+  24 000 Hz both ways); the microphone goes in as
+  `input_audio_buffer.append`; the agent's events become `{:talk, …}`
+  messages to the page (`Talk.translate/1`: audio pieces, the reply's
+  words as they come and when done, the person's words transcribed, speech
+  started, errors). The words are page content sent to the page's own
+  process, the exception the `Dictate` message already is. Each call is a
+  chat with `input["live"]` (`Experiments.start_live/2`): the person's words
+  are messages (`record_heard/2`, `"spoken": true`), the agent's are its
+  replies (`record_said/2`; one before anyone spoke is turn -1, a second
+  answer to the same message is added to the first); the audio is not
+  kept. No usage row and no spend cap: xAI bills the call by the minute
+  ($0.08 at the time of writing), and the call is not a task. Not yet
+  tried against xAI itself (no key on the dev box): xAI's guide names the
+  host `api.grok.com`, the `xai` package connects to `api.x.ai`; the
+  names of the audio and transcript fields (`"audio"`, `"delta"`,
+  `"transcript"`) follow OpenAI's Realtime API, which xAI's mirrors, but
+  its schema page was not reachable.
 - Located answers: `detect_regions/4`, `check_statements/4`,
   `describe_image/3` with `regions:` and `extract_text/3` with
   `boxes: true` return `PhoenixKitAI.Box` structs. Boxes are asked for as
@@ -1736,7 +1766,8 @@ folder with no `FOLLOW_UP.md` means "not triaged yet"; a stub file is what
   across verbs instead of provider-shaped maps; streaming chat/TTS with
   cancellation and an async (Oban) mode for slow verbs; provider-neutral
   tool calling; pre- and post-dispatch policy hooks for tenancy and
-  redaction; usage rows for the realtime voice session.
+  redaction; usage rows (and a spend cap) for the realtime voice sessions,
+  the live call included.
 - Image layer follow-ups, in rough order of value:
   async execution (an Oban worker with progress and cancellation for
   batch jobs); retries with backoff and idempotent replay on top of the

@@ -4,168 +4,210 @@
 // PhoenixKit.Module.js_sources/0 docs). Hook names are prefixed to stay
 // unique across every module's bundle.
 window.PhoenixKitAIHooks = (function () {
-  // Must match PhoenixKitAI.Realtime.Session's `sample_rate` (currently
-  // hardcoded to 24_000 in lib/phoenix_kit_ai/web/live_voice.ex) and the
-  // `codec: "pcm"` it requests from Xai.Realtime.connect_tts/1 — xAI's
-  // realtime PCM is 16-bit signed little-endian, mono, matching the
-  // convention used by comparable streaming TTS/voice APIs.
+  // xAI's voice agent speaks and listens in 24 kHz 16-bit mono PCM
+  // (PhoenixKitAI.Realtime.Talk's session.update asks for that).
   const SAMPLE_RATE = 24000;
+  // Microphone audio goes up in pieces of about 100 ms.
+  const PIECE_SAMPLES = 2400;
 
-  // Streams base64-encoded 16-bit PCM chunks (pushed via the
-  // "xai-audio-chunk" event) into a running AudioContext, scheduling each
-  // chunk back-to-back for gapless playback. Raw PCM + Web Audio scheduling
-  // is used instead of MediaSource + a compressed codec (e.g. mp3) because
-  // MediaSource's incremental-append support for compressed formats is
-  // unreliable across browsers, while scheduling PCM buffers needs no
-  // format-specific demuxing at all.
-  //
-  // This hook also renders its own status line (chunk counts, AudioContext
-  // state) directly into its otherwise-empty div (`phx-update="ignore"`, so
-  // LiveView never fights it for control of this content) — audio played
-  // via the Web Audio API has no visible player at all, so without this
-  // there's no way to tell "silently not working" apart from "actually
-  // playing" short of trusting your ears.
-  const XaiVoiceStream = {
+  // A live voice call (PhoenixKitAI.Web.LiveTalk). The page renders the
+  // Start / End buttons ([data-talk-start] / [data-talk-stop]); this hook
+  // handles their clicks, because the microphone and the AudioContext both
+  // need a user gesture. Start opens the microphone (echo cancellation on,
+  // so the agent does not hear itself) and pushes "start"; once the server
+  // says "talk-ready" the microphone streams as "audio" pieces. The agent's
+  // "talk-audio" pieces are scheduled back to back on the AudioContext;
+  // "talk-interrupt" (the person spoke over it) stops what is queued, and
+  // "talk-stopped" ends everything. The capture runs at the context's own
+  // rate and is resampled here (a context forced to 24 kHz cannot take a
+  // microphone in Firefox).
+  const PhoenixKitAILiveTalk = {
     mounted() {
-      this.audioContext = null;
+      this.sources = [];
       this.nextStartTime = 0;
-      this.chunksReceived = 0;
-      this.chunksScheduled = 0;
+      this.sending = false;
+      this.pending = [];
+      this.pendingLength = 0;
 
-      // Browser autoplay policy requires the AudioContext to be created
-      // (or at least resumed) synchronously inside a real user-gesture
-      // handler — audio chunks arrive later, asynchronously, via
-      // push_event over the LiveView socket, which does NOT count as a
-      // gesture. Without this, the context is silently created
-      // `suspended` on first chunk arrival and nothing ever plays: no
-      // error, no console warning, just silence. `this.el` is this
-      // hook's own div, not the Connect/Speak buttons elsewhere in the
-      // form, so listen document-wide for the first click instead.
-      //
-      // iOS Safari specifically has historically needed more than
-      // `resume()` — actually playing a sound synchronously within the
-      // gesture is the standard WebKit unlock technique (same trick
-      // Howler.js/Tone.js use). Harmless no-op everywhere else.
-      this._unlockAudio = () => {
-        const context = this.ensureContext();
-        context.resume();
-        this.playSilentBuffer(context);
+      this._onClick = (e) => {
+        if (e.target.closest("[data-talk-start]")) {
+          e.preventDefault();
+          this.start();
+        } else if (e.target.closest("[data-talk-stop]")) {
+          e.preventDefault();
+          this.stop();
+          this.pushEvent("stop", {});
+        }
       };
-      document.addEventListener("click", this._unlockAudio, { once: true });
+      this.el.addEventListener("click", this._onClick);
 
-      this.handleEvent("xai-audio-chunk", ({ data }) => {
-        this.chunksReceived += 1;
-        this.enqueueChunk(data);
-        this.renderStatus();
+      this.handleEvent("talk-ready", () => {
+        this.sending = true;
       });
-
-      this.renderStatus();
+      this.handleEvent("talk-audio", ({ data }) => this.play(data));
+      this.handleEvent("talk-interrupt", () => this.silence());
+      this.handleEvent("talk-stopped", () => this.stop());
     },
 
     destroyed() {
-      document.removeEventListener("click", this._unlockAudio);
-
-      if (this.audioContext) {
-        this.audioContext.close();
-      }
+      this.el.removeEventListener("click", this._onClick);
+      this.stop();
+      if (this.context) this.context.close();
     },
 
     ensureContext() {
-      if (!this.audioContext) {
+      if (!this.context) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
-        this.audioContext = new Ctx({ sampleRate: SAMPLE_RATE });
-        this.nextStartTime = this.audioContext.currentTime;
-        this.audioContext.onstatechange = () => this.renderStatus();
+        this.context = new Ctx();
+        this.nextStartTime = this.context.currentTime;
       }
-
-      return this.audioContext;
+      if (this.context.state !== "running") this.context.resume();
+      return this.context;
     },
 
-    enqueueChunk(base64Data) {
+    async start() {
       const context = this.ensureContext();
 
-      // Defensive resume — covers e.g. a browser re-suspending the
-      // context after the tab was backgrounded between chunks. A no-op
-      // (resolved immediately) when already running.
-      if (context.state !== "running") {
-        context.resume();
+      try {
+        this.stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+        });
+      } catch (err) {
+        this.pushEvent("mic_error", { name: (err && err.name) || "Error" });
+        return;
       }
 
+      this.source = context.createMediaStreamSource(this.stream);
+      // ScriptProcessorNode is deprecated but works everywhere without a
+      // separate worklet file (which a strict CSP would have to allow).
+      this.processor = context.createScriptProcessor(4096, 1, 1);
+      this.mute = context.createGain();
+      this.mute.gain.value = 0;
+      this.processor.onaudioprocess = (e) => this.capture(e.inputBuffer.getChannelData(0), context.sampleRate);
+      this.source.connect(this.processor);
+      this.processor.connect(this.mute);
+      this.mute.connect(context.destination);
+
+      this.pushEvent("start", {});
+    },
+
+    stop() {
+      this.sending = false;
+      this.pending = [];
+      this.pendingLength = 0;
+      if (this.processor) {
+        this.processor.onaudioprocess = null;
+        this.processor.disconnect();
+        this.processor = null;
+      }
+      if (this.source) {
+        this.source.disconnect();
+        this.source = null;
+      }
+      if (this.mute) {
+        this.mute.disconnect();
+        this.mute = null;
+      }
+      if (this.stream) {
+        this.stream.getTracks().forEach((t) => t.stop());
+        this.stream = null;
+      }
+      this.silence();
+    },
+
+    capture(input, rate) {
+      if (!this.sending) return;
+      const samples = resample(input, rate, SAMPLE_RATE);
+      this.pending.push(samples);
+      this.pendingLength += samples.length;
+
+      if (this.pendingLength >= PIECE_SAMPLES) {
+        const joined = new Float32Array(this.pendingLength);
+        let offset = 0;
+        for (const part of this.pending) {
+          joined.set(part, offset);
+          offset += part.length;
+        }
+        this.pending = [];
+        this.pendingLength = 0;
+        this.pushEvent("audio", { data: floatToBase64Pcm16(joined) });
+      }
+    },
+
+    play(base64Data) {
+      const context = this.ensureContext();
       const pcm16 = base64ToInt16Array(base64Data);
       if (pcm16.length === 0) return;
 
       const buffer = context.createBuffer(1, pcm16.length, SAMPLE_RATE);
       const channel = buffer.getChannelData(0);
-      for (let i = 0; i < pcm16.length; i++) {
-        channel[i] = pcm16[i] / 32768;
-      }
+      for (let i = 0; i < pcm16.length; i++) channel[i] = pcm16[i] / 32768;
 
-      const source = context.createBufferSource();
-      source.buffer = buffer;
-      source.connect(context.destination);
-
-      // Schedule back-to-back rather than "now" — chunks can arrive
-      // faster than they play, and starting each one immediately would
-      // overlap/garble audio instead of queuing it.
-      const startAt = Math.max(this.nextStartTime, context.currentTime);
-      source.start(startAt);
+      const node = context.createBufferSource();
+      node.buffer = buffer;
+      node.connect(context.destination);
+      const startAt = Math.max(this.nextStartTime, context.currentTime + 0.02);
+      node.start(startAt);
       this.nextStartTime = startAt + buffer.duration;
-      this.chunksScheduled += 1;
-
-      source.onended = () => this.renderStatus();
+      this.sources.push(node);
+      node.onended = () => {
+        this.sources = this.sources.filter((s) => s !== node);
+        if (this.sources.length === 0) this.setState("listening");
+      };
+      this.setState("speaking");
     },
 
-    // The actual WebKit/iOS unlock: a zero-length buffer played
-    // synchronously within the user gesture. `resume()` alone has
-    // historically not been reliable on iOS Safari for unlocking audio
-    // that gets scheduled later, asynchronously.
-    playSilentBuffer(context) {
-      const buffer = context.createBuffer(1, 1, context.sampleRate);
-      const source = context.createBufferSource();
-      source.buffer = buffer;
-      source.connect(context.destination);
-      source.start(0);
-    },
-
-    // Plays a short 440Hz tone directly via Web Audio, with no dependency
-    // on xAI at all — isolates "is Web Audio output broken on this
-    // browser/device" (wrong output device, muted tab, OS-level block)
-    // from "is the xAI realtime pipeline broken."
-    playTestTone() {
-      const context = this.ensureContext();
-      context.resume();
-
-      const osc = context.createOscillator();
-      const gain = context.createGain();
-      osc.frequency.value = 440;
-      gain.gain.value = 0.2;
-      osc.connect(gain);
-      gain.connect(context.destination);
-      osc.start();
-      osc.stop(context.currentTime + 0.3);
-    },
-
-    renderStatus() {
-      const state = this.audioContext ? this.audioContext.state : "not created yet";
-
-      this.el.innerHTML =
-        '<div class="flex items-center gap-3 text-xs text-base-content/60 mt-2">' +
-        "<span>Audio context: <strong>" +
-        state +
-        "</strong></span>" +
-        "<span>Chunks: " +
-        this.chunksReceived +
-        " received / " +
-        this.chunksScheduled +
-        " scheduled</span>" +
-        '<button type="button" data-role="test-tone" class="btn btn-xs btn-outline">Test speaker</button>' +
-        "</div>";
-
-      this.el.querySelector('[data-role="test-tone"]').addEventListener("click", () => {
-        this.playTestTone();
+    // Stops the agent's queued speech (an interruption or the end).
+    silence() {
+      this.sources.forEach((s) => {
+        try {
+          s.stop();
+        } catch (_e) {}
       });
+      this.sources = [];
+      if (this.context) this.nextStartTime = this.context.currentTime;
+      this.setState("listening");
+    },
+
+    setState(state) {
+      const label = this.el.querySelector("[data-talk-state]");
+      if (!label) return;
+      label.textContent = state === "speaking" ? this.el.dataset.labelSpeaking : this.el.dataset.labelListening;
     },
   };
+
+  // Linear resampling of one channel to the target rate.
+  function resample(input, fromRate, toRate) {
+    if (fromRate === toRate) return Float32Array.from(input);
+    const ratio = fromRate / toRate;
+    const length = Math.floor(input.length / ratio);
+    const out = new Float32Array(length);
+    for (let i = 0; i < length; i++) {
+      const pos = i * ratio;
+      const j = Math.floor(pos);
+      const frac = pos - j;
+      const a = input[j];
+      const b = j + 1 < input.length ? input[j + 1] : a;
+      out[i] = a + (b - a) * frac;
+    }
+    return out;
+  }
+
+  // Float samples (-1..1) as base64 of 16-bit little-endian PCM.
+  function floatToBase64Pcm16(samples) {
+    const bytes = new Uint8Array(samples.length * 2);
+    const view = new DataView(bytes.buffer);
+    for (let i = 0; i < samples.length; i++) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    }
+    let binary = "";
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }
 
   // Endpoint form — manual model-ID entry, shown whether or not model
   // discovery returned a list. Stamps the input's current value onto the sibling
@@ -494,7 +536,7 @@ window.PhoenixKitAIHooks = (function () {
   }
 
   return {
-    XaiVoiceStream,
+    PhoenixKitAILiveTalk,
     PhoenixKitAIManualModelInput,
     PhoenixKitAIModelGridSearch,
     PhoenixKitAIScrollIntoView,

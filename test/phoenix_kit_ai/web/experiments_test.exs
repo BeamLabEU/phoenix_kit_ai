@@ -45,7 +45,7 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
     {:ok, view, html} = live(conn, "/en/admin/ai/lab")
     assert html =~ "New run"
     assert html =~ "Nothing kept yet."
-    assert has_element?(view, "#ai-lab-tabs a[aria-selected=true]", "Compare")
+    assert has_element?(view, "#ai-lab-tabs a[aria-selected=true]", "One-shot")
     assert has_element?(view, "#experiment-title")
     assert has_element?(view, "select[name='t[0][endpoint_uuid]'] option", "Rater")
   end

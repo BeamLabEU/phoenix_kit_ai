@@ -1,0 +1,146 @@
+defmodule PhoenixKitAI.Realtime.TalkTest do
+  # The connection is made inside the session process: Mox global mode.
+  use ExUnit.Case, async: false
+
+  import Mox
+
+  alias PhoenixKitAI.Realtime.Talk
+  alias PhoenixKitAI.Test.RealtimeMock
+
+  setup :set_mox_global
+  setup :verify_on_exit!
+
+  test "the session asks for 24 kHz PCM both ways, server turn detection, the voice and instructions" do
+    event = Talk.session_update(voice: "ara", instructions: "Be brief")
+
+    assert %{
+             "type" => "session.update",
+             "session" => %{
+               "voice" => "ara",
+               "instructions" => "Be brief",
+               "turn_detection" => %{"type" => "server_vad"},
+               "audio" => %{
+                 "input" => %{"format" => %{"type" => "audio/pcm", "rate" => 24_000}},
+                 "output" => %{"format" => %{"type" => "audio/pcm", "rate" => 24_000}}
+               }
+             }
+           } = event
+
+    refute Map.has_key?(Talk.session_update(instructions: "  ")["session"], "instructions")
+    assert Talk.session_update([])["session"]["voice"] == "eve"
+  end
+
+  test "server events become what the page needs" do
+    assert Talk.translate(%{"type" => "response.output_audio.delta", "delta" => "QUJD"}) ==
+             {:audio, "QUJD"}
+
+    assert Talk.translate(%{"type" => "response.audio.delta", "delta" => "QUJD"}) ==
+             {:audio, "QUJD"}
+
+    assert Talk.translate(%{"type" => "response.output_audio_transcript.delta", "delta" => "Hel"}) ==
+             {:reply_delta, "Hel"}
+
+    assert Talk.translate(%{
+             "type" => "response.output_audio_transcript.done",
+             "transcript" => " Hello! "
+           }) == {:reply_done, "Hello!"}
+
+    assert Talk.translate(%{
+             "type" => "conversation.item.input_audio_transcription.completed",
+             "transcript" => "What time is it?"
+           }) == {:heard, "What time is it?"}
+
+    assert Talk.translate(%{"type" => "input_audio_buffer.speech_started"}) == :speech_started
+    assert Talk.translate(%{"type" => "session.updated"}) == :ready
+    assert Talk.translate(%{"type" => "response.done"}) == :response_done
+
+    assert Talk.translate(%{"type" => "error", "error" => %{"message" => "Bad audio"}}) ==
+             {:error, "Bad audio"}
+
+    assert Talk.translate(%{"type" => "error", "message" => "Quota"}) == {:error, "Quota"}
+    assert Talk.translate(%{"type" => "response.created"}) == nil
+
+    assert Talk.translate(%{
+             "type" => "conversation.item.input_audio_transcription.completed",
+             "transcript" => " "
+           }) == nil
+
+    assert Talk.translate(:junk) == nil
+  end
+
+  test "connects, configures the session, relays the microphone and the agent's events" do
+    ws = spawn(fn -> Process.sleep(:infinity) end)
+    test_pid = self()
+
+    expect(RealtimeMock, :connect_realtime, fn opts ->
+      assert opts[:api_key] == "xai-key"
+      assert opts[:model] == "grok-voice-latest"
+      send(test_pid, {:on_event, opts[:on_event]})
+      {:ok, ws}
+    end)
+
+    stub(RealtimeMock, :send_event, fn ^ws, event ->
+      send(test_pid, {:sent, event})
+      :ok
+    end)
+
+    {:ok, talk} =
+      Talk.start_link(
+        live_view_pid: self(),
+        api_key: "xai-key",
+        voice: "eve",
+        realtime_module: RealtimeMock,
+        enabled?: fn -> true end
+      )
+
+    assert_receive {:sent, %{"type" => "session.update"}}
+    assert_receive {:on_event, on_event}
+
+    on_event.(%{"type" => "session.updated"})
+    assert_receive {:talk, :ready}
+
+    on_event.(%{"type" => "response.output_audio.delta", "delta" => "UENN"})
+    assert_receive {:talk, {:audio, "UENN"}}
+
+    on_event.(%{"type" => "response.created"})
+    refute_receive {:talk, _}, 50
+
+    Talk.append_audio(talk, "bWlj")
+    assert_receive {:sent, %{"type" => "input_audio_buffer.append", "audio" => "bWlj"}}
+
+    Talk.interrupt(talk)
+    assert_receive {:sent, %{"type" => "response.cancel"}}
+
+    expect(RealtimeMock, :close, fn ^ws -> :ok end)
+    ref = Process.monitor(talk)
+    Talk.close(talk)
+    assert_receive {:DOWN, ^ref, :process, ^talk, :normal}, 1_000
+  end
+
+  test "with the AI module off, audio is not sent and the call ends" do
+    ws = spawn(fn -> Process.sleep(:infinity) end)
+    expect(RealtimeMock, :connect_realtime, fn _opts -> {:ok, ws} end)
+    stub(RealtimeMock, :send_event, fn _ws, _event -> :ok end)
+    expect(RealtimeMock, :close, fn ^ws -> :ok end)
+
+    {:ok, talk} =
+      Talk.start_link(
+        live_view_pid: self(),
+        api_key: "k",
+        realtime_module: RealtimeMock,
+        enabled?: fn -> false end
+      )
+
+    ref = Process.monitor(talk)
+    Talk.append_audio(talk, "bWlj")
+    assert_receive {:DOWN, ^ref, :process, ^talk, :normal}, 1_000
+  end
+
+  test "a refused connection does not start" do
+    Process.flag(:trap_exit, true)
+    expect(RealtimeMock, :connect_realtime, fn _opts -> {:error, :unauthorized} end)
+
+    assert {:error, :unauthorized} =
+             Talk.start_link(live_view_pid: self(), api_key: "k", realtime_module: RealtimeMock)
+  end
+end

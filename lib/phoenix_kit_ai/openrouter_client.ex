@@ -367,7 +367,7 @@ defmodule PhoenixKitAI.OpenRouterClient do
 
   @doc """
   Fetches available voices from xAI's `GET /v1/tts/voices` — used by the
-  streaming voice panel (`PhoenixKitAI.Web.LiveVoice`), not the
+  streaming voice session (`PhoenixKitAI.Realtime.Session`), not the
   request/response `/audio/speech` path `fetch_voices/2` serves.
 
   A different shape from `fetch_voices/2` entirely — a different path
