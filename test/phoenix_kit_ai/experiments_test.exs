@@ -4,6 +4,59 @@ defmodule PhoenixKitAI.ExperimentsTest do
   alias PhoenixKitAI.{Experiments, MessageParts, Parts}
   alias PhoenixKitAI.Experiments.Experiment
 
+  # A 1×1 PNG.
+  @png Base.decode64!(
+         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+       )
+
+  # A short PCM WAV.
+  @wav <<"RIFF", 36 + 3200::little-32, "WAVE", "fmt ", 16::little-32, 1::little-16, 1::little-16,
+         16_000::little-32, 32_000::little-32, 2::little-16, 16::little-16, "data",
+         3200::little-32, :binary.copy(<<7>>, 3200)::binary>>
+
+  defmodule FakeFiles do
+    @moduledoc false
+    # Attachments by name, without storage; stored answers go to the test.
+    def read(%{"name" => "photo.png"}), do: {:ok, png(), "image/png"}
+    def read(%{"name" => "clip.wav"}), do: {:ok, wav(), "audio/wav"}
+    def read(%{"name" => "note.wav"}), do: {:ok, wav(), "audio/wav"}
+
+    def store_bytes(bytes, name, type, _user) do
+      send(
+        Application.get_env(:phoenix_kit_ai, :experiment_files_test_pid),
+        {:stored, type, bytes}
+      )
+
+      {:ok,
+       %{"file_uuid" => "stored-1", "name" => name, "content_type" => type, "kind" => "image"}}
+    end
+
+    defp png, do: Application.get_env(:phoenix_kit_ai, :experiment_files_png)
+    defp wav, do: Application.get_env(:phoenix_kit_ai, :experiment_files_wav)
+  end
+
+  defp use_files(test_pid) do
+    Application.put_env(:phoenix_kit_ai, :experiment_files, FakeFiles)
+    Application.put_env(:phoenix_kit_ai, :experiment_files_test_pid, test_pid)
+    Application.put_env(:phoenix_kit_ai, :experiment_files_png, @png)
+    Application.put_env(:phoenix_kit_ai, :experiment_files_wav, @wav)
+
+    on_exit(fn ->
+      for k <-
+            ~w(experiment_files experiment_files_test_pid experiment_files_png experiment_files_wav)a,
+          do: Application.delete_env(:phoenix_kit_ai, k)
+    end)
+  end
+
+  defp attachment(name, type),
+    do: %{
+      "file_uuid" => Ecto.UUID.generate(),
+      "name" => name,
+      "content_type" => type,
+      "kind" => Atom.to_string(Parts.kind(type)),
+      "bytes" => 10
+    }
+
   defp endpoint(attrs \\ %{}) do
     {:ok, e} =
       PhoenixKitAI.create_endpoint(
@@ -195,6 +248,146 @@ defmodule PhoenixKitAI.ExperimentsTest do
 
       assert [%{status: "ok", output_json: %{"score" => 7, "style" => "street"}}] = json.results
       assert Experiments.table_keys(json.results) |> Enum.sort() == ["score", "style"]
+    end
+
+    test "an image answer: attached images are edited, the picture is kept and listed" do
+      test_pid = self()
+      use_files(test_pid)
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        send(test_pid, {:post, conn.request_path, Jason.decode!(raw)})
+
+        Req.Test.json(conn, %{
+          "data" => [%{"b64_json" => Base.encode64(@png), "media_type" => "image/png"}]
+        })
+      end)
+
+      e = endpoint()
+
+      {:ok, exp} =
+        Experiments.run(
+          %{
+            input: %{"message" => "Make the sky purple", "mode" => "image"},
+            attachments: [attachment("photo.png", "image/png")],
+            targets: [%{endpoint_uuid: e.uuid, model: "x/image-model"}]
+          },
+          sync: true
+        )
+
+      assert [%{status: "ok", output_json: %{"images" => [kept]}}] = exp.results
+      assert kept["file_uuid"] == "stored-1"
+      assert_received {:stored, "image/png", @png}
+      assert_received {:post, "/api/v1/images", body}
+      assert body["model"] == "x/image-model"
+      assert body["prompt"] =~ "Make the sky purple"
+    end
+
+    test "an image answer with no image attached makes one; other media are refused" do
+      test_pid = self()
+      use_files(test_pid)
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        send(test_pid, {:post, conn.request_path, Jason.decode!(raw)})
+        Req.Test.json(conn, %{"data" => [%{"b64_json" => Base.encode64(@png)}]})
+      end)
+
+      e = endpoint()
+
+      {:ok, made} =
+        Experiments.run(
+          %{
+            input: %{"message" => "A red bicycle", "mode" => "image"},
+            targets: [%{endpoint_uuid: e.uuid}]
+          },
+          sync: true
+        )
+
+      assert [%{status: "ok", output_json: %{"images" => [_]}}] = made.results
+      assert_received {:post, "/api/v1/images", %{"prompt" => "A red bicycle"} = body}
+      refute Map.has_key?(body, "input_references")
+
+      {:ok, refused} =
+        Experiments.run(
+          %{
+            input: %{"message" => "Draw this", "mode" => "image"},
+            attachments: [attachment("note.wav", "audio/wav")],
+            targets: [%{endpoint_uuid: e.uuid}]
+          },
+          sync: true
+        )
+
+      assert [
+               %{
+                 status: "skipped",
+                 error: %{"message" => "Image answers take images and text only"}
+               }
+             ] =
+               refused.results
+    end
+
+    test "a transcript answer writes down the audio, with the message as instructions" do
+      test_pid = self()
+      use_files(test_pid)
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        send(test_pid, {:post, conn.request_path, raw})
+
+        Req.Test.json(conn, %{
+          "choices" => [
+            %{
+              "message" => %{
+                "role" => "assistant",
+                "content" => ~s({"text": "Twenty sheets.", "language": "en"})
+              }
+            }
+          ],
+          "usage" => %{"prompt_tokens" => 10, "completion_tokens" => 5, "cost" => 0.0001}
+        })
+      end)
+
+      e = endpoint()
+
+      {:ok, exp} =
+        Experiments.run(
+          %{
+            input: %{"message" => "Plywood order", "mode" => "transcript", "language" => "en"},
+            attachments: [
+              attachment("photo.png", "image/png"),
+              attachment("clip.wav", "audio/wav")
+            ],
+            targets: [%{endpoint_uuid: e.uuid}]
+          },
+          sync: true
+        )
+
+      assert [%{status: "ok", output: "Twenty sheets.", output_json: %{"language" => "en"}}] =
+               exp.results
+
+      assert_received {:post, "/api/v1/chat/completions", raw}
+      assert raw =~ "input_audio"
+      assert raw =~ "Plywood order"
+    end
+
+    test "a transcript answer without audio is skipped, not sent" do
+      use_files(self())
+      Req.Test.stub(__MODULE__, fn _conn -> flunk("no call expected") end)
+      e = endpoint()
+
+      {:ok, exp} =
+        Experiments.run(
+          %{
+            input: %{"message" => "Hi", "mode" => "transcript"},
+            attachments: [attachment("photo.png", "image/png")],
+            targets: [%{endpoint_uuid: e.uuid}]
+          },
+          sync: true
+        )
+
+      assert [%{status: "skipped", error: %{"message" => "Needs an audio file or a voice note"}}] =
+               exp.results
     end
   end
 

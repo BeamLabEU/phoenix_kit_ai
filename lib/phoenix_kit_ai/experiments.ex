@@ -314,7 +314,7 @@ defmodule PhoenixKitAI.Experiments do
   # Every attachment read once, shared by every model.
   defp load_media(attachments) do
     Enum.map(attachments || [], fn a ->
-      case Files.read(a) do
+      case files().read(a) do
         {:ok, bytes, type} -> {:ok, a, bytes, type}
         {:error, reason} -> {:error, a, reason}
       end
@@ -384,31 +384,47 @@ defmodule PhoenixKitAI.Experiments do
     # part is built from (`Parts.media/3`).
     kinds = media |> Enum.map(fn {:ok, _a, _bytes, type} -> Parts.kind(type) end) |> Enum.uniq()
 
-    refused =
-      Enum.find(kinds, fn kind ->
-        match?(%Capabilities{}, caps) and Map.get(caps, Parts.need(kind)) == :no
-      end)
+    caps = if match?(%Capabilities{}, caps), do: caps, else: %{}
+    check(mode, kinds, caps)
+  end
 
+  # A transcript needs audio and a model that hears it; other attachments
+  # are not sent.
+  defp check("transcript", kinds, caps) do
     cond do
-      refused ->
-        {:skip, "Doesn't take " <> Parts.kind_label(refused)}
-
-      mode == "judge" and Enum.any?(kinds, &(&1 != :image)) ->
-        {:skip, "Rating takes images and text only"}
-
-      true ->
-        :ok
+      :audio not in kinds -> {:skip, "Needs an audio file or a voice note"}
+      Map.get(caps, :audio_input) == :no -> {:skip, "Doesn't take audio"}
+      true -> :ok
     end
   end
+
+  defp check(mode, kinds, caps) do
+    refused = Enum.find(kinds, &(Map.get(caps, Parts.need(&1)) == :no))
+
+    if refused,
+      do: {:skip, "Doesn't take " <> Parts.kind_label(refused)},
+      else: check_mode(mode, Enum.all?(kinds, &(&1 == :image)), caps)
+  end
+
+  defp check_mode("judge", false, _caps), do: {:skip, "Rating takes images and text only"}
+  defp check_mode("image", false, _caps), do: {:skip, "Image answers take images and text only"}
+
+  defp check_mode("image", true, caps) do
+    if Map.get(caps, :image_output) == :no, do: {:skip, "Doesn't make images"}, else: :ok
+  end
+
+  defp check_mode(_mode, _only_images, _caps), do: :ok
 
   defp mode(exp), do: get_in(exp.input, ["mode"]) || "text"
 
   defp call(exp, r, endpoint, media, opts) do
     call_opts = call_options(exp, r, endpoint, opts)
+    mode = mode(exp)
 
     case opts[:call] do
       fun when is_function(fun, 3) -> fun.(exp, r, media)
-      _ -> real_call(mode(exp), exp, endpoint, media, call_opts)
+      _ when mode in ["image", "transcript"] -> made_call(mode, exp, endpoint, media, call_opts)
+      _ -> real_call(mode, exp, endpoint, media, call_opts)
     end
   end
 
@@ -482,6 +498,101 @@ defmodule PhoenixKitAI.Experiments do
        }}
     end
   end
+
+  # An image answer: with images attached, they are edited or restyled by
+  # the message; without, the message is the picture to make. What comes
+  # back is kept in the Playground library.
+  defp made_call("image", exp, endpoint, media, call_opts) do
+    input = exp.input || %{}
+    prompt = [input["system"], input["message"]] |> Enum.reject(&blank?/1) |> Enum.join("\n\n")
+    images = for {:ok, _a, bytes, type} <- media, do: %{data: bytes, content_type: type}
+    opts = Keyword.drop(call_opts, [:temperature, :max_tokens])
+
+    result =
+      if images == [],
+        do: PhoenixKitAI.generate_image(endpoint.uuid, prompt, opts),
+        else: PhoenixKitAI.edit_image(endpoint.uuid, prompt, images, opts)
+
+    with {:ok, made} <- result,
+         {:ok, kept} <- keep_images(made[:images] || [], exp, call_opts[:user_uuid]) do
+      {:ok,
+       %{
+         output: blank_nil(made[:text]),
+         json: %{"images" => kept},
+         request_uuid: made[:request_uuid],
+         cost: made[:cost],
+         model: made[:model]
+       }}
+    end
+  end
+
+  # A transcript: the first audio attachment written down; the message, if
+  # any, is the instructions (names, spelling, what it is about).
+  defp made_call("transcript", exp, endpoint, media, call_opts) do
+    input = exp.input || %{}
+    {:ok, _a, bytes, type} = Enum.find(media, fn {:ok, _a, _b, t} -> Parts.kind(t) == :audio end)
+
+    opts =
+      call_opts
+      |> Keyword.drop([:max_tokens])
+      |> put_text(
+        :instructions,
+        [input["system"], input["message"]] |> Enum.reject(&blank?/1) |> Enum.join("\n\n")
+      )
+      |> put_text(:language, input["language"])
+      |> put_transport(input["transport"])
+
+    with {:ok, t} <-
+           PhoenixKitAI.transcribe(endpoint.uuid, %{data: bytes, content_type: type}, opts) do
+      {:ok,
+       %{
+         output: t.text,
+         json:
+           %{
+             "language" => t[:language],
+             "path" => t[:transport] && to_string(t[:transport]),
+             "seconds" => t[:duration]
+           }
+           |> Map.reject(fn {_k, v} -> is_nil(v) end),
+         request_uuid: t[:request_uuid],
+         cost: t[:cost],
+         model: t[:model]
+       }}
+    end
+  end
+
+  defp put_transport(opts, "chat"), do: Keyword.put(opts, :transport, :chat)
+  defp put_transport(opts, "transcriptions"), do: Keyword.put(opts, :transport, :transcriptions)
+  defp put_transport(opts, _auto), do: opts
+
+  defp keep_images([], _exp, _user), do: {:error, %{"message" => "No image came back"}}
+
+  defp keep_images(images, exp, user_uuid) do
+    images
+    |> Enum.with_index(1)
+    |> Enum.reduce_while({:ok, []}, fn {img, i}, {:ok, acc} ->
+      case keep_image(img, exp, i, user_uuid) do
+        {:ok, kept} -> {:cont, {:ok, [kept | acc]}}
+        {:error, _} -> {:halt, {:error, %{"message" => "The image could not be kept in storage"}}}
+      end
+    end)
+    |> then(fn
+      {:ok, kept} -> {:ok, Enum.reverse(kept)}
+      error -> error
+    end)
+  end
+
+  defp keep_image(%{data: data} = img, exp, i, user_uuid) when is_binary(data) do
+    type = img[:content_type] || "image/png"
+    ext = type |> String.split("/") |> List.last() |> String.replace("jpeg", "jpg")
+    name = "answer-#{String.slice(exp.uuid, -6, 6)}-#{i}.#{ext}"
+    files().store_bytes(data, name, type, user_uuid)
+  end
+
+  defp keep_image(%{url: url}, _exp, _i, _user) when is_binary(url),
+    do: {:ok, %{"url" => url, "name" => "image", "content_type" => "image/*", "kind" => "image"}}
+
+  defp keep_image(_img, _exp, _i, _user), do: {:error, :empty}
 
   defp judge_subject([], text), do: {:text, text || ""}
   defp judge_subject(images, nil), do: images
@@ -586,6 +697,10 @@ defmodule PhoenixKitAI.Experiments do
   end
 
   # ── helpers ──────────────────────────────────────────────────────────
+
+  # Where attachments are read from and image answers stored: the AI
+  # Playground library; tests name a stand-in (`:experiment_files`).
+  defp files, do: Application.get_env(:phoenix_kit_ai, :experiment_files, Files)
 
   defp stringify(map), do: Map.new(map, fn {k, v} -> {to_string(k), v} end)
 

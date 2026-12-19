@@ -1,7 +1,6 @@
 defmodule PhoenixKitAI.Web.Experiments do
   @moduledoc """
-  AI → Playground, its first tab (the tools beside it are
-  `PhoenixKitAI.Web.Playground`): one message with any mix of images, video, audio (a
+  AI → Playground: one message with any mix of images, video, audio (a
   file or a voice note recorded here) and documents, sent to several models
   at once, the answers side by side (and as a table when they answer in
   JSON or by criteria). Every send is kept in the history on the left:
@@ -9,6 +8,11 @@ defmodule PhoenixKitAI.Web.Experiments do
   and see the earlier answers next to the new ones. A saved prompt template
   fills the message and system prompt; its `{{Variables}}` get a box each,
   and the experiment keeps the template and the values to edit later.
+
+  Answers come as text, JSON, scores by criteria, images (the attached
+  images edited, or a new one made; kept in the AI Playground library) or a
+  transcript of the attached audio. "Live voice" opens xAI's realtime voice
+  in a panel (`PhoenixKitAI.Web.LiveVoice`, its own LiveView process).
   """
   use PhoenixKitWeb, :live_view
   use Gettext, backend: PhoenixKitAI.Gettext
@@ -23,8 +27,6 @@ defmodule PhoenixKitAI.Web.Experiments do
   alias PhoenixKitAI.Experiments.Files
   alias PhoenixKitAI.Prompt
   alias PhoenixKitAI.Web.{Access, MessageShape}
-
-  import PhoenixKitAI.Web.Components.PlaygroundTabs
 
   @recorder "experiments-recorder"
   @max_targets 12
@@ -60,6 +62,7 @@ defmodule PhoenixKitAI.Web.Experiments do
         history_q: "",
         history_starred: false,
         show_picker: false,
+        show_voice: false,
         storing: 0,
         composer: 0,
         watching: nil,
@@ -112,7 +115,9 @@ defmodule PhoenixKitAI.Web.Experiments do
       "temperature" => "",
       "max_tokens" => "",
       "label" => "",
-      "prompt_uuid" => ""
+      "prompt_uuid" => "",
+      "language" => "",
+      "transport" => ""
     }
   end
 
@@ -213,6 +218,8 @@ defmodule PhoenixKitAI.Web.Experiments do
       "mode" => input["mode"] || "text",
       "schema" => schema_text(input["schema"]),
       "criteria" => criteria_text(input["criteria"]),
+      "language" => input["language"] || "",
+      "transport" => input["transport"] || "",
       "temperature" => to_string(input["temperature"] || ""),
       "max_tokens" => to_string(input["max_tokens"] || ""),
       "label" => exp.label || ""
@@ -283,6 +290,9 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   def handle_event("change", params, socket),
     do: {:noreply, assign(socket, targets: parse_targets(params["t"], socket.assigns.targets))}
+
+  def handle_event("toggle_voice", _, socket),
+    do: {:noreply, assign(socket, show_voice: !socket.assigns.show_voice)}
 
   def handle_event("add_target", _, socket) do
     targets = socket.assigns.targets
@@ -666,7 +676,26 @@ defmodule PhoenixKitAI.Web.Experiments do
   defp mode_input("judge", f, base),
     do: {:ok, Map.put(base, "criteria", parse_criteria(f["criteria"]))}
 
+  defp mode_input("transcript", f, base) do
+    {:ok,
+     base
+     |> put_present("language", f["language"])
+     |> put_present(
+       "transport",
+       if(f["transport"] in ["chat", "transcriptions"], do: f["transport"])
+     )}
+  end
+
   defp mode_input(_mode, _f, base), do: {:ok, base}
+
+  defp put_present(map, key, value) when is_binary(value) do
+    case String.trim(value) do
+      "" -> map
+      v -> Map.put(map, key, String.slice(v, 0, 40))
+    end
+  end
+
+  defp put_present(map, _key, _value), do: map
 
   defp put_schema({:ok, %{} = schema}, base), do: {:ok, Map.put(base, "schema", schema)}
   defp put_schema(_, _base), do: {:error, gettext("The JSON schema isn't valid JSON.")}
@@ -777,13 +806,37 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   defp dictation_endpoint(_targets, _endpoints), do: nil
 
+  # The pictures of an image answer: kept files, or a provider's link.
+  defp answer_images(%{output_json: %{"images" => images}}) when is_list(images),
+    do: Enum.filter(images, &is_map/1)
+
+  defp answer_images(_result), do: []
+
+  attr(:images, :list, required: true)
+
+  defp answer_pictures(assigns) do
+    ~H"""
+    <div :if={@images != []} class="flex flex-wrap gap-2">
+      <a :for={img <- @images} :if={image_url(img, "large")} href={image_url(img, "large")} target="_blank" rel="noopener" class="block">
+        <img src={image_url(img, "medium")} class="max-h-64 rounded-box border border-base-300" alt={img["name"] || ""} />
+      </a>
+    </div>
+    """
+  end
+
+  defp image_url(%{"file_uuid" => uuid}, size) when is_binary(uuid) do
+    URLSigner.signed_url(uuid, size)
+  rescue
+    _ -> nil
+  end
+
+  defp image_url(%{"url" => "https://" <> _ = url}, _size), do: url
+  defp image_url(_img, _size), do: nil
+
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="px-4 pt-6">
-      <.playground_tabs current={:compose} />
-    </div>
-    <div class="px-4 py-4 grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
+    <div class="px-4 py-6 grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
       <%!-- history --%>
       <aside class="card bg-base-100 border border-base-300 xl:h-[calc(100vh-8rem)] overflow-hidden flex flex-col">
         <div class="p-3 border-b border-base-300 space-y-2">
@@ -820,6 +873,18 @@ defmodule PhoenixKitAI.Web.Experiments do
       </aside>
 
       <div class="space-y-4 min-w-0">
+        <div :if={@show_voice} class="card bg-base-100 border border-base-300" id="live-voice-panel">
+          <div class="card-body p-4 gap-2">
+            <div class="flex items-center gap-2">
+              <h2 class="font-semibold flex-1">{gettext("Live voice (xAI)")}</h2>
+              <button type="button" class="btn btn-ghost btn-xs btn-square" phx-click="toggle_voice" aria-label={gettext("Close")}>
+                <.icon name="hero-x-mark" class="w-4 h-4" />
+              </button>
+            </div>
+            <p class="text-xs opacity-60">{gettext("Type and hear it spoken as it streams. Not kept in the history.")}</p>
+            {live_render(@socket, PhoenixKitAI.Web.LiveVoice, id: "live-voice-view")}
+          </div>
+        </div>
         <%!-- composer --%>
         <div class="card bg-base-100 border border-base-300">
           <form id="experiment-form" class="card-body p-4 gap-3" phx-change="change" phx-submit="run">
@@ -827,7 +892,10 @@ defmodule PhoenixKitAI.Web.Experiments do
               <h2 class="font-semibold flex-1">
                 {if @experiment, do: gettext("Edit and run again"), else: gettext("New experiment")}
               </h2>
-              <span :if={@experiment} class="text-xs opacity-60">{gettext("Running it again keeps the earlier answers to compare.")}</span>
+              <span :if={@experiment} class="text-xs opacity-60 hidden md:inline">{gettext("Running it again keeps the earlier answers to compare.")}</span>
+              <button type="button" class={["btn btn-sm", if(@show_voice, do: "btn-active", else: "btn-ghost")]} phx-click="toggle_voice" id="live-voice-toggle" aria-expanded={to_string(@show_voice)}>
+                <.icon name="hero-speaker-wave" class="w-4 h-4" /> {gettext("Live voice")}
+              </button>
             </div>
 
             <label :if={@prompts != []} class="form-control">
@@ -918,8 +986,30 @@ defmodule PhoenixKitAI.Web.Experiments do
                   <option value="text" selected={@form["mode"] == "text"}>{gettext("Text")}</option>
                   <option value="json" selected={@form["mode"] == "json"}>{gettext("JSON (compare as a table)")}</option>
                   <option value="judge" selected={@form["mode"] == "judge"}>{gettext("Scores by criteria")}</option>
+                  <option value="image" selected={@form["mode"] == "image"}>{gettext("Image (make or edit)")}</option>
+                  <option value="transcript" selected={@form["mode"] == "transcript"}>{gettext("Transcript of the audio")}</option>
                 </select>
               </label>
+              <p :if={@form["mode"] == "image"} class="text-xs opacity-70 self-end">
+                {gettext("With images attached, each model edits them as the message says; without, it makes a new one. Pick image models (e.g. google/gemini-2.5-flash-image). The pictures are kept in the AI Playground library.")}
+              </p>
+              <div :if={@form["mode"] == "transcript"} class="grid gap-2 sm:grid-cols-[1fr_1fr] items-end">
+                <p class="text-xs opacity-70 sm:col-span-2">
+                  {gettext("Each model writes down the first audio file or voice note; the message, if any, tells it names, spelling or the subject.")}
+                </p>
+                <label class="form-control">
+                  <span class="label-text text-xs">{gettext("Language (optional)")}</span>
+                  <input type="text" name="f[language]" value={@form["language"]} placeholder="en, et, ru…" class="input input-sm input-bordered" phx-debounce="400" />
+                </label>
+                <label class="form-control">
+                  <span class="label-text text-xs">{gettext("Path")}</span>
+                  <select name="f[transport]" class="select select-sm select-bordered">
+                    <option value="" selected={@form["transport"] in ["", nil]}>{gettext("Automatic (by the model)")}</option>
+                    <option value="chat" selected={@form["transport"] == "chat"}>{gettext("Chat (a model that hears)")}</option>
+                    <option value="transcriptions" selected={@form["transport"] == "transcriptions"}>{gettext("Speech-to-text API (e.g. whisper)")}</option>
+                  </select>
+                </label>
+              </div>
               <div :if={@form["mode"] == "json"} class="form-control">
                 <span class="label-text text-sm">{gettext("JSON schema (optional)")}</span>
                 <textarea name="f[schema]" rows="4" class="textarea textarea-bordered textarea-sm font-mono text-xs" phx-debounce="500"
@@ -1036,16 +1126,18 @@ defmodule PhoenixKitAI.Web.Experiments do
                 <div :if={r.status in ["error", "skipped"]} class={["text-sm rounded px-2 py-1", r.status == "error" && "bg-error/10 text-error", r.status == "skipped" && "bg-warning/10"]}>
                   {r.error["message"]}
                 </div>
+                <.answer_pictures images={answer_images(r)} />
                 <div :if={r.output} class="text-sm whitespace-pre-wrap break-words max-h-80 overflow-y-auto">{r.output}</div>
-                <details :if={r.output_json && keys == []} class="text-xs">
+                <details :if={r.output_json && keys == [] && answer_images(r) == []} class="text-xs">
                   <summary class="cursor-pointer opacity-70">JSON</summary>
                   <pre class="whitespace-pre-wrap break-all">{Jason.encode!(r.output_json, pretty: true)}</pre>
                 </details>
                 <% before = parent_result(@parent, r) %>
-                <details :if={before && before.output} class="text-xs border-t border-base-300 pt-2">
+                <details :if={before && (before.output || answer_images(before) != [])} class="text-xs border-t border-base-300 pt-2">
                   <summary class="cursor-pointer opacity-70">
                     {gettext("Earlier answer")} ({before.model})
                   </summary>
+                  <.answer_pictures images={answer_images(before)} />
                   <div class="whitespace-pre-wrap break-words opacity-80 mt-1 max-h-60 overflow-y-auto">{before.output}</div>
                 </details>
               </div>

@@ -30,13 +30,11 @@ host supplies endpoint and router (`config/` exists only for tests).
   through the `PhoenixKitAI` context module.
 - **Admin surface:** one parent tab `AI` at `ai` with six subtabs —
   `ai/endpoints`, `ai/prompts`, `ai/playground`,
-  `ai/usage`, `ai/tasks`, `ai/reviews`. The Playground has its own sub-tabs
-  (`Web.Components.PlaygroundTabs`): the composer at `ai/playground`
+  `ai/usage`, `ai/tasks`, `ai/reviews`. The Playground is one page, the composer
   (`Web.Experiments`; an experiment at `ai/playground/<uuid>`, and the old
-  `ai/experiments[/<uuid>]` addresses still open it) and the tools of
-  `Web.Playground` at `ai/playground/images`, `/speech` and `/voice`
-  (`live_action` `:images` / `:speech` / `:voice`). There is no chat page
-  apart from the composer.
+  `ai/experiments[/<uuid>]` addresses still open it): images, speech to text
+  and chat are its answer types, and xAI's realtime voice is a panel its
+  "Live voice" button opens (`Web.LiveVoice`, a `live_render/3` child).
   Sub-routes for the new/edit forms come from `route_module/0`.
 - **Module key** `"ai"`; settings prefix `ai_`.
 
@@ -75,7 +73,8 @@ host supplies endpoint and router (`config/` exists only for tests).
   Storage, in a system library "AI Playground" (`ai-playground`,
   `PhoenixKitAI.Experiments.Files`): an upload is stored there and a file
   picked from another library is copied in, so the experiment can be run
-  again after the original is edited or deleted. Only the request row
+  again after the original is edited or deleted; an image answer's pictures
+  are kept there too. Only the request row
   is kept, and never the image or audio bytes — a chat message's media
   parts are stored as placeholders with their size (`PhoenixKitAI.MessageParts`).
 - **No `gun` dependency, on purpose** (see Depends-on: cowlib's CVE
@@ -265,7 +264,7 @@ Repo-local aliases:
   `priv/static/assets/phoenix_kit_ai.js` — `PhoenixKitAIManualModelInput` and
   `PhoenixKitAIModelGridSearch` for the endpoint form, `PhoenixKitAIScrollIntoView`
   (no page uses it since the chat card left the Playground; kept for its shape), `PhoenixKitAIDictate` on
-  `Dictate`'s root when it has an `into`, `XaiVoiceStream` for realtime audio. The scroll hook is the shape to copy for a page-level
+  `Dictate`'s root when it has an `into`, `XaiVoiceStream` for realtime audio (`Web.LiveVoice`). The scroll hook is the shape to copy for a page-level
   listener: the cards dispatch `phx:scroll-into-view` on themselves via
   `phx-mounted` and it bubbles to the container hook, which binds in
   `mounted()` and unbinds in `destroyed()`. A `document.addEventListener` in
@@ -465,10 +464,10 @@ lib/phoenix_kit_ai/
   ai_model.ex routes.ex          model struct; admin sub-routes
   gettext.ex                     PhoenixKitAI.Gettext backend
   tts_pricing.ex                 hand-maintained TTS rate table
-  realtime/session.ex            one xAI realtime WebSocket per Playground LiveView
+  realtime/session.ex            one xAI realtime WebSocket per Live voice panel (`Web.LiveVoice`)
   translat*.ex translate_worker.ex   generic AI-translation pipeline
   components/ai_translate*       reusable translate button/glue components
-  web/                           admin LiveViews: Endpoints, EndpointForm, Prompts, PromptForm, Playground, Tasks;
+  web/                           admin LiveViews: Endpoints, EndpointForm, Prompts, PromptForm, Experiments (the Playground), LiveVoice, Tasks;
                                  journal_retention.ex + components/journal_retention_card.ex (the Usage tab's retention card); access.ex (rights now, per event);
                                  components/message_content.ex (a stored message's content parts on the request details);
                                  components/dictate.ex (speech into a page: core's recorder, then `transcribe/3`)
@@ -658,6 +657,7 @@ so the context function gets that same, current scope.
 | `:embedding_models_ttl` | `3_600` | Seconds the live embedding model list is kept |
 | `:req_options` | `[]` | Extra `Req` opts appended to every HTTP call — tests use it for `Req.Test` plug stubs |
 | `:realtime_module` | `Xai.Realtime` | Swappable realtime client; tests point it at a Mox mock of `Xai.RealtimeBehaviour` |
+| `:experiment_files` | `PhoenixKitAI.Experiments.Files` | Where the Playground reads experiment attachments (`read/1`) and stores image answers (`store_bytes/4`); tests point it at a stand-in |
 | `:audio_recorder` | `PhoenixKitWeb.Components.Core.AudioRecorder` | The recorder `Dictate` and the Playground render; tests point it at a stand-in that delivers a clip on a click, since no browser records in them |
 | `:provider_adapters` | `%{}` | Provider key → `PhoenixKitAI.Provider` module, merged over the built-in adapters (add a provider without touching this module) |
 | `:image_operations` | `%{}` | Extra or replacement image operations for `PhoenixKitAI.Images.Operations` (string or atom keys) |
@@ -1516,19 +1516,21 @@ Test database `phoenix_kit_ai_test`.
   `:audio_recorder` env at render (a module that does not exist there raises); a
   raise in the task reaches `Task`'s crash report, as in any `start_async`, whatever
   our own log line leaves out. `into` is the `PhoenixKitAIDictate` hook.
-- Playground speech to text (the "Speech to text" card, `Web.Playground`): one
-  clip, recorded with core's recorder (`Dictate.recorder/1`) or picked as a file (`:stt_file`,
-  `audio/*`, up to `Transcription.max_bytes/0`, read as soon as it is up), kept
-  until removed so it runs again with another model (suggestions: the capability
-  cache's models with `audio_input: :yes` at the endpoint's base URL), language,
-  path (automatic / chat / `/audio/transcriptions`) or instructions. A recording
-  is written down at once (the recorder's Send is the go), a file on the button;
-  one run at a time (`start_async(:transcribe)`), the last five answers listed
-  with endpoint, model, path, language, length, time and cost. A hint says before
-  any call which path the settings take and whether the guard knows the model
-  hears. A clip up to 4 MB plays back from a data URL. Every call is the
-  `ai.playground` task of the signed-in user.
-- Experiments (`PhoenixKitAI.Experiments`, AI → Playground, the composer tab): one message
+- Answer types of the Playground (`input["mode"]`): `text`, `json`, `judge`
+  (scores by criteria), `image` and `transcript`. `image`: with images
+  attached each model edits them (`edit_image/4`, the system prompt and the
+  message as one prompt), without it makes one (`generate_image/3`); the
+  pictures are stored in the AI Playground library (`Files.store_bytes/4`) and
+  listed in the result's `output_json["images"]` (a provider link when no
+  bytes came back); other media are refused (`skipped`), and so is a model
+  whose catalogue says `image_output: :no`. `transcript`: the first audio
+  attachment goes to `transcribe/3` with the system prompt and message as
+  `instructions:`, `input["language"]` and `input["transport"]` (`chat` /
+  `transcriptions`, else the model decides); no audio, or a model that cannot
+  hear, is `skipped`. Where attachments are read and pictures stored is the
+  app env `:experiment_files` (default `Experiments.Files`; tests name a
+  stand-in).
+- Experiments (`PhoenixKitAI.Experiments`, AI → Playground): one message
   with any mix of images, audio (a file or a voice note), video and
   documents (`PhoenixKitAI.Parts` builds the content parts), sent to up to
   twelve endpoint + model pairs at once, each answering in its own task.

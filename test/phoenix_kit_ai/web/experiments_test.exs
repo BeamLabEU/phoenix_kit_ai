@@ -217,9 +217,70 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
     assert has_element?(view, ~s(#experiments-dictate-dictate[phx-hook="PhoenixKitAIDictate"]))
   end
 
-  test "the old address still opens the composer, under the Playground tabs", %{conn: conn} do
+  test "the old address still opens the composer", %{conn: conn} do
     {:ok, view, _} = live(conn, "/en/admin/ai/experiments")
-    assert has_element?(view, "#ai-playground-tabs a.tab-active", "Compose")
     assert has_element?(view, "#experiment-form")
+    refute has_element?(view, "#ai-playground-tabs")
+  end
+
+  test "image and transcript answers have their own settings", %{conn: conn} do
+    {:ok, view, _} = live(conn, "/en/admin/ai/playground")
+    assert has_element?(view, "select[name='f[mode]'] option[value=image]")
+    assert has_element?(view, "select[name='f[mode]'] option[value=transcript]")
+
+    view |> form("#experiment-form", %{"f" => %{"mode" => "transcript"}}) |> render_change()
+    assert has_element?(view, "input[name='f[language]']")
+    assert has_element?(view, "select[name='f[transport]'] option[value=transcriptions]")
+
+    view |> form("#experiment-form", %{"f" => %{"mode" => "image"}}) |> render_change()
+    refute has_element?(view, "input[name='f[language]']")
+    assert render(view) =~ "without, it makes a new one"
+  end
+
+  test "a transcript's language and path are kept with the experiment", %{
+    conn: conn,
+    endpoint: e
+  } do
+    {:ok, view, _} = live(conn, "/en/admin/ai/playground")
+    view |> form("#experiment-form", %{"f" => %{"mode" => "transcript"}}) |> render_change()
+
+    view
+    |> form("#experiment-form", %{
+      "f" => %{"message" => "names: Tõnu", "language" => "et", "transport" => "transcriptions"},
+      "t" => %{"0" => %{"endpoint_uuid" => e.uuid, "model" => ""}}
+    })
+    |> render_submit()
+
+    [exp | _] = Experiments.list()
+
+    assert %{"mode" => "transcript", "language" => "et", "transport" => "transcriptions"} =
+             exp.input
+  end
+
+  test "an image answer shows its pictures", %{conn: conn, endpoint: e} do
+    {:ok, exp} =
+      Experiments.run(
+        %{
+          input: %{"message" => "A bicycle", "mode" => "image"},
+          targets: [%{endpoint_uuid: e.uuid}]
+        },
+        sync: true,
+        call: fn _exp, _r, _media ->
+          {:ok,
+           %{json: %{"images" => [%{"url" => "https://img.example/a.png", "kind" => "image"}]}}}
+        end
+      )
+
+    {:ok, view, _} = live(conn, "/en/admin/ai/playground/#{exp.uuid}")
+    assert has_element?(view, ~s(#experiment-results img[src="https://img.example/a.png"]))
+  end
+
+  test "Live voice opens and closes its panel", %{conn: conn} do
+    {:ok, view, _} = live(conn, "/en/admin/ai/playground")
+    refute has_element?(view, "#live-voice-panel")
+    view |> element("#live-voice-toggle") |> render_click()
+    assert has_element?(view, "#live-voice-panel")
+    view |> element("#live-voice-toggle") |> render_click()
+    refute has_element?(view, "#live-voice-panel")
   end
 end

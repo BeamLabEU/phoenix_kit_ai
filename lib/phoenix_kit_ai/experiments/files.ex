@@ -71,6 +71,25 @@ defmodule PhoenixKitAI.Experiments.Files do
   end
 
   @doc """
+  Stores bytes a model made (an image answer) in the library, so the
+  experiment's answer stays viewable after the run.
+  """
+  def store_bytes(bytes, name, content_type, user_uuid) when is_binary(bytes) do
+    path =
+      Path.join(
+        System.tmp_dir!(),
+        "pk-ai-answer-" <> Integer.to_string(System.unique_integer([:positive]))
+      )
+
+    try do
+      File.write!(path, bytes)
+      store_upload(path, name, content_type, user_uuid)
+    after
+      File.rm(path)
+    end
+  end
+
+  @doc """
   Copies a file of any library into the Playground's, for keeps, when
   `scope` may read it (`Libraries.can?/3`). A file already in the
   Playground library is used as it is.

@@ -1,6 +1,6 @@
-defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
+defmodule PhoenixKitAI.Web.LiveVoiceTest do
   @moduledoc """
-  Streaming voice (xAI realtime) panel in `PhoenixKitAI.Web.Playground`.
+  Streaming voice (xAI realtime) panel, `PhoenixKitAI.Web.LiveVoice`.
 
   `Xai.RealtimeBehaviour.connect_tts/1` is invoked from inside
   `PhoenixKitAI.Realtime.Session.init/1`, which runs in a process spawned
@@ -62,18 +62,26 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
   end
 
   describe "panel visibility" do
-    test "hidden until an xAI endpoint is selected", %{conn: conn} do
+    test "offers only xAI endpoints, and the voice form once one is picked", %{conn: conn} do
       openrouter = fixture_endpoint(provider: "openrouter", name: "OR Endpoint")
       xai = fixture_endpoint(provider: "xai", model: "grok-4.5", name: "xAI Endpoint")
 
-      {:ok, view, html} = live(conn, "/en/admin/ai/playground/voice")
-      refute html =~ "Streaming Voice (xAI)"
+      {:ok, view, html} = live_isolated(conn, PhoenixKitAI.Web.LiveVoice)
+      assert html =~ "xAI Endpoint"
+      refute html =~ "OR Endpoint"
+      refute has_element?(view, "#ai-playground-voice-form")
 
-      html = select_endpoint(view, openrouter)
-      refute html =~ "Streaming Voice (xAI)"
+      select_endpoint(view, openrouter)
+      refute has_element?(view, "#ai-playground-voice-form")
 
-      html = select_endpoint(view, xai)
-      assert html =~ "Streaming Voice (xAI)"
+      select_endpoint(view, xai)
+      assert has_element?(view, "#ai-playground-voice-form")
+    end
+
+    test "without an xAI endpoint it says what is needed", %{conn: conn} do
+      fixture_endpoint(provider: "openrouter", name: "OR Endpoint")
+      {:ok, _view, html} = live_isolated(conn, PhoenixKitAI.Web.LiveVoice)
+      assert html =~ "Live voice needs an xAI endpoint."
     end
   end
 
@@ -100,7 +108,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
 
     test "is fetched with the endpoint's key, which never reaches the log", %{conn: conn} do
       endpoint = fixture_endpoint(provider: "xai", model: "grok-4.5", api_key: @api_key)
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/voice")
+      {:ok, view, _html} = live_isolated(conn, PhoenixKitAI.Web.LiveVoice)
       Req.Test.allow(__MODULE__, self(), view.pid)
 
       log =
@@ -115,7 +123,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
 
     test "a fetch for an endpoint no longer selected is dropped", %{conn: conn} do
       endpoint = fixture_endpoint(provider: "xai", model: "grok-4.5", api_key: @api_key)
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/voice")
+      {:ok, view, _html} = live_isolated(conn, PhoenixKitAI.Web.LiveVoice)
       Req.Test.allow(__MODULE__, self(), view.pid)
 
       send(view.pid, {:fetch_xai_voices, endpoint.uuid})
@@ -125,7 +133,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
     end
 
     test "a message carrying a key is logged by shape only", %{conn: conn} do
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/voice")
+      {:ok, view, _html} = live_isolated(conn, PhoenixKitAI.Web.LiveVoice)
 
       log =
         ExUnit.CaptureLog.capture_log([level: :debug], fn ->
@@ -134,7 +142,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
         end)
 
       assert log =~
-               "[PhoenixKitAI.Web.Playground] unhandled handle_info: {:fetch_xai_voices, …}/3"
+               "[PhoenixKitAI.Web.LiveVoice] unhandled handle_info: {:fetch_xai_voices, …}/3"
 
       refute log =~ @api_key
     end
@@ -154,7 +162,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
         {:ok, ws_pid}
       end)
 
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/voice")
+      {:ok, view, _html} = live_isolated(conn, PhoenixKitAI.Web.LiveVoice)
       select_endpoint(view, endpoint)
 
       html = render_click(view, "start_voice")
@@ -162,8 +170,8 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
       disconnect(view)
     end
 
-    test "shows an error flash when no endpoint is selected", %{conn: conn} do
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/voice")
+    test "says so when no endpoint is selected", %{conn: conn} do
+      {:ok, view, _html} = live_isolated(conn, PhoenixKitAI.Web.LiveVoice)
       html = render_click(view, "start_voice")
       assert html =~ "Please select an endpoint"
     end
@@ -191,7 +199,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
         :ok
       end)
 
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/voice")
+      {:ok, view, _html} = live_isolated(conn, PhoenixKitAI.Web.LiveVoice)
       select_endpoint(view, endpoint)
       render_click(view, "start_voice")
 
@@ -207,7 +215,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
     test "starting voice is refused while the AI module is off", %{conn: conn} do
       endpoint = fixture_endpoint(provider: "xai", model: "grok-4.5")
 
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/voice")
+      {:ok, view, _html} = live_isolated(conn, PhoenixKitAI.Web.LiveVoice)
       select_endpoint(view, endpoint)
       PhoenixKitAI.disable_system()
 
@@ -224,7 +232,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
       expect(RealtimeMock, :connect_tts, fn _opts -> {:ok, ws_pid} end)
       expect(RealtimeMock, :close, fn ^ws_pid -> :ok end)
 
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/voice")
+      {:ok, view, _html} = live_isolated(conn, PhoenixKitAI.Web.LiveVoice)
       select_endpoint(view, endpoint)
       render_click(view, "start_voice")
 
@@ -247,7 +255,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
         {:ok, ws_pid}
       end)
 
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/voice")
+      {:ok, view, _html} = live_isolated(conn, PhoenixKitAI.Web.LiveVoice)
       select_endpoint(view, endpoint)
       render_click(view, "start_voice")
 
@@ -263,7 +271,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
 
       expect(RealtimeMock, :connect_tts, fn _opts -> {:ok, ws_pid} end)
 
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/voice")
+      {:ok, view, _html} = live_isolated(conn, PhoenixKitAI.Web.LiveVoice)
       select_endpoint(view, endpoint)
       render_click(view, "start_voice")
 

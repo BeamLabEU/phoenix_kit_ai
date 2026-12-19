@@ -40,23 +40,9 @@ defmodule PhoenixKitAI.Routes do
         as: :ai_prompt_edit_localized
       )
 
-      # The Playground: the composer first, then its tools; an experiment
-      # by uuid after the tools' static paths. /experiments is the old
-      # address of the composer.
+      # The Playground (the composer); /experiments is its old address.
       live("/admin/ai/playground", PhoenixKitAI.Web.Experiments, :index,
         as: :ai_playground_localized
-      )
-
-      live("/admin/ai/playground/images", PhoenixKitAI.Web.Playground, :images,
-        as: :ai_playground_images_localized
-      )
-
-      live("/admin/ai/playground/speech", PhoenixKitAI.Web.Playground, :speech,
-        as: :ai_playground_speech_localized
-      )
-
-      live("/admin/ai/playground/voice", PhoenixKitAI.Web.Playground, :voice,
-        as: :ai_playground_voice_localized
       )
 
       live("/admin/ai/playground/:uuid", PhoenixKitAI.Web.Experiments, :show,
@@ -95,18 +81,6 @@ defmodule PhoenixKitAI.Routes do
       live("/admin/ai/prompts/:id/edit", PhoenixKitAI.Web.PromptForm, :edit, as: :ai_prompt_edit)
 
       live("/admin/ai/playground", PhoenixKitAI.Web.Experiments, :index, as: :ai_playground)
-
-      live("/admin/ai/playground/images", PhoenixKitAI.Web.Playground, :images,
-        as: :ai_playground_images
-      )
-
-      live("/admin/ai/playground/speech", PhoenixKitAI.Web.Playground, :speech,
-        as: :ai_playground_speech
-      )
-
-      live("/admin/ai/playground/voice", PhoenixKitAI.Web.Playground, :voice,
-        as: :ai_playground_voice
-      )
 
       live("/admin/ai/playground/:uuid", PhoenixKitAI.Web.Experiments, :show, as: :ai_experiment)
       live("/admin/ai/experiments", PhoenixKitAI.Web.Experiments, :index, as: :ai_experiments)
