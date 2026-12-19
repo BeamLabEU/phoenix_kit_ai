@@ -361,7 +361,7 @@ defmodule PhoenixKitAI.Web.LiveVoice do
         </div>
       </form>
 
-      <div id="xai-voice-stream" phx-hook="XaiVoiceStream" phx-update="ignore"></div>
+      <div :if={@selected_endpoint} id="xai-voice-stream" phx-hook="XaiVoiceStream" phx-update="ignore"></div>
     </div>
     """
   end
