@@ -753,7 +753,7 @@ msgstr "缺少的变量："
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:232
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:652
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:867
-#: lib/phoenix_kit_ai/web/experiments.ex:635
+#: lib/phoenix_kit_ai/web/experiments.ex:809
 #, elixir-autogen, elixir-format
 msgid "Model"
 msgstr "模型"
@@ -1803,8 +1803,8 @@ msgstr "输入图像无效"
 msgid "Please add at least one image"
 msgstr "请至少添加一张图像"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:533
-#: lib/phoenix_kit_ai/web/experiments.ex:574
+#: lib/phoenix_kit_ai/web/experiments.ex:707
+#: lib/phoenix_kit_ai/web/experiments.ex:748
 #: lib/phoenix_kit_ai/web/playground.html.heex:295
 #: lib/phoenix_kit_ai/web/playground.html.heex:493
 #: lib/phoenix_kit_ai/web/tasks.ex:806
@@ -2787,7 +2787,7 @@ msgid "Reached: %{limit}"
 msgstr "已达到：%{limit}"
 
 #: lib/phoenix_kit_ai/web/components/journal_retention_card.ex:132
-#: lib/phoenix_kit_ai/web/experiments.ex:627
+#: lib/phoenix_kit_ai/web/experiments.ex:801
 #: lib/phoenix_kit_ai/web/tasks.ex:1036
 #, elixir-autogen, elixir-format
 msgid "Save"
@@ -3114,7 +3114,7 @@ msgstr "无人"
 msgid "Nobody but an Owner lifts their own block"
 msgstr "只有所有者才能解除自己的封禁"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:626
+#: lib/phoenix_kit_ai/web/experiments.ex:800
 #: lib/phoenix_kit_ai/web/tasks.ex:1288
 #, elixir-autogen, elixir-format
 msgid "Note"
@@ -4852,7 +4852,7 @@ msgid "Stop Sequences"
 msgstr "停止序列"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:2269
-#: lib/phoenix_kit_ai/web/experiments.ex:587
+#: lib/phoenix_kit_ai/web/experiments.ex:761
 #, elixir-autogen, elixir-format
 msgid "Temperature"
 msgstr "温度"
@@ -5201,236 +5201,237 @@ msgstr "视频：模型可以观看随请求发送的视频片段，画面与声
 msgid "video"
 msgstr "视频"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:424
+#: lib/phoenix_kit_ai/web/experiments.ex:592
 #, elixir-autogen, elixir-format
 msgid "(files only)"
 msgstr "（仅文件）"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:297
+#: lib/phoenix_kit_ai/web/experiments.ex:449
 #, elixir-autogen, elixir-format
 msgid "A file could not be stored in the AI Playground library."
 msgstr "无法将文件保存到 AI Playground 媒体库。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:564
+#: lib/phoenix_kit_ai/web/experiments.ex:738
 #, elixir-autogen, elixir-format
 msgid "Add a model"
 msgstr "添加模型"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:499
+#: lib/phoenix_kit_ai/web/experiments.ex:673
 #, elixir-autogen, elixir-format
 msgid "Add files"
 msgstr "添加文件"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:689
+#: lib/phoenix_kit_ai/web/experiments.ex:863
 #, elixir-autogen, elixir-format
 msgid "Add from the media library"
 msgstr "从媒体库添加"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:541
+#: lib/phoenix_kit_ai/web/experiments.ex:715
 #, elixir-autogen, elixir-format
 msgid "Answer as"
 msgstr "回答形式"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:610
+#: lib/phoenix_kit_ai/web/experiments.ex:784
 #, elixir-autogen, elixir-format
 msgid "Answers"
 msgstr "回答"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:554
+#: lib/phoenix_kit_ai/web/experiments.ex:728
 #, elixir-autogen, elixir-format
 msgid "Criteria: \"photography\" for the eight photography criteria, or one per line as Name: what it means"
 msgstr "评分标准：填 \"photography\" 使用八项摄影标准，或每行一项，格式为 名称：含义"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:619
+#: lib/phoenix_kit_ai/web/experiments.ex:793
 #, elixir-autogen, elixir-format
 msgid "Delete this experiment and its answers? Its files stay in the library."
 msgstr "删除此实验及其回答？其文件仍保留在媒体库中。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:672
+#: lib/phoenix_kit_ai/web/experiments.ex:846
 #, elixir-autogen, elixir-format
 msgid "Earlier answer"
 msgstr "之前的回答"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:480
+#: lib/phoenix_kit_ai/web/experiments.ex:654
 #, elixir-autogen, elixir-format
 msgid "Edit and run again"
 msgstr "编辑并重新运行"
 
 #: lib/phoenix_kit_ai.ex:1270
-#: lib/phoenix_kit_ai/web/experiments.ex:33
+#: lib/phoenix_kit_ai/web/experiments.ex:38
 #, elixir-autogen, elixir-format
 msgid "Experiments"
 msgstr "实验"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:503
+#: lib/phoenix_kit_ai/web/experiments.ex:677
 #, elixir-autogen, elixir-format
 msgid "From the media library"
 msgstr "从媒体库"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:518
+#: lib/phoenix_kit_ai/web/experiments.ex:692
 #, elixir-autogen, elixir-format
 msgid "Images, video, audio and documents, mixed. Each is kept in the AI Playground library so the experiment can be run again."
 msgstr "图片、视频、音频和文档均可混合添加。每个文件都保存在 AI Playground 媒体库中，以便再次运行实验。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:544
+#: lib/phoenix_kit_ai/web/experiments.ex:718
 #, elixir-autogen, elixir-format
 msgid "JSON (compare as a table)"
 msgstr "JSON（以表格比较）"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:549
+#: lib/phoenix_kit_ai/web/experiments.ex:723
 #, elixir-autogen, elixir-format
 msgid "JSON schema (optional)"
 msgstr "JSON 模式（可选）"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:583
-#: lib/phoenix_kit_ai/web/experiments.ex:625
+#: lib/phoenix_kit_ai/web/experiments.ex:757
+#: lib/phoenix_kit_ai/web/experiments.ex:799
 #, elixir-autogen, elixir-format
 msgid "Label"
 msgstr "标签"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:576
+#: lib/phoenix_kit_ai/web/experiments.ex:750
 #, elixir-autogen, elixir-format
 msgid "Leave the model empty for the endpoint's own; type another model id (e.g. google/gemini-2.5-flash) to try it through the same connection."
 msgstr "模型留空则使用端点自身的模型；输入其他模型 ID（如 google/gemini-2.5-flash）即可通过同一连接试用。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:591
+#: lib/phoenix_kit_ai/web/experiments.ex:765
 #, elixir-autogen, elixir-format
 msgid "Max tokens"
 msgstr "最大令牌数"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:562
+#: lib/phoenix_kit_ai/web/experiments.ex:736
 #, elixir-autogen, elixir-format
 msgid "Models"
 msgstr "模型"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:580
+#: lib/phoenix_kit_ai/web/experiments.ex:754
 #, elixir-autogen, elixir-format
 msgid "More"
 msgstr "更多"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:443
-#: lib/phoenix_kit_ai/web/experiments.ex:480
+#: lib/phoenix_kit_ai/web/experiments.ex:617
+#: lib/phoenix_kit_ai/web/experiments.ex:654
 #, elixir-autogen, elixir-format
 msgid "New experiment"
 msgstr "新实验"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:567
+#: lib/phoenix_kit_ai/web/experiments.ex:741
 #, elixir-autogen, elixir-format
 msgid "No endpoint is set up yet: add one on the Endpoints tab."
 msgstr "尚未设置端点：请在“端点”标签页中添加。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:454
+#: lib/phoenix_kit_ai/web/experiments.ex:628
 #, elixir-autogen, elixir-format
 msgid "Nothing kept yet."
 msgstr "暂无记录。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:613
+#: lib/phoenix_kit_ai/web/experiments.ex:787
 #, elixir-autogen, elixir-format
 msgid "Open the earlier run"
 msgstr "打开之前的运行"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:193
-#: lib/phoenix_kit_ai/web/experiments.ex:196
+#: lib/phoenix_kit_ai/web/experiments.ex:281
+#: lib/phoenix_kit_ai/web/experiments.ex:284
 #, elixir-autogen, elixir-format
 msgid "Pick at least one model."
 msgstr "请至少选择一个模型。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:509
+#: lib/phoenix_kit_ai/web/experiments.ex:683
 #, elixir-autogen, elixir-format
 msgid "Record a voice note"
 msgstr "录制语音"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:601
+#: lib/phoenix_kit_ai/web/experiments.ex:775
 #, elixir-autogen, elixir-format
 msgid "Run"
 msgstr "运行"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:601
+#: lib/phoenix_kit_ai/web/experiments.ex:775
 #, elixir-autogen, elixir-format
 msgid "Run again"
 msgstr "再次运行"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:482
+#: lib/phoenix_kit_ai/web/experiments.ex:656
 #, elixir-autogen, elixir-format
 msgid "Running it again keeps the earlier answers to compare."
 msgstr "再次运行会保留之前的回答以便比较。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:545
+#: lib/phoenix_kit_ai/web/experiments.ex:719
 #, elixir-autogen, elixir-format
 msgid "Scores by criteria"
 msgstr "按标准评分"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:446
+#: lib/phoenix_kit_ai/web/experiments.ex:620
 #, elixir-autogen, elixir-format
 msgid "Search history"
 msgstr "搜索历史"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:466
+#: lib/phoenix_kit_ai/web/experiments.ex:640
 #, elixir-autogen, elixir-format
 msgid "Star"
 msgstr "加星标"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:449
+#: lib/phoenix_kit_ai/web/experiments.ex:623
 #, elixir-autogen, elixir-format
 msgid "Starred only"
 msgstr "仅星标"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:515
+#: lib/phoenix_kit_ai/web/experiments.ex:689
 #, elixir-autogen, elixir-format
 msgid "Storing…"
 msgstr "正在保存…"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:486
+#: lib/phoenix_kit_ai/web/experiments.ex:660
 #, elixir-autogen, elixir-format
 msgid "System prompt"
 msgstr "系统提示词"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:543
+#: lib/phoenix_kit_ai/web/experiments.ex:717
 #, elixir-autogen, elixir-format
 msgid "Text"
 msgstr "文本"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:64
+#: lib/phoenix_kit_ai/web/experiments.ex:73
+#: lib/phoenix_kit_ai/web/experiments.ex:82
 #, elixir-autogen, elixir-format
 msgid "That experiment no longer exists."
 msgstr "该实验已不存在。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:360
+#: lib/phoenix_kit_ai/web/experiments.ex:521
 #, elixir-autogen, elixir-format
 msgid "The JSON schema isn't valid JSON."
 msgstr "JSON 模式不是有效的 JSON。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:223
+#: lib/phoenix_kit_ai/web/experiments.ex:315
 #, elixir-autogen, elixir-format
 msgid "The label or note is too long."
 msgstr "标签或备注过长。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:612
+#: lib/phoenix_kit_ai/web/experiments.ex:786
 #, elixir-autogen, elixir-format
 msgid "Total"
 msgstr "合计"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:466
+#: lib/phoenix_kit_ai/web/experiments.ex:640
 #, elixir-autogen, elixir-format
 msgid "Unstar"
 msgstr "取消星标"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:190
+#: lib/phoenix_kit_ai/web/experiments.ex:278
 #, elixir-autogen, elixir-format
 msgid "Write a message or add a file."
 msgstr "请输入消息或添加文件。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:492
+#: lib/phoenix_kit_ai/web/experiments.ex:666
 #, elixir-autogen, elixir-format
 msgid "Your message, e.g. Rate the artistic value of this photo"
 msgstr "您的消息，例如：评价这张照片的艺术价值"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:573
+#: lib/phoenix_kit_ai/web/experiments.ex:747
 #, elixir-autogen, elixir-format
 msgid "model id"
 msgstr "模型 ID"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:461
+#: lib/phoenix_kit_ai/web/experiments.ex:635
 #, elixir-autogen, elixir-format
 msgid "rerun"
 msgstr "重新运行"
