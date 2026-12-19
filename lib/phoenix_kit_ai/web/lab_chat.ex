@@ -576,13 +576,13 @@ defmodule PhoenixKitAI.Web.LabChat do
                 </div>
               </div>
               <div :if={@setup["reply_as"] == "voice"} class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem] items-end">
-                <label class="form-control">
-                  <span class="label-text text-xs">{gettext("Speaking model (reads each answer aloud)")}</span>
-                  <input type="text" name="s[voice_model]" value={@setup["voice_model"]} placeholder="openai/gpt-audio-mini" class="input input-sm input-bordered font-mono text-xs" phx-debounce="400" />
+                <label class="flex flex-col gap-1">
+                  <span class="text-xs">{gettext("Speaking model (reads each answer aloud)")}</span>
+                  <input type="text" name="s[voice_model]" value={@setup["voice_model"]} placeholder="openai/gpt-audio-mini" class="input input-sm input-bordered w-full font-mono text-xs" phx-debounce="400" />
                 </label>
-                <label class="form-control">
-                  <span class="label-text text-xs">{gettext("Voice (optional)")}</span>
-                  <input type="text" name="s[voice]" value={@setup["voice"]} placeholder="alloy, coral…" class="input input-sm input-bordered" phx-debounce="400" />
+                <label class="flex flex-col gap-1">
+                  <span class="text-xs">{gettext("Voice (optional)")}</span>
+                  <input type="text" name="s[voice]" value={@setup["voice"]} placeholder="alloy, coral…" class="input input-sm input-bordered w-full" phx-debounce="400" />
                 </label>
               </div>
             </div>

@@ -974,8 +974,8 @@ defmodule PhoenixKitAI.Web.Experiments do
               <span :if={@experiment} class="text-xs opacity-60">{gettext("Running it again keeps the earlier answers to compare.")}</span>
             </div>
 
-            <label :if={@prompts != []} class="form-control">
-              <span class="label-text text-xs opacity-70">{gettext("Start from a saved prompt")}</span>
+            <label :if={@prompts != []} class="flex flex-col gap-1">
+              <span class="text-xs opacity-70">{gettext("Start from a saved prompt")}</span>
               <select name="f[prompt_uuid]" class="select select-sm select-bordered w-full max-w-md">
                 <option value="">{gettext("None (write your own)")}</option>
                 <option :for={p <- @prompts} value={p.uuid} selected={@form["prompt_uuid"] == p.uuid}>{p.name}</option>
@@ -996,8 +996,8 @@ defmodule PhoenixKitAI.Web.Experiments do
             </div>
 
             <div :if={variables(@form) != []} class="grid gap-2 sm:grid-cols-2" id="experiment-variables">
-              <label :for={name <- variables(@form)} class="form-control">
-                <span class="label-text text-xs opacity-70 font-mono">{"{{" <> name <> "}}"}</span>
+              <label :for={name <- variables(@form)} class="flex flex-col gap-1">
+                <span class="text-xs opacity-70 font-mono">{"{{" <> name <> "}}"}</span>
                 <input type="text" name={"v[#{name}]"} value={@vars[name]} class="input input-sm input-bordered w-full" phx-debounce="300" />
               </label>
             </div>
@@ -1067,13 +1067,14 @@ defmodule PhoenixKitAI.Web.Experiments do
                 </div>
               </div>
 
-              <div :if={output_of(@form["mode"]) == "text"} class="space-y-2 pl-1">
-                <div class="flex flex-wrap items-center gap-1" role="group" aria-label={gettext("Format")}>
-                  <span class="text-xs opacity-70 mr-1">{gettext("Format")}</span>
+              <div class="rounded-box border border-base-300 bg-base-200/30 p-3 space-y-2" id="experiment-answer-options">
+                <%!-- text: a format, and its box --%>
+                <div :if={output_of(@form["mode"]) == "text"} class="flex flex-wrap items-center gap-1" role="group" aria-label={gettext("Format")}>
+                  <span class="text-xs font-medium opacity-70 mr-1">{gettext("Format")}</span>
                   <button
                     :for={{mode, label} <- text_formats(@form["mode"])}
                     type="button"
-                    class={["btn btn-xs", if(@form["mode"] == mode, do: "btn-active btn-neutral", else: "btn-ghost")]}
+                    class={["btn btn-xs", if(@form["mode"] == mode, do: "btn-neutral", else: "btn-ghost")]}
                     phx-click="set_mode"
                     phx-value-mode={mode}
                     aria-pressed={to_string(@form["mode"] == mode)}
@@ -1081,41 +1082,50 @@ defmodule PhoenixKitAI.Web.Experiments do
                     {label}
                   </button>
                 </div>
+
                 <p :if={@form["mode"] == "text"} class="text-xs opacity-70">
                   {gettext("Each model answers in its own words.")}
                 </p>
-                <div :if={@form["mode"] == "custom"} class="form-control">
-                  <textarea name="f[format]" rows="3" class="textarea textarea-bordered textarea-sm text-sm" phx-debounce="400"
+
+                <div :if={@form["mode"] == "custom"} class="space-y-1">
+                  <textarea name="f[format]" rows="3" class="textarea textarea-bordered textarea-sm w-full text-sm" phx-debounce="400"
+                    aria-label={gettext("Custom")}
                     placeholder={gettext("Describe the answer, e.g. Answer only in Morse code, or A table with three columns: object, colour, count")}>{@form["format"]}</textarea>
-                  <span class="text-xs opacity-60 mt-1">{gettext("Sent after the system prompt as the answer format.")}</span>
+                  <p class="text-xs opacity-70">{gettext("Sent after the system prompt as the answer format.")}</p>
                 </div>
-                <div :if={@form["mode"] == "json"} class="form-control">
-                  <textarea name="f[schema]" rows="10" class="textarea textarea-bordered textarea-sm font-mono text-xs" phx-debounce="500">{@form["schema"]}</textarea>
-                  <span class="text-xs opacity-60 mt-1">{gettext("A JSON schema: edit the example or empty it for any JSON object. The answers line up as a table, one column per key.")}</span>
+
+                <div :if={@form["mode"] == "json"} class="space-y-1">
+                  <textarea name="f[schema]" rows="10" class="textarea textarea-bordered textarea-sm w-full font-mono text-xs" phx-debounce="500"
+                    aria-label={gettext("JSON")}>{@form["schema"]}</textarea>
+                  <p class="text-xs opacity-70">{gettext("A JSON schema: edit the example or empty it for any JSON object. The answers line up as a table, one column per key.")}</p>
                 </div>
-                <div :if={@form["mode"] == "judge"} class="form-control">
-                  <textarea name="f[criteria]" rows="8" class="textarea textarea-bordered textarea-sm text-sm" phx-debounce="500">{@form["criteria"]}</textarea>
-                  <span class="text-xs opacity-60 mt-1">{gettext("One criterion per line, as Name: what it means. Each gets a score from 1 to 10 with a reason; the scores line up as a table.")}</span>
+
+                <div :if={@form["mode"] == "judge"} class="space-y-1">
+                  <textarea name="f[criteria]" rows="8" class="textarea textarea-bordered textarea-sm w-full text-sm" phx-debounce="500"
+                    aria-label={gettext("Scores per criterion")}>{@form["criteria"]}</textarea>
+                  <p class="text-xs opacity-70">{gettext("One criterion per line, as Name: what it means. Each gets a score from 1 to 10 with a reason; the scores line up as a table.")}</p>
                 </div>
-                <div :if={@form["mode"] == "transcript"} class="grid gap-2 sm:grid-cols-2 items-end">
-                  <label class="form-control">
-                    <span class="label-text text-xs">{gettext("Language (optional)")}</span>
-                    <input type="text" name="f[language]" value={@form["language"]} placeholder="en, et, ru…" class="input input-sm input-bordered" phx-debounce="400" />
+
+                <div :if={@form["mode"] == "transcript"} class="space-y-1">
+                  <label class="flex flex-col gap-1 w-full sm:w-64">
+                    <span class="text-xs">{gettext("Language (optional)")}</span>
+                    <input type="text" name="f[language]" value={@form["language"]} placeholder="en, et, ru…" class="input input-sm input-bordered w-full" phx-debounce="400" />
                   </label>
                   <input type="hidden" name="f[transport]" value={@form["transport"]} />
                 </div>
-              </div>
 
-              <p :if={@form["mode"] == "image"} class="text-xs opacity-70">
-                {gettext("With images attached, each model edits them as the message says; without, it makes a new one. Pick image models (e.g. google/gemini-2.5-flash-image). The pictures are kept in the AI Playground library.")}
-              </p>
-              <div :if={@form["mode"] == "audio"} class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_14rem] items-end">
-                <p class="text-xs opacity-70">
+                <%!-- image --%>
+                <p :if={@form["mode"] == "image"} class="text-xs opacity-70">
+                  {gettext("With images attached, each model edits them as the message says; without, it makes a new one. Pick image models (e.g. google/gemini-2.5-flash-image). The pictures are kept in the AI Playground library.")}
+                </p>
+
+                <%!-- audio: the hint, then the voice --%>
+                <p :if={@form["mode"] == "audio"} class="text-xs opacity-70">
                   {gettext("Each model reads the message aloud; the system prompt, if any, tells it how (tone, accent, pace). Pick speaking models (on OpenRouter: openai/gpt-audio or openai/gpt-audio-mini). The clips are kept in the AI Playground library.")}
                 </p>
-                <label class="form-control">
-                  <span class="label-text text-xs">{gettext("Voice (optional)")}</span>
-                  <input type="text" name="f[voice]" value={@form["voice"]} placeholder="alloy, eve…" class="input input-sm input-bordered" phx-debounce="400" />
+                <label :if={@form["mode"] == "audio"} class="flex flex-col gap-1 w-full sm:w-64">
+                  <span class="text-xs">{gettext("Voice (optional)")}</span>
+                  <input type="text" name="f[voice]" value={@form["voice"]} placeholder="alloy, eve…" class="input input-sm input-bordered w-full" phx-debounce="400" />
                 </label>
               </div>
             </div>
@@ -1143,13 +1153,13 @@ defmodule PhoenixKitAI.Web.Experiments do
             <details class="collapse collapse-arrow bg-base-200/40 rounded-box">
               <summary class="collapse-title text-sm py-2 min-h-0">{gettext("More")}</summary>
               <div class="collapse-content grid gap-2 md:grid-cols-2">
-                <label class="form-control">
-                  <span class="label-text text-xs">{gettext("Temperature")}</span>
-                  <input type="text" name="f[temperature]" value={@form["temperature"]} class="input input-sm input-bordered" phx-debounce="400" />
+                <label class="flex flex-col gap-1">
+                  <span class="text-xs">{gettext("Temperature")}</span>
+                  <input type="text" name="f[temperature]" value={@form["temperature"]} class="input input-sm input-bordered w-full" phx-debounce="400" />
                 </label>
-                <label class="form-control">
-                  <span class="label-text text-xs">{gettext("Max tokens")}</span>
-                  <input type="text" name="f[max_tokens]" value={@form["max_tokens"]} class="input input-sm input-bordered" phx-debounce="400" />
+                <label class="flex flex-col gap-1">
+                  <span class="text-xs">{gettext("Max tokens")}</span>
+                  <input type="text" name="f[max_tokens]" value={@form["max_tokens"]} class="input input-sm input-bordered w-full" phx-debounce="400" />
                 </label>
               </div>
             </details>

@@ -321,25 +321,25 @@ defmodule PhoenixKitAI.Web.LiveTalk do
       </p>
 
       <form :if={@endpoints != []} id="live-talk-setup" phx-change="change" class="grid gap-2 sm:grid-cols-3">
-        <label class="form-control">
-          <span class="label-text text-xs">{gettext("Endpoint")}</span>
-          <select name="s[endpoint_uuid]" class="select select-sm select-bordered" disabled={@status != :idle}>
+        <label class="flex flex-col gap-1">
+          <span class="text-xs">{gettext("Endpoint")}</span>
+          <select name="s[endpoint_uuid]" class="select select-sm select-bordered w-full" disabled={@status != :idle}>
             <option :for={e <- @endpoints} value={e.uuid} selected={@endpoint && @endpoint.uuid == e.uuid}>{e.name}</option>
           </select>
         </label>
-        <label class="form-control">
-          <span class="label-text text-xs">{gettext("Voice")}</span>
-          <select name="s[voice]" class="select select-sm select-bordered" disabled={@status != :idle}>
+        <label class="flex flex-col gap-1">
+          <span class="text-xs">{gettext("Voice")}</span>
+          <select name="s[voice]" class="select select-sm select-bordered w-full" disabled={@status != :idle}>
             <option :for={{label, v} <- @voices} value={v} selected={@setup["voice"] == v}>{label}</option>
           </select>
         </label>
-        <label class="form-control">
-          <span class="label-text text-xs">{gettext("Model")}</span>
-          <input type="text" name="s[model]" value={@setup["model"]} class="input input-sm input-bordered font-mono" disabled={@status != :idle} phx-debounce="400" />
+        <label class="flex flex-col gap-1">
+          <span class="text-xs">{gettext("Model")}</span>
+          <input type="text" name="s[model]" value={@setup["model"]} class="input input-sm input-bordered w-full font-mono" disabled={@status != :idle} phx-debounce="400" />
         </label>
-        <label class="form-control sm:col-span-3">
-          <span class="label-text text-xs">{gettext("System prompt (optional)")}</span>
-          <textarea name="s[system]" rows="2" class="textarea textarea-bordered textarea-sm" disabled={@status != :idle} phx-debounce="400"
+        <label class="flex flex-col gap-1 sm:col-span-3">
+          <span class="text-xs">{gettext("System prompt (optional)")}</span>
+          <textarea name="s[system]" rows="2" class="textarea textarea-bordered textarea-sm w-full" disabled={@status != :idle} phx-debounce="400"
             placeholder={gettext("Who the agent is and how it talks, e.g. A friendly guide to our photo library. Keep answers short.")}>{@setup["system"]}</textarea>
         </label>
       </form>
