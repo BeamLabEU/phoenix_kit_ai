@@ -25,15 +25,17 @@ defmodule PhoenixKitAI.Experiments do
   import Ecto.Query
   require Logger
 
-  alias PhoenixKitAI.{Capabilities, Endpoint, Parts}
+  alias PhoenixKit.PubSub.Manager, as: PubSubManager
+  alias PhoenixKitAI.{Capabilities, Completion, Endpoint, Errors, Parts}
   alias PhoenixKitAI.Experiments.{Experiment, Files, Result}
+  alias PhoenixKitAI.Experiments.JSON, as: SafeJSON
 
   @topic "phoenix_kit:ai:experiments"
   @task "ai.playground"
 
   def topic, do: @topic
-  def subscribe, do: PhoenixKit.PubSubHelper.subscribe(@topic)
-  def subscribe(uuid), do: PhoenixKit.PubSubHelper.subscribe(@topic <> ":" <> uuid)
+  def subscribe, do: PubSubManager.subscribe(@topic)
+  def subscribe(uuid), do: PubSubManager.subscribe(@topic <> ":" <> uuid)
 
   defp repo, do: PhoenixKit.RepoHelper.repo()
 
@@ -44,29 +46,34 @@ defmodule PhoenixKitAI.Experiments do
   `q:` (label, note or message text), `limit:` (50), `before:`.
   """
   def list(opts \\ []) do
-    q = from(e in Experiment, order_by: [desc: e.inserted_at], limit: ^(opts[:limit] || 50))
-    q = if opts[:user], do: where(q, [e], e.user_uuid == ^opts[:user]), else: q
-    q = if opts[:starred], do: where(q, [e], e.starred), else: q
-    q = if opts[:before], do: where(q, [e], e.inserted_at < ^opts[:before]), else: q
-
-    q =
-      case opts[:q] do
-        text when is_binary(text) and text != "" ->
-          like = "%" <> String.replace(text, ~r/([%_\\])/, "\\\\\\1") <> "%"
-
-          where(
-            q,
-            [e],
-            ilike(e.label, ^like) or ilike(e.note, ^like) or
-              ilike(fragment("?->>'message'", e.input), ^like)
-          )
-
-        _ ->
-          q
-      end
-
-    q |> repo().all() |> repo().preload(:results)
+    from(e in Experiment, order_by: [desc: e.inserted_at], limit: ^(opts[:limit] || 50))
+    |> filter(:user, opts[:user])
+    |> filter(:starred, opts[:starred])
+    |> filter(:before, opts[:before])
+    |> filter(:q, opts[:q])
+    |> repo().all()
+    |> repo().preload(:results)
   end
+
+  defp filter(q, _key, nil), do: q
+  defp filter(q, _key, false), do: q
+  defp filter(q, _key, ""), do: q
+  defp filter(q, :user, uuid), do: where(q, [e], e.user_uuid == ^uuid)
+  defp filter(q, :starred, true), do: where(q, [e], e.starred)
+  defp filter(q, :before, at), do: where(q, [e], e.inserted_at < ^at)
+
+  defp filter(q, :q, text) when is_binary(text) do
+    like = "%" <> String.replace(text, ~r/([%_\\])/, "\\\\\\1") <> "%"
+
+    where(
+      q,
+      [e],
+      ilike(e.label, ^like) or ilike(e.note, ^like) or
+        ilike(fragment("?->>'message'", e.input), ^like)
+    )
+  end
+
+  defp filter(q, _key, _value), do: q
 
   def get(uuid), do: Experiment |> repo().get(uuid) |> preload()
 
@@ -130,38 +137,8 @@ defmodule PhoenixKitAI.Experiments do
   defp do_run(attrs, targets, opts) do
     {:ok, exp} =
       repo().transaction(fn ->
-        {:ok, exp} =
-          %Experiment{}
-          |> Experiment.changeset(%{
-            kind: attrs["kind"] || "compose",
-            label: attrs["label"],
-            parent_uuid: attrs["parent_uuid"],
-            user_uuid: opts[:user_uuid],
-            input: attrs["input"] || %{},
-            attachments: attrs["attachments"] || [],
-            targets: Enum.map(targets, &Map.take(stringify(&1), ["endpoint_uuid", "model"])),
-            status: "running"
-          })
-          |> repo().insert()
-
-        targets
-        |> Enum.with_index()
-        |> Enum.each(fn {t, i} ->
-          t = stringify(t)
-          endpoint = t["endpoint_uuid"] && PhoenixKitAI.get_endpoint(t["endpoint_uuid"])
-
-          %Result{}
-          |> Result.changeset(%{
-            experiment_uuid: exp.uuid,
-            position: i,
-            endpoint_uuid: endpoint && endpoint.uuid,
-            endpoint_name: endpoint && endpoint.name,
-            model: blank_nil(t["model"]) || (endpoint && endpoint.model),
-            status: "pending"
-          })
-          |> repo().insert!()
-        end)
-
+        exp = insert_experiment!(attrs, targets, opts)
+        targets |> Enum.with_index() |> Enum.each(fn {t, i} -> insert_result!(exp, t, i) end)
         exp
       end)
 
@@ -175,6 +152,37 @@ defmodule PhoenixKitAI.Experiments do
       start(fn -> execute(exp, opts) end)
       {:ok, exp}
     end
+  end
+
+  defp insert_experiment!(attrs, targets, opts) do
+    %Experiment{}
+    |> Experiment.changeset(%{
+      kind: attrs["kind"] || "compose",
+      label: attrs["label"],
+      parent_uuid: attrs["parent_uuid"],
+      user_uuid: opts[:user_uuid],
+      input: attrs["input"] || %{},
+      attachments: attrs["attachments"] || [],
+      targets: Enum.map(targets, &Map.take(stringify(&1), ["endpoint_uuid", "model"])),
+      status: "running"
+    })
+    |> repo().insert!()
+  end
+
+  defp insert_result!(exp, target, position) do
+    t = stringify(target)
+    endpoint = t["endpoint_uuid"] && PhoenixKitAI.get_endpoint(t["endpoint_uuid"])
+
+    %Result{}
+    |> Result.changeset(%{
+      experiment_uuid: exp.uuid,
+      position: position,
+      endpoint_uuid: endpoint && endpoint.uuid,
+      endpoint_name: endpoint && endpoint.name,
+      model: blank_nil(t["model"]) || (endpoint && endpoint.model),
+      status: "pending"
+    })
+    |> repo().insert!()
   end
 
   @doc """
@@ -371,19 +379,8 @@ defmodule PhoenixKitAI.Experiments do
     images = for {:ok, _a, bytes, type} <- media, do: %{data: bytes, content_type: type}
     text = blank_nil(exp.input["message"])
 
-    subject =
-      case {images, text} do
-        {[], t} -> {:text, t || ""}
-        {imgs, nil} -> imgs
-        {imgs, t} -> %{images: imgs, text: t}
-      end
-
-    criteria =
-      case exp.input["criteria"] do
-        "photography" -> :photography
-        list when is_list(list) and list != [] -> list
-        _ -> :photography
-      end
+    subject = judge_subject(images, text)
+    criteria = judge_criteria(exp.input["criteria"])
 
     opts =
       call_opts |> Keyword.delete(:max_tokens) |> put_text(:instructions, exp.input["system"])
@@ -414,24 +411,8 @@ defmodule PhoenixKitAI.Experiments do
       | for({:ok, a, bytes, type} <- media, do: Parts.media(bytes, type, a["name"]))
     ]
 
-    messages =
-      if(blank?(input["system"]),
-        do: [],
-        else: [%{"role" => "system", "content" => input["system"]}]
-      ) ++
-        [%{"role" => "user", "content" => parts}]
-
-    call_opts =
-      case mode do
-        "json" ->
-          case input["schema"] do
-            %{} = schema when map_size(schema) > 0 -> Keyword.put(call_opts, :schema, schema)
-            _ -> Keyword.put(call_opts, :json, true)
-          end
-
-        _ ->
-          call_opts
-      end
+    messages = system_message(input["system"]) ++ [%{"role" => "user", "content" => parts}]
+    call_opts = json_options(mode, input["schema"], call_opts)
 
     with {:ok, response} <- PhoenixKitAI.complete(endpoint.uuid, messages, call_opts) do
       usage = response["usage"] || %{}
@@ -439,7 +420,7 @@ defmodule PhoenixKitAI.Experiments do
 
       {:ok,
        %{
-         output: PhoenixKitAI.Completion.extract_content(response),
+         output: Completion.extract_content(response),
          json: response["json"],
          request_uuid: request_uuid,
          cost: row_cost(request_uuid),
@@ -449,6 +430,23 @@ defmodule PhoenixKitAI.Experiments do
        }}
     end
   end
+
+  defp judge_subject([], text), do: {:text, text || ""}
+  defp judge_subject(images, nil), do: images
+  defp judge_subject(images, text), do: %{images: images, text: text}
+
+  defp judge_criteria(list) when is_list(list) and list != [], do: list
+  defp judge_criteria(_), do: :photography
+
+  defp system_message(system) do
+    if blank?(system), do: [], else: [%{"role" => "system", "content" => system}]
+  end
+
+  defp json_options("json", %{} = schema, opts) when map_size(schema) > 0,
+    do: Keyword.put(opts, :schema, schema)
+
+  defp json_options("json", _schema, opts), do: Keyword.put(opts, :json, true)
+  defp json_options(_mode, _schema, opts), do: opts
 
   defp row_cost(nil), do: nil
 
@@ -486,7 +484,7 @@ defmodule PhoenixKitAI.Experiments do
     %{
       status: "error",
       latency_ms: elapsed,
-      error: %{"message" => PhoenixKitAI.Errors.message(reason), "kind" => error_kind(reason)}
+      error: %{"message" => Errors.message(reason), "kind" => error_kind(reason)}
     }
   end
 
@@ -494,10 +492,10 @@ defmodule PhoenixKitAI.Experiments do
   defp error_kind(kind) when is_atom(kind), do: Atom.to_string(kind)
   defp error_kind(_), do: "error"
 
-  defp json_map(%{} = m), do: PhoenixKitAI.Experiments.JSON.safe(m)
+  defp json_map(%{} = m), do: SafeJSON.safe(m)
 
   defp json_map(list) when is_list(list),
-    do: %{"items" => PhoenixKitAI.Experiments.JSON.safe(list)}
+    do: %{"items" => SafeJSON.safe(list)}
 
   defp json_map(_), do: nil
 
@@ -512,8 +510,8 @@ defmodule PhoenixKitAI.Experiments do
   end
 
   defp broadcast(uuid) do
-    PhoenixKit.PubSubHelper.broadcast(@topic, {:experiment_updated, uuid})
-    PhoenixKit.PubSubHelper.broadcast(@topic <> ":" <> uuid, {:experiment_updated, uuid})
+    PubSubManager.broadcast(@topic, {:experiment_updated, uuid})
+    PubSubManager.broadcast(@topic <> ":" <> uuid, {:experiment_updated, uuid})
   rescue
     _ -> :ok
   end

@@ -753,6 +753,7 @@ msgstr "Variabili mancanti:"
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:232
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:652
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:867
+#: lib/phoenix_kit_ai/web/experiments.ex:635
 #, elixir-autogen, elixir-format
 msgid "Model"
 msgstr "Modello"
@@ -1469,7 +1470,7 @@ msgstr "Aggiorna la configurazione del tuo endpoint IA"
 msgid "Updating…"
 msgstr "Aggiornamento…"
 
-#: lib/phoenix_kit_ai.ex:1258
+#: lib/phoenix_kit_ai.ex:1271
 #: lib/phoenix_kit_ai/web/endpoints.ex:93
 #: lib/phoenix_kit_ai/web/prompts.ex:41
 #, elixir-autogen, elixir-format
@@ -1739,7 +1740,7 @@ msgid_plural "tokens"
 msgstr[0] "token"
 msgstr[1] "token"
 
-#: lib/phoenix_kit_ai.ex:1254
+#: lib/phoenix_kit_ai.ex:1266
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:679
 #: lib/phoenix_kit_ai/web/endpoints.ex:130
 #: lib/phoenix_kit_ai/web/playground.ex:69
@@ -1751,21 +1752,21 @@ msgstr[1] "token"
 msgid "AI"
 msgstr "IA"
 
-#: lib/phoenix_kit_ai.ex:1255
+#: lib/phoenix_kit_ai.ex:1267
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:824
 #: lib/phoenix_kit_ai/web/endpoints.ex:97
 #, elixir-autogen, elixir-format
 msgid "Endpoints"
 msgstr "Endpoint"
 
-#: lib/phoenix_kit_ai.ex:1257
-#: lib/phoenix_kit_ai.ex:1306
+#: lib/phoenix_kit_ai.ex:1269
+#: lib/phoenix_kit_ai.ex:1319
 #: lib/phoenix_kit_ai/web/playground.ex:72
 #, elixir-autogen, elixir-format
 msgid "Playground"
 msgstr "Playground"
 
-#: lib/phoenix_kit_ai.ex:1256
+#: lib/phoenix_kit_ai.ex:1268
 #: lib/phoenix_kit_ai/web/prompt_form.ex:87
 #: lib/phoenix_kit_ai/web/prompts.ex:65
 #, elixir-autogen, elixir-format
@@ -1808,6 +1809,8 @@ msgstr "Immagine di input non valida"
 msgid "Please add at least one image"
 msgstr "Aggiungi almeno un'immagine"
 
+#: lib/phoenix_kit_ai/web/experiments.ex:533
+#: lib/phoenix_kit_ai/web/experiments.ex:574
 #: lib/phoenix_kit_ai/web/playground.html.heex:295
 #: lib/phoenix_kit_ai/web/playground.html.heex:493
 #: lib/phoenix_kit_ai/web/tasks.ex:806
@@ -2484,7 +2487,7 @@ msgstr "Aggiorna i cataloghi"
 msgid "Some model catalogues could not be read"
 msgstr "Impossibile leggere alcuni cataloghi dei modelli"
 
-#: lib/phoenix_kit_ai.ex:1259
+#: lib/phoenix_kit_ai.ex:1272
 #: lib/phoenix_kit_ai/web/tasks.ex:66
 #, elixir-autogen, elixir-format
 msgid "Tasks"
@@ -2495,7 +2498,7 @@ msgstr "Attività"
 msgid "The endpoint's model cannot do what this task needs: %{needs}"
 msgstr "Il modello dell'endpoint non sa fare ciò che questa attività richiede: %{needs}"
 
-#: lib/phoenix_kit_ai.ex:1294
+#: lib/phoenix_kit_ai.ex:1307
 #, elixir-autogen, elixir-format
 msgid "Translation"
 msgstr "Traduzione"
@@ -2537,12 +2540,12 @@ msgstr "Rifiutata"
 msgid "Refused before reaching the provider"
 msgstr "Rifiutata prima di raggiungere il provider"
 
-#: lib/phoenix_kit_ai.ex:1309
+#: lib/phoenix_kit_ai.ex:1322
 #, elixir-autogen, elixir-format
 msgid "Let an administrator try endpoints and prompts by hand."
 msgstr "Permette a un amministratore di provare a mano endpoint e prompt."
 
-#: lib/phoenix_kit_ai.ex:1297
+#: lib/phoenix_kit_ai.ex:1310
 #, elixir-autogen, elixir-format
 msgid "Translate the text fields of a record from one language into another, keeping the field structure."
 msgstr "Traduce i campi di testo di un record da una lingua a un'altra, mantenendo la struttura dei campi."
@@ -2737,7 +2740,7 @@ msgstr "Limiti e utilizzo:"
 msgid "Limits saved"
 msgstr "Limiti salvati"
 
-#: lib/phoenix_kit_ai.ex:1262
+#: lib/phoenix_kit_ai.ex:1275
 #, elixir-autogen, elixir-format
 msgid "Manage the AI task guard"
 msgstr "Gestire la vigilanza delle attività IA"
@@ -2795,6 +2798,7 @@ msgid "Reached: %{limit}"
 msgstr "Raggiunto: %{limit}"
 
 #: lib/phoenix_kit_ai/web/components/journal_retention_card.ex:132
+#: lib/phoenix_kit_ai/web/experiments.ex:627
 #: lib/phoenix_kit_ai/web/tasks.ex:1036
 #, elixir-autogen, elixir-format
 msgid "Save"
@@ -2952,7 +2956,7 @@ msgstr "chiamate di un singolo utente"
 msgid "one user's spending"
 msgstr "spesa di un singolo utente"
 
-#: lib/phoenix_kit_ai.ex:1856
+#: lib/phoenix_kit_ai.ex:1876
 #, elixir-autogen, elixir-format
 msgid "only a holder of ai.manage may declare capabilities while only verified models are allowed"
 msgstr "finché sono consentiti solo modelli verificati, solo chi ha ai.manage può dichiarare le capacità"
@@ -3074,7 +3078,7 @@ msgstr "Bloccati ora:"
 msgid "By"
 msgstr "Da"
 
-#: lib/phoenix_kit_ai.ex:1263
+#: lib/phoenix_kit_ai.ex:1276
 #, elixir-autogen, elixir-format
 msgid "Change the limits of AI tasks, who is told about them and which models may be used; block a person from a task; see why a private task's request was flagged"
 msgstr "Modificare i limiti delle attività IA, chi ne viene informato e quali modelli si possono usare; bloccare una persona in un'attività; vedere perché una richiesta di un'attività privata è stata segnalata"
@@ -3121,6 +3125,7 @@ msgstr "Nessuno"
 msgid "Nobody but an Owner lifts their own block"
 msgstr "Solo un proprietario può rimuovere il proprio blocco"
 
+#: lib/phoenix_kit_ai/web/experiments.ex:626
 #: lib/phoenix_kit_ai/web/tasks.ex:1288
 #, elixir-autogen, elixir-format
 msgid "Note"
@@ -3595,7 +3600,7 @@ msgstr "Il catalogo assegna un prezzo a questo modello, che viene usato per prim
 msgid "Setting a price needs the “Manage the AI task guard” permission: it decides what the money limits count."
 msgstr "Per impostare un prezzo serve il permesso «Gestire la vigilanza delle attività IA»: determina cosa conteggiano i limiti di denaro."
 
-#: lib/phoenix_kit_ai.ex:1879
+#: lib/phoenix_kit_ai.ex:1899
 #, elixir-autogen, elixir-format
 msgid "only a holder of ai.manage may set or change a manual price"
 msgstr "solo chi ha ai.manage può impostare o modificare un prezzo manuale"
@@ -3656,22 +3661,22 @@ msgstr "Il limite di spesa di questa attività va aggiornato prima che possa ess
 msgid "needs to be set again in dollars"
 msgstr "va reimpostato in dollari"
 
-#: lib/phoenix_kit_ai.ex:1273
+#: lib/phoenix_kit_ai.ex:1286
 #, elixir-autogen, elixir-format
 msgid "Create, edit, enable, disable, reorder and delete AI endpoints"
 msgstr "Creare, modificare, attivare, disattivare, riordinare ed eliminare gli endpoint IA"
 
-#: lib/phoenix_kit_ai.ex:1272
+#: lib/phoenix_kit_ai.ex:1285
 #, elixir-autogen, elixir-format
 msgid "Manage AI endpoints"
 msgstr "Gestire gli endpoint IA"
 
-#: lib/phoenix_kit_ai.ex:1268
+#: lib/phoenix_kit_ai.ex:1281
 #, elixir-autogen, elixir-format
 msgid "Open the Usage tab: every AI request on the site with its prompt and response"
 msgstr "Aprire la scheda «Utilizzo»: ogni richiesta all'IA del sito con il suo prompt e la sua risposta"
 
-#: lib/phoenix_kit_ai.ex:1267
+#: lib/phoenix_kit_ai.ex:1280
 #, elixir-autogen, elixir-format
 msgid "See AI usage"
 msgstr "Vedere l'utilizzo dell'IA"
@@ -4516,7 +4521,7 @@ msgstr "Il provider ha rifiutato questo contenuto"
 msgid "Dictate"
 msgstr "Detta"
 
-#: lib/phoenix_kit_ai.ex:1315
+#: lib/phoenix_kit_ai.ex:1328
 #, elixir-autogen, elixir-format
 msgid "Dictation"
 msgstr "Dettatura"
@@ -4566,7 +4571,7 @@ msgstr "Non abbiamo sentito nulla. Riprova, un po' più vicino al microfono."
 msgid "We couldn't write that down. Please try again."
 msgstr "Non siamo riusciti a trascriverlo. Riprova."
 
-#: lib/phoenix_kit_ai.ex:1318
+#: lib/phoenix_kit_ai.ex:1331
 #, elixir-autogen, elixir-format
 msgid "Write down what a person says on a page, word for word."
 msgstr "Trascrive parola per parola ciò che una persona dice in una pagina."
@@ -4645,7 +4650,7 @@ msgstr "%{tokens} output"
 msgid "A run needs a name: a non-empty string, atom or integer"
 msgstr "Un'esecuzione deve avere un nome: una stringa non vuota, un atom o un intero"
 
-#: lib/phoenix_kit_ai.ex:1261
+#: lib/phoenix_kit_ai.ex:1274
 #, elixir-autogen, elixir-format
 msgid "AI endpoints, prompts, and usage tracking"
 msgstr "Endpoint IA, prompt e monitoraggio dell'utilizzo"
@@ -4878,6 +4883,7 @@ msgid "Stop Sequences"
 msgstr "Sequenze di stop"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:2269
+#: lib/phoenix_kit_ai/web/experiments.ex:587
 #, elixir-autogen, elixir-format
 msgid "Temperature"
 msgstr "Temperatura"
@@ -5076,7 +5082,7 @@ msgstr "Revisione confermata"
 msgid "Review rejected"
 msgstr "Revisione rifiutata"
 
-#: lib/phoenix_kit_ai.ex:1260
+#: lib/phoenix_kit_ai.ex:1273
 #: lib/phoenix_kit_ai/web/reviews.ex:43
 #, elixir-autogen, elixir-format
 msgid "Reviews"
@@ -5113,12 +5119,12 @@ msgstr "Questa revisione è già stata decisa"
 msgid "You may not decide AI reviews"
 msgstr "Non puoi decidere le revisioni dell'IA"
 
-#: lib/phoenix_kit_ai.ex:1278
+#: lib/phoenix_kit_ai.ex:1291
 #, elixir-autogen, elixir-format
 msgid "Confirm or reject the AI results waiting on AI → Reviews"
 msgstr "Conferma o rifiuta i risultati dell'IA in attesa in IA → Revisioni"
 
-#: lib/phoenix_kit_ai.ex:1277
+#: lib/phoenix_kit_ai.ex:1290
 #, elixir-autogen, elixir-format
 msgid "Decide AI reviews"
 msgstr "Decidere le revisioni dell'IA"
@@ -5227,3 +5233,237 @@ msgstr "Video: il modello può guardare una clip video inviata con la richiesta,
 #, elixir-autogen, elixir-format
 msgid "video"
 msgstr "video"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:424
+#, elixir-autogen, elixir-format
+msgid "(files only)"
+msgstr "(solo file)"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:297
+#, elixir-autogen, elixir-format
+msgid "A file could not be stored in the AI Playground library."
+msgstr "Non è stato possibile salvare un file nella libreria AI Playground."
+
+#: lib/phoenix_kit_ai/web/experiments.ex:564
+#, elixir-autogen, elixir-format
+msgid "Add a model"
+msgstr "Aggiungi un modello"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:499
+#, elixir-autogen, elixir-format
+msgid "Add files"
+msgstr "Aggiungi file"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:689
+#, elixir-autogen, elixir-format
+msgid "Add from the media library"
+msgstr "Aggiungi dalla libreria multimediale"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:541
+#, elixir-autogen, elixir-format
+msgid "Answer as"
+msgstr "Risposta come"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:610
+#, elixir-autogen, elixir-format
+msgid "Answers"
+msgstr "Risposte"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:554
+#, elixir-autogen, elixir-format
+msgid "Criteria: \"photography\" for the eight photography criteria, or one per line as Name: what it means"
+msgstr "Criteri: \"photography\" per gli otto criteri fotografici, oppure uno per riga come Nome: cosa significa"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:619
+#, elixir-autogen, elixir-format
+msgid "Delete this experiment and its answers? Its files stay in the library."
+msgstr "Eliminare questo esperimento e le sue risposte? I file restano nella libreria."
+
+#: lib/phoenix_kit_ai/web/experiments.ex:672
+#, elixir-autogen, elixir-format
+msgid "Earlier answer"
+msgstr "Risposta precedente"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:480
+#, elixir-autogen, elixir-format
+msgid "Edit and run again"
+msgstr "Modifica ed esegui di nuovo"
+
+#: lib/phoenix_kit_ai.ex:1270
+#: lib/phoenix_kit_ai/web/experiments.ex:33
+#, elixir-autogen, elixir-format
+msgid "Experiments"
+msgstr "Esperimenti"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:503
+#, elixir-autogen, elixir-format
+msgid "From the media library"
+msgstr "Dalla libreria multimediale"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:518
+#, elixir-autogen, elixir-format
+msgid "Images, video, audio and documents, mixed. Each is kept in the AI Playground library so the experiment can be run again."
+msgstr "Immagini, video, audio e documenti, insieme. Ognuno viene conservato nella libreria AI Playground così l’esperimento può essere rieseguito."
+
+#: lib/phoenix_kit_ai/web/experiments.ex:544
+#, elixir-autogen, elixir-format
+msgid "JSON (compare as a table)"
+msgstr "JSON (confronta come tabella)"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:549
+#, elixir-autogen, elixir-format
+msgid "JSON schema (optional)"
+msgstr "Schema JSON (facoltativo)"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:583
+#: lib/phoenix_kit_ai/web/experiments.ex:625
+#, elixir-autogen, elixir-format
+msgid "Label"
+msgstr "Etichetta"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:576
+#, elixir-autogen, elixir-format
+msgid "Leave the model empty for the endpoint's own; type another model id (e.g. google/gemini-2.5-flash) to try it through the same connection."
+msgstr "Lascia vuoto il modello per usare quello dell’endpoint; scrivi un altro id di modello (ad es. google/gemini-2.5-flash) per provarlo con la stessa connessione."
+
+#: lib/phoenix_kit_ai/web/experiments.ex:591
+#, elixir-autogen, elixir-format
+msgid "Max tokens"
+msgstr "Token massimi"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:562
+#, elixir-autogen, elixir-format
+msgid "Models"
+msgstr "Modelli"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:580
+#, elixir-autogen, elixir-format
+msgid "More"
+msgstr "Altro"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:443
+#: lib/phoenix_kit_ai/web/experiments.ex:480
+#, elixir-autogen, elixir-format
+msgid "New experiment"
+msgstr "Nuovo esperimento"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:567
+#, elixir-autogen, elixir-format
+msgid "No endpoint is set up yet: add one on the Endpoints tab."
+msgstr "Nessun endpoint configurato: aggiungine uno nella scheda Endpoint."
+
+#: lib/phoenix_kit_ai/web/experiments.ex:454
+#, elixir-autogen, elixir-format
+msgid "Nothing kept yet."
+msgstr "Ancora niente di salvato."
+
+#: lib/phoenix_kit_ai/web/experiments.ex:613
+#, elixir-autogen, elixir-format
+msgid "Open the earlier run"
+msgstr "Apri l’esecuzione precedente"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:193
+#: lib/phoenix_kit_ai/web/experiments.ex:196
+#, elixir-autogen, elixir-format
+msgid "Pick at least one model."
+msgstr "Scegli almeno un modello."
+
+#: lib/phoenix_kit_ai/web/experiments.ex:509
+#, elixir-autogen, elixir-format
+msgid "Record a voice note"
+msgstr "Registra una nota vocale"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:601
+#, elixir-autogen, elixir-format
+msgid "Run"
+msgstr "Esegui"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:601
+#, elixir-autogen, elixir-format
+msgid "Run again"
+msgstr "Esegui di nuovo"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:482
+#, elixir-autogen, elixir-format
+msgid "Running it again keeps the earlier answers to compare."
+msgstr "Rieseguendolo, le risposte precedenti restano per il confronto."
+
+#: lib/phoenix_kit_ai/web/experiments.ex:545
+#, elixir-autogen, elixir-format
+msgid "Scores by criteria"
+msgstr "Punteggi per criteri"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:446
+#, elixir-autogen, elixir-format
+msgid "Search history"
+msgstr "Cerca nella cronologia"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:466
+#, elixir-autogen, elixir-format
+msgid "Star"
+msgstr "Aggiungi stella"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:449
+#, elixir-autogen, elixir-format
+msgid "Starred only"
+msgstr "Solo con stella"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:515
+#, elixir-autogen, elixir-format
+msgid "Storing…"
+msgstr "Salvataggio…"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:486
+#, elixir-autogen, elixir-format
+msgid "System prompt"
+msgstr "Prompt di sistema"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:543
+#, elixir-autogen, elixir-format
+msgid "Text"
+msgstr "Testo"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:64
+#, elixir-autogen, elixir-format
+msgid "That experiment no longer exists."
+msgstr "Questo esperimento non esiste più."
+
+#: lib/phoenix_kit_ai/web/experiments.ex:360
+#, elixir-autogen, elixir-format
+msgid "The JSON schema isn't valid JSON."
+msgstr "Lo schema JSON non è un JSON valido."
+
+#: lib/phoenix_kit_ai/web/experiments.ex:223
+#, elixir-autogen, elixir-format
+msgid "The label or note is too long."
+msgstr "L’etichetta o la nota è troppo lunga."
+
+#: lib/phoenix_kit_ai/web/experiments.ex:612
+#, elixir-autogen, elixir-format
+msgid "Total"
+msgstr "Totale"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:466
+#, elixir-autogen, elixir-format
+msgid "Unstar"
+msgstr "Rimuovi stella"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:190
+#, elixir-autogen, elixir-format
+msgid "Write a message or add a file."
+msgstr "Scrivi un messaggio o aggiungi un file."
+
+#: lib/phoenix_kit_ai/web/experiments.ex:492
+#, elixir-autogen, elixir-format
+msgid "Your message, e.g. Rate the artistic value of this photo"
+msgstr "Il tuo messaggio, ad es. Valuta il valore artistico di questa foto"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:573
+#, elixir-autogen, elixir-format
+msgid "model id"
+msgstr "id del modello"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:461
+#, elixir-autogen, elixir-format
+msgid "rerun"
+msgstr "ripetuto"

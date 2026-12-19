@@ -80,17 +80,22 @@ defmodule PhoenixKitAI.Parts do
 
   # The `format` OpenAI's input_audio takes: wav or mp3; OpenRouter also
   # passes the others through to models that read them.
+  @audio_formats %{
+    "audio/mpeg" => "mp3",
+    "audio/mp3" => "mp3",
+    "audio/wav" => "wav",
+    "audio/x-wav" => "wav",
+    "audio/wave" => "wav",
+    "audio/ogg" => "ogg",
+    "audio/webm" => "webm",
+    "audio/mp4" => "m4a",
+    "audio/x-m4a" => "m4a",
+    "audio/flac" => "flac",
+    "audio/aac" => "aac"
+  }
+
   defp audio_format(content_type) do
-    case content_type do
-      ct when ct in ["audio/mpeg", "audio/mp3"] -> "mp3"
-      ct when ct in ["audio/wav", "audio/x-wav", "audio/wave"] -> "wav"
-      "audio/ogg" <> _ -> "ogg"
-      "audio/webm" <> _ -> "webm"
-      "audio/mp4" -> "m4a"
-      "audio/x-m4a" -> "m4a"
-      "audio/flac" -> "flac"
-      "audio/aac" -> "aac"
-      other -> other |> String.split("/") |> List.last() |> String.split(";") |> hd()
-    end
+    base = content_type |> String.split(";") |> hd() |> String.trim()
+    Map.get_lazy(@audio_formats, base, fn -> base |> String.split("/") |> List.last() end)
   end
 end

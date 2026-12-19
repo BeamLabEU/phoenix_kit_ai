@@ -1,0 +1,779 @@
+defmodule PhoenixKitAI.Web.Experiments do
+  @moduledoc """
+  AI → Experiments: one message with any mix of images, video, audio (a
+  file or a voice note recorded here) and documents, sent to several models
+  at once, the answers side by side (and as a table when they answer in
+  JSON or by criteria). Every send is kept in the history on the left:
+  label it, star it, reopen it, change the model or the prompt, run it again
+  and see the earlier answers next to the new ones.
+  """
+  use PhoenixKitWeb, :live_view
+  use Gettext, backend: PhoenixKitAI.Gettext
+
+  require Logger
+
+  alias PhoenixKit.Modules.Storage.URLSigner
+  alias PhoenixKit.Utils.Routes
+  alias PhoenixKitAI, as: AI
+  alias PhoenixKitAI.Experiments
+  alias PhoenixKitAI.Experiments.Files
+  alias PhoenixKitAI.Web.MessageShape
+
+  @recorder "experiments-recorder"
+  @max_targets 12
+
+  @impl true
+  def mount(_params, _session, socket) do
+    if connected?(socket), do: Experiments.subscribe()
+
+    {endpoints, _} = AI.list_endpoints(enabled: true, page: 1, page_size: 100)
+
+    socket =
+      socket
+      |> assign(
+        page_title: gettext("Experiments"),
+        endpoints: endpoints,
+        form: blank_form(),
+        attachments: [],
+        targets: default_targets(endpoints),
+        experiment: nil,
+        parent: nil,
+        running: false,
+        error: nil,
+        history_q: "",
+        history_starred: false,
+        show_picker: false,
+        storing: 0,
+        recorder_id: @recorder
+      )
+      |> allow_upload(:media,
+        accept: :any,
+        max_entries: 10,
+        max_file_size: 100_000_000,
+        auto_upload: true,
+        progress: &upload_progress/3
+      )
+      |> load_history()
+
+    {:ok, socket}
+  end
+
+  @impl true
+  def handle_params(%{"uuid" => uuid}, _url, socket) do
+    case Experiments.get(uuid) do
+      nil ->
+        {:noreply,
+         socket
+         |> put_flash(:error, gettext("That experiment no longer exists."))
+         |> push_patch(to: path())}
+
+      exp ->
+        if connected?(socket), do: Experiments.subscribe(uuid)
+        {:noreply, open(socket, exp)}
+    end
+  end
+
+  def handle_params(_params, _url, socket), do: {:noreply, socket}
+
+  defp path, do: Routes.path("/admin/ai/experiments")
+  defp path(uuid), do: Routes.path("/admin/ai/experiments/#{uuid}")
+
+  defp blank_form do
+    %{
+      "system" => "",
+      "message" => "",
+      "mode" => "text",
+      "schema" => "",
+      "criteria" => "photography",
+      "temperature" => "",
+      "max_tokens" => "",
+      "label" => ""
+    }
+  end
+
+  defp default_targets([e | _]), do: [%{"endpoint_uuid" => e.uuid, "model" => ""}]
+  defp default_targets([]), do: []
+
+  defp open(socket, exp) do
+    assign(socket,
+      experiment: exp,
+      parent: exp.parent_uuid && Experiments.get(exp.parent_uuid),
+      form: form_of(exp),
+      attachments: exp.attachments || [],
+      targets: Enum.map(exp.targets || [], &Map.merge(%{"model" => ""}, &1)),
+      running: exp.status == "running",
+      error: nil
+    )
+  end
+
+  defp form_of(exp) do
+    input = exp.input || %{}
+
+    Map.merge(blank_form(), %{
+      "system" => input["system"] || "",
+      "message" => input["message"] || "",
+      "mode" => input["mode"] || "text",
+      "schema" => schema_text(input["schema"]),
+      "criteria" => criteria_text(input["criteria"]),
+      "temperature" => to_string(input["temperature"] || ""),
+      "max_tokens" => to_string(input["max_tokens"] || ""),
+      "label" => exp.label || ""
+    })
+  end
+
+  defp schema_text(nil), do: ""
+  defp schema_text(schema), do: Jason.encode!(schema, pretty: true)
+
+  defp criteria_text(nil), do: "photography"
+  defp criteria_text("photography"), do: "photography"
+
+  defp criteria_text(list) when is_list(list) do
+    Enum.map_join(list, "\n", fn
+      %{"name" => n, "description" => d} when is_binary(d) -> "#{n}: #{d}"
+      %{"name" => n} -> n
+      n when is_binary(n) -> n
+      other -> inspect(other)
+    end)
+  end
+
+  defp load_history(socket) do
+    assign(socket,
+      history:
+        Experiments.list(
+          q: socket.assigns.history_q,
+          starred: socket.assigns.history_starred,
+          limit: 60
+        )
+    )
+  end
+
+  # ── events: composing ────────────────────────────────────────────────
+
+  @impl true
+  def handle_event("change", %{"f" => f} = params, socket) do
+    targets = parse_targets(params["t"], socket.assigns.targets)
+    {:noreply, assign(socket, form: Map.merge(socket.assigns.form, f), targets: targets)}
+  end
+
+  def handle_event("change", params, socket),
+    do: {:noreply, assign(socket, targets: parse_targets(params["t"], socket.assigns.targets))}
+
+  def handle_event("add_target", _, socket) do
+    targets = socket.assigns.targets
+
+    if length(targets) >= @max_targets do
+      {:noreply, socket}
+    else
+      last = List.last(targets) || List.first(default_targets(socket.assigns.endpoints)) || %{}
+      {:noreply, assign(socket, targets: targets ++ [Map.put(last, "model", "")])}
+    end
+  end
+
+  def handle_event("remove_target", %{"i" => i}, socket),
+    do:
+      {:noreply,
+       assign(socket, targets: List.delete_at(socket.assigns.targets, String.to_integer(i)))}
+
+  def handle_event("remove_attachment", %{"i" => i}, socket),
+    do:
+      {:noreply,
+       assign(socket,
+         attachments: List.delete_at(socket.assigns.attachments, String.to_integer(i))
+       )}
+
+  def handle_event("cancel_upload", %{"ref" => ref}, socket),
+    do: {:noreply, cancel_upload(socket, :media, ref)}
+
+  def handle_event("open_picker", _, socket), do: {:noreply, assign(socket, show_picker: true)}
+
+  def handle_event("new", _, socket) do
+    {:noreply,
+     socket
+     |> assign(
+       experiment: nil,
+       parent: nil,
+       form: blank_form(),
+       attachments: [],
+       error: nil,
+       running: false
+     )
+     |> push_patch(to: path())}
+  end
+
+  def handle_event("run", _, socket) do
+    a = socket.assigns
+
+    with {:ok, input} <- build_input(a.form),
+         targets when targets != [] <-
+           Enum.filter(a.targets, &(&1["endpoint_uuid"] not in [nil, ""])) do
+      attrs = %{
+        input: input,
+        attachments: a.attachments,
+        targets: targets,
+        label: a.form["label"],
+        parent_uuid: a.experiment && a.experiment.uuid
+      }
+
+      case Experiments.run(attrs, user_uuid: PhoenixKitWeb.Actor.uuid(socket)) do
+        {:ok, exp} ->
+          {:noreply,
+           socket
+           |> assign(running: true, error: nil)
+           |> load_history()
+           |> push_patch(to: path(exp.uuid))}
+
+        {:error, :empty_input} ->
+          {:noreply, assign(socket, error: gettext("Write a message or add a file."))}
+
+        {:error, :no_models} ->
+          {:noreply, assign(socket, error: gettext("Pick at least one model."))}
+      end
+    else
+      [] -> {:noreply, assign(socket, error: gettext("Pick at least one model."))}
+      {:error, message} -> {:noreply, assign(socket, error: message)}
+    end
+  end
+
+  # ── events: history ──────────────────────────────────────────────────
+
+  def handle_event("history_search", %{"q" => q} = p, socket) do
+    {:noreply,
+     socket |> assign(history_q: q, history_starred: p["starred"] == "true") |> load_history()}
+  end
+
+  def handle_event("star", %{"uuid" => uuid}, socket) do
+    with %{} = exp <- Experiments.get(uuid) do
+      Experiments.update_meta(exp, %{"starred" => !exp.starred})
+    end
+
+    {:noreply, socket |> load_history() |> refresh_current()}
+  end
+
+  def handle_event("save_meta", %{"label" => label, "note" => note}, socket) do
+    case socket.assigns.experiment do
+      nil ->
+        {:noreply, socket}
+
+      exp ->
+        case Experiments.update_meta(exp, %{"label" => label, "note" => note}) do
+          {:ok, exp} ->
+            {:noreply, socket |> assign(experiment: exp) |> load_history()}
+
+          {:error, _} ->
+            {:noreply, put_flash(socket, :error, gettext("The label or note is too long."))}
+        end
+    end
+  end
+
+  def handle_event("delete", %{"uuid" => uuid}, socket) do
+    with %{} = exp <- Experiments.get(uuid), :ok <- Experiments.delete(exp) do
+      socket = load_history(socket)
+
+      if socket.assigns.experiment && socket.assigns.experiment.uuid == uuid,
+        do: {:noreply, socket |> assign(experiment: nil, parent: nil) |> push_patch(to: path())},
+        else: {:noreply, socket}
+    else
+      _ -> {:noreply, socket}
+    end
+  end
+
+  # ── messages ─────────────────────────────────────────────────────────
+
+  @impl true
+  def handle_info({:experiment_updated, uuid}, socket) do
+    socket =
+      if socket.assigns[:history_timer],
+        do: socket,
+        else: assign(socket, history_timer: Process.send_after(self(), :reload_history, 800))
+
+    if socket.assigns.experiment && socket.assigns.experiment.uuid == uuid,
+      do: {:noreply, refresh_current(socket)},
+      else: {:noreply, socket}
+  end
+
+  def handle_info(:reload_history, socket),
+    do: {:noreply, socket |> assign(history_timer: nil) |> load_history()}
+
+  def handle_info({:media_selected, uuids}, socket) do
+    user = PhoenixKitWeb.Actor.uuid(socket)
+    lv = self()
+
+    Enum.each(uuids, fn uuid ->
+      Task.start(fn -> send(lv, {:stored, Files.copy_in(uuid, user)}) end)
+    end)
+
+    {:noreply,
+     assign(socket, show_picker: false, storing: socket.assigns.storing + length(uuids))}
+  end
+
+  def handle_info({:media_selector_closed}, socket),
+    do: {:noreply, assign(socket, show_picker: false)}
+
+  # A voice note from the recorder: stored like an upload.
+  def handle_info({:audio_recorded, @recorder, clip}, socket) do
+    user = PhoenixKitWeb.Actor.uuid(socket)
+    lv = self()
+    format = to_string(clip[:format] || "wav")
+    data = clip[:data]
+
+    Task.start(fn ->
+      path =
+        Path.join(
+          System.tmp_dir!(),
+          "pk-ai-voice-#{System.unique_integer([:positive])}.#{format}"
+        )
+
+      File.write!(path, data)
+      name = "Voice note #{Calendar.strftime(DateTime.utc_now(), "%H:%M:%S")}.#{format}"
+
+      try do
+        send(
+          lv,
+          {:stored, Files.store_upload(path, name, "audio/" <> audio_subtype(format), user)}
+        )
+      after
+        File.rm(path)
+      end
+    end)
+
+    {:noreply, assign(socket, storing: socket.assigns.storing + 1)}
+  end
+
+  def handle_info({:stored, {:ok, attachment}}, socket) do
+    {:noreply,
+     assign(socket,
+       attachments: socket.assigns.attachments ++ [attachment],
+       storing: max(socket.assigns.storing - 1, 0)
+     )}
+  end
+
+  def handle_info({:stored, {:error, reason}}, socket) do
+    Logger.warning(
+      "[PhoenixKitAI.Web.Experiments] storing a file failed: #{inspect(reason, limit: 3)}"
+    )
+
+    {:noreply,
+     socket
+     |> assign(storing: max(socket.assigns.storing - 1, 0))
+     |> put_flash(:error, gettext("A file could not be stored in the AI Playground library."))}
+  end
+
+  def handle_info(msg, socket) do
+    Logger.debug(
+      "[PhoenixKitAI.Web.Experiments] unexpected message: #{MessageShape.describe(msg)}"
+    )
+
+    {:noreply, socket}
+  end
+
+  defp audio_subtype("mp3"), do: "mpeg"
+  defp audio_subtype(other), do: other
+
+  defp refresh_current(socket) do
+    case socket.assigns.experiment do
+      nil ->
+        socket
+
+      exp ->
+        case Experiments.get(exp.uuid) do
+          nil -> assign(socket, experiment: nil)
+          fresh -> assign(socket, experiment: fresh, running: fresh.status == "running")
+        end
+    end
+  end
+
+  # Each upload is stored in the library as soon as it is up.
+  defp upload_progress(:media, entry, socket) do
+    if entry.done? do
+      user = PhoenixKitWeb.Actor.uuid(socket)
+
+      result =
+        consume_uploaded_entry(socket, entry, fn %{path: path} ->
+          {:ok,
+           Files.store_upload(
+             path,
+             entry.client_name,
+             entry.client_type || MIME.from_path(entry.client_name),
+             user
+           )}
+        end)
+
+      case result do
+        {:ok, attachment} ->
+          {:noreply, assign(socket, attachments: socket.assigns.attachments ++ [attachment])}
+
+        {:error, _} = error ->
+          handle_info({:stored, error}, assign(socket, storing: socket.assigns.storing + 1))
+      end
+    else
+      {:noreply, socket}
+    end
+  end
+
+  # ── form → input ─────────────────────────────────────────────────────
+
+  defp build_input(f) do
+    base = %{
+      "system" => String.trim(f["system"] || ""),
+      "message" => f["message"] || "",
+      "mode" => f["mode"] || "text",
+      "temperature" => f["temperature"],
+      "max_tokens" => f["max_tokens"]
+    }
+
+    mode_input(f["mode"], f, base)
+  end
+
+  defp mode_input("json", f, base) do
+    case String.trim(f["schema"] || "") do
+      "" -> {:ok, base}
+      text -> put_schema(Jason.decode(text), base)
+    end
+  end
+
+  defp mode_input("judge", f, base),
+    do: {:ok, Map.put(base, "criteria", parse_criteria(f["criteria"]))}
+
+  defp mode_input(_mode, _f, base), do: {:ok, base}
+
+  defp put_schema({:ok, %{} = schema}, base), do: {:ok, Map.put(base, "schema", schema)}
+  defp put_schema(_, _base), do: {:error, gettext("The JSON schema isn't valid JSON.")}
+
+  defp parse_criteria(text) do
+    case String.trim(text || "") do
+      t when t in ["", "photography"] ->
+        "photography"
+
+      t ->
+        t
+        |> String.split("\n")
+        |> Enum.map(&String.trim/1)
+        |> Enum.reject(&(&1 == ""))
+        |> Enum.map(&criterion/1)
+    end
+  end
+
+  defp criterion(line) do
+    case String.split(line, ":", parts: 2) do
+      [name, desc] -> %{"name" => String.trim(name), "description" => String.trim(desc)}
+      [name] -> %{"name" => name}
+    end
+  end
+
+  defp parse_targets(nil, current), do: current
+
+  defp parse_targets(rows, _current) do
+    rows
+    |> Enum.sort_by(fn {i, _} -> String.to_integer(i) end)
+    |> Enum.map(fn {_, row} ->
+      %{"endpoint_uuid" => row["endpoint_uuid"], "model" => String.trim(row["model"] || "")}
+    end)
+  end
+
+  # ── view helpers ─────────────────────────────────────────────────────
+
+  defp endpoint_model(endpoints, uuid),
+    do: Enum.find_value(endpoints, nil, &(&1.uuid == uuid && &1.model))
+
+  defp kind_icon("image"), do: "hero-photo"
+  defp kind_icon("audio"), do: "hero-musical-note"
+  defp kind_icon("video"), do: "hero-film"
+  defp kind_icon(_), do: "hero-document"
+
+  defp thumb(%{"kind" => "image", "file_uuid" => uuid}) do
+    URLSigner.signed_url(uuid, "thumbnail")
+  rescue
+    _ -> nil
+  end
+
+  defp thumb(_), do: nil
+
+  defp size_text(nil), do: ""
+  defp size_text(b) when b < 1_000_000, do: "#{div(b, 1000)} KB"
+  defp size_text(b), do: "#{Float.round(b / 1_000_000, 1)} MB"
+
+  defp money(nil), do: "—"
+
+  defp money(%Decimal{} = d),
+    do: "$" <> (d |> Decimal.round(5) |> Decimal.normalize() |> Decimal.to_string(:normal))
+
+  defp preview(exp) do
+    exp.label ||
+      exp.input["message"]
+      |> to_string()
+      |> String.slice(0, 70)
+      |> then(&if(&1 == "", do: gettext("(files only)"), else: &1))
+  end
+
+  defp parent_result(nil, _r), do: nil
+
+  defp parent_result(parent, r),
+    do:
+      Enum.find(parent.results, &(&1.model == r.model)) ||
+        Enum.find(parent.results, &(&1.position == r.position))
+
+  defp value_text(nil), do: "—"
+  defp value_text(v) when is_binary(v), do: String.slice(v, 0, 60)
+  defp value_text(v) when is_float(v), do: :erlang.float_to_binary(v, decimals: 2)
+  defp value_text(v), do: to_string(v)
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <div class="px-4 py-4 grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
+      <%!-- history --%>
+      <aside class="card bg-base-100 border border-base-300 xl:h-[calc(100vh-8rem)] overflow-hidden flex flex-col">
+        <div class="p-3 border-b border-base-300 space-y-2">
+          <button type="button" class="btn btn-sm btn-primary w-full" phx-click="new">
+            <.icon name="hero-plus" class="w-4 h-4" /> {gettext("New experiment")}
+          </button>
+          <form phx-change="history_search" phx-submit="history_search" class="space-y-1">
+            <input type="search" name="q" value={@history_q} placeholder={gettext("Search history")} class="input input-sm input-bordered w-full" phx-debounce="300" />
+            <label class="label cursor-pointer justify-start gap-2 py-0">
+              <input type="checkbox" name="starred" value="true" checked={@history_starred} class="checkbox checkbox-xs" />
+              <span class="label-text text-xs">{gettext("Starred only")}</span>
+            </label>
+          </form>
+        </div>
+        <ul class="overflow-y-auto flex-1 p-2 space-y-1" id="experiments-history">
+          <li :if={@history == []} class="text-sm opacity-60 p-2">{gettext("Nothing kept yet.")}</li>
+          <li :for={e <- @history} id={"exp-" <> e.uuid}>
+            <div class={["rounded-lg px-2 py-1.5 hover:bg-base-200 flex gap-2 items-start", @experiment && @experiment.uuid == e.uuid && "bg-base-200"]}>
+              <.link patch={path(e.uuid)} class="flex-1 min-w-0">
+                <span class="block text-sm truncate">{preview(e)}</span>
+                <span class="block text-xs opacity-60">
+                  {length(e.results)} · {Calendar.strftime(e.inserted_at, "%d.%m %H:%M")}
+                  <span :if={e.parent_uuid}> · {gettext("rerun")}</span>
+                  <span :if={e.attachments != []}> · {length(e.attachments)} <.icon name="hero-paper-clip" class="w-3 h-3" /></span>
+                </span>
+              </.link>
+              <button type="button" class="btn btn-ghost btn-xs btn-square" phx-click="star" phx-value-uuid={e.uuid}
+                aria-label={if e.starred, do: gettext("Unstar"), else: gettext("Star")}>
+                <.icon name={if e.starred, do: "hero-star-solid", else: "hero-star"} class={if e.starred, do: "w-4 h-4 text-warning", else: "w-4 h-4"} />
+              </button>
+            </div>
+          </li>
+        </ul>
+      </aside>
+
+      <div class="space-y-4 min-w-0">
+        <%!-- composer --%>
+        <div class="card bg-base-100 border border-base-300">
+          <form id="experiment-form" class="card-body p-4 gap-3" phx-change="change" phx-submit="run">
+            <div class="flex items-center gap-2">
+              <h2 class="font-semibold flex-1">
+                {if @experiment, do: gettext("Edit and run again"), else: gettext("New experiment")}
+              </h2>
+              <span :if={@experiment} class="text-xs opacity-60">{gettext("Running it again keeps the earlier answers to compare.")}</span>
+            </div>
+
+            <details class="collapse collapse-arrow bg-base-200/40 rounded-box" open={@form["system"] != ""}>
+              <summary class="collapse-title text-sm py-2 min-h-0">{gettext("System prompt")}</summary>
+              <div class="collapse-content">
+                <textarea name="f[system]" rows="3" class="textarea textarea-bordered w-full text-sm" phx-debounce="400">{@form["system"]}</textarea>
+              </div>
+            </details>
+
+            <textarea name="f[message]" rows="4" class="textarea textarea-bordered w-full" placeholder={gettext("Your message, e.g. Rate the artistic value of this photo")}
+              phx-debounce="300">{@form["message"]}</textarea>
+
+            <%!-- attachments --%>
+            <div class="space-y-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="btn btn-sm btn-outline focus-within:ring-2 focus-within:ring-primary">
+                  <.icon name="hero-arrow-up-tray" class="w-4 h-4" /> {gettext("Add files")}
+                  <.live_file_input upload={@uploads.media} class="sr-only" />
+                </label>
+                <button type="button" class="btn btn-sm btn-outline" phx-click="open_picker">
+                  <.icon name="hero-photo" class="w-4 h-4" /> {gettext("From the media library")}
+                </button>
+                <PhoenixKitAI.Web.Components.Dictate.recorder
+                  id={@recorder_id}
+                  format={:wav_16k}
+                  max_seconds={300}
+                  label={gettext("Record a voice note")}
+                  busy={false}
+                  errors={:inline}
+                  target={nil}
+                />
+                <span :if={@storing > 0} class="text-xs opacity-70 flex items-center gap-1">
+                  <span class="loading loading-spinner loading-xs"></span> {gettext("Storing…")}
+                </span>
+              </div>
+              <p class="text-xs opacity-60">{gettext("Images, video, audio and documents, mixed. Each is kept in the AI Playground library so the experiment can be run again.")}</p>
+              <div :for={entry <- @uploads.media.entries} class="flex items-center gap-2 text-xs">
+                <progress class="progress progress-primary w-32" value={entry.progress} max="100"></progress>
+                <span class="truncate">{entry.client_name}</span>
+                <button type="button" class="btn btn-ghost btn-xs" phx-click="cancel_upload" phx-value-ref={entry.ref}>×</button>
+                <span :for={err <- upload_errors(@uploads.media, entry)} class="text-error">{inspect(err)}</span>
+              </div>
+              <div :if={@attachments != []} class="flex flex-wrap gap-2">
+                <div :for={{a, i} <- Enum.with_index(@attachments)} class="flex items-center gap-2 rounded-box border border-base-300 pl-1 pr-2 py-1 bg-base-200/40">
+                  <img :if={thumb(a)} src={thumb(a)} class="w-10 h-10 rounded object-cover" alt="" />
+                  <.icon :if={!thumb(a)} name={kind_icon(a["kind"])} class="w-6 h-6 opacity-70 m-2" />
+                  <div class="text-xs max-w-40">
+                    <div class="truncate font-medium">{a["name"]}</div>
+                    <div class="opacity-60">{a["kind"]} · {size_text(a["bytes"])}</div>
+                  </div>
+                  <button type="button" class="btn btn-ghost btn-xs btn-square" phx-click="remove_attachment" phx-value-i={i} aria-label={gettext("Remove")}>×</button>
+                </div>
+              </div>
+            </div>
+
+            <%!-- output --%>
+            <div class="grid gap-3 md:grid-cols-[200px_minmax(0,1fr)]">
+              <label class="form-control">
+                <span class="label-text text-sm">{gettext("Answer as")}</span>
+                <select name="f[mode]" class="select select-sm select-bordered">
+                  <option value="text" selected={@form["mode"] == "text"}>{gettext("Text")}</option>
+                  <option value="json" selected={@form["mode"] == "json"}>{gettext("JSON (compare as a table)")}</option>
+                  <option value="judge" selected={@form["mode"] == "judge"}>{gettext("Scores by criteria")}</option>
+                </select>
+              </label>
+              <div :if={@form["mode"] == "json"} class="form-control">
+                <span class="label-text text-sm">{gettext("JSON schema (optional)")}</span>
+                <textarea name="f[schema]" rows="4" class="textarea textarea-bordered textarea-sm font-mono text-xs" phx-debounce="500"
+                  placeholder={~s({"type":"object","properties":{"artistic_value":{"type":"integer"},"style":{"type":"string"}},"required":["artistic_value","style"]})}>{@form["schema"]}</textarea>
+              </div>
+              <div :if={@form["mode"] == "judge"} class="form-control">
+                <span class="label-text text-sm">{gettext("Criteria: \"photography\" for the eight photography criteria, or one per line as Name: what it means")}</span>
+                <textarea name="f[criteria]" rows="4" class="textarea textarea-bordered textarea-sm text-sm" phx-debounce="500">{@form["criteria"]}</textarea>
+              </div>
+            </div>
+
+            <%!-- models --%>
+            <div class="space-y-2">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-medium flex-1">{gettext("Models")} ({length(@targets)})</span>
+                <button type="button" class="btn btn-xs btn-ghost" phx-click="add_target" disabled={length(@targets) >= 12}>
+                  <.icon name="hero-plus" class="w-3.5 h-3.5" /> {gettext("Add a model")}
+                </button>
+              </div>
+              <p :if={@endpoints == []} class="text-sm text-warning">{gettext("No endpoint is set up yet: add one on the Endpoints tab.")}</p>
+              <div :for={{t, i} <- Enum.with_index(@targets)} class="flex gap-2 items-center">
+                <select name={"t[#{i}][endpoint_uuid]"} class="select select-sm select-bordered w-56">
+                  <option :for={e <- @endpoints} value={e.uuid} selected={e.uuid == t["endpoint_uuid"]}>{e.name}</option>
+                </select>
+                <input type="text" name={"t[#{i}][model]"} value={t["model"]} class="input input-sm input-bordered flex-1 font-mono text-xs"
+                  placeholder={endpoint_model(@endpoints, t["endpoint_uuid"]) || gettext("model id")} phx-debounce="400" />
+                <button type="button" class="btn btn-ghost btn-xs btn-square" phx-click="remove_target" phx-value-i={i} aria-label={gettext("Remove")}>×</button>
+              </div>
+              <p class="text-xs opacity-60">{gettext("Leave the model empty for the endpoint's own; type another model id (e.g. google/gemini-2.5-flash) to try it through the same connection.")}</p>
+            </div>
+
+            <details class="collapse collapse-arrow bg-base-200/40 rounded-box">
+              <summary class="collapse-title text-sm py-2 min-h-0">{gettext("More")}</summary>
+              <div class="collapse-content grid gap-2 md:grid-cols-3">
+                <label class="form-control">
+                  <span class="label-text text-xs">{gettext("Label")}</span>
+                  <input type="text" name="f[label]" value={@form["label"]} maxlength="200" class="input input-sm input-bordered" phx-debounce="400" />
+                </label>
+                <label class="form-control">
+                  <span class="label-text text-xs">{gettext("Temperature")}</span>
+                  <input type="text" name="f[temperature]" value={@form["temperature"]} class="input input-sm input-bordered" phx-debounce="400" />
+                </label>
+                <label class="form-control">
+                  <span class="label-text text-xs">{gettext("Max tokens")}</span>
+                  <input type="text" name="f[max_tokens]" value={@form["max_tokens"]} class="input input-sm input-bordered" phx-debounce="400" />
+                </label>
+              </div>
+            </details>
+
+            <p :if={@error} class="text-error text-sm" role="alert">{@error}</p>
+            <div class="flex justify-end gap-2">
+              <button type="submit" class="btn btn-primary" disabled={@targets == [] or @storing > 0}>
+                <.icon name="hero-play" class="w-4 h-4" />
+                {if @experiment, do: gettext("Run again"), else: gettext("Run")}
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <%!-- results --%>
+        <div :if={@experiment} class="space-y-3" id="experiment-results">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-semibold">{gettext("Answers")}</h2>
+            <span :if={@running} class="loading loading-dots loading-sm"></span>
+            <span class="text-xs opacity-60">{gettext("Total")} {money(@experiment.total_cost)}</span>
+            <.link :if={@parent} patch={path(@parent.uuid)} class="link text-xs">{gettext("Open the earlier run")}</.link>
+            <div class="flex-1"></div>
+            <button type="button" class="btn btn-ghost btn-xs" phx-click="star" phx-value-uuid={@experiment.uuid}>
+              <.icon name={if @experiment.starred, do: "hero-star-solid", else: "hero-star"} class={if @experiment.starred, do: "w-4 h-4 text-warning", else: "w-4 h-4"} />
+            </button>
+            <button type="button" class="btn btn-ghost btn-xs text-error" phx-click="delete" phx-value-uuid={@experiment.uuid}
+              data-confirm={gettext("Delete this experiment and its answers? Its files stay in the library.")}>
+              <.icon name="hero-trash" class="w-4 h-4" />
+            </button>
+          </div>
+
+          <form phx-submit="save_meta" class="flex flex-wrap gap-2">
+            <input type="text" name="label" value={@experiment.label} maxlength="200" placeholder={gettext("Label")} class="input input-sm input-bordered w-56" />
+            <input type="text" name="note" value={@experiment.note} placeholder={gettext("Note")} class="input input-sm input-bordered flex-1" />
+            <button type="submit" class="btn btn-sm">{gettext("Save")}</button>
+          </form>
+
+          <% keys = Experiments.table_keys(@experiment.results) %>
+          <div :if={keys != []} class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+            <table class="table table-sm">
+              <thead>
+                <tr>
+                  <th>{gettext("Model")}</th>
+                  <th :for={k <- keys}>{String.replace_prefix(k, "scores.", "")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr :for={r <- @experiment.results}>
+                  <td class="font-mono text-xs">{r.model}</td>
+                  <td :for={k <- keys} class="text-sm">{value_text(Experiments.table_value(r, k))}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+            <div :for={r <- @experiment.results} class={["card bg-base-100 border", r.status == "error" && "border-error/50", r.status == "skipped" && "border-warning/50", r.status not in ["error", "skipped"] && "border-base-300"]}>
+              <div class="card-body p-3 gap-2">
+                <div class="flex items-start gap-2">
+                  <div class="flex-1 min-w-0">
+                    <p class="font-mono text-xs font-semibold truncate" title={r.model}>{r.model || "—"}</p>
+                    <p class="text-xs opacity-60 truncate">{r.endpoint_name}</p>
+                  </div>
+                  <span :if={r.status in ["pending", "running"]} class="loading loading-spinner loading-xs"></span>
+                  <span :if={r.status == "ok"} class="text-xs opacity-60 whitespace-nowrap">
+                    {if r.latency_ms, do: "#{Float.round(r.latency_ms / 1000, 1)} s"} · {money(r.cost)}
+                  </span>
+                </div>
+                <div :if={r.status in ["error", "skipped"]} class={["text-sm rounded px-2 py-1", r.status == "error" && "bg-error/10 text-error", r.status == "skipped" && "bg-warning/10"]}>
+                  {r.error["message"]}
+                </div>
+                <div :if={r.output} class="text-sm whitespace-pre-wrap break-words max-h-80 overflow-y-auto">{r.output}</div>
+                <details :if={r.output_json && keys == []} class="text-xs">
+                  <summary class="cursor-pointer opacity-70">JSON</summary>
+                  <pre class="whitespace-pre-wrap break-all">{Jason.encode!(r.output_json, pretty: true)}</pre>
+                </details>
+                <% before = parent_result(@parent, r) %>
+                <details :if={before && before.output} class="text-xs border-t border-base-300 pt-2">
+                  <summary class="cursor-pointer opacity-70">
+                    {gettext("Earlier answer")} ({before.model})
+                  </summary>
+                  <div class="whitespace-pre-wrap break-words opacity-80 mt-1 max-h-60 overflow-y-auto">{before.output}</div>
+                </details>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <.live_component
+        module={PhoenixKitWeb.Live.Components.MediaSelectorModal}
+        id="experiments-media-selector"
+        show={@show_picker}
+        mode={:multiple}
+        selected_uuids={[]}
+        phoenix_kit_current_user={@phoenix_kit_current_scope && @phoenix_kit_current_scope.user}
+        title={gettext("Add from the media library")}
+      />
+    </div>
+    """
+  end
+end

@@ -44,6 +44,14 @@ defmodule PhoenixKitAI.Routes do
         as: :ai_playground_localized
       )
 
+      live("/admin/ai/experiments", PhoenixKitAI.Web.Experiments, :index,
+        as: :ai_experiments_localized
+      )
+
+      live("/admin/ai/experiments/:uuid", PhoenixKitAI.Web.Experiments, :show,
+        as: :ai_experiment_localized
+      )
+
       live("/admin/ai/usage", PhoenixKitAI.Web.Endpoints, :usage, as: :ai_usage_localized)
       live("/admin/ai/tasks", PhoenixKitAI.Web.Tasks, :index, as: :ai_tasks_localized)
       live("/admin/ai/reviews", PhoenixKitAI.Web.Reviews, :index, as: :ai_reviews_localized)
@@ -68,6 +76,8 @@ defmodule PhoenixKitAI.Routes do
       live("/admin/ai/prompts/:id/edit", PhoenixKitAI.Web.PromptForm, :edit, as: :ai_prompt_edit)
 
       live("/admin/ai/playground", PhoenixKitAI.Web.Playground, :index, as: :ai_playground)
+      live("/admin/ai/experiments", PhoenixKitAI.Web.Experiments, :index, as: :ai_experiments)
+      live("/admin/ai/experiments/:uuid", PhoenixKitAI.Web.Experiments, :show, as: :ai_experiment)
       live("/admin/ai/usage", PhoenixKitAI.Web.Endpoints, :usage, as: :ai_usage)
       live("/admin/ai/tasks", PhoenixKitAI.Web.Tasks, :index, as: :ai_tasks)
       live("/admin/ai/reviews", PhoenixKitAI.Web.Reviews, :index, as: :ai_reviews)

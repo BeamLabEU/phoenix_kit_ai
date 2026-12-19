@@ -28,9 +28,9 @@ host supplies endpoint and router (`config/` exists only for tests).
 - **Consumed by:** `phoenix_kit_catalogue`, `phoenix_kit_publishing`,
   `phoenix_kit_projects`, `phoenix_kit_restyle`, `phoenix_kit_ecommerce` — all
   through the `PhoenixKitAI` context module.
-- **Admin surface:** one parent tab `AI` at `ai` with six subtabs —
-  `ai/endpoints`, `ai/prompts`, `ai/playground`, `ai/usage`, `ai/tasks`,
-  `ai/reviews`.
+- **Admin surface:** one parent tab `AI` at `ai` with seven subtabs —
+  `ai/endpoints`, `ai/prompts`, `ai/playground`, `ai/experiments`,
+  `ai/usage`, `ai/tasks`, `ai/reviews`.
   Sub-routes for the new/edit forms come from `route_module/0`.
 - **Module key** `"ai"`; settings prefix `ai_`.
 
@@ -63,8 +63,13 @@ host supplies endpoint and router (`config/` exists only for tests).
   JavaScript is run.
 - **No public HTTP/API surface.** Admin-only; consumers call the `PhoenixKitAI`
   context module.
-- **No file storage.** Image verbs take bytes or URLs in and hand bytes back;
-  the caller stores results (core's Storage, usually). Only the request row
+- **No file storage of its own.** Image verbs take bytes or URLs in and hand bytes back;
+  the caller stores results (core's Storage, usually). The one exception is
+  AI → Experiments, which keeps the media of each experiment in core's
+  Storage, in a system library "AI Playground" (`ai-playground`,
+  `PhoenixKitAI.Experiments.Files`): an upload is stored there and a file
+  picked from another library is copied in, so the experiment can be run
+  again after the original is edited or deleted. Only the request row
   is kept, and never the image or audio bytes — a chat message's media
   parts are stored as placeholders with their size (`PhoenixKitAI.MessageParts`).
 - **No `gun` dependency, on purpose** (see Depends-on: cowlib's CVE
@@ -502,6 +507,8 @@ Notes on the less obvious modules:
 | `phoenix_kit_ai_guard_events` | `PhoenixKitAI.GuardEvent` | what the guard noticed; `dedupe_key` unique where set (module chain V2) |
 | `phoenix_kit_ai_guard_blocks` | `PhoenixKitAI.GuardBlock` | a person blocked from a block group until lifted; one active per group and person (module chain V3) |
 | `phoenix_kit_ai_reviews` | `PhoenixKitAI.Review` | AI results waiting for a person: `pending` → `confirmed` / `rejected`, decided once (module chain V7; `PhoenixKitAI.Reviews`) |
+| `phoenix_kit_ai_experiments` | `PhoenixKitAI.Experiments.Experiment` | a Playground experiment: input, attachments (Storage file uuids), targets, label, note, star, `parent_uuid` of the one it was edited from (module chain V8) |
+| `phoenix_kit_ai_experiment_results` | `PhoenixKitAI.Experiments.Result` | one model's answer in an experiment: `pending` / `running` / `ok` / `error` / `skipped`, output, output JSON, cost, latency, the usage row (module chain V8) |
 | `phoenix_kit_ai_content_hashes` | `PhoenixKitAI.ContentHash` | what a source (`namespace`, `source_key`) held when last recorded: its content hash, `changed_at` / `checked_at` (module chain V7; `PhoenixKitAI.ContentHashes`) |
 
 ### PubSub topics
@@ -514,6 +521,7 @@ Notes on the less obvious modules:
 | `phoenix_kit:ai:capabilities` | `Capabilities.subscribe/0` |
 | `phoenix_kit:ai:guard` | `TaskLimits.topic/0` (`GuardWatch` subscribes) |
 | `phoenix_kit:ai:reviews` | `Reviews.subscribe/0` |
+| `phoenix_kit:ai:experiments` (and `…:<uuid>`) | `Experiments.subscribe/0,1` |
 
 Every message is `{event, uuid}`; a subscriber that needs the record reads
 it by uuid. The capabilities topic carries
@@ -1517,6 +1525,21 @@ Test database `phoenix_kit_ai_test`.
   `:at_cursor`) with the card's settings, and an answer can become the chat
   message. Every call is the `ai.playground` task of the signed-in user. Chat
   sends run in `start_async(:chat)` too; a second send while one runs is ignored.
+- Experiments (`PhoenixKitAI.Experiments`, AI → Experiments): one message
+  with any mix of images, audio (a file or a voice note), video and
+  documents (`PhoenixKitAI.Parts` builds the content parts), sent to up to
+  twelve endpoint + model pairs at once, each answering in its own task.
+  Modes: text, JSON (an optional schema; the answers line up as a table by
+  key, `table_keys/1`) and scores by criteria (`judge/4`, images and text
+  only). No conversion of media: a model whose catalogue says `:no` for a
+  kind is `skipped` with "Doesn't take audio" and not called; a provider's
+  refusal is that model's `error`; the run always finishes. Calls are the
+  `ai.playground` task of the person, tagged `run: "experiment:<uuid>"`,
+  `step: "<position>"`, `cache: false`. `rerun/3` makes a child
+  (`parent_uuid`) with changes, and the page shows each model's earlier
+  answer under the new one. History: `list/1` (`q:` over label, note and
+  message; `starred:`), `update_meta/2`, `delete/1` (the files stay in the
+  library).
 - Located answers: `detect_regions/4`, `check_statements/4`,
   `describe_image/3` with `regions:` and `extract_text/3` with
   `boxes: true` return `PhoenixKitAI.Box` structs. Boxes are asked for as

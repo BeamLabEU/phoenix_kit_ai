@@ -75,15 +75,17 @@ defmodule PhoenixKitAI.Experiments.Files do
   def copy_in(file_uuid, user_uuid) do
     with {:ok, lib} <- library(),
          %Storage.File{} = file <- Storage.get_file(file_uuid) || {:error, :file_not_found} do
-      if Map.get(file, :library_uuid) == lib.uuid do
-        {:ok, attachment(file)}
-      else
-        case safe_link_copy(file, user_uuid, lib.uuid) do
-          {:ok, copy} -> {:ok, attachment(copy)}
-          {:error, :storage_unavailable} = error -> error
-          {:error, _} -> full_copy(file, user_uuid)
-        end
-      end
+      if Map.get(file, :library_uuid) == lib.uuid,
+        do: {:ok, attachment(file)},
+        else: copy_file(file, user_uuid, lib)
+    end
+  end
+
+  defp copy_file(file, user_uuid, lib) do
+    case safe_link_copy(file, user_uuid, lib.uuid) do
+      {:ok, copy} -> {:ok, attachment(copy)}
+      {:error, :storage_unavailable} = error -> error
+      {:error, _} -> full_copy(file, user_uuid)
     end
   end
 

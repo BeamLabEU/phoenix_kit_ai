@@ -1,0 +1,126 @@
+defmodule PhoenixKitAI.Web.ExperimentsTest do
+  @moduledoc """
+  AI → Experiments: the composer, the history (open, star, search, delete),
+  answers side by side with the JSON table, and an edited rerun showing the
+  earlier answer.
+  """
+  use PhoenixKitAI.LiveCase
+
+  alias PhoenixKit.Test.Fixtures
+  alias PhoenixKit.Users.Auth.Scope
+  alias PhoenixKitAI.Experiments
+
+  setup %{conn: conn} do
+    owner = Fixtures.user_fixture()
+    e = fixture_endpoint(%{name: "Rater"})
+    {:ok, conn: put_test_scope(conn, Scope.for_user(owner)), endpoint: e}
+  end
+
+  defp fake(exp, r, _media) do
+    {:ok,
+     %{
+       output: "#{r.model} says #{exp.input["message"]}",
+       json: %{"artistic_value" => 7, "style" => "street"}
+     }}
+  end
+
+  defp kept(e, attrs \\ %{}) do
+    {:ok, exp} =
+      Experiments.run(
+        Map.merge(
+          %{
+            input: %{"message" => "Rate this", "mode" => "json"},
+            targets: [%{endpoint_uuid: e.uuid}, %{endpoint_uuid: e.uuid, model: "g/other"}]
+          },
+          attrs
+        ),
+        sync: true,
+        call: &fake/3
+      )
+
+    exp
+  end
+
+  test "a new page has the composer, the endpoint and an empty history", %{conn: conn} do
+    {:ok, view, html} = live(conn, "/en/admin/ai/experiments")
+    assert html =~ "New experiment"
+    assert html =~ "Nothing kept yet."
+    assert has_element?(view, "select[name='t[0][endpoint_uuid]'] option", "Rater")
+  end
+
+  test "running without a message or a file says so", %{conn: conn} do
+    {:ok, view, _} = live(conn, "/en/admin/ai/experiments")
+    html = view |> form("#experiment-form", %{"f" => %{"message" => ""}}) |> render_submit()
+    assert html =~ "Write a message or add a file."
+  end
+
+  test "adding and removing models", %{conn: conn} do
+    {:ok, view, _} = live(conn, "/en/admin/ai/experiments")
+    view |> element("button", "Add a model") |> render_click()
+    assert has_element?(view, "select[name='t[1][endpoint_uuid]']")
+    view |> element("button[phx-click=remove_target][phx-value-i='1']") |> render_click()
+    refute has_element?(view, "select[name='t[1][endpoint_uuid]']")
+  end
+
+  test "an experiment opens with its answers, the table and its settings", %{
+    conn: conn,
+    endpoint: e
+  } do
+    exp = kept(e, %{label: "Street shots"})
+    {:ok, view, html} = live(conn, "/en/admin/ai/experiments/#{exp.uuid}")
+
+    assert html =~ "Street shots"
+    assert html =~ "g/other says Rate this"
+    assert has_element?(view, "#experiment-results table th", "artistic_value")
+    assert has_element?(view, "#experiment-results td", "street")
+    assert has_element?(view, "input[name='t[1][model]'][value='g/other']")
+    assert html =~ "Run again"
+  end
+
+  test "an edited rerun is a child that shows the earlier answer", %{conn: conn, endpoint: e} do
+    exp = kept(e)
+
+    {:ok, child} =
+      Experiments.rerun(exp, %{"input" => %{"message" => "Rate again"}},
+        sync: true,
+        call: &fake/3
+      )
+
+    {:ok, view, html} = live(conn, "/en/admin/ai/experiments/#{child.uuid}")
+
+    assert html =~ "Open the earlier run"
+    assert has_element?(view, "details summary", "Earlier answer")
+    assert html =~ "says Rate this"
+  end
+
+  test "star, label, search and delete from the history", %{conn: conn, endpoint: e} do
+    exp = kept(e)
+    kept(e, %{input: %{"message" => "Something else"}})
+    {:ok, view, _} = live(conn, "/en/admin/ai/experiments/#{exp.uuid}")
+
+    view |> element("#exp-#{exp.uuid} button[phx-click=star]") |> render_click()
+    assert Experiments.get(exp.uuid).starred
+
+    view
+    |> form("#experiment-results form", %{"label" => "Keeper", "note" => "best"})
+    |> render_submit()
+
+    assert Experiments.get(exp.uuid).label == "Keeper"
+
+    html = view |> form("form[phx-change=history_search]", %{"q" => "Keeper"}) |> render_change()
+    assert html =~ "Keeper"
+    refute html =~ "Something else"
+
+    view |> element("#experiment-results button[phx-click=delete]") |> render_click()
+    assert Experiments.get(exp.uuid) == nil
+    assert_patch(view, PhoenixKit.Utils.Routes.path("/admin/ai/experiments"))
+  end
+
+  test "an unknown experiment goes back to a new one", %{conn: conn} do
+    assert {:error, {:live_redirect, %{to: to, flash: flash}}} =
+             live(conn, "/en/admin/ai/experiments/#{UUIDv7.generate()}")
+
+    assert to =~ "/admin/ai/experiments"
+    assert flash["error"] =~ "no longer exists"
+  end
+end

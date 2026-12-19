@@ -1185,11 +1185,23 @@ defmodule PhoenixKitAI do
         gettext_domain: "default"
       },
       %Tab{
+        id: :admin_ai_experiments,
+        label: "Experiments",
+        icon: "hero-squares-plus",
+        path: "ai/experiments",
+        priority: 644,
+        level: :admin,
+        permission: module_key(),
+        parent: :admin_ai,
+        gettext_backend: PhoenixKitAI.Gettext,
+        gettext_domain: "default"
+      },
+      %Tab{
         id: :admin_ai_usage,
         label: "Usage",
         icon: "hero-chart-bar",
         path: "ai/usage",
-        priority: 644,
+        priority: 645,
         level: :admin,
         # Hides the tab; `Web.Endpoints` refuses the page itself (the tabs
         # declare `path:`, not `live_view:`, so core's route gate admits any
@@ -1204,7 +1216,7 @@ defmodule PhoenixKitAI do
         label: "Tasks",
         icon: "hero-clipboard-document-check",
         path: "ai/tasks",
-        priority: 645,
+        priority: 646,
         level: :admin,
         permission: module_key(),
         parent: :admin_ai,
@@ -1216,7 +1228,7 @@ defmodule PhoenixKitAI do
         label: "Reviews",
         icon: "hero-check-badge",
         path: "ai/reviews",
-        priority: 646,
+        priority: 647,
         level: :admin,
         # Every `ai` holder sees the list; deciding needs `ai.review` or `ai.manage`
         # (`Web.Reviews` checks it on every event).
@@ -1255,6 +1267,7 @@ defmodule PhoenixKitAI do
       dgettext_noop("default", "Endpoints"),
       dgettext_noop("default", "Prompts"),
       dgettext_noop("default", "Playground"),
+      dgettext_noop("default", "Experiments"),
       dgettext_noop("default", "Usage"),
       dgettext_noop("default", "Tasks"),
       dgettext_noop("default", "Reviews"),
