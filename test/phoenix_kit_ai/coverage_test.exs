@@ -137,7 +137,7 @@ defmodule PhoenixKitAI.CoverageTest do
       assert :admin_ai in ids
       assert :admin_ai_endpoints in ids
       assert :admin_ai_prompts in ids
-      assert :admin_ai_playground in ids
+      assert :admin_ai_lab in ids
       assert :admin_ai_usage in ids
     end
 

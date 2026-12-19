@@ -1173,10 +1173,10 @@ defmodule PhoenixKitAI do
         gettext_domain: "default"
       },
       %Tab{
-        id: :admin_ai_playground,
-        label: "Playground",
+        id: :admin_ai_lab,
+        label: "Lab",
         icon: "hero-beaker",
-        path: "ai/playground",
+        path: "ai/lab",
         priority: 643,
         level: :admin,
         permission: module_key(),
@@ -1254,6 +1254,7 @@ defmodule PhoenixKitAI do
       dgettext_noop("default", "AI"),
       dgettext_noop("default", "Endpoints"),
       dgettext_noop("default", "Prompts"),
+      dgettext_noop("default", "Lab"),
       dgettext_noop("default", "Playground"),
       dgettext_noop("default", "Usage"),
       dgettext_noop("default", "Tasks"),

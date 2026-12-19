@@ -29,13 +29,17 @@ host supplies endpoint and router (`config/` exists only for tests).
   `phoenix_kit_projects`, `phoenix_kit_restyle`, `phoenix_kit_ecommerce` — all
   through the `PhoenixKitAI` context module.
 - **Admin surface:** one parent tab `AI` at `ai` with six subtabs —
-  `ai/endpoints`, `ai/prompts`, `ai/playground`,
-  `ai/usage`, `ai/tasks`, `ai/reviews`. The Playground is one page, the composer
-  (`Web.Experiments`; an experiment at `ai/playground/<uuid>`, and the old
-  `ai/experiments[/<uuid>]` addresses still open it): images, speech to text
-  and chat are its answer types, and xAI's realtime voice is a panel its
-  "Live voice" button opens (`Web.LiveVoice`, a `live_render/3` child).
-  Sub-routes for the new/edit forms come from `route_module/0`.
+  `ai/endpoints`, `ai/prompts`, `ai/lab`,
+  `ai/usage`, `ai/tasks`, `ai/reviews`. The Lab has three tabs in one frame
+  (`Web.Lab`: the tab bar and the history column, filtered by tab, "All"
+  for both kinds): **Compare** (`Web.Experiments`, a *run* at
+  `ai/lab/<uuid>`; the old `ai/playground[/<uuid>]` and
+  `ai/experiments[/<uuid>]` addresses still open it), **Chat**
+  (`Web.LabChat`, `ai/lab/chat[/<uuid>]`) and **Voice** (`Web.LabVoice`,
+  `ai/lab/voice`: xAI's realtime voice, `Web.LiveVoice` as a
+  `live_render/3` child, not kept). An item opened in the wrong tab's
+  address is sent to its own. Sub-routes for the new/edit forms come from
+  `route_module/0`.
 - **Module key** `"ai"`; settings prefix `ai_`.
 
 ## What this module does NOT do
@@ -467,7 +471,7 @@ lib/phoenix_kit_ai/
   realtime/session.ex            one xAI realtime WebSocket per Live voice panel (`Web.LiveVoice`)
   translat*.ex translate_worker.ex   generic AI-translation pipeline
   components/ai_translate*       reusable translate button/glue components
-  web/                           admin LiveViews: Endpoints, EndpointForm, Prompts, PromptForm, Experiments (the Playground), LiveVoice, Tasks;
+  web/                           admin LiveViews: Endpoints, EndpointForm, Prompts, PromptForm, Lab (the frame), Experiments (Compare), LabChat, LabVoice, LiveVoice, Tasks;
                                  journal_retention.ex + components/journal_retention_card.ex (the Usage tab's retention card); access.ex (rights now, per event);
                                  components/message_content.ex (a stored message's content parts on the request details);
                                  components/dictate.ex (speech into a page: core's recorder, then `transcribe/3`)
@@ -1516,8 +1520,11 @@ Test database `phoenix_kit_ai_test`.
   `:audio_recorder` env at render (a module that does not exist there raises); a
   raise in the task reaches `Task`'s crash report, as in any `start_async`, whatever
   our own log line leaves out. `into` is the `PhoenixKitAIDictate` hook.
-- Answer types of the Playground (`input["mode"]`): `text`, `json`, `judge`
-  (scores by criteria), `image` and `transcript`. `image`: with images
+- Answer types of the Lab's Compare tab (`input["mode"]`): `text`, `json`, `judge`
+  (scores by criteria), `image`, `transcript` and `custom` (`input["format"]`,
+  any instruction, sent after the system prompt as "Answer format: …").
+  Picking JSON or Scores with an empty box fills it with an example to edit
+  (a schema; the eight photography criteria as `Name: description` lines). `image`: with images
   attached each model edits them (`edit_image/4`, the system prompt and the
   message as one prompt), without it makes one (`generate_image/3`); the
   pictures are stored in the AI Playground library (`Files.store_bytes/4`) and
@@ -1564,6 +1571,18 @@ Test database `phoenix_kit_ai_test`.
   experiment shows the template again; a run counts one use of the prompt.
   The message has a `Dictate` (`experiments-dictate`, into
   `experiment-message`) on the first model's endpoint.
+- Chats (`Experiments.start_chat/2`, `send_turn/3`, `kind: "chat"`, the
+  Lab's Chat tab): one to four models, each keeping its own conversation.
+  `input["turns"]` holds the messages (text and attachments); each model's
+  result holds its replies in `output_json["replies"]`, each naming the
+  message it answers (`"turn"`, read with `reply_to/2`), so an
+  interrupted message leaves no gap. A message is claimed with one
+  conditional UPDATE (`status` done → running), so a second send while the
+  last is answered is `{:error, :busy}`. Each reply is a `complete/3` call
+  with the model's thread so far (system prompt, every message, its own
+  replies), tagged `run: "experiment:<uuid>"`, `step: "<position>:<turns>"`.
+  The history's search reads the whole input as text (`input::text`), so it
+  finds a chat's messages too.
 - Located answers: `detect_regions/4`, `check_statements/4`,
   `describe_image/3` with `regions:` and `extract_text/3` with
   `boxes: true` return `PhoenixKitAI.Box` structs. Boxes are asked for as

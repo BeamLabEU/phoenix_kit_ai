@@ -14,8 +14,15 @@ defmodule PhoenixKitAI.Experiments do
     * `"text"` — a plain answer;
     * `"json"` — a JSON object, `input["schema"]` when given (any object
       otherwise); answers line up as a table by key;
+    * `"custom"` — any format, `input["format"]`, an instruction sent after
+      the system prompt ("Answer only in Morse code");
     * `"judge"` — scores against `input["criteria"]` (a list, or
       `"photography"`), through `PhoenixKitAI.judge/4`: images and text only.
+
+  A chat (`kind: "chat"`, `start_chat/2` and `send_turn/3`) is a
+  conversation kept with one to four models side by side: each message goes
+  to every model with that model's own conversation so far, and each
+  model's replies are its result's `output_json["replies"]`.
 
   Calls are the `ai.playground` task of the person running them, tagged
   `run: "experiment:<uuid>"`, `step: "<position>"`, so the usage journal
@@ -43,11 +50,14 @@ defmodule PhoenixKitAI.Experiments do
 
   @doc """
   Experiments, newest first: `user:` (a user uuid), `starred: true`,
-  `q:` (label, note or message text), `limit:` (50), `before:`.
+  `q:` (title, note, or any text of the input: message, system prompt, a
+  chat's messages), `kind:` (`"compose"` or `"chat"`), `limit:` (50),
+  `before:`.
   """
   def list(opts \\ []) do
     from(e in Experiment, order_by: [desc: e.inserted_at], limit: ^(opts[:limit] || 50))
     |> filter(:user, opts[:user])
+    |> filter(:kind, opts[:kind])
     |> filter(:starred, opts[:starred])
     |> filter(:before, opts[:before])
     |> filter(:q, opts[:q])
@@ -61,6 +71,7 @@ defmodule PhoenixKitAI.Experiments do
   defp filter(q, :user, uuid), do: where(q, [e], e.user_uuid == ^uuid)
   defp filter(q, :starred, true), do: where(q, [e], e.starred)
   defp filter(q, :before, at), do: where(q, [e], e.inserted_at < ^at)
+  defp filter(q, :kind, kind) when is_binary(kind), do: where(q, [e], e.kind == ^kind)
 
   defp filter(q, :q, text) when is_binary(text) do
     like = "%" <> String.replace(text, ~r/([%_\\])/, "\\\\\\1") <> "%"
@@ -69,7 +80,7 @@ defmodule PhoenixKitAI.Experiments do
       q,
       [e],
       ilike(e.label, ^like) or ilike(e.note, ^like) or
-        ilike(fragment("?->>'message'", e.input), ^like)
+        ilike(fragment("?::text", e.input), ^like)
     )
   end
 
@@ -217,6 +228,270 @@ defmodule PhoenixKitAI.Experiments do
       },
       opts
     )
+  end
+
+  # ── chats ────────────────────────────────────────────────────────────
+
+  @max_chat_models 4
+
+  @doc """
+  Starts a chat with one to four models (`targets`), an optional `label`
+  and `input["system"]`. Nothing is sent until `send_turn/3`.
+  """
+  def start_chat(attrs, opts \\ []) do
+    attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
+    targets = attrs |> Map.get("targets", []) |> Enum.take(@max_chat_models)
+
+    if targets == [] do
+      {:error, :no_models}
+    else
+      input = Map.merge(%{"system" => ""}, attrs["input"] || %{}) |> Map.put("turns", [])
+
+      {:ok, exp} =
+        repo().transaction(fn -> insert_chat!(attrs["label"], input, targets, opts) end)
+
+      broadcast(exp.uuid)
+      {:ok, get(exp.uuid)}
+    end
+  end
+
+  # A chat starts done, each model with no replies yet.
+  defp insert_chat!(label, input, targets, opts) do
+    exp =
+      insert_experiment!(
+        %{"kind" => "chat", "label" => label, "input" => input},
+        targets,
+        opts
+      )
+
+    targets |> Enum.with_index() |> Enum.each(fn {t, i} -> insert_result!(exp, t, i) end)
+
+    repo().update_all(from(r in Result, where: r.experiment_uuid == ^exp.uuid),
+      set: [status: "ok", output_json: %{"replies" => []}]
+    )
+
+    repo().update_all(from(e in Experiment, where: e.uuid == ^exp.uuid), set: [status: "done"])
+    exp
+  end
+
+  @doc """
+  Sends one message of a chat (`%{"text" => …, "attachments" => [...]}`) to
+  every model in it; each answers with its own conversation so far.
+  `{:error, :busy}` while the last message is still being answered,
+  `{:error, :empty_input}` for nothing to send. Options as `run/2`.
+  """
+  def send_turn(exp, turn, opts \\ [])
+
+  def send_turn(%Experiment{kind: "chat"} = exp, turn, opts) do
+    turn = Map.new(turn, fn {k, v} -> {to_string(k), v} end)
+    text = if is_binary(turn["text"]), do: turn["text"], else: ""
+    attachments = turn["attachments"] || []
+
+    with :ok <- not_empty(text, attachments),
+         {:ok, exp} <- claim_turn(exp, %{"text" => text, "attachments" => attachments}) do
+      broadcast(exp.uuid)
+      answer_turn(exp, opts)
+    end
+  end
+
+  def send_turn(_exp, _turn, _opts), do: {:error, :not_a_chat}
+
+  defp not_empty(text, attachments) do
+    if blank?(text) and attachments == [], do: {:error, :empty_input}, else: :ok
+  end
+
+  defp answer_turn(exp, opts) do
+    if opts[:sync] do
+      execute_turn(exp, opts)
+      {:ok, get(exp.uuid)}
+    else
+      started(exp, start(fn -> execute_turn(exp, opts) end))
+    end
+  end
+
+  # The turn is added only while nothing is being answered: one conditional
+  # UPDATE, so two sends at once cannot both start.
+  defp claim_turn(exp, turn) do
+    now = NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
+
+    {count, _} =
+      from(e in Experiment,
+        where: e.uuid == ^exp.uuid and e.status == "done",
+        update: [
+          set: [
+            status: "running",
+            updated_at: ^now,
+            input:
+              fragment(
+                "jsonb_set(?, '{turns}', coalesce(?->'turns', '[]'::jsonb) || jsonb_build_array(?::jsonb))",
+                e.input,
+                e.input,
+                ^turn
+              )
+          ]
+        ]
+      )
+      |> repo().update_all([])
+
+    if count == 1 do
+      from(r in Result, where: r.experiment_uuid == ^exp.uuid)
+      |> repo().update_all(set: [status: "running", updated_at: now])
+
+      {:ok, get(exp.uuid)}
+    else
+      {:error, :busy}
+    end
+  end
+
+  @doc false
+  def execute_turn(%Experiment{} = exp, opts) do
+    turns = exp.input["turns"] || []
+    media = Enum.map(turns, &load_media(&1["attachments"]))
+
+    exp.results
+    |> stream(&reply(exp, &1, turns, media, opts), opts[:timeout] || 300_000)
+    |> Stream.run()
+  catch
+    kind, reason ->
+      Logger.error("[PhoenixKitAI.Experiments] chat turn failed: #{describe(kind, reason)}")
+  after
+    safe_finish_turn(exp)
+  end
+
+  defp reply(exp, %Result{} = r, turns, media, opts) do
+    started = System.monotonic_time(:millisecond)
+
+    outcome =
+      with {:ok, endpoint} <- endpoint_for(r),
+           :ok <- media_ok(List.flatten(media)),
+           :ok <- accepts(endpoint, r.model, List.last(media) || [], "text") do
+        chat_call(exp, r, endpoint, turns, media, opts)
+      end
+
+    elapsed = System.monotonic_time(:millisecond) - started
+    add_reply(r, reply_entry(outcome, elapsed), length(turns) - 1)
+    broadcast(exp.uuid)
+  catch
+    kind, reason ->
+      Logger.error("[PhoenixKitAI.Experiments] a chat reply failed: #{describe(kind, reason)}")
+      add_reply(r, %{"error" => "Failed (#{describe(kind, reason)})"}, length(turns) - 1)
+      broadcast(exp.uuid)
+  end
+
+  defp chat_call(exp, r, endpoint, turns, media, opts) do
+    case opts[:call] do
+      fun when is_function(fun, 4) ->
+        fun.(exp, r, turns, media)
+
+      _ ->
+        call_opts =
+          call_options(exp, r, endpoint, opts)
+          |> Keyword.put(:step, "#{r.position}:#{length(turns)}")
+
+        messages = system_message(exp.input["system"]) ++ thread(r, turns, media)
+
+        with {:ok, response} <- PhoenixKitAI.complete(endpoint.uuid, messages, call_opts) do
+          {:ok,
+           %{
+             output: content(response),
+             request_uuid: response["request_uuid"],
+             model: response["model"]
+           }}
+        end
+    end
+  end
+
+  @doc """
+  A chat model's reply to message `i` (0-based), or nil: replies carry the
+  number of the message they answer.
+  """
+  def reply_to(%Result{} = r, i) do
+    Enum.find(get_in(r.output_json || %{}, ["replies"]) || [], &(&1["turn"] == i))
+  end
+
+  # One model's conversation: every message, and this model's answer to
+  # each (a failed answer leaves only the message).
+  defp thread(r, turns, media) do
+    turns
+    |> Enum.zip(media)
+    |> Enum.with_index()
+    |> Enum.flat_map(fn {{turn, turn_media}, i} ->
+      parts = [
+        Parts.text(turn["text"] || "")
+        | for({:ok, a, bytes, type} <- turn_media, do: Parts.media(bytes, type, a["name"]))
+      ]
+
+      user = %{"role" => "user", "content" => parts}
+
+      case reply_to(r, i) do
+        %{"text" => text} when is_binary(text) ->
+          [user, %{"role" => "assistant", "content" => text}]
+
+        _ ->
+          [user]
+      end
+    end)
+  end
+
+  defp reply_entry({:ok, map}, elapsed) do
+    row = map[:request_uuid] && PhoenixKitAI.get_request(map[:request_uuid])
+
+    %{
+      "text" => map[:output] || "",
+      "model" => map[:model],
+      "latency_ms" => elapsed,
+      "cost" => (cost = money(map[:cost]) || (row && row.cost)) && Decimal.to_string(cost),
+      "request_uuid" => row && row.uuid
+    }
+    |> Map.reject(fn {_k, v} -> is_nil(v) end)
+  end
+
+  defp reply_entry({:skip, message}, _elapsed), do: %{"error" => message, "skipped" => true}
+  defp reply_entry({:error, %{"message" => message}}, _elapsed), do: %{"error" => message}
+  defp reply_entry({:error, reason}, _elapsed), do: %{"error" => Errors.message(reason)}
+
+  # Each model's row is its own: only its task writes it. A reply already
+  # there for the message (a late answer after "No answer") is kept.
+  defp add_reply(r, entry, turn) do
+    current = repo().get(Result, r.uuid)
+    replies = get_in(current.output_json || %{}, ["replies"]) || []
+
+    replies =
+      if Enum.any?(replies, &(&1["turn"] == turn)),
+        do: replies,
+        else: replies ++ [SafeJSON.safe(Map.put(entry, "turn", turn))]
+
+    cost =
+      replies
+      |> Enum.map(&(&1["cost"] && Decimal.new(&1["cost"])))
+      |> Enum.reject(&is_nil/1)
+      |> Enum.reduce(Decimal.new(0), &Decimal.add/2)
+
+    update_result(current, %{
+      status: if(entry["error"], do: "error", else: "ok"),
+      output: entry["text"],
+      output_json: %{"replies" => replies},
+      error: if(entry["error"], do: %{"message" => entry["error"]}),
+      cost: cost,
+      latency_ms: entry["latency_ms"]
+    })
+  end
+
+  # A model still "running" here never answered: it gets an error reply.
+  defp safe_finish_turn(exp) do
+    turn = length(exp.input["turns"] || []) - 1
+
+    for r <- repo().all(from(r in Result, where: r.experiment_uuid == ^exp.uuid)),
+        r.status == "running" do
+      add_reply(r, %{"error" => "No answer"}, turn)
+    end
+
+    finish(exp, "No answer")
+  rescue
+    e ->
+      Logger.error(
+        "[PhoenixKitAI.Experiments] finishing a chat turn failed: #{inspect(e.__struct__)}"
+      )
   end
 
   defp start(fun) do
@@ -480,7 +755,8 @@ defmodule PhoenixKitAI.Experiments do
       | for({:ok, a, bytes, type} <- media, do: Parts.media(bytes, type, a["name"]))
     ]
 
-    messages = system_message(input["system"]) ++ [%{"role" => "user", "content" => parts}]
+    system = with_format(input["system"], mode, input["format"])
+    messages = system_message(system) ++ [%{"role" => "user", "content" => parts}]
     call_opts = json_options(mode, input["schema"], call_opts)
 
     with {:ok, response} <- PhoenixKitAI.complete(endpoint.uuid, messages, call_opts) do
@@ -600,6 +876,17 @@ defmodule PhoenixKitAI.Experiments do
 
   defp judge_criteria(list) when is_list(list) and list != [], do: list
   defp judge_criteria(_), do: :photography
+
+  # A custom answer format is an instruction after the system prompt.
+  defp with_format(system, "custom", format) when is_binary(format) do
+    case {String.trim(system || ""), String.trim(format)} do
+      {s, ""} -> s
+      {"", f} -> "Answer format: " <> f
+      {s, f} -> s <> "\n\nAnswer format: " <> f
+    end
+  end
+
+  defp with_format(system, _mode, _format), do: system
 
   defp system_message(system) do
     if blank?(system), do: [], else: [%{"role" => "system", "content" => system}]

@@ -101,19 +101,19 @@ defmodule PhoenixKitAI.I18nTest do
       end)
     end
 
-    test "ru locale resolves the 'Playground' tab to 'Песочница'" do
-      tab = Enum.find(PhoenixKitAI.admin_tabs(), &(&1.id == :admin_ai_playground))
+    test "ru locale resolves the 'Lab' tab to 'Лаборатория'" do
+      tab = Enum.find(PhoenixKitAI.admin_tabs(), &(&1.id == :admin_ai_lab))
 
       Gettext.with_locale(AIGettext, "ru", fn ->
-        assert Tab.localized_label(tab) == "Песочница"
+        assert Tab.localized_label(tab) == "Лаборатория"
       end)
     end
 
-    test "et locale resolves the 'Playground' tab to 'Liivakast'" do
-      tab = Enum.find(PhoenixKitAI.admin_tabs(), &(&1.id == :admin_ai_playground))
+    test "et locale resolves the 'Lab' tab to 'Labor'" do
+      tab = Enum.find(PhoenixKitAI.admin_tabs(), &(&1.id == :admin_ai_lab))
 
       Gettext.with_locale(AIGettext, "et", fn ->
-        assert Tab.localized_label(tab) == "Liivakast"
+        assert Tab.localized_label(tab) == "Labor"
       end)
     end
 

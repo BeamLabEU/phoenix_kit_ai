@@ -1,18 +1,21 @@
 defmodule PhoenixKitAI.Web.Experiments do
   @moduledoc """
-  AI → Playground: one message with any mix of images, video, audio (a
-  file or a voice note recorded here) and documents, sent to several models
-  at once, the answers side by side (and as a table when they answer in
-  JSON or by criteria). Every send is kept in the history on the left:
-  label it, star it, reopen it, change the model or the prompt, run it again
-  and see the earlier answers next to the new ones. A saved prompt template
+  AI → Lab, the Compare tab (the frame and history: `PhoenixKitAI.Web.Lab`):
+  one message with any mix of images, video, audio (a file or a recording
+  made here) and documents, sent to several models at once, the answers
+  side by side (and as a table when they answer in JSON or by criteria).
+  Every send is kept as a *run* in the history on the left: title it, star
+  it, reopen it, change the model or the prompt, run it again and see the
+  earlier answers next to the new ones. A saved prompt template
   fills the message and system prompt; its `{{Variables}}` get a box each,
   and the experiment keeps the template and the values to edit later.
 
   Answers come as text, JSON, scores by criteria, images (the attached
   images edited, or a new one made; kept in the AI Playground library) or a
-  transcript of the attached audio. "Live voice" opens xAI's realtime voice
-  in a panel (`PhoenixKitAI.Web.LiveVoice`, its own LiveView process).
+  transcript of the attached audio; any other format is the "Custom"
+  answer, an instruction sent with the message. An attached image can be
+  marked up (boxes, arrows, a pen) before it is sent: the marked copy is
+  stored beside the original.
   """
   use PhoenixKitWeb, :live_view
   use Gettext, backend: PhoenixKitAI.Gettext
@@ -21,12 +24,11 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   alias PhoenixKit.Modules.Storage.URLSigner
   alias PhoenixKit.PubSub.Manager, as: PubSubManager
-  alias PhoenixKit.Utils.Routes
   alias PhoenixKitAI, as: AI
   alias PhoenixKitAI.Experiments
   alias PhoenixKitAI.Experiments.Files
   alias PhoenixKitAI.Prompt
-  alias PhoenixKitAI.Web.{Access, MessageShape}
+  alias PhoenixKitAI.Web.{Lab, MessageShape}
 
   @recorder "experiments-recorder"
   @max_targets 12
@@ -44,7 +46,7 @@ defmodule PhoenixKitAI.Web.Experiments do
     socket =
       socket
       |> assign(
-        page_title: gettext("Playground"),
+        page_title: gettext("Lab"),
         page_section: gettext("AI"),
         page_section_path: PhoenixKitAI.Routes.ai_path(),
         page_crumbs: [],
@@ -59,10 +61,8 @@ defmodule PhoenixKitAI.Web.Experiments do
         parent: nil,
         running: false,
         error: nil,
-        history_q: "",
-        history_starred: false,
         show_picker: false,
-        show_voice: false,
+        markup: nil,
         storing: 0,
         composer: 0,
         watching: nil,
@@ -75,7 +75,7 @@ defmodule PhoenixKitAI.Web.Experiments do
         auto_upload: true,
         progress: &upload_progress/3
       )
-      |> load_history()
+      |> Lab.mount_history(:compose)
 
     {:ok, socket}
   end
@@ -86,24 +86,27 @@ defmodule PhoenixKitAI.Web.Experiments do
       nil ->
         {:noreply,
          socket
-         |> put_flash(:error, gettext("That experiment no longer exists."))
+         |> put_flash(:error, gettext("That run no longer exists."))
          |> push_patch(to: path())}
 
+      %{kind: "chat"} = exp ->
+        {:noreply, push_navigate(socket, to: Lab.path(exp))}
+
       exp ->
-        if may_see?(socket, exp),
+        if Lab.may_see?(socket, exp),
           do: {:noreply, socket |> watch(exp.uuid) |> open(exp)},
           else:
             {:noreply,
              socket
-             |> put_flash(:error, gettext("That experiment no longer exists."))
+             |> put_flash(:error, gettext("That run no longer exists."))
              |> push_patch(to: path())}
     end
   end
 
   def handle_params(_params, _url, socket), do: {:noreply, socket}
 
-  defp path, do: Routes.path("/admin/ai/playground")
-  defp path(uuid), do: Routes.path("/admin/ai/playground/#{uuid}")
+  defp path, do: Lab.path(:compose)
+  defp path(uuid), do: Lab.path(:compose, uuid)
 
   defp blank_form do
     %{
@@ -111,7 +114,8 @@ defmodule PhoenixKitAI.Web.Experiments do
       "message" => "",
       "mode" => "text",
       "schema" => "",
-      "criteria" => "photography",
+      "criteria" => "",
+      "format" => "",
       "temperature" => "",
       "max_tokens" => "",
       "label" => "",
@@ -137,28 +141,6 @@ defmodule PhoenixKitAI.Web.Experiments do
     end
   end
 
-  # Everyone's experiments for an Owner and for `ai.view_usage` (who sees
-  # every request's content anyway); otherwise one's own.
-  defp history_user(socket) do
-    if Access.can?(socket, "ai.view_usage"),
-      do: nil,
-      else: PhoenixKitWeb.Actor.uuid(socket) || :nobody
-  end
-
-  defp may_see?(socket, exp) do
-    case history_user(socket) do
-      nil -> true
-      user -> exp.user_uuid == user
-    end
-  end
-
-  defp visible(socket, uuid) do
-    with %{} = exp <- Experiments.get(uuid),
-         true <- may_see?(socket, exp),
-         do: exp,
-         else: (_ -> nil)
-  end
-
   # Files still uploading belong to the composer being left.
   defp drop_uploads(socket) do
     Enum.reduce(socket.assigns.uploads.media.entries, socket, &cancel_upload(&2, :media, &1.ref))
@@ -168,11 +150,11 @@ defmodule PhoenixKitAI.Web.Experiments do
   # the experiment shown are checked again.
   @doc false
   def phoenix_kit_scope_changed(socket) do
-    socket = load_history(socket)
+    socket = Lab.load_history(socket)
 
     case socket.assigns.experiment do
       %{} = exp ->
-        if may_see?(socket, exp),
+        if Lab.may_see?(socket, exp),
           do: socket,
           else:
             socket
@@ -218,6 +200,7 @@ defmodule PhoenixKitAI.Web.Experiments do
       "mode" => input["mode"] || "text",
       "schema" => schema_text(input["schema"]),
       "criteria" => criteria_text(input["criteria"]),
+      "format" => input["format"] || "",
       "language" => input["language"] || "",
       "transport" => input["transport"] || "",
       "temperature" => to_string(input["temperature"] || ""),
@@ -238,8 +221,8 @@ defmodule PhoenixKitAI.Web.Experiments do
   defp schema_text(nil), do: ""
   defp schema_text(schema), do: Jason.encode!(schema, pretty: true)
 
-  defp criteria_text(nil), do: "photography"
-  defp criteria_text("photography"), do: "photography"
+  defp criteria_text(nil), do: ""
+  defp criteria_text("photography"), do: photography_text()
 
   defp criteria_text(list) when is_list(list) do
     Enum.map_join(list, "\n", fn
@@ -248,18 +231,6 @@ defmodule PhoenixKitAI.Web.Experiments do
       n when is_binary(n) -> n
       other -> inspect(other)
     end)
-  end
-
-  defp load_history(socket) do
-    assign(socket,
-      history:
-        Experiments.list(
-          user: history_user(socket),
-          q: socket.assigns.history_q,
-          starred: socket.assigns.history_starred,
-          limit: 60
-        )
-    )
   end
 
   # ── events: composing ────────────────────────────────────────────────
@@ -291,9 +262,6 @@ defmodule PhoenixKitAI.Web.Experiments do
   def handle_event("change", params, socket),
     do: {:noreply, assign(socket, targets: parse_targets(params["t"], socket.assigns.targets))}
 
-  def handle_event("toggle_voice", _, socket),
-    do: {:noreply, assign(socket, show_voice: !socket.assigns.show_voice)}
-
   def handle_event("add_target", _, socket) do
     targets = socket.assigns.targets
 
@@ -318,6 +286,9 @@ defmodule PhoenixKitAI.Web.Experiments do
   end
 
   def handle_event("open_picker", _, socket), do: {:noreply, assign(socket, show_picker: true)}
+
+  def handle_event("set_mode", %{"mode" => mode}, socket),
+    do: {:noreply, assign(socket, form: put_mode(socket.assigns.form, mode))}
 
   def handle_event("new", _, socket) do
     {:noreply,
@@ -349,7 +320,7 @@ defmodule PhoenixKitAI.Web.Experiments do
         attachments: a.attachments,
         targets: targets,
         label: a.form["label"],
-        parent_uuid: a.experiment && may_see?(socket, a.experiment) && a.experiment.uuid
+        parent_uuid: a.experiment && Lab.may_see?(socket, a.experiment) && a.experiment.uuid
       }
 
       case Experiments.run(attrs, user_uuid: PhoenixKitWeb.Actor.uuid(socket)) do
@@ -359,7 +330,7 @@ defmodule PhoenixKitAI.Web.Experiments do
           {:noreply,
            socket
            |> assign(running: true, error: nil)
-           |> load_history()
+           |> Lab.load_history()
            |> push_patch(to: path(exp.uuid))}
 
         {:error, :empty_input} ->
@@ -376,17 +347,9 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   # ── events: history ──────────────────────────────────────────────────
 
-  def handle_event("history_search", %{"q" => q} = p, socket) do
-    {:noreply,
-     socket |> assign(history_q: q, history_starred: p["starred"] == "true") |> load_history()}
-  end
-
-  def handle_event("star", %{"uuid" => uuid}, socket) do
-    with %{} = exp <- visible(socket, uuid) do
-      Experiments.update_meta(exp, %{"starred" => !exp.starred})
-    end
-
-    {:noreply, socket |> load_history() |> refresh_current()}
+  def handle_event(event, params, socket) when event in ~w(history_search history_all star) do
+    {:noreply, socket} = Lab.handle_history(event, params, socket)
+    {:noreply, refresh_current(socket)}
   end
 
   def handle_event("save_meta", %{"label" => label, "note" => note}, socket) do
@@ -400,8 +363,8 @@ defmodule PhoenixKitAI.Web.Experiments do
   end
 
   def handle_event("delete", %{"uuid" => uuid}, socket) do
-    with %{} = exp <- visible(socket, uuid), :ok <- Experiments.delete(exp) do
-      socket = load_history(socket)
+    with %{} = exp <- Lab.visible(socket, uuid), :ok <- Experiments.delete(exp) do
+      socket = Lab.load_history(socket)
 
       if socket.assigns.experiment && socket.assigns.experiment.uuid == uuid,
         do: {:noreply, socket |> assign(experiment: nil, parent: nil) |> push_patch(to: path())},
@@ -415,10 +378,7 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   @impl true
   def handle_info({:experiment_updated, uuid}, socket) do
-    socket =
-      if socket.assigns[:history_timer],
-        do: socket,
-        else: assign(socket, history_timer: Process.send_after(self(), :reload_history, 800))
+    socket = Lab.schedule_reload(socket)
 
     if socket.assigns.experiment && socket.assigns.experiment.uuid == uuid,
       do: {:noreply, refresh_current(socket)},
@@ -429,8 +389,7 @@ defmodule PhoenixKitAI.Web.Experiments do
   # input event brings them in with the form.
   def handle_info({:dictated, "experiments-dictate", _text}, socket), do: {:noreply, socket}
 
-  def handle_info(:reload_history, socket),
-    do: {:noreply, socket |> assign(history_timer: nil) |> load_history()}
+  def handle_info(:reload_history, socket), do: {:noreply, Lab.reload(socket)}
 
   def handle_info({:media_selected, uuids}, socket) do
     scope = socket.assigns.phoenix_kit_current_scope
@@ -686,7 +645,66 @@ defmodule PhoenixKitAI.Web.Experiments do
      )}
   end
 
+  defp mode_input("custom", f, base) do
+    case String.trim(f["format"] || "") do
+      "" -> {:error, gettext("Describe the answer format, or pick another answer type.")}
+      format -> {:ok, Map.put(base, "format", String.slice(format, 0, 4000))}
+    end
+  end
+
   defp mode_input(_mode, _f, base), do: {:ok, base}
+
+  @modes ~w(text json judge image transcript custom)
+
+  defp answer_types do
+    [
+      {"text", gettext("Text")},
+      {"json", gettext("JSON")},
+      {"judge", gettext("Scores")},
+      {"image", gettext("Image")},
+      {"transcript", gettext("Transcript")},
+      {"custom", gettext("Custom")}
+    ]
+  end
+
+  # Picking an answer type fills its box with an example when it is empty,
+  # to edit rather than to type from nothing.
+  defp put_mode(form, mode) when mode in @modes do
+    form
+    |> Map.put("mode", mode)
+    |> fill_example(mode)
+  end
+
+  defp put_mode(form, _mode), do: form
+
+  defp fill_example(%{"schema" => s} = form, "json") when s in ["", nil],
+    do: Map.put(form, "schema", json_example())
+
+  defp fill_example(%{"criteria" => c} = form, "judge") when c in ["", nil],
+    do: Map.put(form, "criteria", photography_text())
+
+  defp fill_example(form, _mode), do: form
+
+  @doc false
+  def json_example do
+    Jason.encode!(
+      %{
+        "type" => "object",
+        "properties" => %{
+          "artistic_value" => %{"type" => "integer", "description" => "1 to 10"},
+          "style" => %{"type" => "string"},
+          "reason" => %{"type" => "string"}
+        },
+        "required" => ["artistic_value", "style", "reason"]
+      },
+      pretty: true
+    )
+  end
+
+  defp photography_text do
+    PhoenixKitAI.Judging.criteria(:photography)
+    |> Enum.map_join("\n", &"#{&1.name}: #{&1.description}")
+  end
 
   defp put_present(map, key, value) when is_binary(value) do
     case String.trim(value) do
@@ -764,14 +782,6 @@ defmodule PhoenixKitAI.Web.Experiments do
   defp money(%Decimal{} = d),
     do: "$" <> (d |> Decimal.round(5) |> Decimal.normalize() |> Decimal.to_string(:normal))
 
-  defp preview(exp) do
-    exp.label ||
-      exp.input["message"]
-      |> to_string()
-      |> String.slice(0, 70)
-      |> then(&if(&1 == "", do: gettext("(files only)"), else: &1))
-  end
-
   defp parent_result(nil, _r), do: nil
 
   # The same endpoint and model, else the same column.
@@ -787,10 +797,10 @@ defmodule PhoenixKitAI.Web.Experiments do
   defp value_text(v), do: to_string(v)
 
   defp save_meta(socket, exp, label, note) do
-    if may_see?(socket, exp) and is_binary(label) and is_binary(note) do
+    if Lab.may_see?(socket, exp) and is_binary(label) and is_binary(note) do
       case Experiments.update_meta(exp, %{"label" => label, "note" => note}) do
         {:ok, exp} ->
-          {:noreply, socket |> assign(experiment: exp) |> load_history()}
+          {:noreply, socket |> assign(experiment: exp) |> Lab.load_history()}
 
         {:error, _} ->
           {:noreply, put_flash(socket, :error, gettext("The label or note is too long."))}
@@ -836,66 +846,30 @@ defmodule PhoenixKitAI.Web.Experiments do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="px-4 py-6 grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
-      <%!-- history --%>
-      <aside class="card bg-base-100 border border-base-300 xl:h-[calc(100vh-8rem)] overflow-hidden flex flex-col">
-        <div class="p-3 border-b border-base-300 space-y-2">
-          <button type="button" class="btn btn-sm btn-primary w-full" phx-click="new">
-            <.icon name="hero-plus" class="w-4 h-4" /> {gettext("New experiment")}
-          </button>
-          <form id="experiments-history-search" phx-change="history_search" phx-submit="history_search" class="space-y-1">
-            <input type="search" name="q" value={@history_q} placeholder={gettext("Search history")} class="input input-sm input-bordered w-full" phx-debounce="300" />
-            <label class="label cursor-pointer justify-start gap-2 py-0">
-              <input type="checkbox" name="starred" value="true" checked={@history_starred} class="checkbox checkbox-xs" />
-              <span class="label-text text-xs">{gettext("Starred only")}</span>
-            </label>
-          </form>
-        </div>
-        <ul class="overflow-y-auto flex-1 p-2 space-y-1" id="experiments-history">
-          <li :if={@history == []} class="text-sm opacity-60 p-2">{gettext("Nothing kept yet.")}</li>
-          <li :for={e <- @history} id={"exp-" <> e.uuid}>
-            <div class={["rounded-lg px-2 py-1.5 hover:bg-base-200 flex gap-2 items-start", @experiment && @experiment.uuid == e.uuid && "bg-base-200"]}>
-              <.link patch={path(e.uuid)} class="flex-1 min-w-0">
-                <span class="block text-sm truncate">{preview(e)}</span>
-                <span class="block text-xs opacity-60">
-                  {length(e.results)} · {Calendar.strftime(e.inserted_at, "%d.%m %H:%M")}
-                  <span :if={e.parent_uuid}> · {gettext("rerun")}</span>
-                  <span :if={e.attachments != []}> · {length(e.attachments)} <.icon name="hero-paper-clip" class="w-3 h-3" /></span>
-                </span>
-              </.link>
-              <button type="button" class="btn btn-ghost btn-xs btn-square" phx-click="star" phx-value-uuid={e.uuid}
-                aria-label={if e.starred, do: gettext("Unstar"), else: gettext("Star")}>
-                <.icon name={if e.starred, do: "hero-star-solid", else: "hero-star"} class={if e.starred, do: "w-4 h-4 text-warning", else: "w-4 h-4"} />
-              </button>
-            </div>
-          </li>
-        </ul>
-      </aside>
-
-      <div class="space-y-4 min-w-0">
-        <div :if={@show_voice} class="card bg-base-100 border border-base-300" id="live-voice-panel">
-          <div class="card-body p-4 gap-2">
-            <div class="flex items-center gap-2">
-              <h2 class="font-semibold flex-1">{gettext("Live voice (xAI)")}</h2>
-              <button type="button" class="btn btn-ghost btn-xs btn-square" phx-click="toggle_voice" aria-label={gettext("Close")}>
-                <.icon name="hero-x-mark" class="w-4 h-4" />
-              </button>
-            </div>
-            <p class="text-xs opacity-60">{gettext("Type and hear it spoken as it streams. Not kept in the history.")}</p>
-            {live_render(@socket, PhoenixKitAI.Web.LiveVoice, id: "live-voice-view")}
-          </div>
-        </div>
+    <Lab.lab
+      tab={:compose}
+      history={@history}
+      history_q={@history_q}
+      history_starred={@history_starred}
+      history_all={@history_all}
+      current_uuid={@experiment && @experiment.uuid}
+    >
         <%!-- composer --%>
         <div class="card bg-base-100 border border-base-300">
           <form id="experiment-form" class="card-body p-4 gap-3" phx-change="change" phx-submit="run">
-            <div class="flex items-center gap-2">
-              <h2 class="font-semibold flex-1">
-                {if @experiment, do: gettext("Edit and run again"), else: gettext("New experiment")}
-              </h2>
-              <span :if={@experiment} class="text-xs opacity-60 hidden md:inline">{gettext("Running it again keeps the earlier answers to compare.")}</span>
-              <button type="button" class={["btn btn-sm", if(@show_voice, do: "btn-active", else: "btn-ghost")]} phx-click="toggle_voice" id="live-voice-toggle" aria-expanded={to_string(@show_voice)}>
-                <.icon name="hero-speaker-wave" class="w-4 h-4" /> {gettext("Live voice")}
-              </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                name="f[label]"
+                value={@form["label"]}
+                maxlength="200"
+                id="experiment-title"
+                placeholder={gettext("Title (optional)")}
+                aria-label={gettext("Title")}
+                class="input input-ghost text-lg font-semibold flex-1 min-w-48 px-1"
+                phx-debounce="400"
+              />
+              <span :if={@experiment} class="text-xs opacity-60">{gettext("Running it again keeps the earlier answers to compare.")}</span>
             </div>
 
             <label :if={@prompts != []} class="form-control">
@@ -913,19 +887,20 @@ defmodule PhoenixKitAI.Web.Experiments do
               </div>
             </details>
 
-            <textarea id="experiment-message" name="f[message]" rows="4" class="textarea textarea-bordered w-full" placeholder={gettext("Your message, e.g. Rate the artistic value of this photo")}
-              phx-debounce="300">{@form["message"]}</textarea>
-
-            <div :if={dictation_endpoint(@targets, @endpoints)} class="-mt-1">
-              <.live_component
-                module={PhoenixKitAI.Web.Components.Dictate}
-                id="experiments-dictate"
-                endpoint={dictation_endpoint(@targets, @endpoints)}
-                into="experiment-message"
-                mode={:at_cursor}
-                label={gettext("Dictate")}
-                source="PhoenixKitAI.Web.Experiments.Dictate"
-              />
+            <div class="relative">
+              <textarea id="experiment-message" name="f[message]" rows="4" class="textarea textarea-bordered w-full pb-12" placeholder={gettext("Your message, e.g. Rate the artistic value of this photo")}
+                phx-debounce="300">{@form["message"]}</textarea>
+              <div :if={dictation_endpoint(@targets, @endpoints)} class="absolute bottom-2 right-2" title={gettext("Speak and the words are typed into the message")}>
+                <.live_component
+                  module={PhoenixKitAI.Web.Components.Dictate}
+                  id="experiments-dictate"
+                  endpoint={dictation_endpoint(@targets, @endpoints)}
+                  into="experiment-message"
+                  mode={:at_cursor}
+                  label={gettext("Speak to type")}
+                  source="PhoenixKitAI.Web.Experiments.Dictate"
+                />
+              </div>
             </div>
 
             <div :if={variables(@form) != []} class="grid gap-2 sm:grid-cols-2" id="experiment-variables">
@@ -949,7 +924,7 @@ defmodule PhoenixKitAI.Web.Experiments do
                   id={@recorder_id}
                   format={:wav_16k}
                   max_seconds={300}
-                  label={gettext("Record a voice note")}
+                  label={gettext("Attach a recording")}
                   busy={false}
                   errors={:inline}
                   target={nil}
@@ -958,7 +933,7 @@ defmodule PhoenixKitAI.Web.Experiments do
                   <span class="loading loading-spinner loading-xs"></span> {gettext("Storing…")}
                 </span>
               </div>
-              <p class="text-xs opacity-60">{gettext("Images, video, audio and documents, mixed. Each is kept in the AI Playground library so the experiment can be run again.")}</p>
+              <p class="text-xs opacity-60">{gettext("Images, video, audio and documents, mixed; a recording is sent to the models as audio. Each file is kept in the AI Playground library so the run can be repeated.")}</p>
               <div :for={entry <- @uploads.media.entries} class="flex items-center gap-2 text-xs">
                 <progress class="progress progress-primary w-32" value={entry.progress} max="100"></progress>
                 <span class="truncate">{entry.client_name}</span>
@@ -979,23 +954,45 @@ defmodule PhoenixKitAI.Web.Experiments do
             </div>
 
             <%!-- output --%>
-            <div class="grid gap-3 md:grid-cols-[200px_minmax(0,1fr)]">
-              <label class="form-control">
-                <span class="label-text text-sm">{gettext("Answer as")}</span>
-                <select name="f[mode]" class="select select-sm select-bordered">
-                  <option value="text" selected={@form["mode"] == "text"}>{gettext("Text")}</option>
-                  <option value="json" selected={@form["mode"] == "json"}>{gettext("JSON (compare as a table)")}</option>
-                  <option value="judge" selected={@form["mode"] == "judge"}>{gettext("Scores by criteria")}</option>
-                  <option value="image" selected={@form["mode"] == "image"}>{gettext("Image (make or edit)")}</option>
-                  <option value="transcript" selected={@form["mode"] == "transcript"}>{gettext("Transcript of the audio")}</option>
-                </select>
-              </label>
-              <p :if={@form["mode"] == "image"} class="text-xs opacity-70 self-end">
+            <div class="space-y-2" id="experiment-answer-as">
+              <input type="hidden" name="f[mode]" value={@form["mode"]} />
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-medium">{gettext("Answer as")}</span>
+                <div class="join" role="group" aria-label={gettext("Answer as")}>
+                  <button
+                    :for={{mode, label} <- answer_types()}
+                    type="button"
+                    class={["btn btn-sm join-item", if(@form["mode"] == mode, do: "btn-primary", else: "btn-outline")]}
+                    phx-click="set_mode"
+                    phx-value-mode={mode}
+                    aria-pressed={to_string(@form["mode"] == mode)}
+                  >
+                    {label}
+                  </button>
+                </div>
+              </div>
+              <p :if={@form["mode"] == "text"} class="text-xs opacity-70">
+                {gettext("Each model answers in its own words.")}
+              </p>
+              <div :if={@form["mode"] == "custom"} class="form-control">
+                <textarea name="f[format]" rows="3" class="textarea textarea-bordered textarea-sm text-sm" phx-debounce="400"
+                  placeholder={gettext("Describe the answer, e.g. Answer only in Morse code, or A table with three columns: object, colour, count")}>{@form["format"]}</textarea>
+                <span class="text-xs opacity-60 mt-1">{gettext("Sent after the system prompt as the answer format.")}</span>
+              </div>
+              <div :if={@form["mode"] == "json"} class="form-control">
+                <textarea name="f[schema]" rows="10" class="textarea textarea-bordered textarea-sm font-mono text-xs" phx-debounce="500">{@form["schema"]}</textarea>
+                <span class="text-xs opacity-60 mt-1">{gettext("A JSON schema: edit the example or empty it for any JSON object. The answers line up as a table, one column per key.")}</span>
+              </div>
+              <div :if={@form["mode"] == "judge"} class="form-control">
+                <textarea name="f[criteria]" rows="8" class="textarea textarea-bordered textarea-sm text-sm" phx-debounce="500">{@form["criteria"]}</textarea>
+                <span class="text-xs opacity-60 mt-1">{gettext("One criterion per line, as Name: what it means. Each gets a score from 1 to 10 with a reason; the scores line up as a table.")}</span>
+              </div>
+              <p :if={@form["mode"] == "image"} class="text-xs opacity-70">
                 {gettext("With images attached, each model edits them as the message says; without, it makes a new one. Pick image models (e.g. google/gemini-2.5-flash-image). The pictures are kept in the AI Playground library.")}
               </p>
               <div :if={@form["mode"] == "transcript"} class="grid gap-2 sm:grid-cols-[1fr_1fr] items-end">
                 <p class="text-xs opacity-70 sm:col-span-2">
-                  {gettext("Each model writes down the first audio file or voice note; the message, if any, tells it names, spelling or the subject.")}
+                  {gettext("Each model writes down the first audio file or recording; the message, if any, tells it names, spelling or the subject.")}
                 </p>
                 <label class="form-control">
                   <span class="label-text text-xs">{gettext("Language (optional)")}</span>
@@ -1009,15 +1006,6 @@ defmodule PhoenixKitAI.Web.Experiments do
                     <option value="transcriptions" selected={@form["transport"] == "transcriptions"}>{gettext("Speech-to-text API (e.g. whisper)")}</option>
                   </select>
                 </label>
-              </div>
-              <div :if={@form["mode"] == "json"} class="form-control">
-                <span class="label-text text-sm">{gettext("JSON schema (optional)")}</span>
-                <textarea name="f[schema]" rows="4" class="textarea textarea-bordered textarea-sm font-mono text-xs" phx-debounce="500"
-                  placeholder={~s({"type":"object","properties":{"artistic_value":{"type":"integer"},"style":{"type":"string"}},"required":["artistic_value","style"]})}>{@form["schema"]}</textarea>
-              </div>
-              <div :if={@form["mode"] == "judge"} class="form-control">
-                <span class="label-text text-sm">{gettext("Criteria: \"photography\" for the eight photography criteria, or one per line as Name: what it means")}</span>
-                <textarea name="f[criteria]" rows="4" class="textarea textarea-bordered textarea-sm text-sm" phx-debounce="500">{@form["criteria"]}</textarea>
               </div>
             </div>
 
@@ -1043,11 +1031,7 @@ defmodule PhoenixKitAI.Web.Experiments do
 
             <details class="collapse collapse-arrow bg-base-200/40 rounded-box">
               <summary class="collapse-title text-sm py-2 min-h-0">{gettext("More")}</summary>
-              <div class="collapse-content grid gap-2 md:grid-cols-3">
-                <label class="form-control">
-                  <span class="label-text text-xs">{gettext("Label")}</span>
-                  <input type="text" name="f[label]" value={@form["label"]} maxlength="200" class="input input-sm input-bordered" phx-debounce="400" />
-                </label>
+              <div class="collapse-content grid gap-2 md:grid-cols-2">
                 <label class="form-control">
                   <span class="label-text text-xs">{gettext("Temperature")}</span>
                   <input type="text" name="f[temperature]" value={@form["temperature"]} class="input input-sm input-bordered" phx-debounce="400" />
@@ -1081,13 +1065,13 @@ defmodule PhoenixKitAI.Web.Experiments do
               <.icon name={if @experiment.starred, do: "hero-star-solid", else: "hero-star"} class={if @experiment.starred, do: "w-4 h-4 text-warning", else: "w-4 h-4"} />
             </button>
             <button type="button" class="btn btn-ghost btn-xs text-error" phx-click="delete" phx-value-uuid={@experiment.uuid}
-              data-confirm={gettext("Delete this experiment and its answers? Its files stay in the library.")}>
+              data-confirm={gettext("Delete this run and its answers? Its files stay in the library.")}>
               <.icon name="hero-trash" class="w-4 h-4" />
             </button>
           </div>
 
           <form phx-submit="save_meta" class="flex flex-wrap gap-2">
-            <input type="text" name="label" value={@experiment.label} maxlength="200" placeholder={gettext("Label")} class="input input-sm input-bordered w-56" />
+            <input type="text" name="label" value={@experiment.label} maxlength="200" placeholder={gettext("Title")} class="input input-sm input-bordered w-56" />
             <input type="text" name="note" value={@experiment.note} placeholder={gettext("Note")} class="input input-sm input-bordered flex-1" />
             <button type="submit" class="btn btn-sm">{gettext("Save")}</button>
           </form>
@@ -1144,7 +1128,6 @@ defmodule PhoenixKitAI.Web.Experiments do
             </div>
           </div>
         </div>
-      </div>
 
       <.live_component
         module={PhoenixKitWeb.Live.Components.MediaSelectorModal}
@@ -1155,7 +1138,7 @@ defmodule PhoenixKitAI.Web.Experiments do
         phoenix_kit_current_user={@phoenix_kit_current_scope && @phoenix_kit_current_scope.user}
         title={gettext("Add from the media library")}
       />
-    </div>
+    </Lab.lab>
     """
   end
 end

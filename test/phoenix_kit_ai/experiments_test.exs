@@ -201,6 +201,81 @@ defmodule PhoenixKitAI.ExperimentsTest do
            ]) == [:video_input]
   end
 
+  describe "chats" do
+    test "each model keeps its own conversation; replies line up with the messages" do
+      e = endpoint()
+
+      {:ok, chat} =
+        Experiments.start_chat(%{
+          label: "Two models",
+          input: %{"system" => "Be brief."},
+          targets: [
+            %{endpoint_uuid: e.uuid, model: "x/a"},
+            %{endpoint_uuid: e.uuid, model: "x/b"}
+          ]
+        })
+
+      assert chat.kind == "chat"
+      assert chat.status == "done"
+
+      call = fn _exp, r, turns, _media ->
+        {:ok, %{output: "#{r.model} heard #{length(turns)}: #{List.last(turns)["text"]}"}}
+      end
+
+      {:ok, chat} = Experiments.send_turn(chat, %{"text" => "Hello"}, sync: true, call: call)
+      {:ok, chat} = Experiments.send_turn(chat, %{"text" => "Again"}, sync: true, call: call)
+
+      assert [%{"text" => "Hello"}, %{"text" => "Again"}] = chat.input["turns"]
+
+      [a, b] = chat.results
+
+      assert [%{"text" => "x/a heard 1: Hello"}, %{"text" => "x/a heard 2: Again"}] =
+               a.output_json["replies"]
+
+      assert [_, %{"text" => "x/b heard 2: Again"}] = b.output_json["replies"]
+      assert chat.status == "done"
+    end
+
+    test "a second message while the first is answered is refused; nothing empty is sent" do
+      e = endpoint()
+      {:ok, chat} = Experiments.start_chat(%{targets: [%{endpoint_uuid: e.uuid}]})
+
+      assert {:error, :empty_input} = Experiments.send_turn(chat, %{"text" => "  "})
+
+      PhoenixKit.RepoHelper.repo().update_all(
+        Ecto.Query.from(x in Experiment, where: x.uuid == ^chat.uuid),
+        set: [status: "running"]
+      )
+
+      assert {:error, :busy} = Experiments.send_turn(chat, %{"text" => "Hi"}, sync: true)
+
+      assert {:error, :not_a_chat} =
+               Experiments.send_turn(%Experiment{kind: "compose"}, %{"text" => "Hi"})
+    end
+
+    test "the history filters by kind and searches a chat's messages" do
+      e = endpoint()
+      {:ok, chat} = Experiments.start_chat(%{targets: [%{endpoint_uuid: e.uuid}]})
+
+      {:ok, _} =
+        Experiments.send_turn(chat, %{"text" => "plywood question"},
+          sync: true,
+          call: fn _e, _r, _t, _m -> {:ok, %{output: "ok"}} end
+        )
+
+      {:ok, run} =
+        Experiments.run(%{input: %{"message" => "Rate"}, targets: [%{endpoint_uuid: e.uuid}]},
+          sync: true,
+          call: &fake/3
+        )
+
+      assert [%{uuid: uuid}] = Experiments.list(kind: "chat")
+      assert uuid == chat.uuid
+      assert run.uuid in Enum.map(Experiments.list(kind: "compose"), & &1.uuid)
+      assert [%{uuid: ^uuid}] = Experiments.list(q: "plywood")
+    end
+  end
+
   describe "through the real call path (stubbed provider)" do
     setup do
       PhoenixKitAI.enable_system()
@@ -369,6 +444,56 @@ defmodule PhoenixKitAI.ExperimentsTest do
       assert_received {:post, "/api/v1/chat/completions", raw}
       assert raw =~ "input_audio"
       assert raw =~ "Plywood order"
+    end
+
+    test "a chat sends each model its own conversation so far" do
+      test_pid = self()
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        body = Jason.decode!(raw)
+        send(test_pid, {:messages, body["messages"]})
+
+        Req.Test.json(conn, %{
+          "choices" => [
+            %{
+              "message" => %{
+                "role" => "assistant",
+                "content" => "reply #{length(body["messages"])}"
+              }
+            }
+          ],
+          "usage" => %{"prompt_tokens" => 3, "completion_tokens" => 2, "cost" => 0.0001}
+        })
+      end)
+
+      e = endpoint()
+
+      {:ok, chat} =
+        Experiments.start_chat(%{
+          input: %{"system" => "Be brief."},
+          targets: [%{endpoint_uuid: e.uuid}]
+        })
+
+      {:ok, chat} = Experiments.send_turn(chat, %{"text" => "First"}, sync: true)
+      {:ok, chat} = Experiments.send_turn(chat, %{"text" => "Second"}, sync: true)
+
+      assert_received {:messages, [_system, _first]}
+
+      assert_received {:messages,
+                       [
+                         %{"role" => "system"},
+                         %{"role" => "user"},
+                         %{"role" => "assistant", "content" => "reply 2"},
+                         %{"role" => "user"}
+                       ]}
+
+      [r] = chat.results
+
+      assert [%{"text" => "reply 2", "cost" => _}, %{"text" => "reply 4"}] =
+               r.output_json["replies"]
+
+      assert Decimal.gt?(r.cost, 0)
     end
 
     test "a transcript answer without audio is skipped, not sent" do

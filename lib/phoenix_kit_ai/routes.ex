@@ -40,7 +40,20 @@ defmodule PhoenixKitAI.Routes do
         as: :ai_prompt_edit_localized
       )
 
-      # The Playground (the composer); /experiments is its old address.
+      # The Lab: Compare (runs), Chat and Voice. /playground and /experiments
+      # are its old addresses.
+      live("/admin/ai/lab", PhoenixKitAI.Web.Experiments, :index, as: :ai_lab_localized)
+
+      live("/admin/ai/lab/chat", PhoenixKitAI.Web.LabChat, :index, as: :ai_lab_chat_localized)
+
+      live("/admin/ai/lab/chat/:uuid", PhoenixKitAI.Web.LabChat, :show,
+        as: :ai_lab_chat_show_localized
+      )
+
+      live("/admin/ai/lab/voice", PhoenixKitAI.Web.LabVoice, :index, as: :ai_lab_voice_localized)
+
+      live("/admin/ai/lab/:uuid", PhoenixKitAI.Web.Experiments, :show, as: :ai_lab_run_localized)
+
       live("/admin/ai/playground", PhoenixKitAI.Web.Experiments, :index,
         as: :ai_playground_localized
       )
@@ -80,9 +93,22 @@ defmodule PhoenixKitAI.Routes do
       live("/admin/ai/prompts/new", PhoenixKitAI.Web.PromptForm, :new, as: :ai_prompt_new)
       live("/admin/ai/prompts/:id/edit", PhoenixKitAI.Web.PromptForm, :edit, as: :ai_prompt_edit)
 
+      # The Lab: Compare (runs), Chat and Voice. /playground and /experiments
+      # are its old addresses.
+      live("/admin/ai/lab", PhoenixKitAI.Web.Experiments, :index, as: :ai_lab)
+
+      live("/admin/ai/lab/chat", PhoenixKitAI.Web.LabChat, :index, as: :ai_lab_chat)
+
+      live("/admin/ai/lab/chat/:uuid", PhoenixKitAI.Web.LabChat, :show, as: :ai_lab_chat_show)
+
+      live("/admin/ai/lab/voice", PhoenixKitAI.Web.LabVoice, :index, as: :ai_lab_voice)
+
+      live("/admin/ai/lab/:uuid", PhoenixKitAI.Web.Experiments, :show, as: :ai_lab_run)
+
       live("/admin/ai/playground", PhoenixKitAI.Web.Experiments, :index, as: :ai_playground)
 
       live("/admin/ai/playground/:uuid", PhoenixKitAI.Web.Experiments, :show, as: :ai_experiment)
+
       live("/admin/ai/experiments", PhoenixKitAI.Web.Experiments, :index, as: :ai_experiments)
 
       live("/admin/ai/experiments/:uuid", PhoenixKitAI.Web.Experiments, :show,
