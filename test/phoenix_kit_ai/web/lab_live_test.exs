@@ -94,7 +94,7 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
     assert_push_event(talk, "talk-audio", %{data: "UENN"})
 
     on_event.(%{"type" => "response.output_audio_transcript.delta", "delta" => "Mostly "})
-    assert render(talk) =~ "Mostly"
+    assert eventually(fn -> render(talk) =~ "Mostly" end)
 
     on_event.(%{
       "type" => "response.output_audio_transcript.done",
@@ -104,10 +104,12 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
     on_event.(%{"type" => "input_audio_buffer.speech_started"})
     assert_push_event(talk, "talk-interrupt", %{})
 
-    html = render(talk)
-    assert html =~ "What is in the library?"
-    assert html =~ "Mostly photos."
+    assert eventually(fn ->
+             html = render(talk)
+             html =~ "What is in the library?" and html =~ "Mostly photos."
+           end)
 
+    assert eventually(fn -> Experiments.get(item.uuid).input["turns"] != [] end)
     item = Experiments.get(item.uuid)
     assert [%{"text" => "What is in the library?", "spoken" => true}] = item.input["turns"]
     [r] = item.results
@@ -143,5 +145,15 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
     talk = find_live_child(view, "live-talk-new")
     render_hook(talk, "start", %{})
     assert render(talk) =~ "Could not connect"
+  end
+
+  # The agent's events reach the page through the session process: the
+  # page shows them a moment later.
+  defp eventually(check, tries \\ 50) do
+    cond do
+      check.() -> true
+      tries == 0 -> false
+      true -> Process.sleep(20) && eventually(check, tries - 1)
+    end
   end
 end
