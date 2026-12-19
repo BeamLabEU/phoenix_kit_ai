@@ -1,35 +1,30 @@
 defmodule PhoenixKitAI.Web.Playground do
   @moduledoc """
-  LiveView for testing AI endpoints and prompts.
+  The Playground's tools beside the composer (`PhoenixKitAI.Web.Experiments`,
+  the Playground's first tab), one per sub-tab (`live_action`):
 
-  Provides an interactive playground where admins can:
-  - Select an endpoint and optionally a prompt
-  - Fill in prompt variables
-  - Send requests and see AI responses
-  - Type freeform messages when no prompt is selected, or dictate them
-  - Write down a recording (`PhoenixKitAI.transcribe/3`): record or pick a
-    clip, run it again with another model, language, path or instructions,
-    and compare the answers
-  - Edit and describe images, and try xAI's realtime voice
+  - `:images` — edit and describe images (`process_image/4`, `describe_image/3`)
+  - `:speech` — write down a recording (`PhoenixKitAI.transcribe/3`): record or
+    pick a clip, run it again with another model, language, path or
+    instructions, and compare the answers
+  - `:voice` — xAI's realtime voice
   """
 
   use PhoenixKitWeb, :live_view
   use Gettext, backend: PhoenixKitAI.Gettext
 
+  import PhoenixKitAI.Web.Components.PlaygroundTabs
+
   require Logger
 
-  alias Phoenix.LiveView.JS
   alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitAI, as: AI
   alias PhoenixKitAI.Capabilities
-  alias PhoenixKitAI.Completion
   alias PhoenixKitAI.Endpoint
   alias PhoenixKitAI.Guard
   alias PhoenixKitAI.OpenRouterClient
-  alias PhoenixKitAI.Prompt
   alias PhoenixKitAI.Realtime.Session
-  alias PhoenixKitAI.RequestLog
   alias PhoenixKitAI.Transcription
   alias PhoenixKitAI.Web.MessageShape
 
@@ -70,23 +65,15 @@ defmodule PhoenixKitAI.Web.Playground do
       |> assign(:page_section_path, PhoenixKitAI.Routes.ai_path())
       |> assign(:page_crumbs, [])
       |> assign(:page_title, gettext("Playground"))
-      |> assign(:page_subtitle, gettext("Test endpoints and prompts interactively"))
+      |> assign(
+        :page_subtitle,
+        gettext("Try models with any media, compare them, and keep what you tried")
+      )
+      |> assign(:tool, :images)
       |> assign(:endpoints, [])
-      |> assign(:prompts, [])
       |> assign(:enabled_check_done, false)
       |> assign(:selected_endpoint_uuid, nil)
       |> assign(:selected_endpoint, nil)
-      |> assign(:selected_prompt_uuid, nil)
-      |> assign(:selected_prompt, nil)
-      |> assign(:variable_values, %{})
-      |> assign(:edited_content, nil)
-      |> assign(:edited_variables, [])
-      |> assign(:freeform_system, "")
-      |> assign(:freeform_message, "")
-      |> assign(:response_text, nil)
-      |> assign(:response_usage, nil)
-      |> assign(:response_error, nil)
-      |> assign(:sending, false)
       |> assign(:voice_text, "")
       |> assign(:voice_status, :idle)
       |> assign(:voice_error, nil)
@@ -140,6 +127,8 @@ defmodule PhoenixKitAI.Web.Playground do
 
   @impl true
   def handle_params(_params, _url, socket) do
+    socket = assign(socket, :tool, socket.assigns.live_action)
+
     if socket.assigns.enabled_check_done do
       {:noreply, socket}
     else
@@ -150,13 +139,11 @@ defmodule PhoenixKitAI.Web.Playground do
   defp handle_initial_params(socket) do
     if AI.enabled?() do
       {endpoints, _total} = AI.list_endpoints(enabled: true, page: 1, page_size: 100)
-      prompts = AI.list_prompts(enabled: true)
 
       socket =
         socket
         |> assign(:project_title, Settings.get_project_title())
         |> assign(:endpoints, endpoints)
-        |> assign(:prompts, prompts)
         |> assign(:enabled_check_done, true)
 
       {:noreply, socket}
@@ -177,49 +164,6 @@ defmodule PhoenixKitAI.Web.Playground do
     socket = apply_form_changes(socket, params)
     {:noreply, socket}
   end
-
-  # The call runs in a task (`start_async`), like every other provider call
-  # here, so the page keeps answering while the model thinks. A second send
-  # while one is running is ignored: `start_async` under the same name would
-  # drop the first, paid answer.
-  @impl true
-  def handle_event("send", _params, socket) do
-    cond do
-      is_nil(socket.assigns.selected_endpoint_uuid) ->
-        {:noreply, put_flash(socket, :error, gettext("Please select an endpoint"))}
-
-      socket.assigns.sending ->
-        {:noreply, socket}
-
-      true ->
-        request = chat_request(socket.assigns)
-
-        {:noreply,
-         socket
-         |> assign(:sending, true)
-         |> assign(:response_text, nil)
-         |> assign(:response_usage, nil)
-         |> assign(:response_error, nil)
-         |> start_async(:chat, fn -> execute_request(request) end)}
-    end
-  end
-
-  @impl true
-  def handle_event("clear", _params, socket) do
-    socket =
-      socket
-      |> assign(:response_text, nil)
-      |> assign(:response_usage, nil)
-      |> assign(:response_error, nil)
-      |> assign(:freeform_message, "")
-      |> assign(:freeform_system, "")
-
-    {:noreply, socket}
-  end
-
-  # ===========================================
-  # STREAMING VOICE (xAI REALTIME)
-  # ===========================================
 
   # ── Image edit (PhoenixKitAI.process_image/4, describe_image/3) ──────
   #
@@ -397,25 +341,6 @@ defmodule PhoenixKitAI.Web.Playground do
     {:noreply, assign(socket, :stt_results, [])}
   end
 
-  # The words of one answer as the chat message, to send them on. A chosen
-  # prompt template is left for the freeform message, which is where they go.
-  @impl true
-  def handle_event("stt_use_text", %{"id" => id}, socket) do
-    case Enum.find(socket.assigns.stt_results, &(Integer.to_string(&1.id) == id)) do
-      %{text: text} when text != "" ->
-        socket =
-          if socket.assigns.selected_prompt, do: apply_prompt_selection(socket, nil), else: socket
-
-        {:noreply,
-         socket
-         |> assign(:freeform_message, text)
-         |> put_flash(:info, gettext("The words are in the chat message above."))}
-
-      _ ->
-        {:noreply, socket}
-    end
-  end
-
   defp start_voice(socket) do
     case socket.assigns.selected_endpoint do
       nil ->
@@ -510,14 +435,7 @@ defmodule PhoenixKitAI.Web.Playground do
 
   # Form change helpers
 
-  defp apply_form_changes(socket, params) do
-    socket
-    |> maybe_update_endpoint(params)
-    |> maybe_update_prompt(params)
-    |> maybe_update_content(params)
-    |> maybe_update_variables(params)
-    |> maybe_update_freeform(params)
-  end
+  defp apply_form_changes(socket, params), do: maybe_update_endpoint(socket, params)
 
   defp maybe_update_endpoint(socket, %{"endpoint_uuid" => uuid}) do
     uuid = if uuid == "", do: nil, else: uuid
@@ -582,80 +500,6 @@ defmodule PhoenixKitAI.Web.Playground do
 
   defp maybe_fetch_xai_voices(socket, _endpoint), do: socket
 
-  defp maybe_update_prompt(socket, %{"prompt_uuid" => uuid}) do
-    uuid = if uuid == "", do: nil, else: uuid
-
-    # Only re-initialize when the prompt actually changes
-    if uuid == socket.assigns.selected_prompt_uuid do
-      socket
-    else
-      apply_prompt_selection(socket, uuid)
-    end
-  end
-
-  defp maybe_update_prompt(socket, _), do: socket
-
-  defp apply_prompt_selection(socket, uuid) do
-    prompt = uuid && Enum.find(socket.assigns.prompts, &(&1.uuid == uuid))
-    edited_content = if prompt, do: prompt.content, else: nil
-    variables = if prompt, do: Prompt.extract_variables(edited_content || ""), else: []
-    variable_values = if prompt, do: Map.new(variables, fn var -> {var, ""} end), else: %{}
-
-    socket
-    |> assign(:selected_prompt_uuid, uuid)
-    |> assign(:selected_prompt, prompt)
-    |> assign(:edited_content, edited_content)
-    |> assign(:edited_variables, variables)
-    |> assign(:variable_values, variable_values)
-    |> assign(:response_text, nil)
-    |> assign(:response_usage, nil)
-    |> assign(:response_error, nil)
-  end
-
-  defp maybe_update_content(socket, %{"edited_content" => content}) do
-    new_vars = Prompt.extract_variables(content)
-    old_vars = socket.assigns.edited_variables
-
-    # Preserve existing variable values, add empty for new ones
-    variable_values =
-      if new_vars != old_vars do
-        Map.new(new_vars, fn var ->
-          {var, Map.get(socket.assigns.variable_values, var, "")}
-        end)
-      else
-        socket.assigns.variable_values
-      end
-
-    socket
-    |> assign(:edited_content, content)
-    |> assign(:edited_variables, new_vars)
-    |> assign(:variable_values, variable_values)
-  end
-
-  defp maybe_update_content(socket, _), do: socket
-
-  defp maybe_update_variables(socket, %{"variables" => variables}) when is_map(variables) do
-    assign(socket, :variable_values, Map.merge(socket.assigns.variable_values, variables))
-  end
-
-  defp maybe_update_variables(socket, _), do: socket
-
-  defp maybe_update_freeform(socket, params) do
-    socket
-    |> then(fn s ->
-      case Map.get(params, "message") do
-        nil -> s
-        msg -> assign(s, :freeform_message, msg)
-      end
-    end)
-    |> then(fn s ->
-      case Map.get(params, "system") do
-        nil -> s
-        sys -> assign(s, :freeform_system, sys)
-      end
-    end)
-  end
-
   # A clip from the recorder: kept as the card's clip and written down at
   # once (the recorder's own Send is the person's go). Errors are the
   # recorder's to show (`errors: :inline`), so there is no error message.
@@ -674,11 +518,6 @@ defmodule PhoenixKitAI.Web.Playground do
         {:noreply, put_clip(error, socket, nil)}
     end
   end
-
-  # The Dictate button under the chat message: its `into` already put the
-  # words in the field, and the field's `input` event brings them here.
-  @impl true
-  def handle_info({:dictated, "playground-dictate", _text}, socket), do: {:noreply, socket}
 
   @impl true
   def handle_info({:xai_audio_chunk, chunk}, socket) do
@@ -765,137 +604,6 @@ defmodule PhoenixKitAI.Web.Playground do
   defp realtime_event_type(%{"type" => type}) when is_binary(type), do: inspect(type)
   defp realtime_event_type(event), do: MessageShape.describe(event)
 
-  # What the chat call needs, taken from the assigns before the task starts,
-  # so the task does not copy the whole socket state (a kept clip included).
-  defp chat_request(assigns) do
-    prompt = assigns.selected_prompt
-
-    %{
-      endpoint_uuid: assigns.selected_endpoint_uuid,
-      # Use edited content (user may have modified the template)
-      prompt: prompt && %{prompt | content: assigns.edited_content || prompt.content},
-      variable_values: assigns.variable_values,
-      message: assigns.freeform_message,
-      system: assigns.freeform_system,
-      call_opts: call_opts(assigns)
-    }
-  end
-
-  defp execute_request(%{prompt: %Prompt{} = prompt} = request),
-    do:
-      execute_prompt_request(
-        request.endpoint_uuid,
-        prompt,
-        request.variable_values,
-        request.call_opts
-      )
-
-  defp execute_request(request),
-    do:
-      execute_freeform_request(
-        request.endpoint_uuid,
-        request.message,
-        request.system,
-        request.call_opts
-      )
-
-  defp execute_prompt_request(endpoint_uuid, prompt, variable_values, call_opts) do
-    with {:ok, rendered_content} <- Prompt.render(prompt, variable_values),
-         {:ok, rendered_system} <- Prompt.render_system_prompt(prompt, variable_values) do
-      opts =
-        [
-          source: "Playground",
-          prompt_uuid: prompt.uuid,
-          prompt_name: prompt.name
-        ]
-        |> Keyword.merge(call_opts)
-        |> maybe_add_system(rendered_system)
-
-      case AI.ask(endpoint_uuid, rendered_content, opts) do
-        {:ok, response} ->
-          AI.increment_prompt_usage(prompt.uuid)
-          {:ok, extract_text(response), response_usage(response, endpoint_uuid)}
-
-        {:error, reason} ->
-          {:error, reason}
-      end
-    end
-  end
-
-  defp execute_freeform_request(endpoint_uuid, message, system, call_opts) do
-    opts =
-      [source: "Playground"]
-      |> Keyword.merge(call_opts)
-      |> maybe_add_system(if(String.trim(system) == "", do: nil, else: system))
-
-    with :ok <- if(String.trim(message) == "", do: {:error, :empty_input}, else: :ok),
-         {:ok, response} <- AI.ask(endpoint_uuid, message, opts) do
-      {:ok, extract_text(response), response_usage(response, endpoint_uuid)}
-    end
-  end
-
-  # The provider's `usage.cost` is one source of a call's cost (OpenRouter's).
-  # The others — a catalogue price, one entered on the endpoint, Anthropic's
-  # built-in rates — are only in the usage row the call wrote
-  # (`PhoenixKitAI.CallCost`), so that row is read when the answer has none,
-  # and only if it is a row of the endpoint the call went to. With an
-  # asynchronous usage log (`request_log_mode: :async`) the row may only be
-  # queued yet, so it is waited for once, two seconds at most. No row or no
-  # price: no cost, as for an answer without one. With the request cache on, a
-  # repeat shows "$0.00" (the cache hit's row has cost 0), while an OpenRouter
-  # answer keeps the `usage.cost` of the original one.
-  @doc false
-  @spec response_usage(map(), String.t()) :: map()
-  def response_usage(response, endpoint_uuid) do
-    case Completion.extract_usage(response) do
-      %{cost: nil} = usage ->
-        %{usage | cost: logged_cost(response["request_uuid"], endpoint_uuid)}
-
-      usage ->
-        usage
-    end
-  end
-
-  defp logged_cost(uuid, endpoint_uuid) when is_binary(uuid) do
-    case logged_row(uuid) do
-      %{cost: cost, endpoint_uuid: ^endpoint_uuid} -> cost
-      _ -> nil
-    end
-  end
-
-  defp logged_cost(_uuid, _endpoint_uuid), do: nil
-
-  # The row is there when the verb returns, unless the usage log is
-  # asynchronous: the answer then names a row that is only queued. When it is
-  # not there yet, wait once for the queue to be written and read again. A log
-  # written by the caller itself is already there. Queue capacity only decides
-  # how a NEW row is written: a full queue can still hold this call's row.
-  defp logged_row(uuid) do
-    case AI.get_request(uuid) do
-      nil -> if RequestLog.async_mode?(), do: flush_then_get(uuid)
-      row -> row
-    end
-  end
-
-  # A timeout or a dead writer still gets one more read: the insert comes
-  # before the sinks, so the row may be there already.
-  defp flush_then_get(uuid) do
-    RequestLog.flush(2_000)
-    AI.get_request(uuid)
-  catch
-    :exit, _reason -> AI.get_request(uuid)
-  end
-
-  defp maybe_add_system(opts, nil), do: opts
-  defp maybe_add_system(opts, system), do: Keyword.put(opts, :system, system)
-
-  defp extract_text(response) do
-    case Completion.extract_content(response) do
-      {:ok, text} -> String.trim(text)
-      {:error, _} -> gettext("(No content in response)")
-    end
-  end
-
   # The model list names the endpoint it was read for and is dropped once the
   # endpoint changed: A's models in B's select would send B a model it does not
   # have. An edit or a description is a paid answer, so it is shown whichever
@@ -916,18 +624,8 @@ defmodule PhoenixKitAI.Web.Playground do
   def handle_async(:describe, {:ok, result}, socket),
     do: describe_finished(result, assign(socket, :describing, false))
 
-  def handle_async(:chat, {:ok, result}, socket),
-    do: {:noreply, socket |> assign(:sending, false) |> chat_finished(result)}
-
   def handle_async(:transcribe, {:ok, {run, result}}, socket),
     do: {:noreply, socket |> assign(:stt_running, false) |> transcription_finished(run, result)}
-
-  def handle_async(:chat, {:exit, reason}, socket) do
-    log_task_exit(:chat, reason)
-
-    {:noreply,
-     socket |> assign(:sending, false) |> assign(:response_error, task_failed_message())}
-  end
 
   def handle_async(:transcribe, {:exit, reason}, socket) do
     log_task_exit(:transcribe, reason)
@@ -995,16 +693,6 @@ defmodule PhoenixKitAI.Web.Playground do
 
   defp describe_finished({:error, reason}, socket),
     do: {:noreply, assign(socket, :edit_error, PhoenixKitAI.Errors.message(reason))}
-
-  defp chat_finished(socket, {:ok, text, usage}) do
-    socket
-    |> assign(:response_text, text)
-    |> assign(:response_usage, usage)
-    |> assign(:response_error, nil)
-  end
-
-  defp chat_finished(socket, {:error, reason}),
-    do: assign(socket, :response_error, PhoenixKitAI.Errors.message(reason))
 
   # The shape of the exit only: an exception's message, or a raw exit
   # reason's arguments, can carry the prompt, the image or the recording.
@@ -1184,17 +872,6 @@ defmodule PhoenixKitAI.Web.Playground do
   defp put_transport(opts, "transcriptions"), do: Keyword.put(opts, :transport, :transcriptions)
   defp put_transport(opts, _auto), do: opts
 
-  # The Dictate button's attributes (they are `transcribe/3` options): the
-  # card's model, language, instructions and path. Kept as an assign, so the
-  # template hands the component a map rather than the whole assigns.
-  defp dictate_opts(assigns) do
-    assigns
-    |> stt_opts()
-    |> Keyword.drop([:source])
-    |> Map.new()
-    |> Map.put(:source, "PhoenixKitAI.Web.Playground.Dictate")
-  end
-
   defp transcription_finished(socket, run, {:ok, result}) do
     entry =
       result
@@ -1265,9 +942,7 @@ defmodule PhoenixKitAI.Web.Playground do
   end
 
   defp assign_stt_hint(socket) do
-    socket
-    |> assign(:stt_hint, stt_hint(socket.assigns))
-    |> assign(:dictate_opts, dictate_opts(socket.assigns))
+    assign(socket, :stt_hint, stt_hint(socket.assigns))
   end
 
   # Which path the card's settings take, and on the chat path whether the

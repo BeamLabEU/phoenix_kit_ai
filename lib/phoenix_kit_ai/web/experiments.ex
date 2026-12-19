@@ -1,11 +1,14 @@
 defmodule PhoenixKitAI.Web.Experiments do
   @moduledoc """
-  AI → Experiments: one message with any mix of images, video, audio (a
+  AI → Playground, its first tab (the tools beside it are
+  `PhoenixKitAI.Web.Playground`): one message with any mix of images, video, audio (a
   file or a voice note recorded here) and documents, sent to several models
   at once, the answers side by side (and as a table when they answer in
   JSON or by criteria). Every send is kept in the history on the left:
   label it, star it, reopen it, change the model or the prompt, run it again
-  and see the earlier answers next to the new ones.
+  and see the earlier answers next to the new ones. A saved prompt template
+  fills the message and system prompt; its `{{Variables}}` get a box each,
+  and the experiment keeps the template and the values to edit later.
   """
   use PhoenixKitWeb, :live_view
   use Gettext, backend: PhoenixKitAI.Gettext
@@ -18,7 +21,10 @@ defmodule PhoenixKitAI.Web.Experiments do
   alias PhoenixKitAI, as: AI
   alias PhoenixKitAI.Experiments
   alias PhoenixKitAI.Experiments.Files
+  alias PhoenixKitAI.Prompt
   alias PhoenixKitAI.Web.{Access, MessageShape}
+
+  import PhoenixKitAI.Web.Components.PlaygroundTabs
 
   @recorder "experiments-recorder"
   @max_targets 12
@@ -36,8 +42,11 @@ defmodule PhoenixKitAI.Web.Experiments do
     socket =
       socket
       |> assign(
-        page_title: gettext("Experiments"),
+        page_title: gettext("Playground"),
+        current_path: path(),
         endpoints: endpoints,
+        prompts: AI.list_prompts(enabled: true),
+        vars: %{},
         form: blank_form(),
         attachments: [],
         targets: default_targets(endpoints),
@@ -87,8 +96,8 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   def handle_params(_params, _url, socket), do: {:noreply, socket}
 
-  defp path, do: Routes.path("/admin/ai/experiments")
-  defp path(uuid), do: Routes.path("/admin/ai/experiments/#{uuid}")
+  defp path, do: Routes.path("/admin/ai/playground")
+  defp path(uuid), do: Routes.path("/admin/ai/playground/#{uuid}")
 
   defp blank_form do
     %{
@@ -99,7 +108,8 @@ defmodule PhoenixKitAI.Web.Experiments do
       "criteria" => "photography",
       "temperature" => "",
       "max_tokens" => "",
-      "label" => ""
+      "label" => "",
+      "prompt_uuid" => ""
     }
   end
 
@@ -158,7 +168,13 @@ defmodule PhoenixKitAI.Web.Experiments do
           do: socket,
           else:
             socket
-            |> assign(experiment: nil, parent: nil, form: blank_form(), attachments: [])
+            |> assign(
+              experiment: nil,
+              parent: nil,
+              form: blank_form(),
+              vars: %{},
+              attachments: []
+            )
             |> push_patch(to: path())
 
       _ ->
@@ -174,6 +190,7 @@ defmodule PhoenixKitAI.Web.Experiments do
       experiment: exp,
       parent: exp.parent_uuid && Experiments.get(exp.parent_uuid),
       form: form_of(exp),
+      vars: vars_of(exp),
       attachments: exp.attachments || [],
       targets: Enum.map(exp.targets || [], &Map.merge(%{"model" => ""}, &1)),
       running: exp.status == "running",
@@ -181,12 +198,15 @@ defmodule PhoenixKitAI.Web.Experiments do
     )
   end
 
+  # An experiment made from a template reopens as the template and its
+  # values, not as the text they made.
   defp form_of(exp) do
     input = exp.input || %{}
 
     Map.merge(blank_form(), %{
-      "system" => input["system"] || "",
-      "message" => input["message"] || "",
+      "system" => text_of(input, "system"),
+      "message" => text_of(input, "message"),
+      "prompt_uuid" => text_of(%{"template" => input["template"]}, "prompt_uuid"),
       "mode" => input["mode"] || "text",
       "schema" => schema_text(input["schema"]),
       "criteria" => criteria_text(input["criteria"]),
@@ -195,6 +215,15 @@ defmodule PhoenixKitAI.Web.Experiments do
       "label" => exp.label || ""
     })
   end
+
+  # The template's own text when there is one, else what was sent.
+  defp text_of(%{"template" => %{} = template} = input, key),
+    do: template[key] || input[key] || ""
+
+  defp text_of(input, key), do: input[key] || ""
+
+  defp vars_of(%{input: %{"template" => %{"variables" => %{} = vars}}}), do: strings(vars)
+  defp vars_of(_exp), do: %{}
 
   defp schema_text(nil), do: ""
   defp schema_text(schema), do: Jason.encode!(schema, pretty: true)
@@ -230,7 +259,23 @@ defmodule PhoenixKitAI.Web.Experiments do
     targets = parse_targets(params["t"], socket.assigns.targets)
     # Form fields are strings; anything else is ignored.
     f = Map.filter(f, fn {k, v} -> is_binary(k) and is_binary(v) end)
-    {:noreply, assign(socket, form: Map.merge(socket.assigns.form, f), targets: targets)}
+    vars = if is_map(params["v"]), do: strings(params["v"]), else: %{}
+
+    # The event that picks a template also carries the message box's old
+    # text; the template's text wins over it.
+    picked = picked?(socket, f["prompt_uuid"])
+
+    f =
+      if picked,
+        do: Map.drop(f, ["prompt_uuid", "message", "system"]),
+        else: Map.delete(f, "prompt_uuid")
+
+    {:noreply,
+     socket
+     |> pick_prompt(f_uuid(picked, params))
+     |> then(&assign(&1, form: Map.merge(&1.assigns.form, f)))
+     |> assign(targets: targets)
+     |> then(&assign(&1, vars: if(picked, do: vars, else: Map.merge(&1.assigns.vars, vars))))}
   end
 
   def handle_event("change", params, socket),
@@ -270,6 +315,7 @@ defmodule PhoenixKitAI.Web.Experiments do
        parent: nil,
        composer: socket.assigns.composer + 1,
        form: blank_form(),
+       vars: %{},
        attachments: [],
        error: nil,
        running: false
@@ -282,7 +328,7 @@ defmodule PhoenixKitAI.Web.Experiments do
     {:noreply, socket} = handle_event("change", params, socket)
     a = socket.assigns
 
-    with {:ok, input} <- build_input(a.form),
+    with {:ok, input} <- build_input(a.form, a.vars),
          targets when targets != [] <-
            Enum.filter(a.targets, &(&1["endpoint_uuid"] not in [nil, ""])) do
       attrs = %{
@@ -295,6 +341,8 @@ defmodule PhoenixKitAI.Web.Experiments do
 
       case Experiments.run(attrs, user_uuid: PhoenixKitWeb.Actor.uuid(socket)) do
         {:ok, exp} ->
+          count_prompt_use(a.form["prompt_uuid"])
+
           {:noreply,
            socket
            |> assign(running: true, error: nil)
@@ -363,6 +411,10 @@ defmodule PhoenixKitAI.Web.Experiments do
       do: {:noreply, refresh_current(socket)},
       else: {:noreply, socket}
   end
+
+  # The Dictate button already put the words into the message box; its
+  # input event brings them in with the form.
+  def handle_info({:dictated, "experiments-dictate", _text}, socket), do: {:noreply, socket}
 
   def handle_info(:reload_history, socket),
     do: {:noreply, socket |> assign(history_timer: nil) |> load_history()}
@@ -517,17 +569,89 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   # ── form → input ─────────────────────────────────────────────────────
 
-  defp build_input(f) do
+  # A template picked: its text replaces the message and the system prompt
+  # (the person edits from there); "none" leaves the text as it is.
+  defp pick_prompt(socket, nil), do: socket
+
+  defp pick_prompt(socket, uuid) do
+    form = socket.assigns.form
+
+    cond do
+      uuid == form["prompt_uuid"] ->
+        socket
+
+      prompt = Enum.find(socket.assigns.prompts, &(&1.uuid == uuid)) ->
+        assign(socket,
+          form: %{
+            form
+            | "prompt_uuid" => uuid,
+              "message" => prompt.content || "",
+              "system" => prompt.system_prompt || ""
+          },
+          vars: %{}
+        )
+
+      true ->
+        assign(socket, form: %{form | "prompt_uuid" => ""})
+    end
+  end
+
+  defp picked?(_socket, nil), do: false
+  defp picked?(socket, uuid), do: uuid != socket.assigns.form["prompt_uuid"]
+
+  defp f_uuid(true, %{"f" => %{"prompt_uuid" => uuid}}), do: uuid
+  defp f_uuid(_picked, _params), do: nil
+
+  defp strings(map), do: Map.filter(map, fn {k, v} -> is_binary(k) and is_binary(v) end)
+
+  # The {{Variables}} of the message and the system prompt, in order.
+  defp variables(form),
+    do:
+      Enum.uniq(
+        Prompt.extract_variables(form["system"] || "") ++
+          Prompt.extract_variables(form["message"] || "")
+      )
+
+  defp fill(text, vars) do
+    {:ok, out} = Prompt.render(%Prompt{content: text}, vars)
+    out
+  end
+
+  defp build_input(f, vars) do
+    names = variables(f)
+    vars = Map.take(vars, names)
+
     base = %{
-      "system" => String.trim(f["system"] || ""),
-      "message" => f["message"] || "",
+      "system" => String.trim(fill(f["system"] || "", vars)),
+      "message" => fill(f["message"] || "", vars),
       "mode" => f["mode"] || "text",
       "temperature" => f["temperature"],
       "max_tokens" => f["max_tokens"]
     }
 
+    # The template and its values, to reopen and edit; the text sent is the
+    # filled one above.
+    base =
+      if names != [] or f["prompt_uuid"] not in [nil, ""],
+        do:
+          Map.put(base, "template", %{
+            "prompt_uuid" => blank_nil(f["prompt_uuid"]),
+            "message" => f["message"] || "",
+            "system" => f["system"] || "",
+            "variables" => vars
+          }),
+        else: base
+
     mode_input(f["mode"], f, base)
   end
+
+  defp count_prompt_use(uuid) when is_binary(uuid) and uuid != "",
+    do: AI.increment_prompt_usage(uuid)
+
+  defp count_prompt_use(_uuid), do: :ok
+
+  defp blank_nil(""), do: nil
+  defp blank_nil(v), do: v
 
   defp mode_input("json", f, base) do
     case String.trim(f["schema"] || "") do
@@ -644,9 +768,18 @@ defmodule PhoenixKitAI.Web.Experiments do
     end
   end
 
+  # Dictation goes to the first model's endpoint.
+  defp dictation_endpoint([%{"endpoint_uuid" => uuid} | _], endpoints) when is_binary(uuid),
+    do: Enum.find(endpoints, &(&1.uuid == uuid))
+
+  defp dictation_endpoint(_targets, _endpoints), do: nil
+
   @impl true
   def render(assigns) do
     ~H"""
+    <div class="px-4 pt-4">
+      <.playground_tabs current={:compose} />
+    </div>
     <div class="px-4 py-4 grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
       <%!-- history --%>
       <aside class="card bg-base-100 border border-base-300 xl:h-[calc(100vh-8rem)] overflow-hidden flex flex-col">
@@ -654,7 +787,7 @@ defmodule PhoenixKitAI.Web.Experiments do
           <button type="button" class="btn btn-sm btn-primary w-full" phx-click="new">
             <.icon name="hero-plus" class="w-4 h-4" /> {gettext("New experiment")}
           </button>
-          <form phx-change="history_search" phx-submit="history_search" class="space-y-1">
+          <form id="experiments-history-search" phx-change="history_search" phx-submit="history_search" class="space-y-1">
             <input type="search" name="q" value={@history_q} placeholder={gettext("Search history")} class="input input-sm input-bordered w-full" phx-debounce="300" />
             <label class="label cursor-pointer justify-start gap-2 py-0">
               <input type="checkbox" name="starred" value="true" checked={@history_starred} class="checkbox checkbox-xs" />
@@ -694,6 +827,14 @@ defmodule PhoenixKitAI.Web.Experiments do
               <span :if={@experiment} class="text-xs opacity-60">{gettext("Running it again keeps the earlier answers to compare.")}</span>
             </div>
 
+            <label :if={@prompts != []} class="form-control">
+              <span class="label-text text-xs opacity-70">{gettext("Start from a saved prompt")}</span>
+              <select name="f[prompt_uuid]" class="select select-sm select-bordered w-full max-w-md">
+                <option value="">{gettext("None (write your own)")}</option>
+                <option :for={p <- @prompts} value={p.uuid} selected={@form["prompt_uuid"] == p.uuid}>{p.name}</option>
+              </select>
+            </label>
+
             <details class="collapse collapse-arrow bg-base-200/40 rounded-box" open={@form["system"] != ""}>
               <summary class="collapse-title text-sm py-2 min-h-0">{gettext("System prompt")}</summary>
               <div class="collapse-content">
@@ -701,8 +842,27 @@ defmodule PhoenixKitAI.Web.Experiments do
               </div>
             </details>
 
-            <textarea name="f[message]" rows="4" class="textarea textarea-bordered w-full" placeholder={gettext("Your message, e.g. Rate the artistic value of this photo")}
+            <textarea id="experiment-message" name="f[message]" rows="4" class="textarea textarea-bordered w-full" placeholder={gettext("Your message, e.g. Rate the artistic value of this photo")}
               phx-debounce="300">{@form["message"]}</textarea>
+
+            <div :if={dictation_endpoint(@targets, @endpoints)} class="-mt-1">
+              <.live_component
+                module={PhoenixKitAI.Web.Components.Dictate}
+                id="experiments-dictate"
+                endpoint={dictation_endpoint(@targets, @endpoints)}
+                into="experiment-message"
+                mode={:at_cursor}
+                label={gettext("Dictate")}
+                source="PhoenixKitAI.Web.Experiments.Dictate"
+              />
+            </div>
+
+            <div :if={variables(@form) != []} class="grid gap-2 sm:grid-cols-2" id="experiment-variables">
+              <label :for={name <- variables(@form)} class="form-control">
+                <span class="label-text text-xs opacity-70 font-mono">{"{{" <> name <> "}}"}</span>
+                <input type="text" name={"v[#{name}]"} value={@vars[name]} class="input input-sm input-bordered w-full" phx-debounce="300" />
+              </label>
+            </div>
 
             <%!-- attachments --%>
             <div class="space-y-2">

@@ -66,7 +66,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
       openrouter = fixture_endpoint(provider: "openrouter", name: "OR Endpoint")
       xai = fixture_endpoint(provider: "xai", model: "grok-4.5", name: "xAI Endpoint")
 
-      {:ok, view, html} = live(conn, "/en/admin/ai/playground")
+      {:ok, view, html} = live(conn, "/en/admin/ai/playground/voice")
       refute html =~ "Streaming Voice (xAI)"
 
       html = select_endpoint(view, openrouter)
@@ -100,7 +100,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
 
     test "is fetched with the endpoint's key, which never reaches the log", %{conn: conn} do
       endpoint = fixture_endpoint(provider: "xai", model: "grok-4.5", api_key: @api_key)
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground")
+      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/voice")
       Req.Test.allow(__MODULE__, self(), view.pid)
 
       log =
@@ -115,7 +115,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
 
     test "a fetch for an endpoint no longer selected is dropped", %{conn: conn} do
       endpoint = fixture_endpoint(provider: "xai", model: "grok-4.5", api_key: @api_key)
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground")
+      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/voice")
       Req.Test.allow(__MODULE__, self(), view.pid)
 
       send(view.pid, {:fetch_xai_voices, endpoint.uuid})
@@ -125,7 +125,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
     end
 
     test "a message carrying a key is logged by shape only", %{conn: conn} do
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground")
+      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/voice")
 
       log =
         ExUnit.CaptureLog.capture_log([level: :debug], fn ->
@@ -154,7 +154,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
         {:ok, ws_pid}
       end)
 
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground")
+      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/voice")
       select_endpoint(view, endpoint)
 
       html = render_click(view, "start_voice")
@@ -163,7 +163,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
     end
 
     test "shows an error flash when no endpoint is selected", %{conn: conn} do
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground")
+      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/voice")
       html = render_click(view, "start_voice")
       assert html =~ "Please select an endpoint"
     end
@@ -191,7 +191,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
         :ok
       end)
 
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground")
+      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/voice")
       select_endpoint(view, endpoint)
       render_click(view, "start_voice")
 
@@ -207,7 +207,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
     test "starting voice is refused while the AI module is off", %{conn: conn} do
       endpoint = fixture_endpoint(provider: "xai", model: "grok-4.5")
 
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground")
+      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/voice")
       select_endpoint(view, endpoint)
       PhoenixKitAI.disable_system()
 
@@ -224,7 +224,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
       expect(RealtimeMock, :connect_tts, fn _opts -> {:ok, ws_pid} end)
       expect(RealtimeMock, :close, fn ^ws_pid -> :ok end)
 
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground")
+      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/voice")
       select_endpoint(view, endpoint)
       render_click(view, "start_voice")
 
@@ -247,7 +247,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
         {:ok, ws_pid}
       end)
 
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground")
+      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/voice")
       select_endpoint(view, endpoint)
       render_click(view, "start_voice")
 
@@ -263,7 +263,7 @@ defmodule PhoenixKitAI.Web.PlaygroundVoiceTest do
 
       expect(RealtimeMock, :connect_tts, fn _opts -> {:ok, ws_pid} end)
 
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground")
+      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/voice")
       select_endpoint(view, endpoint)
       render_click(view, "start_voice")
 

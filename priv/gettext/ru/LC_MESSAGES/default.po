@@ -27,7 +27,7 @@ msgid "AI Translation"
 msgstr "Перевод с помощью ИИ"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:932
-#: lib/phoenix_kit_ai/web/playground.ex:166
+#: lib/phoenix_kit_ai/web/playground.ex:153
 #: lib/phoenix_kit_ai/web/prompt_form.ex:115
 #, elixir-autogen, elixir-format
 msgid "AI module is not enabled"
@@ -155,9 +155,8 @@ msgstr "Выберите модель из списка ниже"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.html.heex:719
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:606
-#: lib/phoenix_kit_ai/web/playground.html.heex:149
-#: lib/phoenix_kit_ai/web/playground.html.heex:279
-#: lib/phoenix_kit_ai/web/playground.html.heex:576
+#: lib/phoenix_kit_ai/web/playground.html.heex:156
+#: lib/phoenix_kit_ai/web/playground.html.heex:453
 #, elixir-autogen, elixir-format
 msgid "Clear"
 msgstr "Очистить"
@@ -176,12 +175,7 @@ msgstr "Очистить модель"
 msgid "Close"
 msgstr "Закрыть"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:7
-#, elixir-autogen, elixir-format
-msgid "Configuration"
-msgstr "Конфигурация"
-
-#: lib/phoenix_kit_ai/web/playground.html.heex:220
+#: lib/phoenix_kit_ai/web/playground.html.heex:97
 #, elixir-autogen, elixir-format
 msgid "Connect"
 msgstr "Подключиться"
@@ -192,13 +186,13 @@ msgid "Connect a %{provider} integration above to load available models"
 msgstr "Подключите интеграцию %{provider} выше, чтобы загрузить доступные модели"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:422
-#: lib/phoenix_kit_ai/web/playground.html.heex:205
+#: lib/phoenix_kit_ai/web/playground.html.heex:82
 #, elixir-autogen, elixir-format
 msgid "Connected"
 msgstr "Подключено"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:202
-#: lib/phoenix_kit_ai/web/playground.html.heex:217
+#: lib/phoenix_kit_ai/web/playground.html.heex:79
+#: lib/phoenix_kit_ai/web/playground.html.heex:94
 #, elixir-autogen, elixir-format
 msgid "Connecting…"
 msgstr "Подключение…"
@@ -225,7 +219,7 @@ msgstr "Содержимое должно быть строкой"
 msgid "Cost"
 msgstr "Стоимость"
 
-#: lib/phoenix_kit_ai/web/playground.ex:494
+#: lib/phoenix_kit_ai/web/playground.ex:419
 #, elixir-autogen, elixir-format
 msgid "Could not connect to xAI realtime voice"
 msgstr "Не удалось подключиться к голосовому режиму реального времени xAI"
@@ -266,7 +260,7 @@ msgstr "Создать промпт"
 msgid "Create a new AI endpoint with provider credentials, model selection, and parameters"
 msgstr "Создайте новую конечную точку ИИ: учётные данные провайдера, выбор модели и параметры"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:27
+#: lib/phoenix_kit_ai/web/playground.html.heex:28
 #, elixir-autogen, elixir-format
 msgid "Create one"
 msgstr "Создать"
@@ -411,12 +405,12 @@ msgstr "Отключить"
 msgid "Disabled endpoints can't be used for AI requests."
 msgstr "Отключённые конечные точки нельзя использовать для запросов к ИИ."
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:229
+#: lib/phoenix_kit_ai/web/playground.html.heex:106
 #, elixir-autogen, elixir-format
 msgid "Disconnect"
 msgstr "Отключиться"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:207
+#: lib/phoenix_kit_ai/web/playground.html.heex:84
 #, elixir-autogen, elixir-format
 msgid "Disconnected"
 msgstr "Отключено"
@@ -471,7 +465,8 @@ msgstr "Включено"
 
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:641
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:848
-#: lib/phoenix_kit_ai/web/playground.html.heex:13
+#: lib/phoenix_kit_ai/web/playground.html.heex:9
+#: lib/phoenix_kit_ai/web/playground.html.heex:14
 #, elixir-autogen, elixir-format
 msgid "Endpoint"
 msgstr "Конечная точка"
@@ -514,18 +509,12 @@ msgstr "Конечная точка не найдена"
 msgid "Enter model ID (e.g., anthropic/claude-3-haiku)"
 msgstr "Введите ID модели (например, anthropic/claude-3-haiku)"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:100
-#, elixir-autogen, elixir-format
-msgid "Enter value for %{name}..."
-msgstr "Введите значение для %{name}…"
-
 #: lib/phoenix_kit_ai/web/prompt_form.html.heex:74
 #, elixir-autogen, elixir-format
 msgid "Enter your prompt template...\n\nUse {{VariableName}} for dynamic content.\n\nExample:\nTranslate the following text to {{Language}}:\n\n{{Text}}"
 msgstr "Введите шаблон промпта…\n\nИспользуйте {{VariableName}} для динамического содержимого.\n\nПример:\nПереведи следующий текст на {{Language}}:\n\n{{Text}}"
 
 #: lib/phoenix_kit_ai/request.ex:232
-#: lib/phoenix_kit_ai/web/playground.html.heex:653
 #, elixir-autogen, elixir-format
 msgid "Error"
 msgstr "Ошибка"
@@ -584,11 +573,6 @@ msgstr "Для рейтингов OpenRouter. Задайте site_url в раз�
 #, elixir-autogen, elixir-format
 msgid "For models like DeepSeek R1, Qwen QwQ that support chain-of-thought reasoning"
 msgstr "Для моделей вроде DeepSeek R1, Qwen QwQ, поддерживающих цепочку рассуждений"
-
-#: lib/phoenix_kit_ai/web/playground.html.heex:37
-#, elixir-autogen, elixir-format
-msgid "Freeform (no prompt template)"
-msgstr "Произвольный ввод (без шаблона промпта)"
 
 #: lib/phoenix_kit_ai/components/ai_translate.ex:179
 #, elixir-autogen, elixir-format
@@ -731,12 +715,6 @@ msgstr "Загрузка моделей…"
 msgid "Manual"
 msgstr "Вручную"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:45
-#: lib/phoenix_kit_ai/web/playground.html.heex:122
-#, elixir-autogen, elixir-format
-msgid "Message"
-msgstr "Сообщение"
-
 #: lib/phoenix_kit_ai/errors.ex:166
 #, elixir-autogen, elixir-format
 msgid "Missing prompt variables: %{vars}"
@@ -753,7 +731,7 @@ msgstr "Отсутствующие переменные:"
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:232
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:652
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:867
-#: lib/phoenix_kit_ai/web/experiments.ex:809
+#: lib/phoenix_kit_ai/web/experiments.ex:1007
 #, elixir-autogen, elixir-format
 msgid "Model"
 msgstr "Модель"
@@ -835,7 +813,7 @@ msgstr "Пока нет промптов"
 msgid "No choices in response"
 msgstr "В ответе нет вариантов"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:25
+#: lib/phoenix_kit_ai/web/playground.html.heex:26
 #, elixir-autogen, elixir-format
 msgid "No enabled endpoints."
 msgstr "Нет включённых конечных точек."
@@ -875,7 +853,7 @@ msgstr "Нет запросов, соответствующих текущим �
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:425
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:94
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:316
-#: lib/phoenix_kit_ai/web/playground.html.heex:200
+#: lib/phoenix_kit_ai/web/playground.html.heex:77
 #, elixir-autogen, elixir-format
 msgid "Not connected"
 msgstr "Не подключено"
@@ -916,11 +894,6 @@ msgstr "Необязательный идентификатор голоса к�
 msgid "Optional system instructions for the AI model.\n\nExample:\nYou are a professional {{Role}} who always responds in {{Language}}."
 msgstr "Необязательные системные инструкции для модели ИИ.\n\nПример:\nТы профессиональный {{Role}} и всегда отвечаешь на {{Language}}."
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:115
-#, elixir-autogen, elixir-format
-msgid "Optional system instructions..."
-msgstr "Необязательные системные инструкции…"
-
 #: lib/phoenix_kit_ai/web/prompts.ex:39
 #, elixir-autogen, elixir-format
 msgid "Order"
@@ -946,12 +919,11 @@ msgstr "Выберите интеграцию выше, чтобы увидет�
 msgid "Pick an integration above, then a model, to configure generation parameters."
 msgstr "Выберите интеграцию выше, затем модель, чтобы настроить параметры генерации."
 
-#: lib/phoenix_kit_ai/web/playground.ex:189
-#: lib/phoenix_kit_ai/web/playground.ex:241
-#: lib/phoenix_kit_ai/web/playground.ex:270
-#: lib/phoenix_kit_ai/web/playground.ex:305
-#: lib/phoenix_kit_ai/web/playground.ex:375
-#: lib/phoenix_kit_ai/web/playground.ex:422
+#: lib/phoenix_kit_ai/web/playground.ex:185
+#: lib/phoenix_kit_ai/web/playground.ex:214
+#: lib/phoenix_kit_ai/web/playground.ex:249
+#: lib/phoenix_kit_ai/web/playground.ex:319
+#: lib/phoenix_kit_ai/web/playground.ex:347
 #, elixir-autogen, elixir-format
 msgid "Please select an endpoint"
 msgstr "Выберите конечную точку"
@@ -966,16 +938,6 @@ msgstr "Цена"
 #, elixir-autogen, elixir-format
 msgid "Prompt"
 msgstr "Промпт"
-
-#: lib/phoenix_kit_ai/web/playground.html.heex:36
-#, elixir-autogen, elixir-format
-msgid "Prompt (Optional)"
-msgstr "Промпт (необязательно)"
-
-#: lib/phoenix_kit_ai/web/playground.html.heex:71
-#, elixir-autogen, elixir-format
-msgid "Prompt Template (editable)"
-msgstr "Шаблон промпта (редактируемый)"
 
 #: lib/phoenix_kit_ai/web/prompt_form.ex:165
 #, elixir-autogen, elixir-format
@@ -1091,7 +1053,6 @@ msgid "Requests / Tokens today"
 msgstr "Запросы / токены сегодня"
 
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:952
-#: lib/phoenix_kit_ai/web/playground.html.heex:662
 #, elixir-autogen, elixir-format
 msgid "Response"
 msgstr "Ответ"
@@ -1142,26 +1103,15 @@ msgid "Select an AI endpoint first."
 msgstr "Сначала выберите конечную точку ИИ."
 
 #: lib/phoenix_kit_ai/components/ai_translate.ex:140
-#: lib/phoenix_kit_ai/web/playground.html.heex:14
+#: lib/phoenix_kit_ai/web/playground.html.heex:15
 #, elixir-autogen, elixir-format
 msgid "Select an endpoint..."
 msgstr "Выберите конечную точку…"
 
-#: lib/phoenix_kit_ai/web/playground.ex:429
+#: lib/phoenix_kit_ai/web/playground.ex:354
 #, elixir-autogen, elixir-format
 msgid "Selected endpoint does not support realtime voice"
 msgstr "Выбранная конечная точка не поддерживает голос в реальном времени"
-
-#: lib/phoenix_kit_ai/web/playground.html.heex:159
-#, elixir-autogen, elixir-format
-msgid "Send"
-msgstr "Отправить"
-
-#: lib/phoenix_kit_ai/web/playground.html.heex:153
-#: lib/phoenix_kit_ai/web/playground.html.heex:157
-#, elixir-autogen, elixir-format
-msgid "Sending…"
-msgstr "Отправка…"
 
 #: lib/phoenix_kit_ai/web/prompt_form.html.heex:59
 #, elixir-autogen, elixir-format
@@ -1213,7 +1163,7 @@ msgstr "Источник"
 msgid "Source: %{lang}. Each translation runs as a background job — you can keep editing while it finishes."
 msgstr "Источник: %{lang}. Каждый перевод выполняется как фоновая задача — можно продолжать редактирование до её завершения."
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:237
+#: lib/phoenix_kit_ai/web/playground.html.heex:114
 #, elixir-autogen, elixir-format
 msgid "Speak"
 msgstr "Озвучить"
@@ -1237,7 +1187,7 @@ msgstr "Запуск…"
 msgid "Status"
 msgstr "Статус"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:170
+#: lib/phoenix_kit_ai/web/playground.html.heex:47
 #, elixir-autogen, elixir-format
 msgid "Streaming Voice (xAI)"
 msgstr "Потоковый голос (xAI)"
@@ -1262,21 +1212,10 @@ msgstr "Успешно / ошибки (за всё время)"
 msgid "Successful / Errors today"
 msgstr "Успешно / ошибки сегодня"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:59
-#, elixir-autogen, elixir-format
-msgid "System Prompt"
-msgstr "Системный промпт"
-
-#: lib/phoenix_kit_ai/web/playground.html.heex:111
 #: lib/phoenix_kit_ai/web/prompt_form.html.heex:51
 #, elixir-autogen, elixir-format
 msgid "System Prompt (Optional)"
 msgstr "Системный промпт (необязательно)"
-
-#: lib/phoenix_kit_ai/web/playground.ex:73
-#, elixir-autogen, elixir-format
-msgid "Test endpoints and prompts interactively"
-msgstr "Интерактивное тестирование конечных точек и промптов"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:2461
 #, elixir-autogen, elixir-format
@@ -1429,15 +1368,10 @@ msgstr "Перевод не удался."
 msgid "Type"
 msgstr "Тип"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:187
+#: lib/phoenix_kit_ai/web/playground.html.heex:64
 #, elixir-autogen, elixir-format
 msgid "Type text to speak..."
 msgstr "Введите текст для озвучивания…"
-
-#: lib/phoenix_kit_ai/web/playground.html.heex:126
-#, elixir-autogen, elixir-format
-msgid "Type your message to the AI..."
-msgstr "Введите сообщение для ИИ…"
 
 #: lib/phoenix_kit_ai/errors.ex:416
 #, elixir-autogen, elixir-format
@@ -1472,7 +1406,7 @@ msgstr "Обновите конфигурацию конечной точки И
 msgid "Updating…"
 msgstr "Обновление…"
 
-#: lib/phoenix_kit_ai.ex:1271
+#: lib/phoenix_kit_ai.ex:1258
 #: lib/phoenix_kit_ai/web/endpoints.ex:93
 #: lib/phoenix_kit_ai/web/prompts.ex:41
 #, elixir-autogen, elixir-format
@@ -1519,7 +1453,6 @@ msgstr "Использований"
 msgid "Variable Syntax"
 msgstr "Синтаксис переменных"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:86
 #: lib/phoenix_kit_ai/web/prompts.html.heex:140
 #, elixir-autogen, elixir-format
 msgid "Variables"
@@ -1536,15 +1469,10 @@ msgstr "Просмотр"
 msgid "Visibility"
 msgstr "Видимость"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:177
+#: lib/phoenix_kit_ai/web/playground.html.heex:54
 #, elixir-autogen, elixir-format
 msgid "Voice"
 msgstr "Голос"
-
-#: lib/phoenix_kit_ai/web/playground.html.heex:632
-#, elixir-autogen, elixir-format
-msgid "Waiting for response..."
-msgstr "Ожидание ответа…"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1002
 #, elixir-autogen, elixir-format
@@ -1581,11 +1509,6 @@ msgstr "например, Claude Fast"
 msgid "e.g., Translator, Code Reviewer"
 msgstr "например, Переводчик, Ревьюер кода"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:673
-#, elixir-autogen, elixir-format
-msgid "in"
-msgstr "вход"
-
 #: lib/phoenix_kit_ai/web/prompt_form.html.heex:134
 #, elixir-autogen, elixir-format
 msgid "no spaces"
@@ -1601,11 +1524,6 @@ msgstr "нет"
 msgid "or"
 msgstr "или"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:679
-#, elixir-autogen, elixir-format
-msgid "out"
-msgstr "выход"
-
 #: lib/phoenix_kit_ai/web/prompt_form.html.heex:154
 #, elixir-autogen, elixir-format
 msgid "remains unchanged)."
@@ -1620,11 +1538,6 @@ msgstr "основной язык"
 #, elixir-autogen, elixir-format
 msgid "to use it as the default."
 msgstr "чтобы использовать его по умолчанию."
-
-#: lib/phoenix_kit_ai/web/playground.html.heex:683
-#, elixir-autogen, elixir-format
-msgid "total"
-msgstr "всего"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.html.heex:185
 #, elixir-autogen, elixir-format
@@ -1746,10 +1659,10 @@ msgstr[0] "токен"
 msgstr[1] "токена"
 msgstr[2] "токенов"
 
-#: lib/phoenix_kit_ai.ex:1266
+#: lib/phoenix_kit_ai.ex:1254
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:679
 #: lib/phoenix_kit_ai/web/endpoints.ex:130
-#: lib/phoenix_kit_ai/web/playground.ex:69
+#: lib/phoenix_kit_ai/web/playground.ex:64
 #: lib/phoenix_kit_ai/web/prompt_form.ex:36
 #: lib/phoenix_kit_ai/web/prompts.ex:62
 #: lib/phoenix_kit_ai/web/reviews.ex:40
@@ -1758,48 +1671,49 @@ msgstr[2] "токенов"
 msgid "AI"
 msgstr "AI"
 
-#: lib/phoenix_kit_ai.ex:1267
+#: lib/phoenix_kit_ai.ex:1255
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:824
 #: lib/phoenix_kit_ai/web/endpoints.ex:97
 #, elixir-autogen, elixir-format
 msgid "Endpoints"
 msgstr "Конечные точки"
 
-#: lib/phoenix_kit_ai.ex:1269
-#: lib/phoenix_kit_ai.ex:1319
-#: lib/phoenix_kit_ai/web/playground.ex:72
+#: lib/phoenix_kit_ai.ex:1257
+#: lib/phoenix_kit_ai.ex:1306
+#: lib/phoenix_kit_ai/web/experiments.ex:45
+#: lib/phoenix_kit_ai/web/playground.ex:67
 #, elixir-autogen, elixir-format
 msgid "Playground"
 msgstr "Песочница"
 
-#: lib/phoenix_kit_ai.ex:1268
+#: lib/phoenix_kit_ai.ex:1256
 #: lib/phoenix_kit_ai/web/prompt_form.ex:87
 #: lib/phoenix_kit_ai/web/prompts.ex:65
 #, elixir-autogen, elixir-format
 msgid "Prompts"
 msgstr "Промпты"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:270
+#: lib/phoenix_kit_ai/web/playground.html.heex:147
 #, elixir-autogen, elixir-format
 msgid "Add image"
 msgstr "Добавить изображение"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:381
+#: lib/phoenix_kit_ai/web/playground.html.heex:258
 #, elixir-autogen, elixir-format
 msgid "Edit image"
 msgstr "Редактировать"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:414
+#: lib/phoenix_kit_ai/web/playground.html.heex:291
 #, elixir-autogen, elixir-format
 msgid "Edited image"
 msgstr "Отредактированное изображение"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:379
+#: lib/phoenix_kit_ai/web/playground.html.heex:256
 #, elixir-autogen, elixir-format
 msgid "Editing…"
 msgstr "Редактирование…"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:253
+#: lib/phoenix_kit_ai/web/playground.html.heex:130
 #, elixir-autogen, elixir-format
 msgid "Image edit"
 msgstr "Редактирование изображения"
@@ -1809,16 +1723,16 @@ msgstr "Редактирование изображения"
 msgid "Invalid image input"
 msgstr "Некорректное входное изображение"
 
-#: lib/phoenix_kit_ai/web/playground.ex:273
-#: lib/phoenix_kit_ai/web/playground.ex:308
+#: lib/phoenix_kit_ai/web/playground.ex:217
+#: lib/phoenix_kit_ai/web/playground.ex:252
 #, elixir-autogen, elixir-format
 msgid "Please add at least one image"
 msgstr "Добавьте хотя бы одно изображение"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:707
-#: lib/phoenix_kit_ai/web/experiments.ex:748
-#: lib/phoenix_kit_ai/web/playground.html.heex:295
-#: lib/phoenix_kit_ai/web/playground.html.heex:493
+#: lib/phoenix_kit_ai/web/experiments.ex:905
+#: lib/phoenix_kit_ai/web/experiments.ex:946
+#: lib/phoenix_kit_ai/web/playground.html.heex:172
+#: lib/phoenix_kit_ai/web/playground.html.heex:370
 #: lib/phoenix_kit_ai/web/tasks.ex:806
 #: lib/phoenix_kit_ai/web/tasks.ex:994
 #, elixir-autogen, elixir-format
@@ -1826,43 +1740,43 @@ msgid "Remove"
 msgstr "Удалить"
 
 #: lib/phoenix_kit_ai/errors.ex:130
-#: lib/phoenix_kit_ai/web/playground.ex:988
+#: lib/phoenix_kit_ai/web/playground.ex:686
 #, elixir-autogen, elixir-format
 msgid "The model returned no image"
 msgstr "Модель не вернула изображение"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:395
+#: lib/phoenix_kit_ai/web/playground.html.heex:272
 #, elixir-autogen, elixir-format
 msgid "Usually 10–40 seconds…"
 msgstr "Обычно 10–40 секунд…"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:334
+#: lib/phoenix_kit_ai/web/playground.html.heex:211
 #, elixir-autogen, elixir-format
 msgid "e.g. Repaint the cabinet fronts in matte sage green; keep everything else as it is"
 msgstr "например, перекрасить фасады в матовый шалфейно-зелёный; всё остальное оставить как есть"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:389
+#: lib/phoenix_kit_ai/web/playground.html.heex:266
 #, elixir-autogen, elixir-format
 msgid "Asking…"
 msgstr "Отправка вопроса…"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:418
+#: lib/phoenix_kit_ai/web/playground.html.heex:295
 #, elixir-autogen, elixir-format
 msgid "Check passed"
 msgstr "Проверка пройдена"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:374
+#: lib/phoenix_kit_ai/web/playground.html.heex:251
 #, elixir-autogen, elixir-format
 msgid "Check the result against the original with the same endpoint (one more call)"
 msgstr "Сверить результат с оригиналом через ту же конечную точку (ещё один запрос)"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:392
-#: lib/phoenix_kit_ai/web/playground.html.heex:400
+#: lib/phoenix_kit_ai/web/playground.html.heex:269
+#: lib/phoenix_kit_ai/web/playground.html.heex:277
 #, elixir-autogen, elixir-format
 msgid "Describe"
 msgstr "Описать"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:358
+#: lib/phoenix_kit_ai/web/playground.html.heex:235
 #, elixir-autogen, elixir-format
 msgid "Endpoint's model"
 msgstr "Модель конечной точки"
@@ -1872,18 +1786,18 @@ msgstr "Модель конечной точки"
 msgid "Image operation %{operation} needs %{key}"
 msgstr "Для операции %{operation} нужен параметр %{key}"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:331
+#: lib/phoenix_kit_ai/web/playground.html.heex:208
 #, elixir-autogen, elixir-format
 msgid "Instruction (optional with operations; the question for Describe)"
 msgstr "Инструкция (необязательна при выбранных операциях; вопрос для «Описать»)"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:348
+#: lib/phoenix_kit_ai/web/playground.html.heex:225
 #, elixir-autogen, elixir-format
 msgid "Load model list"
 msgstr "Загрузить список моделей"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:356
-#: lib/phoenix_kit_ai/web/playground.html.heex:506
+#: lib/phoenix_kit_ai/web/playground.html.heex:233
+#: lib/phoenix_kit_ai/web/playground.html.heex:383
 #, elixir-autogen, elixir-format
 msgid "Model (override)"
 msgstr "Модель (переопределение)"
@@ -1893,23 +1807,23 @@ msgstr "Модель (переопределение)"
 msgid "Not supported by this provider"
 msgstr "Не поддерживается этим провайдером"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:306
-#: lib/phoenix_kit_ai/web/playground.html.heex:307
+#: lib/phoenix_kit_ai/web/playground.html.heex:183
+#: lib/phoenix_kit_ai/web/playground.html.heex:184
 #, elixir-autogen, elixir-format
 msgid "Operations"
 msgstr "Операции"
 
-#: lib/phoenix_kit_ai/web/playground.ex:312
+#: lib/phoenix_kit_ai/web/playground.ex:256
 #, elixir-autogen, elixir-format
 msgid "Pick an operation or write an instruction"
 msgstr "Выберите операцию или напишите инструкцию"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:432
+#: lib/phoenix_kit_ai/web/playground.html.heex:309
 #, elixir-autogen, elixir-format
 msgid "Prompt sent"
 msgstr "Отправленный промпт"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:259
+#: lib/phoenix_kit_ai/web/playground.html.heex:136
 #, elixir-autogen, elixir-format
 msgid "Send one or more images to an image-capable endpoint. The first image is the one being edited; the rest are references. Pick operations, add an instruction, or both — they become one prompt, and options are fitted to what the model accepts."
 msgstr "Отправьте одно или несколько изображений на конечную точку с поддержкой изображений. Первое изображение редактируется; остальные — образцы. Выберите операции, добавьте инструкцию или и то и другое — они станут одним промптом, а параметры подгоняются под возможности модели."
@@ -1929,7 +1843,7 @@ msgstr "Модель не принимает %{option} = %{value}"
 msgid "This operation needs a reference image"
 msgstr "Этой операции нужно изображение-образец"
 
-#: lib/phoenix_kit_ai/web/playground.ex:968
+#: lib/phoenix_kit_ai/web/playground.ex:666
 #, elixir-autogen, elixir-format
 msgid "This provider publishes no image model list"
 msgstr "Этот провайдер не публикует список моделей изображений"
@@ -1965,7 +1879,7 @@ msgstr "Не удалось загрузить изображение"
 msgid "The provider refused this content: %{reason}"
 msgstr "Провайдер отклонил этот контент: %{reason}"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:277
+#: lib/phoenix_kit_ai/web/playground.html.heex:154
 #, elixir-autogen, elixir-format
 msgid "%{count} image kept from the last run"
 msgid_plural "%{count} images kept from the last run"
@@ -1973,27 +1887,27 @@ msgstr[0] "%{count} изображение сохранено с прошлог�
 msgstr[1] "%{count} изображения сохранено с прошлого запуска"
 msgstr[2] "%{count} изображений сохранено с прошлого запуска"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1406
+#: lib/phoenix_kit_ai/web/playground.ex:1081
 #, elixir-autogen, elixir-format
 msgid "%{option} was changed from %{from} to %{to}"
 msgstr "Параметр «%{option}» изменён: %{from} → %{to}"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1399
+#: lib/phoenix_kit_ai/web/playground.ex:1074
 #, elixir-autogen, elixir-format
 msgid "%{option} was dropped: the model does not accept %{value}"
 msgstr "Параметр «%{option}» отброшен: модель не принимает %{value}"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1422
+#: lib/phoenix_kit_ai/web/playground.ex:1097
 #, elixir-autogen, elixir-format
 msgid "An output image could not be downloaded and is shown from the provider's link"
 msgstr "Выходное изображение не удалось загрузить; оно показано по ссылке провайдера"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1388
+#: lib/phoenix_kit_ai/web/playground.ex:1063
 #, elixir-autogen, elixir-format
 msgid "Aspect ratio"
 msgstr "Соотношение сторон"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1391
+#: lib/phoenix_kit_ai/web/playground.ex:1066
 #, elixir-autogen, elixir-format
 msgid "Background"
 msgstr "Фон"
@@ -2029,17 +1943,17 @@ msgid "Free-form instruction"
 msgstr "Произвольная инструкция"
 
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:781
-#: lib/phoenix_kit_ai/web/playground.html.heex:346
+#: lib/phoenix_kit_ai/web/playground.html.heex:223
 #, elixir-autogen, elixir-format
 msgid "Loading…"
 msgstr "Загрузка…"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1437
+#: lib/phoenix_kit_ai/web/playground.ex:1112
 #, elixir-autogen, elixir-format
 msgid "Only JPEG, PNG and WebP images are accepted"
 msgstr "Принимаются только изображения JPEG, PNG и WebP"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1392
+#: lib/phoenix_kit_ai/web/playground.ex:1067
 #, elixir-autogen, elixir-format
 msgid "Output format"
 msgstr "Формат вывода"
@@ -2049,7 +1963,7 @@ msgstr "Формат вывода"
 msgid "Plain studio background"
 msgstr "Простой студийный фон"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1390
+#: lib/phoenix_kit_ai/web/playground.ex:1065
 #, elixir-autogen, elixir-format
 msgid "Quality"
 msgstr "Качество"
@@ -2074,7 +1988,7 @@ msgstr "Убрать что-то"
 msgid "Replace the background"
 msgstr "Заменить фон"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1389
+#: lib/phoenix_kit_ai/web/playground.ex:1064
 #, elixir-autogen, elixir-format
 msgid "Resolution"
 msgstr "Разрешение"
@@ -2084,7 +1998,7 @@ msgstr "Разрешение"
 msgid "Restyle after reference images"
 msgstr "Стилизовать по образцам"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1017
+#: lib/phoenix_kit_ai/web/playground.ex:705
 #, elixir-autogen, elixir-format
 msgid "Something went wrong on our side. Please try again."
 msgstr "Что-то пошло не так на нашей стороне. Попробуйте ещё раз."
@@ -2094,7 +2008,7 @@ msgstr "Что-то пошло не так на нашей стороне. По�
 msgid "Straighten"
 msgstr "Выровнять"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1434
+#: lib/phoenix_kit_ai/web/playground.ex:1109
 #, elixir-autogen, elixir-format
 msgid "That file is too large (8 MB at most)"
 msgstr "Файл слишком большой (не более 8 МБ)"
@@ -2104,7 +2018,7 @@ msgstr "Файл слишком большой (не более 8 МБ)"
 msgid "The provider's model list could not be fetched"
 msgstr "Не удалось получить список моделей провайдера"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1419
+#: lib/phoenix_kit_ai/web/playground.ex:1094
 #, elixir-autogen, elixir-format
 msgid "The provider's model list could not be fetched; options were not checked"
 msgstr "Не удалось получить список моделей провайдера; параметры не проверялись"
@@ -2114,17 +2028,17 @@ msgstr "Не удалось получить список моделей про�
 msgid "The provider's model list does not include %{model}"
 msgstr "В списке моделей провайдера нет %{model}"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1414
+#: lib/phoenix_kit_ai/web/playground.ex:1089
 #, elixir-autogen, elixir-format
 msgid "The provider's model list does not include %{model}; options were not checked"
 msgstr "В списке моделей провайдера нет %{model}; параметры не проверялись"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1439
+#: lib/phoenix_kit_ai/web/playground.ex:1114
 #, elixir-autogen, elixir-format
 msgid "Two images at most"
 msgstr "Не более двух изображений"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:283
+#: lib/phoenix_kit_ai/web/playground.html.heex:160
 #, elixir-autogen, elixir-format
 msgid "Uploaded image"
 msgstr "Загруженное изображение"
@@ -2257,7 +2171,7 @@ msgstr[0] "Рассуждение (%{count} символ)"
 msgstr[1] "Рассуждение (%{count} символа)"
 msgstr[2] "Рассуждение (%{count} символов)"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:234
+#: lib/phoenix_kit_ai/web/playground.html.heex:111
 #, elixir-autogen, elixir-format
 msgid "Speaking…"
 msgstr "Озвучивание…"
@@ -2277,11 +2191,6 @@ msgid_plural "— Select provider (%{count} available) —"
 msgstr[0] "— Выберите провайдера (доступен %{count}) —"
 msgstr[1] "— Выберите провайдера (доступно %{count}) —"
 msgstr[2] "— Выберите провайдера (доступно %{count}) —"
-
-#: lib/phoenix_kit_ai/web/playground.ex:895
-#, elixir-autogen, elixir-format
-msgid "(No content in response)"
-msgstr "(В ответе нет содержимого)"
 
 #: lib/phoenix_kit_ai/endpoint.ex:575
 #, elixir-autogen, elixir-format
@@ -2387,6 +2296,7 @@ msgid "Declared, but the catalogue says this model cannot: %{capabilities}. The 
 msgstr "Объявлено, но по каталогу эта модель этого не умеет: %{capabilities}. Действует ответ каталога."
 
 #: lib/phoenix_kit_ai/web/components/capability_badges.ex:77
+#: lib/phoenix_kit_ai/web/components/playground_tabs.ex:39
 #, elixir-autogen, elixir-format
 msgid "Images"
 msgstr "Изображения"
@@ -2498,7 +2408,7 @@ msgstr "Обновить каталоги"
 msgid "Some model catalogues could not be read"
 msgstr "Не удалось прочитать некоторые каталоги моделей"
 
-#: lib/phoenix_kit_ai.ex:1272
+#: lib/phoenix_kit_ai.ex:1259
 #: lib/phoenix_kit_ai/web/tasks.ex:66
 #, elixir-autogen, elixir-format
 msgid "Tasks"
@@ -2509,7 +2419,7 @@ msgstr "Задачи"
 msgid "The endpoint's model cannot do what this task needs: %{needs}"
 msgstr "Модель конечной точки не умеет того, что нужно задаче: %{needs}"
 
-#: lib/phoenix_kit_ai.ex:1307
+#: lib/phoenix_kit_ai.ex:1294
 #, elixir-autogen, elixir-format
 msgid "Translation"
 msgstr "Перевод"
@@ -2551,12 +2461,12 @@ msgstr "Отказано"
 msgid "Refused before reaching the provider"
 msgstr "Отказано до обращения к провайдеру"
 
-#: lib/phoenix_kit_ai.ex:1322
+#: lib/phoenix_kit_ai.ex:1309
 #, elixir-autogen, elixir-format
 msgid "Let an administrator try endpoints and prompts by hand."
 msgstr "Даёт администратору вручную проверить конечные точки и промпты."
 
-#: lib/phoenix_kit_ai.ex:1310
+#: lib/phoenix_kit_ai.ex:1297
 #, elixir-autogen, elixir-format
 msgid "Translate the text fields of a record from one language into another, keeping the field structure."
 msgstr "Переводит текстовые поля записи с одного языка на другой, сохраняя структуру полей."
@@ -2702,7 +2612,7 @@ msgstr "Добавить человека…"
 msgid "An AI spending cap (%{cap}) refused a call. Calls are refused until spending is below it."
 msgstr "Лимит расходов на ИИ (%{cap}) отклонил вызов. Вызовы отклоняются, пока расходы не станут ниже лимита."
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:479
+#: lib/phoenix_kit_ai/web/playground.html.heex:356
 #: lib/phoenix_kit_ai/web/tasks.ex:1039
 #: lib/phoenix_kit_ai/web/tasks.ex:1216
 #: lib/phoenix_kit_ai/web/tasks.ex:1297
@@ -2751,7 +2661,7 @@ msgstr "Лимиты и расход:"
 msgid "Limits saved"
 msgstr "Лимиты сохранены"
 
-#: lib/phoenix_kit_ai.ex:1275
+#: lib/phoenix_kit_ai.ex:1262
 #, elixir-autogen, elixir-format
 msgid "Manage the AI task guard"
 msgstr "Управлять охраной задач ИИ"
@@ -2809,7 +2719,7 @@ msgid "Reached: %{limit}"
 msgstr "Исчерпан: %{limit}"
 
 #: lib/phoenix_kit_ai/web/components/journal_retention_card.ex:132
-#: lib/phoenix_kit_ai/web/experiments.ex:801
+#: lib/phoenix_kit_ai/web/experiments.ex:999
 #: lib/phoenix_kit_ai/web/tasks.ex:1036
 #, elixir-autogen, elixir-format
 msgid "Save"
@@ -2967,7 +2877,7 @@ msgstr "вызовы одного пользователя"
 msgid "one user's spending"
 msgstr "расходы одного пользователя"
 
-#: lib/phoenix_kit_ai.ex:1876
+#: lib/phoenix_kit_ai.ex:1863
 #, elixir-autogen, elixir-format
 msgid "only a holder of ai.manage may declare capabilities while only verified models are allowed"
 msgstr "пока разрешены только проверенные модели, отмечать возможности может только обладатель права ai.manage"
@@ -3089,7 +2999,7 @@ msgstr "Сейчас заблокированы:"
 msgid "By"
 msgstr "Кем"
 
-#: lib/phoenix_kit_ai.ex:1276
+#: lib/phoenix_kit_ai.ex:1263
 #, elixir-autogen, elixir-format
 msgid "Change the limits of AI tasks, who is told about them and which models may be used; block a person from a task; see why a private task's request was flagged"
 msgstr "Менять лимиты задач ИИ, кому о них сообщать и какие модели можно использовать; блокировать человека в задаче; видеть, почему запрос приватной задачи отмечен"
@@ -3136,7 +3046,7 @@ msgstr "Никто"
 msgid "Nobody but an Owner lifts their own block"
 msgstr "Снять собственную блокировку может только владелец"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:800
+#: lib/phoenix_kit_ai/web/experiments.ex:998
 #: lib/phoenix_kit_ai/web/tasks.ex:1288
 #, elixir-autogen, elixir-format
 msgid "Note"
@@ -3612,7 +3522,7 @@ msgstr "Каталог даёт этой модели цену, и она исп
 msgid "Setting a price needs the “Manage the AI task guard” permission: it decides what the money limits count."
 msgstr "Чтобы задать цену, нужно право «Управлять охраной задач ИИ»: от неё зависит, что считают денежные лимиты."
 
-#: lib/phoenix_kit_ai.ex:1899
+#: lib/phoenix_kit_ai.ex:1886
 #, elixir-autogen, elixir-format
 msgid "only a holder of ai.manage may set or change a manual price"
 msgstr "только владелец права ai.manage может задать или изменить ручную цену"
@@ -3673,22 +3583,22 @@ msgstr "Лимит расходов этой задачи нужно обнов�
 msgid "needs to be set again in dollars"
 msgstr "нужно задать заново в долларах"
 
-#: lib/phoenix_kit_ai.ex:1286
+#: lib/phoenix_kit_ai.ex:1273
 #, elixir-autogen, elixir-format
 msgid "Create, edit, enable, disable, reorder and delete AI endpoints"
 msgstr "Создание, изменение, включение, отключение, упорядочивание и удаление конечных точек ИИ"
 
-#: lib/phoenix_kit_ai.ex:1285
+#: lib/phoenix_kit_ai.ex:1272
 #, elixir-autogen, elixir-format
 msgid "Manage AI endpoints"
 msgstr "Управление конечными точками ИИ"
 
-#: lib/phoenix_kit_ai.ex:1281
+#: lib/phoenix_kit_ai.ex:1268
 #, elixir-autogen, elixir-format
 msgid "Open the Usage tab: every AI request on the site with its prompt and response"
 msgstr "Открывать вкладку «Использование»: каждый запрос к ИИ на сайте с его промптом и ответом"
 
-#: lib/phoenix_kit_ai.ex:1280
+#: lib/phoenix_kit_ai.ex:1267
 #, elixir-autogen, elixir-format
 msgid "See AI usage"
 msgstr "Просмотр использования ИИ"
@@ -3745,7 +3655,7 @@ msgstr "Некоторые задачи ИИ объявлены дважды; в
 msgid "This AI task's module is switched off, so the task cannot run"
 msgstr "Модуль этой задачи ИИ выключен, поэтому задачу нельзя выполнить"
 
-#: lib/phoenix_kit_ai/web/playground.ex:454
+#: lib/phoenix_kit_ai/web/playground.ex:379
 #, elixir-autogen, elixir-format
 msgid "The AI module is switched off."
 msgstr "Модуль ИИ выключен."
@@ -4542,12 +4452,12 @@ msgid "The provider refused this content"
 msgstr "Провайдер отказался обрабатывать это содержимое"
 
 #: lib/phoenix_kit_ai/web/components/dictate.ex:133
-#: lib/phoenix_kit_ai/web/playground.html.heex:140
+#: lib/phoenix_kit_ai/web/experiments.ex:855
 #, elixir-autogen, elixir-format
 msgid "Dictate"
 msgstr "Надиктовать"
 
-#: lib/phoenix_kit_ai.ex:1328
+#: lib/phoenix_kit_ai.ex:1315
 #, elixir-autogen, elixir-format
 msgid "Dictation"
 msgstr "Диктовка"
@@ -4597,7 +4507,7 @@ msgstr "Ничего не удалось расслышать. Попробуй�
 msgid "We couldn't write that down. Please try again."
 msgstr "Не удалось расшифровать запись. Попробуйте ещё раз."
 
-#: lib/phoenix_kit_ai.ex:1331
+#: lib/phoenix_kit_ai.ex:1318
 #, elixir-autogen, elixir-format
 msgid "Write down what a person says on a page, word for word."
 msgstr "Дословно записывает сказанное человеком на странице."
@@ -4607,7 +4517,7 @@ msgstr "Дословно записывает сказанное человек�
 msgid "Writing down what you said…"
 msgstr "Записываю сказанное…"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1427
+#: lib/phoenix_kit_ai/web/playground.ex:1102
 #, elixir-autogen, elixir-format
 msgid "%{count} byte of image data"
 msgid_plural "%{count} bytes of image data"
@@ -4615,7 +4525,7 @@ msgstr[0] "%{count} байт данных изображения"
 msgstr[1] "%{count} байта данных изображения"
 msgstr[2] "%{count} байт данных изображения"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:538
+#: lib/phoenix_kit_ai/web/playground.html.heex:415
 #, elixir-autogen, elixir-format
 msgid "%{count} model at this provider is known to take audio: start typing in Model to pick it."
 msgid_plural "%{count} models at this provider are known to take audio: start typing in Model to pick one."
@@ -4623,17 +4533,17 @@ msgstr[0] "У этого провайдера %{count} модель, котор�
 msgstr[1] "У этого провайдера %{count} модели, которые, как известно, принимают аудио: начните вводить название в поле «Модель», чтобы выбрать одну из них."
 msgstr[2] "У этого провайдера %{count} моделей, которые, как известно, принимают аудио: начните вводить название в поле «Модель», чтобы выбрать одну из них."
 
-#: lib/phoenix_kit_ai/web/playground.ex:1317
+#: lib/phoenix_kit_ai/web/playground.ex:992
 #, elixir-autogen, elixir-format
 msgid "%{model} does not take audio, so the call will be refused. Pick a model that does, or the speech-to-text API for a speech-to-text model."
 msgstr "%{model} не принимает аудио, поэтому вызов будет отклонён. Выберите модель, которая его принимает, или API распознавания речи для модели распознавания речи."
 
-#: lib/phoenix_kit_ai/web/playground.ex:1306
+#: lib/phoenix_kit_ai/web/playground.ex:981
 #, elixir-autogen, elixir-format
 msgid "%{model} gets the recording through the speech-to-text API (/audio/transcriptions). Nothing checks beforehand that it is a speech-to-text model."
 msgstr "%{model} получит запись через API распознавания речи (/audio/transcriptions). Заранее не проверяется, что это модель распознавания речи."
 
-#: lib/phoenix_kit_ai/web/playground.ex:1313
+#: lib/phoenix_kit_ai/web/playground.ex:988
 #, elixir-autogen, elixir-format
 msgid "%{model} takes audio: the recording goes to it in a chat message."
 msgstr "%{model} принимает аудио: запись будет отправлена ей в сообщении чата."
@@ -4648,17 +4558,17 @@ msgstr "%{price}/млн вход"
 msgid "%{price}/M out"
 msgstr "%{price}/млн выход"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1363
+#: lib/phoenix_kit_ai/web/playground.ex:1038
 #, elixir-autogen, elixir-format
 msgid "%{seconds} s"
 msgstr "%{seconds} с"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1370
+#: lib/phoenix_kit_ai/web/playground.ex:1045
 #, elixir-autogen, elixir-format
 msgid "%{size} MB"
 msgstr "%{size} МБ"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1372
+#: lib/phoenix_kit_ai/web/playground.ex:1047
 #, elixir-autogen, elixir-format
 msgid "%{size} kB"
 msgstr "%{size} КБ"
@@ -4678,27 +4588,27 @@ msgstr "%{tokens} вывод"
 msgid "A run needs a name: a non-empty string, atom or integer"
 msgstr "У запуска должно быть имя: непустая строка, атом или целое число"
 
-#: lib/phoenix_kit_ai.ex:1274
+#: lib/phoenix_kit_ai.ex:1261
 #, elixir-autogen, elixir-format
 msgid "AI endpoints, prompts, and usage tracking"
 msgstr "Конечные точки ИИ, промпты и учёт использования"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:574
+#: lib/phoenix_kit_ai/web/playground.html.heex:451
 #, elixir-autogen, elixir-format
 msgid "Answers, newest first"
 msgstr "Ответы, сначала новые"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1347
+#: lib/phoenix_kit_ai/web/playground.ex:1022
 #, elixir-autogen, elixir-format
 msgid "Automatic"
 msgstr "Автоматически"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1352
+#: lib/phoenix_kit_ai/web/playground.ex:1027
 #, elixir-autogen, elixir-format
 msgid "Automatic (%{path})"
 msgstr "Автоматически (%{path})"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1345
+#: lib/phoenix_kit_ai/web/playground.ex:1020
 #, elixir-autogen, elixir-format
 msgid "Chat with the audio attached"
 msgstr "Чат с приложенным аудио"
@@ -4711,12 +4621,12 @@ msgstr[0] "Контекст: %{tokens} токен"
 msgstr[1] "Контекст: %{tokens} токена"
 msgstr[2] "Контекст: %{tokens} токенов"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:607
+#: lib/phoenix_kit_ai/web/playground.html.heex:484
 #, elixir-autogen, elixir-format
 msgid "Copied"
 msgstr "Скопировано"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:606
+#: lib/phoenix_kit_ai/web/playground.html.heex:483
 #, elixir-autogen, elixir-format
 msgid "Copy"
 msgstr "Копировать"
@@ -4756,7 +4666,7 @@ msgstr "Штраф за частоту"
 msgid "German"
 msgstr "немецкий"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:549
+#: lib/phoenix_kit_ai/web/playground.html.heex:426
 #, elixir-autogen, elixir-format
 msgid "Instructions (optional)"
 msgstr "Инструкции (необязательно)"
@@ -4766,12 +4676,12 @@ msgstr "Инструкции (необязательно)"
 msgid "Italian"
 msgstr "итальянский"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:520
+#: lib/phoenix_kit_ai/web/playground.html.heex:397
 #, elixir-autogen, elixir-format
 msgid "Language (optional)"
 msgstr "Язык (необязательно)"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:591
+#: lib/phoenix_kit_ai/web/playground.html.heex:468
 #, elixir-autogen, elixir-format
 msgid "Language hint: %{language}"
 msgstr "Подсказка языка: %{language}"
@@ -4804,22 +4714,22 @@ msgstr "По умолчанию модели"
 msgid "My Application"
 msgstr "Моё приложение"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:596
+#: lib/phoenix_kit_ai/web/playground.html.heex:473
 #, elixir-autogen, elixir-format
 msgid "No speech was heard in the recording."
 msgstr "В записи не слышно речи."
 
-#: lib/phoenix_kit_ai/web/playground.ex:1324
+#: lib/phoenix_kit_ai/web/playground.ex:999
 #, elixir-autogen, elixir-format
 msgid "Nobody has verified that %{model} takes audio, so the call will be refused while only verified models are allowed."
 msgstr "Никто не проверил, что %{model} принимает аудио, поэтому вызов будет отклонён, пока разрешены только проверенные модели."
 
-#: lib/phoenix_kit_ai/web/playground.ex:1331
+#: lib/phoenix_kit_ai/web/playground.ex:1006
 #, elixir-autogen, elixir-format
 msgid "Nobody has verified that %{model} takes audio. The call is made; a model that does not hear answers with an error."
 msgstr "Никто не проверил, что %{model} принимает аудио. Вызов будет выполнен; модель, которая не слышит, ответит ошибкой."
 
-#: lib/phoenix_kit_ai/web/playground.ex:1383
+#: lib/phoenix_kit_ai/web/playground.ex:1058
 #, elixir-autogen, elixir-format
 msgid "One file at a time"
 msgstr "Только один файл за раз"
@@ -4830,12 +4740,12 @@ msgstr "Только один файл за раз"
 msgid "One per line"
 msgstr "По одной в строке"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:528
+#: lib/phoenix_kit_ai/web/playground.html.heex:405
 #, elixir-autogen, elixir-format
 msgid "Path"
 msgstr "Путь"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:468
+#: lib/phoenix_kit_ai/web/playground.html.heex:345
 #, elixir-autogen, elixir-format
 msgid "Pick a file"
 msgstr "Выбрать файл"
@@ -4855,22 +4765,17 @@ msgstr "Штраф за присутствие"
 msgid "Random"
 msgstr "Случайный"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:461
+#: lib/phoenix_kit_ai/web/playground.html.heex:338
 #, elixir-autogen, elixir-format
 msgid "Record"
 msgstr "Записать"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:451
-#, elixir-autogen, elixir-format
-msgid "Record or pick a recording and see what the endpoint writes down. The clip is kept: run it again with another model, language, path or instructions and compare the answers. The Dictate button under the chat message uses these settings too."
-msgstr "Запишите голос или выберите запись и посмотрите, что расшифрует конечная точка. Запись сохраняется: запустите её снова с другой моделью, языком, путём или инструкциями и сравните ответы. Кнопка «Надиктовать» под сообщением чата использует те же настройки."
-
-#: lib/phoenix_kit_ai/web/playground.ex:378
+#: lib/phoenix_kit_ai/web/playground.ex:322
 #, elixir-autogen, elixir-format
 msgid "Record something or pick a file first"
 msgstr "Сначала запишите что-нибудь или выберите файл"
 
-#: lib/phoenix_kit_ai/web/playground.ex:666
+#: lib/phoenix_kit_ai/web/playground.ex:510
 #, elixir-autogen, elixir-format
 msgid "Recording"
 msgstr "Запись"
@@ -4898,12 +4803,13 @@ msgstr[2] "Показано %{shown} из %{count} запросов"
 msgid "Spanish"
 msgstr "испанский"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:445
+#: lib/phoenix_kit_ai/web/components/playground_tabs.ex:40
+#: lib/phoenix_kit_ai/web/playground.html.heex:322
 #, elixir-autogen, elixir-format
 msgid "Speech to text"
 msgstr "Расшифровка речи"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1346
+#: lib/phoenix_kit_ai/web/playground.ex:1021
 #, elixir-autogen, elixir-format
 msgid "Speech-to-text API"
 msgstr "API распознавания речи"
@@ -4914,22 +4820,22 @@ msgid "Stop Sequences"
 msgstr "Стоп-последовательности"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:2269
-#: lib/phoenix_kit_ai/web/experiments.ex:761
+#: lib/phoenix_kit_ai/web/experiments.ex:959
 #, elixir-autogen, elixir-format
 msgid "Temperature"
 msgstr "Температура"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1382
+#: lib/phoenix_kit_ai/web/playground.ex:1057
 #, elixir-autogen, elixir-format
 msgid "That file is not a recording"
 msgstr "Этот файл не является аудиозаписью"
 
-#: lib/phoenix_kit_ai/web/playground.ex:1377
+#: lib/phoenix_kit_ai/web/playground.ex:1052
 #, elixir-autogen, elixir-format
 msgid "That file is too large (%{size} at most)"
 msgstr "Файл слишком большой (не более %{size})"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:418
+#: lib/phoenix_kit_ai/web/playground.html.heex:295
 #, elixir-autogen, elixir-format
 msgid "The check found changes"
 msgstr "Проверка нашла изменения"
@@ -4939,12 +4845,7 @@ msgstr "Проверка нашла изменения"
 msgid "The recording's format could not be detected; pass it as format:"
 msgstr "Не удалось определить формат записи; передайте его через format:"
 
-#: lib/phoenix_kit_ai/web/playground.ex:412
-#, elixir-autogen, elixir-format
-msgid "The words are in the chat message above."
-msgstr "Текст вставлен в сообщение чата выше."
-
-#: lib/phoenix_kit_ai/web/playground.html.heex:497
+#: lib/phoenix_kit_ai/web/playground.html.heex:374
 #, elixir-autogen, elixir-format
 msgid "Too large to play back here."
 msgstr "Слишком большой файл для воспроизведения здесь."
@@ -4980,47 +4881,42 @@ msgstr[2] "Перевести на %{count} недостающих языков"
 msgid "Translate to %{variable}:"
 msgstr "Переведи на %{variable}:"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:610
-#, elixir-autogen, elixir-format
-msgid "Use as chat message"
-msgstr "Использовать как сообщение чата"
-
 #: lib/phoenix_kit_ai/web/tasks.ex:788
 #, elixir-autogen, elixir-format
 msgid "Who is notified"
 msgstr "Кого уведомлять"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:592
+#: lib/phoenix_kit_ai/web/playground.html.heex:469
 #, elixir-autogen, elixir-format
 msgid "With instructions"
 msgstr "С инструкциями"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:564
+#: lib/phoenix_kit_ai/web/playground.html.heex:441
 #, elixir-autogen, elixir-format
 msgid "Write it down"
 msgstr "Расшифровать"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:564
+#: lib/phoenix_kit_ai/web/playground.html.heex:441
 #, elixir-autogen, elixir-format
 msgid "Write it down again"
 msgstr "Расшифровать снова"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:567
+#: lib/phoenix_kit_ai/web/playground.html.heex:444
 #, elixir-autogen, elixir-format
 msgid "Writing down what was said…"
 msgstr "Расшифровка сказанного…"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:562
+#: lib/phoenix_kit_ai/web/playground.html.heex:439
 #, elixir-autogen, elixir-format
 msgid "Writing down…"
 msgstr "Расшифровка…"
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:552
+#: lib/phoenix_kit_ai/web/playground.html.heex:429
 #, elixir-autogen, elixir-format
 msgid "e.g. A customer ordering plywood. Write sizes as 2500×1250 and thicknesses as 18 mm."
 msgstr "например: Клиент заказывает фанеру. Пиши размеры как 2500×1250, а толщину — как 18 мм."
 
-#: lib/phoenix_kit_ai/web/playground.html.heex:522
+#: lib/phoenix_kit_ai/web/playground.html.heex:399
 #, elixir-autogen, elixir-format
 msgid "e.g. et, en, ru"
 msgstr "например: et, en, ru"
@@ -5115,7 +5011,7 @@ msgstr "Проверка подтверждена"
 msgid "Review rejected"
 msgstr "Проверка отклонена"
 
-#: lib/phoenix_kit_ai.ex:1273
+#: lib/phoenix_kit_ai.ex:1260
 #: lib/phoenix_kit_ai/web/reviews.ex:43
 #, elixir-autogen, elixir-format
 msgid "Reviews"
@@ -5152,12 +5048,12 @@ msgstr "По этой проверке уже принято решение"
 msgid "You may not decide AI reviews"
 msgstr "Вы не можете принимать решения по проверкам ИИ"
 
-#: lib/phoenix_kit_ai.ex:1291
+#: lib/phoenix_kit_ai.ex:1278
 #, elixir-autogen, elixir-format
 msgid "Confirm or reject the AI results waiting on AI → Reviews"
 msgstr "Подтверждать или отклонять результаты ИИ, ожидающие в разделе AI → Проверки"
 
-#: lib/phoenix_kit_ai.ex:1290
+#: lib/phoenix_kit_ai.ex:1277
 #, elixir-autogen, elixir-format
 msgid "Decide AI reviews"
 msgstr "Принимать решения по проверкам ИИ"
@@ -5267,237 +5163,271 @@ msgstr "Видео: модель может посмотреть видеокл�
 msgid "video"
 msgstr "видео"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:592
+#: lib/phoenix_kit_ai/web/experiments.ex:740
 #, elixir-autogen, elixir-format
 msgid "(files only)"
 msgstr "(только файлы)"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:449
+#: lib/phoenix_kit_ai/web/experiments.ex:523
 #, elixir-autogen, elixir-format
 msgid "A file could not be stored in the AI Playground library."
 msgstr "Не удалось сохранить файл в библиотеке AI Playground."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:738
+#: lib/phoenix_kit_ai/web/experiments.ex:936
 #, elixir-autogen, elixir-format
 msgid "Add a model"
 msgstr "Добавить модель"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:673
+#: lib/phoenix_kit_ai/web/experiments.ex:871
 #, elixir-autogen, elixir-format
 msgid "Add files"
 msgstr "Добавить файлы"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:863
+#: lib/phoenix_kit_ai/web/experiments.ex:1061
 #, elixir-autogen, elixir-format
 msgid "Add from the media library"
 msgstr "Добавить из медиатеки"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:715
+#: lib/phoenix_kit_ai/web/experiments.ex:913
 #, elixir-autogen, elixir-format
 msgid "Answer as"
 msgstr "Формат ответа"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:784
+#: lib/phoenix_kit_ai/web/experiments.ex:982
 #, elixir-autogen, elixir-format
 msgid "Answers"
 msgstr "Ответы"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:728
+#: lib/phoenix_kit_ai/web/experiments.ex:926
 #, elixir-autogen, elixir-format
 msgid "Criteria: \"photography\" for the eight photography criteria, or one per line as Name: what it means"
 msgstr "Критерии: \"photography\" — восемь фотографических критериев, или по одному в строке в виде «Название: что означает»"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:793
+#: lib/phoenix_kit_ai/web/experiments.ex:991
 #, elixir-autogen, elixir-format
 msgid "Delete this experiment and its answers? Its files stay in the library."
 msgstr "Удалить этот эксперимент и его ответы? Файлы останутся в библиотеке."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:846
+#: lib/phoenix_kit_ai/web/experiments.ex:1044
 #, elixir-autogen, elixir-format
 msgid "Earlier answer"
 msgstr "Предыдущий ответ"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:654
+#: lib/phoenix_kit_ai/web/experiments.ex:825
 #, elixir-autogen, elixir-format
 msgid "Edit and run again"
 msgstr "Изменить и запустить снова"
 
-#: lib/phoenix_kit_ai.ex:1270
-#: lib/phoenix_kit_ai/web/experiments.ex:38
-#, elixir-autogen, elixir-format
-msgid "Experiments"
-msgstr "Эксперименты"
-
-#: lib/phoenix_kit_ai/web/experiments.ex:677
+#: lib/phoenix_kit_ai/web/experiments.ex:875
 #, elixir-autogen, elixir-format
 msgid "From the media library"
 msgstr "Из медиатеки"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:692
+#: lib/phoenix_kit_ai/web/experiments.ex:890
 #, elixir-autogen, elixir-format
 msgid "Images, video, audio and documents, mixed. Each is kept in the AI Playground library so the experiment can be run again."
 msgstr "Изображения, видео, аудио и документы вперемешку. Каждый файл хранится в библиотеке AI Playground, чтобы эксперимент можно было повторить."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:718
+#: lib/phoenix_kit_ai/web/experiments.ex:916
 #, elixir-autogen, elixir-format
 msgid "JSON (compare as a table)"
 msgstr "JSON (сравнить таблицей)"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:723
+#: lib/phoenix_kit_ai/web/experiments.ex:921
 #, elixir-autogen, elixir-format
 msgid "JSON schema (optional)"
 msgstr "JSON-схема (необязательно)"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:757
-#: lib/phoenix_kit_ai/web/experiments.ex:799
+#: lib/phoenix_kit_ai/web/experiments.ex:955
+#: lib/phoenix_kit_ai/web/experiments.ex:997
 #, elixir-autogen, elixir-format
 msgid "Label"
 msgstr "Метка"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:750
+#: lib/phoenix_kit_ai/web/experiments.ex:948
 #, elixir-autogen, elixir-format
 msgid "Leave the model empty for the endpoint's own; type another model id (e.g. google/gemini-2.5-flash) to try it through the same connection."
 msgstr "Оставьте модель пустой, чтобы использовать модель конечной точки; укажите другой id модели (например, google/gemini-2.5-flash), чтобы попробовать её через то же подключение."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:765
+#: lib/phoenix_kit_ai/web/experiments.ex:963
 #, elixir-autogen, elixir-format
 msgid "Max tokens"
 msgstr "Макс. токенов"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:736
+#: lib/phoenix_kit_ai/web/experiments.ex:934
 #, elixir-autogen, elixir-format
 msgid "Models"
 msgstr "Модели"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:754
+#: lib/phoenix_kit_ai/web/experiments.ex:952
 #, elixir-autogen, elixir-format
 msgid "More"
 msgstr "Ещё"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:617
-#: lib/phoenix_kit_ai/web/experiments.ex:654
+#: lib/phoenix_kit_ai/web/experiments.ex:788
+#: lib/phoenix_kit_ai/web/experiments.ex:825
 #, elixir-autogen, elixir-format
 msgid "New experiment"
 msgstr "Новый эксперимент"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:741
+#: lib/phoenix_kit_ai/web/experiments.ex:939
 #, elixir-autogen, elixir-format
 msgid "No endpoint is set up yet: add one on the Endpoints tab."
 msgstr "Конечные точки ещё не настроены: добавьте их на вкладке «Конечные точки»."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:628
+#: lib/phoenix_kit_ai/web/experiments.ex:799
 #, elixir-autogen, elixir-format
 msgid "Nothing kept yet."
 msgstr "Пока ничего не сохранено."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:787
+#: lib/phoenix_kit_ai/web/experiments.ex:985
 #, elixir-autogen, elixir-format
 msgid "Open the earlier run"
 msgstr "Открыть предыдущий запуск"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:281
-#: lib/phoenix_kit_ai/web/experiments.ex:284
+#: lib/phoenix_kit_ai/web/experiments.ex:356
+#: lib/phoenix_kit_ai/web/experiments.ex:359
 #, elixir-autogen, elixir-format
 msgid "Pick at least one model."
 msgstr "Выберите хотя бы одну модель."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:683
+#: lib/phoenix_kit_ai/web/experiments.ex:881
 #, elixir-autogen, elixir-format
 msgid "Record a voice note"
 msgstr "Записать голосовую заметку"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:775
+#: lib/phoenix_kit_ai/web/experiments.ex:973
 #, elixir-autogen, elixir-format
 msgid "Run"
 msgstr "Запустить"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:775
+#: lib/phoenix_kit_ai/web/experiments.ex:973
 #, elixir-autogen, elixir-format
 msgid "Run again"
 msgstr "Запустить снова"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:656
+#: lib/phoenix_kit_ai/web/experiments.ex:827
 #, elixir-autogen, elixir-format
 msgid "Running it again keeps the earlier answers to compare."
 msgstr "При повторном запуске прежние ответы сохраняются для сравнения."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:719
+#: lib/phoenix_kit_ai/web/experiments.ex:917
 #, elixir-autogen, elixir-format
 msgid "Scores by criteria"
 msgstr "Оценки по критериям"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:620
+#: lib/phoenix_kit_ai/web/experiments.ex:791
 #, elixir-autogen, elixir-format
 msgid "Search history"
 msgstr "Поиск по истории"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:640
+#: lib/phoenix_kit_ai/web/experiments.ex:811
 #, elixir-autogen, elixir-format
 msgid "Star"
 msgstr "В избранное"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:623
+#: lib/phoenix_kit_ai/web/experiments.ex:794
 #, elixir-autogen, elixir-format
 msgid "Starred only"
 msgstr "Только избранное"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:689
+#: lib/phoenix_kit_ai/web/experiments.ex:887
 #, elixir-autogen, elixir-format
 msgid "Storing…"
 msgstr "Сохранение…"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:660
+#: lib/phoenix_kit_ai/web/experiments.ex:839
 #, elixir-autogen, elixir-format
 msgid "System prompt"
 msgstr "Системный промпт"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:717
+#: lib/phoenix_kit_ai/web/experiments.ex:915
 #, elixir-autogen, elixir-format
 msgid "Text"
 msgstr "Текст"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:73
-#: lib/phoenix_kit_ai/web/experiments.ex:82
+#: lib/phoenix_kit_ai/web/experiments.ex:83
+#: lib/phoenix_kit_ai/web/experiments.ex:92
 #, elixir-autogen, elixir-format
 msgid "That experiment no longer exists."
 msgstr "Этого эксперимента больше нет."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:521
+#: lib/phoenix_kit_ai/web/experiments.ex:669
 #, elixir-autogen, elixir-format
 msgid "The JSON schema isn't valid JSON."
 msgstr "JSON-схема не является корректным JSON."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:315
+#: lib/phoenix_kit_ai/web/experiments.ex:764
 #, elixir-autogen, elixir-format
 msgid "The label or note is too long."
 msgstr "Метка или заметка слишком длинная."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:786
+#: lib/phoenix_kit_ai/web/experiments.ex:984
 #, elixir-autogen, elixir-format
 msgid "Total"
 msgstr "Итого"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:640
+#: lib/phoenix_kit_ai/web/experiments.ex:811
 #, elixir-autogen, elixir-format
 msgid "Unstar"
 msgstr "Убрать из избранного"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:278
+#: lib/phoenix_kit_ai/web/experiments.ex:353
 #, elixir-autogen, elixir-format
 msgid "Write a message or add a file."
 msgstr "Напишите сообщение или добавьте файл."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:666
+#: lib/phoenix_kit_ai/web/experiments.ex:845
 #, elixir-autogen, elixir-format
 msgid "Your message, e.g. Rate the artistic value of this photo"
 msgstr "Ваше сообщение, например: Оцените художественную ценность этого фото"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:747
+#: lib/phoenix_kit_ai/web/experiments.ex:945
 #, elixir-autogen, elixir-format
 msgid "model id"
 msgstr "id модели"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:635
+#: lib/phoenix_kit_ai/web/experiments.ex:806
 #, elixir-autogen, elixir-format
 msgid "rerun"
 msgstr "повтор"
+
+#: lib/phoenix_kit_ai/web/components/playground_tabs.ex:38
+#, elixir-autogen, elixir-format
+msgid "Compose"
+msgstr "Составить"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:833
+#, elixir-autogen, elixir-format
+msgid "None (write your own)"
+msgstr "Нет (написать свой)"
+
+#: lib/phoenix_kit_ai/web/playground.html.heex:40
+#, elixir-autogen, elixir-format
+msgid "Pick an xAI endpoint to talk to it."
+msgstr "Выберите эндпоинт xAI, чтобы поговорить с ним."
+
+#: lib/phoenix_kit_ai/web/components/playground_tabs.ex:41
+#, elixir-autogen, elixir-format
+msgid "Realtime voice"
+msgstr "Голос в реальном времени"
+
+#: lib/phoenix_kit_ai/web/playground.html.heex:43
+#, elixir-autogen, elixir-format
+msgid "Realtime voice needs an xAI endpoint."
+msgstr "Для голоса в реальном времени нужен эндпоинт xAI."
+
+#: lib/phoenix_kit_ai/web/playground.html.heex:328
+#, elixir-autogen, elixir-format
+msgid "Record or pick a recording and see what the endpoint writes down. The clip is kept: run it again with another model, language, path or instructions and compare the answers."
+msgstr "Запишите голос или выберите запись и посмотрите, что расшифрует конечная точка. Запись сохраняется: запустите её снова с другой моделью, языком, путём или инструкциями и сравните ответы."
+
+#: lib/phoenix_kit_ai/web/experiments.ex:831
+#, elixir-autogen, elixir-format
+msgid "Start from a saved prompt"
+msgstr "Начать с сохранённого промпта"
+
+#: lib/phoenix_kit_ai/web/playground.ex:70
+#, elixir-autogen, elixir-format
+msgid "Try models with any media, compare them, and keep what you tried"
+msgstr "Пробуйте модели с любыми медиа, сравнивайте их и сохраняйте попытки"

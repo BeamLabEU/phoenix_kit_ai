@@ -100,8 +100,7 @@ defmodule PhoenixKitAI.TranslationDefectsTest do
         assert Gettext.dgettext(AIGettext, "default", "Leave blank to inherit.") ==
                  "Jäta tühjaks, et pärida väärtus."
 
-        assert Gettext.dgettext(AIGettext, "default", "Type your message to the AI...") ==
-                 "Sisesta oma sõnum AI-le…"
+        assert Gettext.dgettext(AIGettext, "default", "Add a model") == "Lisa mudel"
       end)
     end
   end

@@ -4,58 +4,51 @@ defmodule PhoenixKitAI.Web.PlaygroundTest do
   alias PhoenixKitAI.Images.ImageModels
 
   describe "mount" do
-    test "selecting an endpoint mounts core's recorders for dictation and transcription",
-         %{conn: conn} do
+    test "selecting an endpoint mounts core's recorder for transcription", %{conn: conn} do
       endpoint = fixture_endpoint(model: "google/gemini-2.5-flash")
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground")
+      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/speech")
       refute has_element?(view, ~s([phx-hook="AudioRecorder"]))
 
       render_change(view, "change", %{"endpoint_uuid" => endpoint.uuid})
 
-      for id <- ~w(playground-dictate playground-stt-recorder) do
-        assert has_element?(view, ~s(##{id} [phx-hook="AudioRecorder"][data-format="wav_16k"]))
+      assert has_element?(
+               view,
+               ~s(#playground-stt-recorder [phx-hook="AudioRecorder"][data-format="wav_16k"])
+             )
+    end
+
+    test "the sub-tabs lead to the composer and each tool, the current one marked",
+         %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/images")
+
+      for {label, path} <- [
+            {"Compose", "/admin/ai/playground"},
+            {"Speech to text", "/admin/ai/playground/speech"},
+            {"Realtime voice", "/admin/ai/playground/voice"}
+          ] do
+        assert has_element?(view, ~s(#ai-playground-tabs a[href$="#{path}"]), label)
       end
+
+      assert has_element?(view, "#ai-playground-tabs a.tab-active", "Images")
     end
 
     test "renders the playground heading + configuration card", %{conn: conn} do
-      {:ok, _view, html} = live(conn, "/en/admin/ai/playground")
+      {:ok, _view, html} = live(conn, "/en/admin/ai/playground/images")
       # Header trail: section AI -> /admin/ai, title = this page only.
       assert html =~ ~r{<a href="[^"]*/admin/ai">AI</a>}
       assert html =~ "<h1>Playground</h1>"
-      assert html =~ "Configuration"
+      assert html =~ "Endpoint"
     end
 
     test "pre-populates the endpoint dropdown from the DB", %{conn: conn} do
       endpoint = fixture_endpoint(name: "Playground Endpoint")
 
-      {:ok, _view, html} = live(conn, "/en/admin/ai/playground")
+      {:ok, _view, html} = live(conn, "/en/admin/ai/playground/images")
       # The endpoint name appears in the <option> within the
       # configuration <select>; assert against the actual rendered
       # name rather than a fallback that hides UI regressions.
       assert html =~ "Playground Endpoint"
       assert html =~ endpoint.uuid
-    end
-  end
-
-  describe "send with no endpoint selected" do
-    test "flashes a translated error", %{conn: conn} do
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground")
-
-      html = render_click(view, "send", %{})
-      assert html =~ "Please select an endpoint"
-    end
-  end
-
-  describe "send button" do
-    test "declares phx-disable-with so a slow send can't be double-submitted",
-         %{conn: conn} do
-      _endpoint = fixture_endpoint(name: "Playground Endpoint")
-      {:ok, _view, html} = live(conn, "/en/admin/ai/playground")
-
-      # The submit button lives inside `<form phx-submit="send">` and
-      # gets `phx-disable-with` from the C5 fix in the 2026-04-26
-      # re-validation pass.
-      assert html =~ ~r/<button[^>]+type="submit"[^>]+phx-disable-with/
     end
   end
 
@@ -65,7 +58,7 @@ defmodule PhoenixKitAI.Web.PlaygroundTest do
       Logger.configure(level: :debug)
       on_exit(fn -> Logger.configure(level: previous_level) end)
 
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground")
+      {:ok, view, _html} = live(conn, "/en/admin/ai/playground/images")
 
       log =
         ExUnit.CaptureLog.capture_log([level: :debug], fn ->
@@ -85,7 +78,7 @@ defmodule PhoenixKitAI.Web.PlaygroundTest do
       conn: conn
     } do
       endpoint = fixture_endpoint(name: "Image Endpoint", model: "google/gemini-2.5-flash-image")
-      {:ok, view, html} = live(conn, "/en/admin/ai/playground")
+      {:ok, view, html} = live(conn, "/en/admin/ai/playground/images")
       refute html =~ "playground-image-edit"
 
       html = render_change(view, "change", %{"endpoint_uuid" => endpoint.uuid})
@@ -176,7 +169,7 @@ defmodule PhoenixKitAI.Web.PlaygroundTest do
 
       a = fixture_endpoint(name: "A", model: "google/gemini-2.5-flash-image")
       b = fixture_endpoint(name: "B", model: "google/gemini-2.5-flash-image")
-      {:ok, view, _} = live(conn, "/en/admin/ai/playground")
+      {:ok, view, _} = live(conn, "/en/admin/ai/playground/images")
       render_change(view, "change", %{"endpoint_uuid" => a.uuid})
 
       render_click(view, "load_image_models", %{})
@@ -193,7 +186,7 @@ defmodule PhoenixKitAI.Web.PlaygroundTest do
     test "loads the model list asynchronously and offers the model's options", %{conn: conn} do
       stub_images(self())
       endpoint = fixture_endpoint(name: "Img", model: "google/gemini-2.5-flash-image")
-      {:ok, view, _} = live(conn, "/en/admin/ai/playground")
+      {:ok, view, _} = live(conn, "/en/admin/ai/playground/images")
       render_change(view, "change", %{"endpoint_uuid" => endpoint.uuid})
 
       render_click(view, "load_image_models", %{})
@@ -239,7 +232,7 @@ defmodule PhoenixKitAI.Web.PlaygroundTest do
 
       a = fixture_endpoint(name: "A", model: "google/gemini-2.5-flash-image")
       b = fixture_endpoint(name: "B", model: "google/gemini-2.5-flash-image")
-      {:ok, view, _} = live(conn, "/en/admin/ai/playground")
+      {:ok, view, _} = live(conn, "/en/admin/ai/playground/images")
       render_change(view, "change", %{"endpoint_uuid" => a.uuid})
 
       view
@@ -286,7 +279,7 @@ defmodule PhoenixKitAI.Web.PlaygroundTest do
       end)
 
       endpoint = fixture_endpoint(name: "Img", model: "google/gemini-2.5-flash-image")
-      {:ok, view, _} = live(conn, "/en/admin/ai/playground")
+      {:ok, view, _} = live(conn, "/en/admin/ai/playground/images")
       render_change(view, "change", %{"endpoint_uuid" => endpoint.uuid})
 
       view
@@ -318,7 +311,7 @@ defmodule PhoenixKitAI.Web.PlaygroundTest do
          %{conn: conn} do
       stub_images(self())
       endpoint = fixture_endpoint(name: "Img", model: "google/gemini-2.5-flash-image")
-      {:ok, view, _} = live(conn, "/en/admin/ai/playground")
+      {:ok, view, _} = live(conn, "/en/admin/ai/playground/images")
       render_change(view, "change", %{"endpoint_uuid" => endpoint.uuid})
 
       view
@@ -375,7 +368,7 @@ defmodule PhoenixKitAI.Web.PlaygroundTest do
 
     test "guards: no endpoint, no image, no operation", %{conn: conn} do
       endpoint = fixture_endpoint(name: "Img", model: "google/gemini-2.5-flash-image")
-      {:ok, view, _} = live(conn, "/en/admin/ai/playground")
+      {:ok, view, _} = live(conn, "/en/admin/ai/playground/images")
 
       # Without an endpoint the card is not rendered; the handler still answers.
       assert render_click(view, "load_image_models", %{})

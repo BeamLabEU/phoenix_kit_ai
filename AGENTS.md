@@ -28,9 +28,15 @@ host supplies endpoint and router (`config/` exists only for tests).
 - **Consumed by:** `phoenix_kit_catalogue`, `phoenix_kit_publishing`,
   `phoenix_kit_projects`, `phoenix_kit_restyle`, `phoenix_kit_ecommerce` — all
   through the `PhoenixKitAI` context module.
-- **Admin surface:** one parent tab `AI` at `ai` with seven subtabs —
-  `ai/endpoints`, `ai/prompts`, `ai/playground`, `ai/experiments`,
-  `ai/usage`, `ai/tasks`, `ai/reviews`.
+- **Admin surface:** one parent tab `AI` at `ai` with six subtabs —
+  `ai/endpoints`, `ai/prompts`, `ai/playground`,
+  `ai/usage`, `ai/tasks`, `ai/reviews`. The Playground has its own sub-tabs
+  (`Web.Components.PlaygroundTabs`): the composer at `ai/playground`
+  (`Web.Experiments`; an experiment at `ai/playground/<uuid>`, and the old
+  `ai/experiments[/<uuid>]` addresses still open it) and the tools of
+  `Web.Playground` at `ai/playground/images`, `/speech` and `/voice`
+  (`live_action` `:images` / `:speech` / `:voice`). There is no chat page
+  apart from the composer.
   Sub-routes for the new/edit forms come from `route_module/0`.
 - **Module key** `"ai"`; settings prefix `ai_`.
 
@@ -65,7 +71,7 @@ host supplies endpoint and router (`config/` exists only for tests).
   context module.
 - **No file storage of its own.** Image verbs take bytes or URLs in and hand bytes back;
   the caller stores results (core's Storage, usually). The one exception is
-  AI → Experiments, which keeps the media of each experiment in core's
+  AI → Playground's composer, which keeps the media of each experiment in core's
   Storage, in a system library "AI Playground" (`ai-playground`,
   `PhoenixKitAI.Experiments.Files`): an upload is stored there and a file
   picked from another library is copied in, so the experiment can be run
@@ -258,7 +264,7 @@ Repo-local aliases:
   reads `unknown hook found for "…"`). Every hook lives in
   `priv/static/assets/phoenix_kit_ai.js` — `PhoenixKitAIManualModelInput` and
   `PhoenixKitAIModelGridSearch` for the endpoint form, `PhoenixKitAIScrollIntoView`
-  on the playground's `#playground-response` container, `PhoenixKitAIDictate` on
+  (no page uses it since the chat card left the Playground; kept for its shape), `PhoenixKitAIDictate` on
   `Dictate`'s root when it has an `into`, `XaiVoiceStream` for realtime audio. The scroll hook is the shape to copy for a page-level
   listener: the cards dispatch `phx:scroll-into-view` on themselves via
   `phx-mounted` and it bubbles to the container hook, which binds in
@@ -1520,12 +1526,9 @@ Test database `phoenix_kit_ai_test`.
   one run at a time (`start_async(:transcribe)`), the last five answers listed
   with endpoint, model, path, language, length, time and cost. A hint says before
   any call which path the settings take and whether the guard knows the model
-  hears. A clip up to 4 MB plays back from a data URL. The chat message has a
-  `Dictate` (`id="playground-dictate"`, `into="playground-message"`,
-  `:at_cursor`) with the card's settings, and an answer can become the chat
-  message. Every call is the `ai.playground` task of the signed-in user. Chat
-  sends run in `start_async(:chat)` too; a second send while one runs is ignored.
-- Experiments (`PhoenixKitAI.Experiments`, AI → Experiments): one message
+  hears. A clip up to 4 MB plays back from a data URL. Every call is the
+  `ai.playground` task of the signed-in user.
+- Experiments (`PhoenixKitAI.Experiments`, AI → Playground, the composer tab): one message
   with any mix of images, audio (a file or a voice note), video and
   documents (`PhoenixKitAI.Parts` builds the content parts), sent to up to
   twelve endpoint + model pairs at once, each answering in its own task.
@@ -1552,6 +1555,13 @@ Test database `phoenix_kit_ai_test`.
   person asks for by running one (and the only point of the history); the
   journal gate does not reach here. Decide before release whether a site with
   capture off should have the history off too.
+  A saved prompt can start the message (`f[prompt_uuid]`): its content and
+  system prompt replace the two boxes, each `{{Variable}}` of either gets a
+  box (`v[...]`), the filled text is what is sent, and `input["template"]`
+  keeps the prompt uuid, the unfilled text and the values, so a reopened
+  experiment shows the template again; a run counts one use of the prompt.
+  The message has a `Dictate` (`experiments-dictate`, into
+  `experiment-message`) on the first model's endpoint.
 - Located answers: `detect_regions/4`, `check_statements/4`,
   `describe_image/3` with `regions:` and `extract_text/3` with
   `boxes: true` return `PhoenixKitAI.Box` structs. Boxes are asked for as

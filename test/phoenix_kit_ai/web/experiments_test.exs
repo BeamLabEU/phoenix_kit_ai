@@ -1,6 +1,6 @@
 defmodule PhoenixKitAI.Web.ExperimentsTest do
   @moduledoc """
-  AI → Experiments: the composer, the history (open, star, search, delete),
+  AI → Playground, the composer tab: the composer, prompt templates, the history (open, star, search, delete),
   answers side by side with the JSON table, and an edited rerun showing the
   earlier answer.
   """
@@ -42,20 +42,20 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
   end
 
   test "a new page has the composer, the endpoint and an empty history", %{conn: conn} do
-    {:ok, view, html} = live(conn, "/en/admin/ai/experiments")
+    {:ok, view, html} = live(conn, "/en/admin/ai/playground")
     assert html =~ "New experiment"
     assert html =~ "Nothing kept yet."
     assert has_element?(view, "select[name='t[0][endpoint_uuid]'] option", "Rater")
   end
 
   test "running without a message or a file says so", %{conn: conn} do
-    {:ok, view, _} = live(conn, "/en/admin/ai/experiments")
+    {:ok, view, _} = live(conn, "/en/admin/ai/playground")
     html = view |> form("#experiment-form", %{"f" => %{"message" => ""}}) |> render_submit()
     assert html =~ "Write a message or add a file."
   end
 
   test "adding and removing models", %{conn: conn} do
-    {:ok, view, _} = live(conn, "/en/admin/ai/experiments")
+    {:ok, view, _} = live(conn, "/en/admin/ai/playground")
     view |> element("button", "Add a model") |> render_click()
     assert has_element?(view, "select[name='t[1][endpoint_uuid]']")
     view |> element("button[phx-click=remove_target][phx-value-i='1']") |> render_click()
@@ -67,7 +67,7 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
     endpoint: e
   } do
     exp = kept(e, %{label: "Street shots"})
-    {:ok, view, html} = live(conn, "/en/admin/ai/experiments/#{exp.uuid}")
+    {:ok, view, html} = live(conn, "/en/admin/ai/playground/#{exp.uuid}")
 
     assert html =~ "Street shots"
     assert html =~ "g/other says Rate this"
@@ -86,7 +86,7 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
         call: &fake/3
       )
 
-    {:ok, view, html} = live(conn, "/en/admin/ai/experiments/#{child.uuid}")
+    {:ok, view, html} = live(conn, "/en/admin/ai/playground/#{child.uuid}")
 
     assert html =~ "Open the earlier run"
     assert has_element?(view, "details summary", "Earlier answer")
@@ -96,7 +96,7 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
   test "star, label, search and delete from the history", %{conn: conn, endpoint: e} do
     exp = kept(e)
     kept(e, %{input: %{"message" => "Something else"}})
-    {:ok, view, _} = live(conn, "/en/admin/ai/experiments/#{exp.uuid}")
+    {:ok, view, _} = live(conn, "/en/admin/ai/playground/#{exp.uuid}")
 
     view |> element("#exp-#{exp.uuid} button[phx-click=star]") |> render_click()
     assert Experiments.get(exp.uuid).starred
@@ -113,19 +113,19 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
 
     view |> element("#experiment-results button[phx-click=delete]") |> render_click()
     assert Experiments.get(exp.uuid) == nil
-    assert_patch(view, PhoenixKit.Utils.Routes.path("/admin/ai/experiments"))
+    assert_patch(view, PhoenixKit.Utils.Routes.path("/admin/ai/playground"))
   end
 
   test "an unknown experiment goes back to a new one", %{conn: conn} do
     assert {:error, {:live_redirect, %{to: to, flash: flash}}} =
-             live(conn, "/en/admin/ai/experiments/#{UUIDv7.generate()}")
+             live(conn, "/en/admin/ai/playground/#{UUIDv7.generate()}")
 
-    assert to =~ "/admin/ai/experiments"
+    assert to =~ "/admin/ai/playground"
     assert flash["error"] =~ "no longer exists"
   end
 
   test "junk event parameters do not crash the page", %{conn: conn} do
-    {:ok, view, _} = live(conn, "/en/admin/ai/experiments")
+    {:ok, view, _} = live(conn, "/en/admin/ai/playground")
     render_click(view, "remove_target", %{"i" => "junk"})
     render_click(view, "remove_attachment", %{"i" => "-1x"})
     render_change(view, "change", %{"f" => "42", "t" => "x"})
@@ -142,7 +142,7 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
     conn: conn,
     endpoint: e
   } do
-    {:ok, view, _} = live(conn, "/en/admin/ai/experiments")
+    {:ok, view, _} = live(conn, "/en/admin/ai/playground")
 
     # The stand-in call is the page's own default; only check what is saved.
     view
@@ -162,9 +162,64 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
 
     {:ok, _} = PhoenixKit.Users.Roles.assign_role(other, "Admin")
     conn = build_conn() |> put_test_scope(Scope.for_user(other))
-    {:ok, _view, html} = live(conn, "/en/admin/ai/experiments")
+    {:ok, _view, html} = live(conn, "/en/admin/ai/playground")
     refute html =~ "Owner's"
 
-    assert {:error, {:live_redirect, _}} = live(conn, "/en/admin/ai/experiments/#{mine.uuid}")
+    assert {:error, {:live_redirect, _}} = live(conn, "/en/admin/ai/playground/#{mine.uuid}")
+  end
+
+  test "a saved prompt fills the message, asks for its variables, and is kept to edit", %{
+    conn: conn,
+    endpoint: e
+  } do
+    prompt =
+      fixture_prompt(%{
+        content: "Rate {{Subject}} for {{Use}}",
+        system_prompt: "You judge {{Use}}."
+      })
+
+    {:ok, view, _} = live(conn, "/en/admin/ai/playground")
+
+    view |> form("#experiment-form", %{"f" => %{"prompt_uuid" => prompt.uuid}}) |> render_change()
+    assert view |> element("#experiment-message") |> render() =~ "Rate {{Subject}} for {{Use}}"
+    assert has_element?(view, "#experiment-variables input[name='v[Subject]']")
+    assert has_element?(view, "#experiment-variables input[name='v[Use]']")
+
+    view
+    |> form("#experiment-form", %{
+      "f" => %{"prompt_uuid" => prompt.uuid},
+      "v" => %{"Subject" => "this photo", "Use" => "a magazine"},
+      "t" => %{"0" => %{"endpoint_uuid" => e.uuid, "model" => ""}}
+    })
+    |> render_submit()
+
+    [exp | _] = Experiments.list()
+    assert exp.input["message"] == "Rate this photo for a magazine"
+    assert exp.input["system"] == "You judge a magazine."
+
+    assert %{
+             "prompt_uuid" => uuid,
+             "message" => "Rate {{Subject}} for {{Use}}",
+             "variables" => %{"Subject" => "this photo", "Use" => "a magazine"}
+           } = exp.input["template"]
+
+    assert uuid == prompt.uuid
+    assert PhoenixKitAI.get_prompt(prompt.uuid).usage_count == 1
+
+    # Reopened, it is the template and its values again, ready to edit.
+    {:ok, view, _} = live(conn, "/en/admin/ai/playground/#{exp.uuid}")
+    assert view |> element("#experiment-message") |> render() =~ "Rate {{Subject}} for {{Use}}"
+    assert view |> element("input[name='v[Subject]']") |> render() =~ ~s(value="this photo")
+  end
+
+  test "the message has a Dictate button on the first model's endpoint", %{conn: conn} do
+    {:ok, view, _} = live(conn, "/en/admin/ai/playground")
+    assert has_element?(view, ~s(#experiments-dictate-dictate[phx-hook="PhoenixKitAIDictate"]))
+  end
+
+  test "the old address still opens the composer, under the Playground tabs", %{conn: conn} do
+    {:ok, view, _} = live(conn, "/en/admin/ai/experiments")
+    assert has_element?(view, "#ai-playground-tabs a.tab-active", "Compose")
+    assert has_element?(view, "#experiment-form")
   end
 end

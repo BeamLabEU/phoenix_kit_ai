@@ -144,7 +144,7 @@ defmodule PhoenixKitAI.Web.PlaygroundTranscribeTest do
   end
 
   defp open(conn, endpoint) do
-    {:ok, view, _html} = live(conn, "/en/admin/ai/playground")
+    {:ok, view, _html} = live(conn, "/en/admin/ai/playground/speech")
     Req.Test.allow(__MODULE__, self(), view.pid)
     render_change(view, "change", %{"endpoint_uuid" => endpoint.uuid})
     view
@@ -191,7 +191,7 @@ defmodule PhoenixKitAI.Web.PlaygroundTranscribeTest do
       conn: conn,
       endpoint: endpoint
     } do
-      {:ok, view, html} = live(conn, "/en/admin/ai/playground")
+      {:ok, view, html} = live(conn, "/en/admin/ai/playground/speech")
       refute html =~ "playground-transcribe"
 
       render_change(view, "change", %{"endpoint_uuid" => endpoint.uuid})
@@ -387,57 +387,11 @@ defmodule PhoenixKitAI.Web.PlaygroundTranscribeTest do
     end
   end
 
-  describe "the answer as the chat message" do
-    test "goes into the message, leaving a chosen prompt", %{conn: conn, endpoint: endpoint} do
-      stub()
-      prompt = fixture_prompt(content: "Say hi to {{Name}}")
-      view = open(conn, endpoint)
-      render_change(view, "change", %{"prompt_uuid" => prompt.uuid})
-      record(view)
-
-      html =
-        view |> element("#playground-stt-results button", "Use as chat message") |> render_click()
-
-      assert html =~ "The words are in the chat message above."
-      assert view |> element("textarea[name=message]") |> render() =~ "Twenty sheets of 18 mm."
-    end
-  end
-
-  describe "the Dictate button" do
-    test "sits under the chat message and writes down with the card's settings", %{
-      conn: conn,
-      endpoint: endpoint
-    } do
-      stub()
-      view = open(conn, endpoint)
-      assert has_element?(view, ~s(#playground-dictate-dictate[phx-hook="PhoenixKitAIDictate"]))
-      render_change(view, "stt_change", %{"stt_model" => "google/gemini-2.5-pro"})
-
-      clip = %{data: wav(), format: "wav", content_type: "audio/wav", duration: 0.1}
-
-      Phoenix.LiveView.send_update(view.pid, PhoenixKitAI.Web.Components.Dictate,
-        id: "playground-dictate",
-        audio_recorded: {"playground-dictate", clip}
-      )
-
-      render_async(view, @wait)
-      assert_receive {:chat, %{"model" => "google/gemini-2.5-pro"}}, @wait
-
-      assert [%Request{metadata: %{"source" => "PhoenixKitAI.Web.Playground.Dictate"}}] =
-               rows(endpoint)
-    end
-
-    test "is not there without an endpoint", %{conn: conn} do
-      {:ok, view, _html} = live(conn, "/en/admin/ai/playground")
-      refute has_element?(view, "#playground-dictate-dictate")
-    end
-  end
-
   test "a realtime event is logged by its type, never its words", %{conn: conn} do
     previous_level = Logger.level()
     Logger.configure(level: :debug)
     on_exit(fn -> Logger.configure(level: previous_level) end)
-    {:ok, view, _html} = live(conn, "/en/admin/ai/playground")
+    {:ok, view, _html} = live(conn, "/en/admin/ai/playground/speech")
 
     log =
       capture_log([level: :debug], fn ->

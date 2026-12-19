@@ -40,8 +40,27 @@ defmodule PhoenixKitAI.Routes do
         as: :ai_prompt_edit_localized
       )
 
-      live("/admin/ai/playground", PhoenixKitAI.Web.Playground, :index,
+      # The Playground: the composer first, then its tools; an experiment
+      # by uuid after the tools' static paths. /experiments is the old
+      # address of the composer.
+      live("/admin/ai/playground", PhoenixKitAI.Web.Experiments, :index,
         as: :ai_playground_localized
+      )
+
+      live("/admin/ai/playground/images", PhoenixKitAI.Web.Playground, :images,
+        as: :ai_playground_images_localized
+      )
+
+      live("/admin/ai/playground/speech", PhoenixKitAI.Web.Playground, :speech,
+        as: :ai_playground_speech_localized
+      )
+
+      live("/admin/ai/playground/voice", PhoenixKitAI.Web.Playground, :voice,
+        as: :ai_playground_voice_localized
+      )
+
+      live("/admin/ai/playground/:uuid", PhoenixKitAI.Web.Experiments, :show,
+        as: :ai_experiment_localized
       )
 
       live("/admin/ai/experiments", PhoenixKitAI.Web.Experiments, :index,
@@ -49,7 +68,7 @@ defmodule PhoenixKitAI.Routes do
       )
 
       live("/admin/ai/experiments/:uuid", PhoenixKitAI.Web.Experiments, :show,
-        as: :ai_experiment_localized
+        as: :ai_experiment_old_localized
       )
 
       live("/admin/ai/usage", PhoenixKitAI.Web.Endpoints, :usage, as: :ai_usage_localized)
@@ -75,9 +94,27 @@ defmodule PhoenixKitAI.Routes do
       live("/admin/ai/prompts/new", PhoenixKitAI.Web.PromptForm, :new, as: :ai_prompt_new)
       live("/admin/ai/prompts/:id/edit", PhoenixKitAI.Web.PromptForm, :edit, as: :ai_prompt_edit)
 
-      live("/admin/ai/playground", PhoenixKitAI.Web.Playground, :index, as: :ai_playground)
+      live("/admin/ai/playground", PhoenixKitAI.Web.Experiments, :index, as: :ai_playground)
+
+      live("/admin/ai/playground/images", PhoenixKitAI.Web.Playground, :images,
+        as: :ai_playground_images
+      )
+
+      live("/admin/ai/playground/speech", PhoenixKitAI.Web.Playground, :speech,
+        as: :ai_playground_speech
+      )
+
+      live("/admin/ai/playground/voice", PhoenixKitAI.Web.Playground, :voice,
+        as: :ai_playground_voice
+      )
+
+      live("/admin/ai/playground/:uuid", PhoenixKitAI.Web.Experiments, :show, as: :ai_experiment)
       live("/admin/ai/experiments", PhoenixKitAI.Web.Experiments, :index, as: :ai_experiments)
-      live("/admin/ai/experiments/:uuid", PhoenixKitAI.Web.Experiments, :show, as: :ai_experiment)
+
+      live("/admin/ai/experiments/:uuid", PhoenixKitAI.Web.Experiments, :show,
+        as: :ai_experiment_old
+      )
+
       live("/admin/ai/usage", PhoenixKitAI.Web.Endpoints, :usage, as: :ai_usage)
       live("/admin/ai/tasks", PhoenixKitAI.Web.Tasks, :index, as: :ai_tasks)
       live("/admin/ai/reviews", PhoenixKitAI.Web.Reviews, :index, as: :ai_reviews)

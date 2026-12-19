@@ -1185,18 +1185,6 @@ defmodule PhoenixKitAI do
         gettext_domain: "default"
       },
       %Tab{
-        id: :admin_ai_experiments,
-        label: "Experiments",
-        icon: "hero-squares-plus",
-        path: "ai/experiments",
-        priority: 644,
-        level: :admin,
-        permission: module_key(),
-        parent: :admin_ai,
-        gettext_backend: PhoenixKitAI.Gettext,
-        gettext_domain: "default"
-      },
-      %Tab{
         id: :admin_ai_usage,
         label: "Usage",
         icon: "hero-chart-bar",
@@ -1267,7 +1255,6 @@ defmodule PhoenixKitAI do
       dgettext_noop("default", "Endpoints"),
       dgettext_noop("default", "Prompts"),
       dgettext_noop("default", "Playground"),
-      dgettext_noop("default", "Experiments"),
       dgettext_noop("default", "Usage"),
       dgettext_noop("default", "Tasks"),
       dgettext_noop("default", "Reviews"),
