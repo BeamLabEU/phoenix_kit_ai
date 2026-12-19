@@ -114,6 +114,8 @@ defmodule PhoenixKitAI.Web.Experiments do
       "system" => "",
       "message" => "",
       "mode" => "text",
+      "outputs" => ["text"],
+      "voice_model" => "",
       "schema" => "",
       "criteria" => "",
       "format" => "",
@@ -199,14 +201,15 @@ defmodule PhoenixKitAI.Web.Experiments do
       "system" => text_of(input, "system"),
       "message" => text_of(input, "message"),
       "prompt_uuid" => text_of(%{"template" => input["template"]}, "prompt_uuid"),
-      "mode" => input["mode"] || "text",
+      "mode" => Experiments.text_format(input),
+      "outputs" => Experiments.outputs(input),
       "schema" => schema_text(input["schema"]),
       "criteria" => criteria_text(input["criteria"]),
       "temperature" => to_string(input["temperature"] || ""),
       "max_tokens" => to_string(input["max_tokens"] || ""),
       "label" => exp.label || ""
     })
-    |> Map.merge(Map.new(~w(format voice language transport), &{&1, input[&1] || ""}))
+    |> Map.merge(Map.new(~w(format voice voice_model language transport), &{&1, input[&1] || ""}))
   end
 
   # The template's own text when there is one, else what was sent.
@@ -346,6 +349,9 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   def handle_event("set_mode", %{"mode" => mode}, socket),
     do: {:noreply, assign(socket, form: put_mode(socket.assigns.form, mode))}
+
+  def handle_event("toggle_output", %{"output" => out}, socket),
+    do: {:noreply, assign(socket, form: toggle_output(socket.assigns.form, out))}
 
   def handle_event("new", _, socket) do
     {:noreply,
@@ -672,10 +678,14 @@ defmodule PhoenixKitAI.Web.Experiments do
     names = variables(f)
     vars = Map.take(vars, names)
 
+    outputs = f["outputs"] || ["text"]
+    mode = text_mode(f, outputs)
+
     base = %{
       "system" => String.trim(fill(f["system"] || "", vars)),
       "message" => fill(f["message"] || "", vars),
-      "mode" => f["mode"] || "text",
+      "mode" => mode,
+      "outputs" => outputs,
       "temperature" => f["temperature"],
       "max_tokens" => f["max_tokens"]
     }
@@ -693,7 +703,16 @@ defmodule PhoenixKitAI.Web.Experiments do
           }),
         else: base
 
-    mode_input(f["mode"], f, base)
+    mode_input(mode, f, speech_input(base, outputs, f))
+  end
+
+  defp text_mode(f, outputs), do: if("text" in outputs, do: f["mode"] || "text", else: "text")
+
+  defp speech_input(base, outputs, f) do
+    if "audio" in outputs,
+      do:
+        base |> put_present("voice", f["voice"]) |> put_present("voice_model", f["voice_model"]),
+      else: base
   end
 
   defp count_prompt_use(uuid) when is_binary(uuid) and uuid != "",
@@ -724,8 +743,6 @@ defmodule PhoenixKitAI.Web.Experiments do
      )}
   end
 
-  defp mode_input("audio", f, base), do: {:ok, put_present(base, "voice", f["voice"])}
-
   defp mode_input("custom", f, base) do
     case String.trim(f["format"] || "") do
       "" -> {:error, gettext("Describe the answer format, or pick another answer type.")}
@@ -735,9 +752,10 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   defp mode_input(_mode, _f, base), do: {:ok, base}
 
-  @modes ~w(text json judge image audio custom)
+  @modes ~w(text json judge custom)
+  @all_outputs ~w(text image audio)
 
-  # What comes back: text (in a format), a picture or speech.
+  # What comes back: any of text (in a format), pictures and speech.
   defp outputs do
     [
       {"text", gettext("Text"), "hero-document-text"},
@@ -746,8 +764,31 @@ defmodule PhoenixKitAI.Web.Experiments do
     ]
   end
 
-  defp output_of(mode) when mode in ["image", "audio"], do: mode
-  defp output_of(_mode), do: "text"
+  # Each output switches on and off; one stays on. JSON and scores are
+  # text alone, so pictures or speech put the format back to free text.
+  defp toggle_output(form, out) when out in @all_outputs do
+    outs = form["outputs"] || ["text"]
+
+    outs =
+      if out in outs,
+        do: List.delete(outs, out),
+        else: Enum.filter(@all_outputs, &(&1 in [out | outs]))
+
+    cond do
+      outs == [] ->
+        form
+
+      outs != ["text"] and form["mode"] in ["json", "judge"] ->
+        %{form | "outputs" => outs, "mode" => "text"}
+
+      true ->
+        Map.put(form, "outputs", outs)
+    end
+  end
+
+  defp toggle_output(form, _out), do: form
+
+  defp output_on?(form, out), do: out in (form["outputs"] || ["text"])
 
   # The formats of a text answer; an older run's transcript keeps its own.
   defp text_formats(mode) do
@@ -764,6 +805,7 @@ defmodule PhoenixKitAI.Web.Experiments do
   defp put_mode(form, mode) when mode in @modes do
     form
     |> Map.put("mode", mode)
+    |> then(&if(mode in ["json", "judge"], do: Map.put(&1, "outputs", ["text"]), else: &1))
     |> fill_example(mode)
   end
 
@@ -1052,81 +1094,103 @@ defmodule PhoenixKitAI.Web.Experiments do
             <div class="space-y-2" id="experiment-answer-as">
               <input type="hidden" name="f[mode]" value={@form["mode"]} />
               <div class="flex flex-wrap items-center gap-2">
-                <span class="text-sm font-medium">{gettext("Answer as")}</span>
-                <div class="join" role="group" aria-label={gettext("Answer as")}>
+                <span class="text-sm font-medium">{gettext("Answer with")}</span>
+                <div class="flex flex-wrap gap-1" role="group" aria-label={gettext("Answer with")}>
                   <button
                     :for={{out, label, icon} <- outputs()}
                     type="button"
-                    class={["btn btn-sm join-item gap-1", if(output_of(@form["mode"]) == out, do: "btn-primary", else: "btn-outline")]}
-                    phx-click="set_mode"
-                    phx-value-mode={out}
-                    aria-pressed={to_string(output_of(@form["mode"]) == out)}
+                    class={["btn btn-sm gap-1", if(output_on?(@form, out), do: "btn-primary", else: "btn-outline")]}
+                    phx-click="toggle_output"
+                    phx-value-output={out}
+                    aria-pressed={to_string(output_on?(@form, out))}
                   >
-                    <.icon name={icon} class="w-4 h-4" /> {label}
+                    <.icon name={if(output_on?(@form, out), do: "hero-check", else: icon)} class="w-4 h-4" /> {label}
                   </button>
                 </div>
+                <span class="text-xs opacity-60">{gettext("Switch on any mix.")}</span>
               </div>
 
-              <div class="rounded-box border border-base-300 bg-base-200/30 p-3 space-y-2" id="experiment-answer-options">
+              <div class="rounded-box border border-base-300 bg-base-200/30 p-3 space-y-3" id="experiment-answer-options">
                 <%!-- text: a format, and its box --%>
-                <div :if={output_of(@form["mode"]) == "text"} class="flex flex-wrap items-center gap-1" role="group" aria-label={gettext("Format")}>
-                  <span class="text-xs font-medium opacity-70 mr-1">{gettext("Format")}</span>
-                  <button
-                    :for={{mode, label} <- text_formats(@form["mode"])}
-                    type="button"
-                    class={["btn btn-xs", if(@form["mode"] == mode, do: "btn-neutral", else: "btn-ghost")]}
-                    phx-click="set_mode"
-                    phx-value-mode={mode}
-                    aria-pressed={to_string(@form["mode"] == mode)}
-                  >
-                    {label}
-                  </button>
-                </div>
+                <div :if={output_on?(@form, "text")} class="space-y-2" id="experiment-answer-text">
+                  <div class="flex flex-wrap items-center gap-1" role="group" aria-label={gettext("Format")}>
+                    <span class="text-xs font-medium opacity-70 mr-1">{gettext("Text format")}</span>
+                    <button
+                      :for={{mode, label} <- text_formats(@form["mode"])}
+                      type="button"
+                      class={["btn btn-xs", if(@form["mode"] == mode, do: "btn-neutral", else: "btn-ghost")]}
+                      phx-click="set_mode"
+                      phx-value-mode={mode}
+                      aria-pressed={to_string(@form["mode"] == mode)}
+                    >
+                      {label}
+                    </button>
+                  </div>
 
-                <p :if={@form["mode"] == "text"} class="text-xs opacity-70">
-                  {gettext("Each model answers in its own words.")}
-                </p>
+                  <p :if={@form["mode"] == "text"} class="text-xs opacity-70">
+                    {gettext("Each model answers in its own words.")}
+                  </p>
 
-                <div :if={@form["mode"] == "custom"} class="space-y-1">
-                  <textarea name="f[format]" rows="3" class="textarea textarea-bordered textarea-sm w-full text-sm" phx-debounce="400"
-                    aria-label={gettext("Custom")}
-                    placeholder={gettext("Describe the answer, e.g. Answer only in Morse code, or A table with three columns: object, colour, count")}>{@form["format"]}</textarea>
-                  <p class="text-xs opacity-70">{gettext("Sent after the system prompt as the answer format.")}</p>
-                </div>
+                  <div :if={@form["mode"] == "custom"} class="space-y-1">
+                    <textarea name="f[format]" rows="3" class="textarea textarea-bordered textarea-sm w-full text-sm" phx-debounce="400"
+                      aria-label={gettext("Custom")}
+                      placeholder={gettext("Describe the answer, e.g. Answer only in Morse code, or A table with three columns: object, colour, count")}>{@form["format"]}</textarea>
+                    <p class="text-xs opacity-70">{gettext("Sent after the system prompt as the answer format.")}</p>
+                  </div>
 
-                <div :if={@form["mode"] == "json"} class="space-y-1">
-                  <textarea name="f[schema]" rows="10" class="textarea textarea-bordered textarea-sm w-full font-mono text-xs" phx-debounce="500"
-                    aria-label={gettext("JSON")}>{@form["schema"]}</textarea>
-                  <p class="text-xs opacity-70">{gettext("A JSON schema: edit the example or empty it for any JSON object. The answers line up as a table, one column per key.")}</p>
-                </div>
+                  <div :if={@form["mode"] == "json"} class="space-y-1">
+                    <textarea name="f[schema]" rows="10" class="textarea textarea-bordered textarea-sm w-full font-mono text-xs" phx-debounce="500"
+                      aria-label={gettext("JSON")}>{@form["schema"]}</textarea>
+                    <p class="text-xs opacity-70">{gettext("A JSON schema: edit the example or empty it for any JSON object. The answers line up as a table, one column per key.")}</p>
+                  </div>
 
-                <div :if={@form["mode"] == "judge"} class="space-y-1">
-                  <textarea name="f[criteria]" rows="8" class="textarea textarea-bordered textarea-sm w-full text-sm" phx-debounce="500"
-                    aria-label={gettext("Scores per criterion")}>{@form["criteria"]}</textarea>
-                  <p class="text-xs opacity-70">{gettext("One criterion per line, as Name: what it means. Each gets a score from 1 to 10 with a reason; the scores line up as a table.")}</p>
-                </div>
+                  <div :if={@form["mode"] == "judge"} class="space-y-1">
+                    <textarea name="f[criteria]" rows="8" class="textarea textarea-bordered textarea-sm w-full text-sm" phx-debounce="500"
+                      aria-label={gettext("Scores per criterion")}>{@form["criteria"]}</textarea>
+                    <p class="text-xs opacity-70">{gettext("One criterion per line, as Name: what it means. Each gets a score from 1 to 10 with a reason; the scores line up as a table.")}</p>
+                  </div>
 
-                <div :if={@form["mode"] == "transcript"} class="space-y-1">
-                  <label class="flex flex-col gap-1 w-full sm:w-64">
-                    <span class="text-xs">{gettext("Language (optional)")}</span>
-                    <input type="text" name="f[language]" value={@form["language"]} placeholder="en, et, ru…" class="input input-sm input-bordered w-full" phx-debounce="400" />
-                  </label>
-                  <input type="hidden" name="f[transport]" value={@form["transport"]} />
+                  <p :if={@form["mode"] in ["json", "judge"]} class="text-xs opacity-60">
+                    {gettext("JSON and scores come as text alone: switching on Image or Audio puts the format back to free text.")}
+                  </p>
+
+                  <div :if={@form["mode"] == "transcript"} class="space-y-1">
+                    <label class="flex flex-col gap-1 w-full sm:w-64">
+                      <span class="text-xs">{gettext("Language (optional)")}</span>
+                      <input type="text" name="f[language]" value={@form["language"]} placeholder="en, et, ru…" class="input input-sm input-bordered w-full" phx-debounce="400" />
+                    </label>
+                    <input type="hidden" name="f[transport]" value={@form["transport"]} />
+                  </div>
                 </div>
 
                 <%!-- image --%>
-                <p :if={@form["mode"] == "image"} class="text-xs opacity-70">
-                  {gettext("With images attached, each model edits them as the message says; without, it makes a new one. Pick image models (e.g. google/gemini-2.5-flash-image). The pictures are kept in the AI Playground library.")}
-                </p>
+                <div :if={output_on?(@form, "image")} class="space-y-1" id="experiment-answer-image">
+                  <p class="text-xs font-medium opacity-70">{gettext("Image")}</p>
+                  <p class="text-xs opacity-70">
+                    {gettext("With images attached, each model edits them as the message says; without, it makes a new one. Pick image models (e.g. google/gemini-2.5-flash-image). The pictures are kept in the AI Playground library.")}
+                  </p>
+                  <p :if={output_on?(@form, "text")} class="text-xs opacity-70">
+                    {gettext("With Text on too, models that can (Gemini's image models on OpenRouter) also write about what they made.")}
+                  </p>
+                </div>
 
-                <%!-- audio: the hint, then the voice --%>
-                <p :if={@form["mode"] == "audio"} class="text-xs opacity-70">
-                  {gettext("Each model reads the message aloud; the system prompt, if any, tells it how (tone, accent, pace). Pick speaking models (on OpenRouter: openai/gpt-audio or openai/gpt-audio-mini). The clips are kept in the AI Playground library.")}
-                </p>
-                <label :if={@form["mode"] == "audio"} class="flex flex-col gap-1 w-full sm:w-64">
-                  <span class="text-xs">{gettext("Voice (optional)")}</span>
-                  <input type="text" name="f[voice]" value={@form["voice"]} placeholder="alloy, eve…" class="input input-sm input-bordered w-full" phx-debounce="400" />
-                </label>
+                <%!-- audio: the answer spoken --%>
+                <div :if={output_on?(@form, "audio")} class="space-y-2" id="experiment-answer-audio">
+                  <p class="text-xs font-medium opacity-70">{gettext("Audio")}</p>
+                  <p class="text-xs opacity-70">
+                    {gettext("Each model's answer, spoken. A speaking model (openai/gpt-audio or gpt-audio-mini) answers in its own voice; any other model writes its answer and the speaking model below reads it aloud. The clips are kept in the AI Playground library.")}
+                  </p>
+                  <div class="grid gap-2 sm:grid-cols-2">
+                    <label class="flex flex-col gap-1">
+                      <span class="text-xs">{gettext("Speaking model (reads written answers aloud)")}</span>
+                      <input type="text" name="f[voice_model]" value={@form["voice_model"]} placeholder="openai/gpt-audio-mini" class="input input-sm input-bordered w-full font-mono text-xs" phx-debounce="400" />
+                    </label>
+                    <label class="flex flex-col gap-1">
+                      <span class="text-xs">{gettext("Voice (optional)")}</span>
+                      <input type="text" name="f[voice]" value={@form["voice"]} placeholder="alloy, coral…" class="input input-sm input-bordered w-full" phx-debounce="400" />
+                    </label>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -1234,7 +1298,10 @@ defmodule PhoenixKitAI.Web.Experiments do
                 <.answer_pictures images={answer_images(r)} />
                 <.answer_audio clips={answer_clips(r)} />
                 <div :if={r.output} class="text-sm whitespace-pre-wrap break-words max-h-80 overflow-y-auto">{r.output}</div>
-                <details :if={r.output_json && keys == [] && answer_images(r) == []} class="text-xs">
+                <p :if={r.output_json && r.output_json["audio_error"]} class="text-xs text-warning">
+                  {gettext("Not spoken: %{reason}", reason: r.output_json["audio_error"])}
+                </p>
+                <details :if={r.output_json && keys == [] && answer_images(r) == [] && answer_clips(r) == [] && !r.output_json["audio_error"]} class="text-xs">
                   <summary class="cursor-pointer opacity-70">JSON</summary>
                   <pre class="whitespace-pre-wrap break-all">{Jason.encode!(r.output_json, pretty: true)}</pre>
                 </details>

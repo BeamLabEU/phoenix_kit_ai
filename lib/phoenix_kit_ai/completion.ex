@@ -577,10 +577,7 @@ defmodule PhoenixKitAI.Completion do
       "modalities" => ["text", "audio"],
       "audio" => %{"voice" => voice, "format" => "pcm16"},
       "usage" => %{"include" => true},
-      "messages" => [
-        %{"role" => "system", "content" => read_aloud(Keyword.get(opts, :instructions))},
-        %{"role" => "user", "content" => text}
-      ]
+      "messages" => speech_messages(text, opts)
     }
 
     start_time = System.monotonic_time(:millisecond)
@@ -603,6 +600,22 @@ defmodule PhoenixKitAI.Completion do
         Logger.warning("TTS transport error: #{inspect(reason)}")
         {:error, {:connection_error, reason}}
     end
+  end
+
+  # `answer: true`: the model answers the text in speech (the Lab's spoken
+  # answers), the instructions as its system prompt; otherwise it reads the
+  # text aloud as written.
+  defp speech_messages(text, opts) do
+    instructions = Keyword.get(opts, :instructions)
+
+    system =
+      if Keyword.get(opts, :answer) == true,
+        do: if(is_binary(instructions) and String.trim(instructions) != "", do: instructions),
+        else: read_aloud(instructions)
+
+    if system,
+      do: [%{"role" => "system", "content" => system}, %{"role" => "user", "content" => text}],
+      else: [%{"role" => "user", "content" => text}]
   end
 
   defp read_aloud(instructions) do

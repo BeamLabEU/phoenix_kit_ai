@@ -35,6 +35,16 @@ defmodule PhoenixKitAI.ExperimentsTest do
     defp wav, do: Application.get_env(:phoenix_kit_ai, :experiment_files_wav)
   end
 
+  defp spoken_sse(words) do
+    audio = %{"data" => Base.encode64(<<0, 1, 2, 3>>), "transcript" => words}
+
+    "data: " <>
+      Jason.encode!(%{"choices" => [%{"delta" => %{"audio" => audio}}]}) <>
+      "\n\ndata: " <>
+      Jason.encode!(%{"choices" => [], "usage" => %{"cost" => 0.0001}}) <>
+      "\n\ndata: [DONE]\n\n"
+  end
+
   defp use_files(test_pid) do
     Application.put_env(:phoenix_kit_ai, :experiment_files, FakeFiles)
     Application.put_env(:phoenix_kit_ai, :experiment_files_test_pid, test_pid)
@@ -466,6 +476,174 @@ defmodule PhoenixKitAI.ExperimentsTest do
 
       assert [%{status: "skipped", error: %{"message" => "Spoken answers take text only"}}] =
                exp.results
+    end
+
+    test "Audio on with a writing model: the answer is written, then read aloud" do
+      test_pid = self()
+      use_files(test_pid)
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        body = Jason.decode!(raw)
+        send(test_pid, {:post, body})
+
+        if body["stream"] do
+          Plug.Conn.send_resp(conn, 200, spoken_sse("Hello"))
+        else
+          Req.Test.json(conn, %{
+            "choices" => [%{"message" => %{"role" => "assistant", "content" => "Hello"}}],
+            "usage" => %{"prompt_tokens" => 3, "completion_tokens" => 1, "cost" => 0.0002}
+          })
+        end
+      end)
+
+      e = endpoint()
+
+      {:ok, exp} =
+        Experiments.run(
+          %{
+            input: %{"message" => "Say hi", "outputs" => ["text", "audio"], "voice" => "coral"},
+            targets: [%{endpoint_uuid: e.uuid, model: "x/writer"}]
+          },
+          sync: true
+        )
+
+      assert [%{status: "ok", output: "Hello", output_json: %{"audio" => [kept]}} = r] =
+               exp.results
+
+      assert kept["kind"] == "audio"
+      assert Decimal.equal?(r.cost, Decimal.new("0.0003"))
+      assert_received {:post, %{"model" => "x/writer"}}
+      assert_received {:post, %{"model" => "openai/gpt-audio-mini", "stream" => true} = spoken}
+      assert spoken["audio"]["voice"] == "coral"
+      assert List.last(spoken["messages"])["content"] == "Hello"
+      assert hd(spoken["messages"])["content"] =~ "Read the user's text aloud"
+    end
+
+    test "a speaking model answers in its own voice, in one call" do
+      test_pid = self()
+      use_files(test_pid)
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        send(test_pid, {:post, Jason.decode!(raw)})
+        Plug.Conn.send_resp(conn, 200, spoken_sse("Hi there!"))
+      end)
+
+      e = endpoint()
+
+      {:ok, exp} =
+        Experiments.run(
+          %{
+            input: %{"message" => "Say hi", "system" => "Be brief", "outputs" => ["audio"]},
+            targets: [%{endpoint_uuid: e.uuid, model: "openai/gpt-audio"}]
+          },
+          sync: true
+        )
+
+      assert [%{status: "ok", output: "Hi there!", output_json: %{"audio" => [_]}}] = exp.results
+      assert_received {:post, body}
+      refute_received {:post, _}
+
+      assert body["messages"] == [
+               %{"role" => "system", "content" => "Be brief"},
+               %{"role" => "user", "content" => "Say hi"}
+             ]
+
+      {:ok, with_file} =
+        Experiments.run(
+          %{
+            input: %{"message" => "What is this?", "outputs" => ["audio"]},
+            attachments: [attachment("photo.png", "image/png")],
+            targets: [%{endpoint_uuid: e.uuid, model: "openai/gpt-audio"}]
+          },
+          sync: true
+        )
+
+      assert [%{status: "skipped", error: %{"message" => "A speaking model answers text only"}}] =
+               with_file.results
+    end
+
+    test "speech that fails keeps the written answer and says why" do
+      use_files(self())
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+
+        if Jason.decode!(raw)["stream"] do
+          Req.Test.json(conn, %{"error" => %{"code" => 402, "message" => "Insufficient credits"}})
+        else
+          Req.Test.json(conn, %{
+            "choices" => [%{"message" => %{"role" => "assistant", "content" => "Hello"}}]
+          })
+        end
+      end)
+
+      e = endpoint()
+
+      {:ok, exp} =
+        Experiments.run(
+          %{
+            input: %{"message" => "Say hi", "outputs" => ["text", "audio"]},
+            targets: [%{endpoint_uuid: e.uuid, model: "x/writer"}]
+          },
+          sync: true
+        )
+
+      assert [%{status: "ok", output: "Hello", output_json: %{"audio_error" => reason}}] =
+               exp.results
+
+      assert is_binary(reason)
+    end
+
+    test "Text with Image asks OpenRouter's chat path, so words come with the pictures" do
+      test_pid = self()
+      use_files(test_pid)
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        send(test_pid, {:post, conn.request_path, Jason.decode!(raw)})
+
+        Req.Test.json(conn, %{
+          "choices" => [
+            %{
+              "message" => %{
+                "role" => "assistant",
+                "content" => "A red bicycle by a wall.",
+                "images" => [
+                  %{
+                    "type" => "image_url",
+                    "image_url" => %{"url" => "data:image/png;base64," <> Base.encode64(@png)}
+                  }
+                ]
+              }
+            }
+          ]
+        })
+      end)
+
+      e = endpoint()
+
+      {:ok, exp} =
+        Experiments.run(
+          %{
+            input: %{"message" => "A red bicycle", "outputs" => ["text", "image"]},
+            targets: [%{endpoint_uuid: e.uuid, model: "google/gemini-2.5-flash-image"}]
+          },
+          sync: true
+        )
+
+      assert [
+               %{
+                 status: "ok",
+                 output: "A red bicycle by a wall.",
+                 output_json: %{"images" => [_]}
+               }
+             ] =
+               exp.results
+
+      assert_received {:post, "/api/v1/chat/completions", body}
+      assert body["modalities"] == ["image", "text"]
     end
 
     test "a transcript answer writes down the audio, with the message as instructions" do

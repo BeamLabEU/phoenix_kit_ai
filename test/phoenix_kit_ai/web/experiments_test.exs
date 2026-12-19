@@ -230,31 +230,63 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
     end
   end
 
-  test "answers come as text (in a format), an image or audio", %{conn: conn, endpoint: e} do
+  test "outputs switch on in any mix; JSON and scores are text alone", %{conn: conn, endpoint: e} do
     {:ok, view, _} = live(conn, "/en/admin/ai/lab")
 
     for out <- ~w(text image audio),
-        do: assert(has_element?(view, "#experiment-answer-as button[phx-value-mode=#{out}]"))
+        do: assert(has_element?(view, "#experiment-answer-as button[phx-value-output=#{out}]"))
 
+    assert has_element?(view, "button[phx-value-output=text][aria-pressed=true]")
     refute has_element?(view, "button[phx-value-mode=transcript]")
-    assert has_element?(view, "button[phx-value-mode=json]", "JSON")
 
-    view |> element("#experiment-answer-as button[phx-value-mode=image]") |> render_click()
-    refute has_element?(view, "button[phx-value-mode=json]")
+    # JSON switches pictures and speech off; switching one on goes back to free text.
+    view |> element("button[phx-value-mode=json]") |> render_click()
+    view |> element("button[phx-value-output=image]") |> render_click()
+    assert has_element?(view, "button[phx-value-output=image][aria-pressed=true]")
+    assert has_element?(view, "button[phx-value-mode=text][aria-pressed=true]")
     assert render(view) =~ "without, it makes a new one"
 
-    view |> element("#experiment-answer-as button[phx-value-mode=audio]") |> render_click()
-    assert has_element?(view, "input[name='f[voice]']")
+    view |> element("button[phx-value-mode=judge]") |> render_click()
+    assert has_element?(view, "button[phx-value-output=image][aria-pressed=false]")
+
+    view |> element("button[phx-value-output=audio]") |> render_click()
+    assert has_element?(view, "input[name='f[voice_model]']")
+
+    # The last one on stays on.
+    view |> element("button[phx-value-output=text]") |> render_click()
+    view |> element("button[phx-value-output=audio]") |> render_click()
+    assert has_element?(view, "button[phx-value-output=audio][aria-pressed=true]")
 
     view
     |> form("#experiment-form", %{
       "f" => %{"message" => "Hello there", "voice" => "alloy"},
-      "t" => %{"0" => %{"endpoint_uuid" => e.uuid, "model" => "openai/gpt-4o-mini-tts"}}
+      "t" => %{"0" => %{"endpoint_uuid" => e.uuid, "model" => "openai/gpt-audio-mini"}}
     })
     |> render_submit()
 
     [exp | _] = Experiments.list()
-    assert %{"mode" => "audio", "voice" => "alloy"} = exp.input
+    assert %{"mode" => "text", "outputs" => ["audio"], "voice" => "alloy"} = exp.input
+
+    {:ok, reopened, _} = live(conn, "/en/admin/ai/lab/#{exp.uuid}")
+    assert has_element?(reopened, "button[phx-value-output=audio][aria-pressed=true]")
+    assert has_element?(reopened, "button[phx-value-output=text][aria-pressed=false]")
+  end
+
+  test "an answer that could not be spoken says why", %{conn: conn, endpoint: e} do
+    {:ok, exp} =
+      Experiments.run(
+        %{
+          input: %{"message" => "Hi", "outputs" => ["text", "audio"]},
+          targets: [%{endpoint_uuid: e.uuid}]
+        },
+        sync: true,
+        call: fn _e, _r, _m ->
+          {:ok, %{output: "Hello", json: %{"audio_error" => "No credits"}}}
+        end
+      )
+
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/#{exp.uuid}")
+    assert render(view) =~ "Not spoken: No credits"
   end
 
   test "an older transcript run reopens with its own format", %{conn: conn, endpoint: e} do

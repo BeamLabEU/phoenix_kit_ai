@@ -44,6 +44,11 @@ defmodule PhoenixKitAI.Providers.OpenRouter do
   end
 
   @impl true
+  # `transport: :chat`: the chat path, where a model can write about the
+  # picture it makes (the images API sends pictures alone).
+  def image_generate(endpoint, prompt, %{transport: :chat} = options),
+    do: OpenAICompatible.chat_edit(endpoint, prompt, [], options, @chat_extras)
+
   def image_generate(endpoint, prompt, options),
     do:
       OpenAICompatible.post_images(endpoint, "/images", body(endpoint, prompt, options), options)

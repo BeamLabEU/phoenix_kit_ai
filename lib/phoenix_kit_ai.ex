@@ -3467,7 +3467,9 @@ defmodule PhoenixKitAI do
       {:ok,
        result
        |> Map.put_new(:warnings, [])
-       |> Map.take([:images, :model, :warnings])
+       |> Map.take([:images, :text, :model, :warnings])
+       # Words only from a path that answers with them (OpenRouter's chat).
+       |> Map.reject(fn {k, v} -> k == :text and v in [nil, ""] end)
        |> put_request_uuid(:request_uuid, logged)}
     end
   end
@@ -5366,7 +5368,9 @@ defmodule PhoenixKitAI do
   - `{:error, reason}` - Error atom or tagged tuple.
   """
   @spec generate_image(String.t() | Endpoint.t(), String.t(), keyword()) ::
-          {:ok, %{images: [%{url: String.t() | nil, data: binary() | nil}]}} | {:error, term()}
+          {:ok,
+           %{images: [%{url: String.t() | nil, data: binary() | nil}], text: String.t() | nil}}
+          | {:error, term()}
   def generate_image(endpoint_uuid, prompt, opts \\ []) when is_binary(prompt) do
     opts = call_model_opts(opts)
 

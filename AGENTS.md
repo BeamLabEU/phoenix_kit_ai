@@ -1534,32 +1534,39 @@ Test database `phoenix_kit_ai_test`.
   `:audio_recorder` env at render (a module that does not exist there raises); a
   raise in the task reaches `Task`'s crash report, as in any `start_async`, whatever
   our own log line leaves out. `into` is the `PhoenixKitAIDictate` hook.
-- Answer types of the Lab's Compare tab (`input["mode"]`). The page offers
-  three outputs — Text, Image, Audio — and for Text a format: free text
-  (`text`), `json`, scores per criterion (`judge`) or `custom`
+- Outputs of the Lab's One-shot tab: `input["outputs"]`, any mix of
+  `"text"`, `"image"` and `"audio"` (`Experiments.outputs/1`; one stays
+  on), and the text's format in `input["mode"]` (`Experiments.text_format/1`):
+  free `text`, `json`, scores per criterion (`judge`) or `custom`
   (`input["format"]`, any instruction, sent after the system prompt as
-  "Answer format: …"). `audio`: each model speaks the message (`speak/3`
-  with the row's model put on the endpoint, the system prompt as
-  `instructions:`, `input["voice"]`); the clip is kept in the AI Playground
-  library and listed in `output_json["audio"]`, what the model said (when it
-  reports it) is the result's `output`; any attachment is skipped
-  ("Spoken answers take text only"). `transcript` is no longer offered;
-  older runs keep it and reopen with it. The Lab has no dictation button:
-  the operating system's own dictation types into any box for free.
-  Picking JSON or Scores with an empty box fills it with an example to edit
-  (a schema; the eight photography criteria as `Name: description` lines). `image`: with images
-  attached each model edits them (`edit_image/4`, the system prompt and the
-  message as one prompt), without it makes one (`generate_image/3`); the
-  pictures are stored in the AI Playground library (`Files.store_bytes/4`) and
-  listed in the result's `output_json["images"]` (a provider link when no
-  bytes came back); other media are refused (`skipped`), and so is a model
-  whose catalogue says `image_output: :no`. `transcript`: the first audio
-  attachment goes to `transcribe/3` with the system prompt and message as
-  `instructions:`, `input["language"]` and `input["transport"]` (`chat` /
-  `transcriptions`, else the model decides); no audio, or a model that cannot
-  hear, is `skipped`. Where attachments are read and pictures stored is the
-  app env `:experiment_files` (default `Experiments.Files`; tests name a
-  stand-in).
+  "Answer format: …"). JSON and scores are text alone: the page switches
+  pictures and speech off for them, and back to free text when one is
+  switched on. With Image on each model makes or edits pictures
+  (`generate_image/3`, or `edit_image/4` with images attached; the system
+  prompt, a custom format and the message as one prompt; other media are
+  `skipped`, and so is a model whose catalogue says `image_output: :no`);
+  with Text on too, an OpenRouter endpoint takes the chat path
+  (`transport: :chat`, which `generate_image/3` now takes as well) so the
+  model can write about what it made (`generate_image/3`'s result carries
+  `:text` only when words came). With Audio on the answer is spoken: a
+  speaking model (`Experiments.speaking_model?/1`, an id naming "audio":
+  openai/gpt-audio, gpt-audio-mini) answers in one call in its own voice
+  (`speak/3` with `answer: true`: its system prompt is the run's, not
+  "read aloud"; text only, an attachment is `skipped`); any other model's
+  answer is read aloud afterwards by `input["voice_model"]` (default
+  `openai/gpt-audio-mini`) on the same connection, step `"<n>:voice"`, its
+  cost added to the result's. A speech failure keeps the written answer and
+  records `output_json["audio_error"]`. Clips and pictures are kept in the
+  AI Playground library (`output_json["audio"]`, `["images"]`). A run saved
+  before outputs were a set reopens and reruns as it was: `mode: "image"`
+  is Image, `mode: "audio"` without `outputs` still reads the message
+  aloud, and `transcript` keeps its own format (no longer offered). The Lab
+  has no dictation button: the operating system's own dictation types into
+  any box for free. Picking JSON or Scores with an empty box fills it with
+  an example to edit (a schema; the eight photography criteria as `Name:
+  description` lines). Where attachments are read and pictures stored is
+  the app env `:experiment_files` (default `Experiments.Files`; tests name
+  a stand-in).
 - Experiments (`PhoenixKitAI.Experiments`, AI → Playground): one message
   with any mix of images, audio (a file or a voice note), video and
   documents (`PhoenixKitAI.Parts` builds the content parts), sent to up to

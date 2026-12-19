@@ -725,7 +725,8 @@ defmodule PhoenixKitAI.Experiments do
     outcome =
       with {:ok, endpoint} <- endpoint_for(r),
            :ok <- media_ok(media),
-           :ok <- accepts(endpoint, r.model, media, mode(exp)) do
+           :ok <- accepts(endpoint, r.model, media, check_key(exp)),
+           :ok <- speaks_here(exp, r, endpoint, media) do
         call(exp, r, endpoint, media, opts)
       end
 
@@ -813,21 +814,192 @@ defmodule PhoenixKitAI.Experiments do
 
   defp check_mode(_mode, _only_images, _caps), do: :ok
 
-  defp mode(exp), do: get_in(exp.input, ["mode"]) || "text"
+  @outputs ~w(text image audio)
+  @text_formats ~w(text json judge custom transcript)
+
+  @doc """
+  What a run asks back, in order: any of `"text"`, `"image"` and
+  `"audio"` (`input["outputs"]`). A run saved before the outputs were a
+  set names one in its mode (`"image"`, `"audio"`), else it is text.
+  """
+  def outputs(input) when is_map(input) do
+    case input["outputs"] do
+      list when is_list(list) ->
+        case Enum.filter(@outputs, &(&1 in list)) do
+          [] -> ["text"]
+          outs -> outs
+        end
+
+      _ ->
+        case input["mode"] do
+          "image" -> ["image"]
+          "audio" -> ["audio"]
+          _ -> ["text"]
+        end
+    end
+  end
+
+  def outputs(_input), do: ["text"]
+
+  @doc """
+  The form of a run's text: `"text"` (free), `"json"`, `"judge"` (scores
+  per criterion), `"custom"` or, in older runs, `"transcript"`.
+  """
+  def text_format(input) when is_map(input) do
+    if input["mode"] in @text_formats, do: input["mode"], else: "text"
+  end
+
+  def text_format(_input), do: "text"
+
+  # A run saved when Audio meant "read the message aloud" (no outputs set).
+  defp read_aloud?(input), do: input["mode"] == "audio" and not is_list(input["outputs"])
+
+  # What the media check is made against.
+  defp check_key(exp) do
+    input = exp.input || %{}
+
+    cond do
+      read_aloud?(input) -> "audio"
+      text_format(input) == "transcript" -> "transcript"
+      "image" in outputs(input) -> "image"
+      true -> text_format(input)
+    end
+  end
+
+  # A speaking model answers in one call, from text alone.
+  defp speaks_here(exp, r, endpoint, media) do
+    if native_speech?(exp, model_of(r, endpoint)) and media != [],
+      do: {:skip, "A speaking model answers text only"},
+      else: :ok
+  end
+
+  defp model_of(r, endpoint), do: blank_nil(r.model) || endpoint.model
+
+  # The model writes nothing but speaks: an OpenRouter speaking model
+  # (openai/gpt-audio, gpt-audio-mini) asked for a spoken answer without
+  # pictures.
+  defp native_speech?(exp, model) do
+    outs = outputs(exp.input || %{})
+    "audio" in outs and "image" not in outs and speaking_model?(model)
+  end
+
+  @doc "Whether a model answers in speech itself (its id names audio)."
+  def speaking_model?(model) when is_binary(model), do: String.contains?(model, "audio")
+  def speaking_model?(_model), do: false
 
   defp call(exp, r, endpoint, media, opts) do
     call_opts = call_options(exp, r, endpoint, opts)
-    mode = mode(exp)
+    input = exp.input || %{}
+    outs = outputs(input)
+    format = text_format(input)
 
     case opts[:call] do
       fun when is_function(fun, 3) ->
         fun.(exp, r, media)
 
-      _ when mode in ["image", "transcript", "audio"] ->
-        made_call(mode, exp, endpoint, media, call_opts)
-
       _ ->
-        real_call(mode, exp, endpoint, media, call_opts)
+        cond do
+          read_aloud?(input) ->
+            made_call("audio", exp, endpoint, media, call_opts)
+
+          format == "transcript" ->
+            made_call("transcript", exp, endpoint, media, call_opts)
+
+          "image" in outs ->
+            made_call("image", exp, endpoint, media, call_opts)
+            |> then_speak(exp, endpoint, call_opts)
+
+          native_speech?(exp, call_opts[:model]) ->
+            spoken_answer(exp, endpoint, call_opts)
+
+          true ->
+            real_call(format, exp, endpoint, media, call_opts)
+            |> then_speak(exp, endpoint, call_opts)
+        end
+    end
+  end
+
+  # Audio on: the answer's words read aloud by a speaking model on the same
+  # connection (`input["voice_model"]`, default openai/gpt-audio-mini). The
+  # words stay the answer when the speech fails, with the reason.
+  defp then_speak({:ok, %{output: text} = answer}, exp, endpoint, call_opts)
+       when is_binary(text) and text != "" do
+    input = exp.input || %{}
+
+    if "audio" in outputs(input) do
+      model = blank_nil(input["voice_model"]) || @default_voice_model
+
+      opts =
+        call_opts
+        |> Keyword.drop([:max_tokens, :temperature, :model])
+        |> Keyword.put(:step, to_string(call_opts[:step]) <> ":voice")
+        |> put_text(:voice, input["voice"])
+
+      json = if is_map(answer[:json]), do: answer[:json], else: %{}
+
+      case speak_kept(%{endpoint | model: model}, text, opts, exp, call_opts[:user_uuid]) do
+        {:ok, kept, spoken} ->
+          {:ok,
+           Map.merge(answer, %{
+             json: Map.put(json, "audio", [kept]),
+             extra_cost: spoken[:cost]
+           })}
+
+        {:error, message} ->
+          {:ok, Map.put(answer, :json, Map.put(json, "audio_error", message))}
+      end
+    else
+      {:ok, answer}
+    end
+  end
+
+  defp then_speak({:ok, answer}, exp, _endpoint, _call_opts) do
+    if "audio" in outputs(exp.input || %{}) and is_map(answer[:json]) do
+      {:ok, put_in(answer, [:json, "audio_error"], "No words to speak")}
+    else
+      {:ok, answer}
+    end
+  end
+
+  defp then_speak(other, _exp, _endpoint, _call_opts), do: other
+
+  defp speak_kept(endpoint, text, opts, exp, user_uuid) do
+    with {:ok, spoken} <- PhoenixKitAI.speak(endpoint, text, opts),
+         {:ok, kept} <- keep_audio(spoken, exp, user_uuid) do
+      {:ok, kept, spoken}
+    else
+      {:error, %{"message" => message}} -> {:error, message}
+      {:error, reason} -> {:error, Errors.message(reason)}
+    end
+  end
+
+  # A speaking model's own answer: one streamed call, its words and its
+  # voice. A custom format joins the system prompt.
+  defp spoken_answer(exp, endpoint, call_opts) do
+    input = exp.input || %{}
+
+    opts =
+      call_opts
+      |> Keyword.drop([:max_tokens, :temperature])
+      |> Keyword.put(:answer, true)
+      |> put_text(
+        :instructions,
+        with_format(input["system"], text_format(input), input["format"])
+      )
+      |> put_text(:voice, input["voice"])
+
+    endpoint = %{endpoint | model: call_opts[:model] || endpoint.model}
+
+    with {:ok, spoken} <- PhoenixKitAI.speak(endpoint, input["message"] || "", opts),
+         {:ok, kept} <- keep_audio(spoken, exp, call_opts[:user_uuid]) do
+      {:ok,
+       %{
+         output: blank_nil(spoken[:transcript]),
+         json: %{"audio" => [kept]},
+         request_uuid: spoken[:request_uuid],
+         cost: spoken[:cost],
+         model: spoken[:model]
+       }}
     end
   end
 
@@ -908,9 +1080,14 @@ defmodule PhoenixKitAI.Experiments do
   # back is kept in the Playground library.
   defp made_call("image", exp, endpoint, media, call_opts) do
     input = exp.input || %{}
-    prompt = [input["system"], input["message"]] |> Enum.reject(&blank?/1) |> Enum.join("\n\n")
+    system = with_format(input["system"], text_format(input), input["format"])
+    prompt = [system, input["message"]] |> Enum.reject(&blank?/1) |> Enum.join("\n\n")
     images = for {:ok, _a, bytes, type} <- media, do: %{data: bytes, content_type: type}
-    opts = Keyword.drop(call_opts, [:temperature, :max_tokens])
+
+    opts =
+      call_opts
+      |> Keyword.drop([:temperature, :max_tokens])
+      |> words_with_pictures(input, endpoint)
 
     result =
       if images == [],
@@ -992,6 +1169,14 @@ defmodule PhoenixKitAI.Experiments do
          model: t[:model]
        }}
     end
+  end
+
+  # Text with pictures: OpenRouter's chat path answers with both (the images
+  # API sends pictures alone).
+  defp words_with_pictures(opts, input, %Endpoint{provider: provider}) do
+    if "text" in outputs(input) and to_string(provider) =~ "openrouter",
+      do: Keyword.put(opts, :transport, :chat),
+      else: opts
   end
 
   defp put_transport(opts, "chat"), do: Keyword.put(opts, :transport, :chat)
@@ -1098,7 +1283,7 @@ defmodule PhoenixKitAI.Experiments do
       output: if(is_binary(map[:output]), do: map[:output]),
       output_json: json_map(map[:json]),
       request_uuid: row && row.uuid,
-      cost: money(map[:cost]) || (row && row.cost),
+      cost: add_cost(money(map[:cost]) || (row && row.cost), money(map[:extra_cost])),
       latency_ms: elapsed,
       input_tokens: map[:input_tokens],
       output_tokens: map[:output_tokens],
@@ -1210,7 +1395,10 @@ defmodule PhoenixKitAI.Experiments do
   end
 
   defp flat_keys(%{} = json) do
-    for {k, v} <- json, is_binary(v) or is_number(v) or is_boolean(v), do: k
+    for {k, v} <- json,
+        k != "audio_error",
+        is_binary(v) or is_number(v) or is_boolean(v),
+        do: k
   end
 end
 
