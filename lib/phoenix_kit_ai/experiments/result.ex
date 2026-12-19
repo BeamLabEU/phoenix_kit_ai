@@ -47,6 +47,8 @@ defmodule PhoenixKitAI.Experiments.Result do
   def changeset(result, attrs) do
     result
     |> cast(attrs, @fields)
+    |> update_change(:model, &(&1 && String.slice(&1, 0, 255)))
+    |> update_change(:endpoint_name, &(&1 && String.slice(&1, 0, 255)))
     |> validate_inclusion(:status, ["pending", "running", "ok", "error", "skipped"])
   end
 end

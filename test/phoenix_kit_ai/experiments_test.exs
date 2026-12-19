@@ -147,4 +147,113 @@ defmodule PhoenixKitAI.ExperimentsTest do
              %{"role" => "user", "content" => [video]}
            ]) == [:video_input]
   end
+
+  describe "through the real call path (stubbed provider)" do
+    setup do
+      PhoenixKitAI.enable_system()
+      PhoenixKitAI.RequestCache.clear()
+
+      Application.put_env(:phoenix_kit_ai, :req_options,
+        plug: {Req.Test, __MODULE__},
+        retry: false
+      )
+
+      on_exit(fn -> Application.delete_env(:phoenix_kit_ai, :req_options) end)
+      :ok
+    end
+
+    test "a text answer and a JSON answer are kept as answers, with their usage row" do
+      Req.Test.stub(__MODULE__, fn conn ->
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+
+        content =
+          if body =~ "response_format" or body =~ "JSON",
+            do: ~s({"score": 7, "style": "street"}),
+            else: "hello"
+
+        Req.Test.json(conn, %{
+          "choices" => [%{"message" => %{"role" => "assistant", "content" => content}}],
+          "usage" => %{"prompt_tokens" => 10, "completion_tokens" => 5, "cost" => 0.0004}
+        })
+      end)
+
+      e = endpoint()
+
+      {:ok, text} =
+        Experiments.run(%{input: %{"message" => "Hi"}, targets: [%{endpoint_uuid: e.uuid}]},
+          sync: true
+        )
+
+      assert [%{status: "ok", output: "hello", request_uuid: row}] = text.results
+      assert is_binary(row)
+
+      {:ok, json} =
+        Experiments.run(
+          %{input: %{"message" => "Rate", "mode" => "json"}, targets: [%{endpoint_uuid: e.uuid}]},
+          sync: true
+        )
+
+      assert [%{status: "ok", output_json: %{"score" => 7, "style" => "street"}}] = json.results
+      assert Experiments.table_keys(json.results) |> Enum.sort() == ["score", "style"]
+    end
+  end
+
+  test "a model whose call crashes or exits is that model's error; the experiment finishes" do
+    e = endpoint()
+
+    call = fn _exp, r, _media ->
+      case r.model do
+        "x/exit" -> exit(:boom)
+        "x/raise" -> raise "secret answer text"
+        m -> {:ok, %{output: m}}
+      end
+    end
+
+    {:ok, exp} =
+      Experiments.run(
+        %{
+          input: %{"message" => "hi"},
+          targets: [
+            %{endpoint_uuid: e.uuid, model: "x/exit"},
+            %{endpoint_uuid: e.uuid, model: "x/raise"},
+            %{endpoint_uuid: e.uuid, model: "x/fine"}
+          ]
+        },
+        sync: true,
+        call: call
+      )
+
+    assert exp.status == "done"
+    assert [%{status: "error"} = a, %{status: "error"} = b, %{status: "ok"}] = exp.results
+    refute a.error["message"] =~ "boom"
+    refute b.error["message"] =~ "secret"
+  end
+
+  test "an abandoned running experiment is finished" do
+    e = endpoint()
+
+    {:ok, exp} =
+      Experiments.run(%{input: %{"message" => "hi"}, targets: [%{endpoint_uuid: e.uuid}]},
+        sync: true,
+        call: &fake/3
+      )
+
+    PhoenixKit.RepoHelper.repo().update_all(
+      Ecto.Query.from(x in PhoenixKitAI.Experiments.Experiment, where: x.uuid == ^exp.uuid),
+      set: [status: "running", updated_at: ~N[2020-01-01 00:00:00]]
+    )
+
+    Experiments.finish_abandoned()
+    assert Experiments.get(exp.uuid).status == "done"
+  end
+
+  test "get/1 takes junk without raising" do
+    assert Experiments.get("not-a-uuid") == nil
+    assert Experiments.get(nil) == nil
+  end
+
+  test "a document whose bytes start with http stays a document" do
+    assert %{"type" => "file"} = Parts.media("https://example.org\nnotes", "text/plain", "n.txt")
+    assert %{"type" => "image_url"} = Parts.media({:url, "https://x.test/a.jpg"}, "image/jpeg")
+  end
 end

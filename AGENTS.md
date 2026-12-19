@@ -1538,8 +1538,20 @@ Test database `phoenix_kit_ai_test`.
   `step: "<position>"`, `cache: false`. `rerun/3` makes a child
   (`parent_uuid`) with changes, and the page shows each model's earlier
   answer under the new one. History: `list/1` (`q:` over label, note and
-  message; `starred:`), `update_meta/2`, `delete/1` (the files stay in the
-  library).
+  message; `starred:`, `user:`), `update_meta/2`, `delete/1` (the files stay
+  in the library). The page lists everyone's experiments for an Owner and
+  for `ai.view_usage` (who sees every request's content anyway), else one's
+  own. Each model runs in a task of its own, not linked to the run
+  (`async_stream_nolink`): a crash, exit or timeout is that model's error and
+  the experiment always finishes; `finish_abandoned/1` (called when the page
+  mounts) finishes experiments a restart left "running". A result names its
+  usage row only once the row exists (`request_log_mode: :async`). What a
+  file is to a model comes from its content type (`Parts.kind/1`), the one
+  its part is built from. **An experiment keeps its prompt, files and
+  answers whatever `capture_request_content` says**: keeping them is what a
+  person asks for by running one (and the only point of the history); the
+  journal gate does not reach here. Decide before release whether a site with
+  capture off should have the history off too.
 - Located answers: `detect_regions/4`, `check_statements/4`,
   `describe_image/3` with `regions:` and `extract_text/3` with
   `boxes: true` return `PhoenixKitAI.Box` structs. Boxes are asked for as

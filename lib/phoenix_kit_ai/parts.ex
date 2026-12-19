@@ -17,12 +17,13 @@ defmodule PhoenixKitAI.Parts do
   def text(text), do: %{"type" => "text", "text" => to_string(text)}
 
   @doc """
-  A media part for `bytes` of `content_type`, or for an `http(s)` URL (images
-  and video only; a provider fetches it). `name` names a document.
+  A media part for `bytes` of `content_type`, or for `{:url, url}` (images
+  and video only; a provider fetches it). `name` names a document. Bytes are
+  always bytes, whatever they start with.
   """
   def media(bytes_or_url, content_type, name \\ nil)
 
-  def media("http" <> _ = url, content_type, _name) do
+  def media({:url, "http" <> _ = url}, content_type, _name) do
     case kind(content_type) do
       :video -> %{"type" => "video_url", "video_url" => %{"url" => url}}
       _ -> %{"type" => "image_url", "image_url" => %{"url" => url}}

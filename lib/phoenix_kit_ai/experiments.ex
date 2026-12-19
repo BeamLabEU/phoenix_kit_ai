@@ -75,7 +75,14 @@ defmodule PhoenixKitAI.Experiments do
 
   defp filter(q, _key, _value), do: q
 
-  def get(uuid), do: Experiment |> repo().get(uuid) |> preload()
+  def get(uuid) when is_binary(uuid) do
+    case Ecto.UUID.cast(uuid) do
+      {:ok, uuid} -> Experiment |> repo().get(uuid) |> preload()
+      :error -> nil
+    end
+  end
+
+  def get(_), do: nil
 
   defp preload(nil), do: nil
   defp preload(e), do: repo().preload(e, results: from(r in Result, order_by: r.position))
@@ -92,14 +99,14 @@ defmodule PhoenixKitAI.Experiments do
     attrs =
       Map.take(Map.new(attrs, fn {k, v} -> {to_string(k), v} end), ["label", "note", "starred"])
 
-    with {:ok, e} <- e |> Experiment.changeset(attrs) |> repo().update() do
+    with {:ok, e} <- e |> Experiment.changeset(attrs) |> repo().update(stale_error_field: :uuid) do
       broadcast(e.uuid)
       {:ok, preload(e)}
     end
   end
 
   def delete(%Experiment{} = e) do
-    with {:ok, _} <- repo().delete(e) do
+    with {:ok, _} <- repo().delete(e, stale_error_field: :uuid) do
       broadcast(e.uuid)
       :ok
     end
@@ -149,9 +156,16 @@ defmodule PhoenixKitAI.Experiments do
       execute(exp, opts)
       {:ok, get(exp.uuid)}
     else
-      start(fn -> execute(exp, opts) end)
-      {:ok, exp}
+      started(exp, start(fn -> execute(exp, opts) end))
     end
+  end
+
+  defp started(exp, {:ok, _pid}), do: {:ok, exp}
+
+  # Not started: every model is told so, and the experiment is done.
+  defp started(exp, _error) do
+    finish(exp, "Could not be started, try again")
+    {:ok, get(exp.uuid)}
   end
 
   defp insert_experiment!(attrs, targets, opts) do
@@ -213,32 +227,57 @@ defmodule PhoenixKitAI.Experiments do
   end
 
   @doc false
+  # Each model in a task of its own, not linked to this one: a model's
+  # crash, exit or timeout is that model's error, and `finish/2` always
+  # runs, so no experiment is left "running".
   def execute(%Experiment{} = exp, opts) do
     media = load_media(exp.attachments)
 
     exp.results
-    |> Task.async_stream(&answer(exp, &1, media, opts),
-      timeout: opts[:timeout] || 300_000,
-      on_timeout: :kill_task,
-      max_concurrency: 12,
-      ordered: false
-    )
+    |> stream(&answer(exp, &1, media, opts), opts[:timeout] || 300_000)
     |> Stream.run()
-
-    finish(exp)
-  rescue
-    e ->
-      Logger.error("[PhoenixKitAI.Experiments] run failed: #{Exception.format_banner(:error, e)}")
-      finish(exp)
+  catch
+    kind, reason ->
+      Logger.error("[PhoenixKitAI.Experiments] run failed: #{describe(kind, reason)}")
+  after
+    finish(exp, "No answer")
   end
 
-  defp finish(exp) do
+  defp stream(results, fun, timeout) do
+    opts = [timeout: timeout, on_timeout: :kill_task, max_concurrency: 12, ordered: false]
+
+    case Process.whereis(PhoenixKit.TaskSupervisor) do
+      nil -> Task.async_stream(results, fun, opts)
+      _ -> Task.Supervisor.async_stream_nolink(PhoenixKit.TaskSupervisor, results, fun, opts)
+    end
+  end
+
+  # The kind of a failure, never its message (which can hold an answer or a
+  # file name).
+  defp describe(:error, %{__struct__: mod}), do: inspect(mod)
+  defp describe(kind, _reason), do: Atom.to_string(kind)
+
+  @doc """
+  Experiments still "running" after `minutes` (30) — the node was
+  restarted mid-run — are finished: their unanswered models get an error.
+  """
+  def finish_abandoned(minutes \\ 30) do
+    cutoff = NaiveDateTime.add(NaiveDateTime.utc_now(), -minutes * 60, :second)
+
+    from(e in Experiment, where: e.status == "running" and e.updated_at < ^cutoff)
+    |> repo().all()
+    |> Enum.each(&finish(&1, "Interrupted"))
+  end
+
+  defp finish(exp, unanswered) do
     results = repo().all(from(r in Result, where: r.experiment_uuid == ^exp.uuid))
 
-    # A model still pending here was killed by the timeout.
+    # A model still pending here crashed, was killed by the timeout or never ran.
     for r <- results, r.status in ["pending", "running"] do
-      update_result(r, %{status: "error", error: %{"message" => "No answer in time"}})
+      update_result(r, %{status: "error", error: %{"message" => unanswered}})
     end
+
+    results = repo().all(from(r in Result, where: r.experiment_uuid == ^exp.uuid))
 
     total =
       results
@@ -282,11 +321,13 @@ defmodule PhoenixKitAI.Experiments do
     elapsed = System.monotonic_time(:millisecond) - started
     update_result(r, result_attrs(outcome, elapsed))
     broadcast(exp.uuid)
-  rescue
-    e ->
+  catch
+    kind, reason ->
+      Logger.error("[PhoenixKitAI.Experiments] a model's call failed: #{describe(kind, reason)}")
+
       update_result(r, %{
         status: "error",
-        error: %{"message" => Exception.format_banner(:error, e) |> String.slice(0, 500)}
+        error: %{"message" => "Failed (#{describe(kind, reason)})"}
       })
 
       broadcast(exp.uuid)
@@ -323,8 +364,9 @@ defmodule PhoenixKitAI.Experiments do
         if(model in [nil, endpoint.model], do: Capabilities.declared(endpoint), else: %{})
       )
 
-    kinds =
-      media |> Enum.map(fn {:ok, a, _, type} -> a["kind"] |> kind_atom(type) end) |> Enum.uniq()
+    # What a part is comes from the bytes' content type, the same one the
+    # part is built from (`Parts.media/3`).
+    kinds = media |> Enum.map(fn {:ok, _a, _bytes, type} -> Parts.kind(type) end) |> Enum.uniq()
 
     refused =
       Enum.find(kinds, fn kind ->
@@ -342,11 +384,6 @@ defmodule PhoenixKitAI.Experiments do
         :ok
     end
   end
-
-  defp kind_atom(kind, _type) when kind in ["image", "audio", "video", "file"],
-    do: String.to_existing_atom(kind)
-
-  defp kind_atom(_, type), do: Parts.kind(type)
 
   defp mode(exp), do: get_in(exp.input, ["mode"]) || "text"
 
@@ -420,10 +457,9 @@ defmodule PhoenixKitAI.Experiments do
 
       {:ok,
        %{
-         output: Completion.extract_content(response),
+         output: content(response),
          json: response["json"],
          request_uuid: request_uuid,
-         cost: row_cost(request_uuid),
          model: response["model"],
          input_tokens: usage["prompt_tokens"],
          output_tokens: usage["completion_tokens"]
@@ -448,29 +484,45 @@ defmodule PhoenixKitAI.Experiments do
   defp json_options("json", _schema, opts), do: Keyword.put(opts, :json, true)
   defp json_options(_mode, _schema, opts), do: opts
 
-  defp row_cost(nil), do: nil
-
-  defp row_cost(uuid) do
-    case PhoenixKitAI.get_request(uuid) do
-      %{cost: cost} -> cost
+  defp content(response) do
+    case Completion.extract_content(response) do
+      {:ok, text} when is_binary(text) -> text
       _ -> nil
     end
   end
 
+  defp money(%Decimal{} = d), do: d
+  defp money(n) when is_float(n), do: Decimal.from_float(n)
+
+  defp money(s) when is_binary(s) do
+    case Decimal.parse(s) do
+      {d, ""} -> d
+      _ -> nil
+    end
+  end
+
+  defp money(_), do: nil
+
   defp result_attrs({:ok, map}, elapsed) do
+    # The usage row may not be written yet (`request_log_mode: :async`): the
+    # result names it, and takes its cost, only when it is there.
+    row = map[:request_uuid] && PhoenixKitAI.get_request(map[:request_uuid])
+
     %{
       status: "ok",
-      output: map[:output],
+      output: if(is_binary(map[:output]), do: map[:output]),
       output_json: json_map(map[:json]),
-      request_uuid: map[:request_uuid],
-      cost: map[:cost],
+      request_uuid: row && row.uuid,
+      cost: money(map[:cost]) || (row && row.cost),
       latency_ms: elapsed,
       input_tokens: map[:input_tokens],
       output_tokens: map[:output_tokens],
       error: nil
     }
     |> then(fn attrs ->
-      if is_binary(map[:model]), do: Map.put(attrs, :model, map[:model]), else: attrs
+      if is_binary(map[:model]),
+        do: Map.put(attrs, :model, String.slice(map[:model], 0, 255)),
+        else: attrs
     end)
   end
 

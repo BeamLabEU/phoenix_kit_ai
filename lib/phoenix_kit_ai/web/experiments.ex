@@ -17,14 +17,18 @@ defmodule PhoenixKitAI.Web.Experiments do
   alias PhoenixKitAI, as: AI
   alias PhoenixKitAI.Experiments
   alias PhoenixKitAI.Experiments.Files
-  alias PhoenixKitAI.Web.MessageShape
+  alias PhoenixKitAI.Web.{Access, MessageShape}
 
   @recorder "experiments-recorder"
   @max_targets 12
 
   @impl true
   def mount(_params, _session, socket) do
-    if connected?(socket), do: Experiments.subscribe()
+    if connected?(socket) do
+      Experiments.subscribe()
+      # A node restarted mid-run leaves experiments "running"; finish them.
+      Experiments.finish_abandoned()
+    end
 
     {endpoints, _} = AI.list_endpoints(enabled: true, page: 1, page_size: 100)
 
@@ -44,6 +48,8 @@ defmodule PhoenixKitAI.Web.Experiments do
         history_starred: false,
         show_picker: false,
         storing: 0,
+        composer: 0,
+        watching: nil,
         recorder_id: @recorder
       )
       |> allow_upload(:media,
@@ -68,8 +74,13 @@ defmodule PhoenixKitAI.Web.Experiments do
          |> push_patch(to: path())}
 
       exp ->
-        if connected?(socket), do: Experiments.subscribe(uuid)
-        {:noreply, open(socket, exp)}
+        if may_see?(socket, exp),
+          do: {:noreply, socket |> watch(exp.uuid) |> open(exp)},
+          else:
+            {:noreply,
+             socket
+             |> put_flash(:error, gettext("That experiment no longer exists."))
+             |> push_patch(to: path())}
     end
   end
 
@@ -94,8 +105,48 @@ defmodule PhoenixKitAI.Web.Experiments do
   defp default_targets([e | _]), do: [%{"endpoint_uuid" => e.uuid, "model" => ""}]
   defp default_targets([]), do: []
 
+  # One experiment's topic at a time.
+  defp watch(socket, uuid) do
+    if connected?(socket) and socket.assigns.watching != uuid do
+      if old = socket.assigns.watching,
+        do:
+          Phoenix.PubSub.unsubscribe(
+            PhoenixKit.PubSubHelper.pubsub(),
+            Experiments.topic() <> ":" <> old
+          )
+
+      Experiments.subscribe(uuid)
+      assign(socket, watching: uuid)
+    else
+      socket
+    end
+  end
+
+  # Everyone's experiments for an Owner and for `ai.view_usage` (who sees
+  # every request's content anyway); otherwise one's own.
+  defp history_user(socket) do
+    if Access.can?(socket, "ai.view_usage"),
+      do: nil,
+      else: PhoenixKitWeb.Actor.uuid(socket) || :nobody
+  end
+
+  defp may_see?(socket, exp) do
+    case history_user(socket) do
+      nil -> true
+      user -> exp.user_uuid == user
+    end
+  end
+
+  defp visible(socket, uuid) do
+    with %{} = exp <- Experiments.get(uuid),
+         true <- may_see?(socket, exp),
+         do: exp,
+         else: (_ -> nil)
+  end
+
   defp open(socket, exp) do
     assign(socket,
+      composer: socket.assigns.composer + 1,
       experiment: exp,
       parent: exp.parent_uuid && Experiments.get(exp.parent_uuid),
       form: form_of(exp),
@@ -140,6 +191,7 @@ defmodule PhoenixKitAI.Web.Experiments do
     assign(socket,
       history:
         Experiments.list(
+          user: history_user(socket),
           q: socket.assigns.history_q,
           starred: socket.assigns.history_starred,
           limit: 60
@@ -150,7 +202,7 @@ defmodule PhoenixKitAI.Web.Experiments do
   # ── events: composing ────────────────────────────────────────────────
 
   @impl true
-  def handle_event("change", %{"f" => f} = params, socket) do
+  def handle_event("change", %{"f" => %{} = f} = params, socket) do
     targets = parse_targets(params["t"], socket.assigns.targets)
     {:noreply, assign(socket, form: Map.merge(socket.assigns.form, f), targets: targets)}
   end
@@ -170,19 +222,16 @@ defmodule PhoenixKitAI.Web.Experiments do
   end
 
   def handle_event("remove_target", %{"i" => i}, socket),
-    do:
-      {:noreply,
-       assign(socket, targets: List.delete_at(socket.assigns.targets, String.to_integer(i)))}
+    do: {:noreply, assign(socket, targets: delete_at(socket.assigns.targets, i))}
 
   def handle_event("remove_attachment", %{"i" => i}, socket),
-    do:
-      {:noreply,
-       assign(socket,
-         attachments: List.delete_at(socket.assigns.attachments, String.to_integer(i))
-       )}
+    do: {:noreply, assign(socket, attachments: delete_at(socket.assigns.attachments, i))}
 
-  def handle_event("cancel_upload", %{"ref" => ref}, socket),
-    do: {:noreply, cancel_upload(socket, :media, ref)}
+  def handle_event("cancel_upload", %{"ref" => ref}, socket) do
+    if Enum.any?(socket.assigns.uploads.media.entries, &(&1.ref == ref)),
+      do: {:noreply, cancel_upload(socket, :media, ref)},
+      else: {:noreply, socket}
+  end
 
   def handle_event("open_picker", _, socket), do: {:noreply, assign(socket, show_picker: true)}
 
@@ -192,6 +241,7 @@ defmodule PhoenixKitAI.Web.Experiments do
      |> assign(
        experiment: nil,
        parent: nil,
+       composer: socket.assigns.composer + 1,
        form: blank_form(),
        attachments: [],
        error: nil,
@@ -200,7 +250,9 @@ defmodule PhoenixKitAI.Web.Experiments do
      |> push_patch(to: path())}
   end
 
-  def handle_event("run", _, socket) do
+  # The submitted form, not only what the debounced change events brought.
+  def handle_event("run", params, socket) do
+    {:noreply, socket} = handle_event("change", params, socket)
     a = socket.assigns
 
     with {:ok, input} <- build_input(a.form),
@@ -242,7 +294,7 @@ defmodule PhoenixKitAI.Web.Experiments do
   end
 
   def handle_event("star", %{"uuid" => uuid}, socket) do
-    with %{} = exp <- Experiments.get(uuid) do
+    with %{} = exp <- visible(socket, uuid) do
       Experiments.update_meta(exp, %{"starred" => !exp.starred})
     end
 
@@ -266,7 +318,7 @@ defmodule PhoenixKitAI.Web.Experiments do
   end
 
   def handle_event("delete", %{"uuid" => uuid}, socket) do
-    with %{} = exp <- Experiments.get(uuid), :ok <- Experiments.delete(exp) do
+    with %{} = exp <- visible(socket, uuid), :ok <- Experiments.delete(exp) do
       socket = load_history(socket)
 
       if socket.assigns.experiment && socket.assigns.experiment.uuid == uuid,
@@ -295,12 +347,9 @@ defmodule PhoenixKitAI.Web.Experiments do
     do: {:noreply, socket |> assign(history_timer: nil) |> load_history()}
 
   def handle_info({:media_selected, uuids}, socket) do
-    user = PhoenixKitWeb.Actor.uuid(socket)
-    lv = self()
+    scope = socket.assigns.phoenix_kit_current_scope
 
-    Enum.each(uuids, fn uuid ->
-      Task.start(fn -> send(lv, {:stored, Files.copy_in(uuid, user)}) end)
-    end)
+    Enum.each(uuids, fn uuid -> store_async(socket, fn -> Files.copy_in(uuid, scope) end) end)
 
     {:noreply,
      assign(socket, show_picker: false, storing: socket.assigns.storing + length(uuids))}
@@ -312,25 +361,21 @@ defmodule PhoenixKitAI.Web.Experiments do
   # A voice note from the recorder: stored like an upload.
   def handle_info({:audio_recorded, @recorder, clip}, socket) do
     user = PhoenixKitWeb.Actor.uuid(socket)
-    lv = self()
     format = to_string(clip[:format] || "wav")
     data = clip[:data]
 
-    Task.start(fn ->
+    store_async(socket, fn ->
       path =
         Path.join(
           System.tmp_dir!(),
           "pk-ai-voice-#{System.unique_integer([:positive])}.#{format}"
         )
 
-      File.write!(path, data)
       name = "Voice note #{Calendar.strftime(DateTime.utc_now(), "%H:%M:%S")}.#{format}"
 
       try do
-        send(
-          lv,
-          {:stored, Files.store_upload(path, name, "audio/" <> audio_subtype(format), user)}
-        )
+        File.write!(path, data)
+        Files.store_upload(path, name, "audio/" <> audio_subtype(format), user)
       after
         File.rm(path)
       end
@@ -339,23 +384,21 @@ defmodule PhoenixKitAI.Web.Experiments do
     {:noreply, assign(socket, storing: socket.assigns.storing + 1)}
   end
 
-  def handle_info({:stored, {:ok, attachment}}, socket) do
-    {:noreply,
-     assign(socket,
-       attachments: socket.assigns.attachments ++ [attachment],
-       storing: max(socket.assigns.storing - 1, 0)
-     )}
-  end
+  # A file stored for an earlier composer (New, or another experiment
+  # opened meanwhile) is not added to this one.
+  def handle_info({:stored, token, result}, socket) do
+    socket = assign(socket, storing: max(socket.assigns.storing - 1, 0))
 
-  def handle_info({:stored, {:error, reason}}, socket) do
-    Logger.warning(
-      "[PhoenixKitAI.Web.Experiments] storing a file failed: #{inspect(reason, limit: 3)}"
-    )
+    cond do
+      token != socket.assigns.composer ->
+        {:noreply, socket}
 
-    {:noreply,
-     socket
-     |> assign(storing: max(socket.assigns.storing - 1, 0))
-     |> put_flash(:error, gettext("A file could not be stored in the AI Playground library."))}
+      match?({:ok, _}, result) ->
+        {:noreply, assign(socket, attachments: socket.assigns.attachments ++ [elem(result, 1)])}
+
+      true ->
+        {:noreply, stored_failed(socket, result)}
+    end
   end
 
   def handle_info(msg, socket) do
@@ -382,6 +425,44 @@ defmodule PhoenixKitAI.Web.Experiments do
     end
   end
 
+  # Runs `fun` (a store or a copy) off the LiveView and reports back with the
+  # composer it was started for; a raise is a failed store, never a lost one.
+  defp store_async(socket, fun) do
+    lv = self()
+    token = socket.assigns.composer
+
+    Task.start(fn ->
+      result =
+        try do
+          fun.()
+        rescue
+          e -> {:error, {:raised, e.__struct__}}
+        end
+
+      send(lv, {:stored, token, result})
+    end)
+  end
+
+  defp stored_failed(socket, {:error, reason}) do
+    # The reason's kind only: a storage error can carry a file name.
+    Logger.warning("[PhoenixKitAI.Web.Experiments] storing a file failed: #{reason_kind(reason)}")
+    put_flash(socket, :error, gettext("A file could not be stored in the AI Playground library."))
+  end
+
+  defp stored_failed(socket, _other), do: stored_failed(socket, {:error, :unknown})
+
+  defp reason_kind(r) when is_atom(r), do: Atom.to_string(r)
+  defp reason_kind({tag, _}) when is_atom(tag), do: Atom.to_string(tag)
+  defp reason_kind({tag, _, _}) when is_atom(tag), do: Atom.to_string(tag)
+  defp reason_kind(_), do: "error"
+
+  defp delete_at(list, i) do
+    case Integer.parse(to_string(i)) do
+      {n, ""} when n >= 0 -> List.delete_at(list, n)
+      _ -> list
+    end
+  end
+
   # Each upload is stored in the library as soon as it is up.
   defp upload_progress(:media, entry, socket) do
     if entry.done? do
@@ -403,7 +484,7 @@ defmodule PhoenixKitAI.Web.Experiments do
           {:noreply, assign(socket, attachments: socket.assigns.attachments ++ [attachment])}
 
         {:error, _} = error ->
-          handle_info({:stored, error}, assign(socket, storing: socket.assigns.storing + 1))
+          {:noreply, stored_failed(socket, error)}
       end
     else
       {:noreply, socket}
@@ -462,13 +543,19 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   defp parse_targets(nil, current), do: current
 
+  defp parse_targets(rows, current) when not is_map(rows), do: current
+
   defp parse_targets(rows, _current) do
     rows
-    |> Enum.sort_by(fn {i, _} -> String.to_integer(i) end)
+    |> Enum.filter(fn {i, row} -> is_map(row) and match?({_, ""}, Integer.parse(i)) end)
+    |> Enum.sort_by(fn {i, _} -> i |> Integer.parse() |> elem(0) end)
     |> Enum.map(fn {_, row} ->
-      %{"endpoint_uuid" => row["endpoint_uuid"], "model" => String.trim(row["model"] || "")}
+      %{"endpoint_uuid" => text(row["endpoint_uuid"]), "model" => String.trim(text(row["model"]))}
     end)
   end
+
+  defp text(v) when is_binary(v), do: v
+  defp text(_), do: ""
 
   # ── view helpers ─────────────────────────────────────────────────────
 
@@ -507,14 +594,16 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   defp parent_result(nil, _r), do: nil
 
+  # The same endpoint and model, else the same column.
   defp parent_result(parent, r),
     do:
-      Enum.find(parent.results, &(&1.model == r.model)) ||
+      Enum.find(parent.results, &(&1.endpoint_uuid == r.endpoint_uuid and &1.model == r.model)) ||
         Enum.find(parent.results, &(&1.position == r.position))
 
   defp value_text(nil), do: "—"
   defp value_text(v) when is_binary(v), do: String.slice(v, 0, 60)
   defp value_text(v) when is_float(v), do: :erlang.float_to_binary(v, decimals: 2)
+  defp value_text(v) when is_map(v) or is_list(v), do: v |> Jason.encode!() |> String.slice(0, 60)
   defp value_text(v), do: to_string(v)
 
   @impl true

@@ -13,6 +13,7 @@ defmodule PhoenixKitAI.Experiments.Files do
 
   alias PhoenixKit.Modules.Storage
   alias PhoenixKit.Modules.Storage.Libraries
+  alias PhoenixKit.Users.Auth.Scope
   alias PhoenixKit.Utils.FileHash
   alias PhoenixKitAI.Parts
 
@@ -57,7 +58,8 @@ defmodule PhoenixKitAI.Experiments.Files do
           FileHash.sha256!(path),
           ext || "bin",
           name,
-          library_uuid: lib.uuid
+          library_uuid: lib.uuid,
+          mime_type: content_type
         )
 
       case result do
@@ -69,12 +71,16 @@ defmodule PhoenixKitAI.Experiments.Files do
   end
 
   @doc """
-  Copies a file of any library into the Playground's, for keeps. A file
-  already in the Playground library is used as it is.
+  Copies a file of any library into the Playground's, for keeps, when
+  `scope` may read it (`Libraries.can?/3`). A file already in the
+  Playground library is used as it is.
   """
-  def copy_in(file_uuid, user_uuid) do
+  def copy_in(file_uuid, %Scope{} = scope) do
+    user_uuid = Scope.user_uuid(scope)
+
     with {:ok, lib} <- library(),
-         %Storage.File{} = file <- Storage.get_file(file_uuid) || {:error, :file_not_found} do
+         %Storage.File{} = file <- Storage.get_file(file_uuid) || {:error, :file_not_found},
+         true <- Libraries.can?(scope, file, :read) || {:error, :forbidden} do
       if Map.get(file, :library_uuid) == lib.uuid,
         do: {:ok, attachment(file)},
         else: copy_file(file, user_uuid, lib)

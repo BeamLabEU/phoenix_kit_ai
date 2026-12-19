@@ -123,4 +123,46 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
     assert to =~ "/admin/ai/experiments"
     assert flash["error"] =~ "no longer exists"
   end
+
+  test "junk event parameters do not crash the page", %{conn: conn} do
+    {:ok, view, _} = live(conn, "/en/admin/ai/experiments")
+    render_click(view, "remove_target", %{"i" => "junk"})
+    render_click(view, "remove_attachment", %{"i" => "-1x"})
+    render_change(view, "change", %{"f" => "42", "t" => "x"})
+    render_change(view, "change", %{"t" => %{"abc" => %{"model" => 1}}})
+    render_click(view, "star", %{"uuid" => "bad"})
+    render_click(view, "delete", %{"uuid" => "bad"})
+    render_click(view, "cancel_upload", %{"ref" => "nope"})
+    assert render(view) =~ "New experiment"
+  end
+
+  test "the submitted model is used even when the change event has not arrived", %{
+    conn: conn,
+    endpoint: e
+  } do
+    {:ok, view, _} = live(conn, "/en/admin/ai/experiments")
+
+    # The stand-in call is the page's own default; only check what is saved.
+    view
+    |> form("#experiment-form", %{
+      "f" => %{"message" => "hi"},
+      "t" => %{"0" => %{"endpoint_uuid" => e.uuid, "model" => "typed/at-the-last-moment"}}
+    })
+    |> render_submit()
+
+    [exp | _] = Experiments.list()
+    assert [%{"model" => "typed/at-the-last-moment"}] = exp.targets
+  end
+
+  test "someone without ai.view_usage sees only their own experiments", %{endpoint: e} do
+    other = Fixtures.user_fixture()
+    mine = kept(e, %{label: "Owner's"})
+
+    {:ok, _} = PhoenixKit.Users.Roles.assign_role(other, "Admin")
+    conn = build_conn() |> put_test_scope(Scope.for_user(other))
+    {:ok, _view, html} = live(conn, "/en/admin/ai/experiments")
+    refute html =~ "Owner's"
+
+    assert {:error, {:live_redirect, _}} = live(conn, "/en/admin/ai/experiments/#{mine.uuid}")
+  end
 end
