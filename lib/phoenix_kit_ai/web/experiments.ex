@@ -1111,7 +1111,7 @@ defmodule PhoenixKitAI.Web.Experiments do
               </p>
               <div :if={@form["mode"] == "audio"} class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_14rem] items-end">
                 <p class="text-xs opacity-70">
-                  {gettext("Each model speaks the message; the system prompt, if any, tells it how (tone, accent, pace). Pick text-to-speech models (e.g. openai/gpt-4o-mini-tts). The clips are kept in the AI Playground library.")}
+                  {gettext("Each model reads the message aloud; the system prompt, if any, tells it how (tone, accent, pace). Pick speaking models (on OpenRouter: openai/gpt-audio or openai/gpt-audio-mini). The clips are kept in the AI Playground library.")}
                 </p>
                 <label class="form-control">
                   <span class="label-text text-xs">{gettext("Voice (optional)")}</span>

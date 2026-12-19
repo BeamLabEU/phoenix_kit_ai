@@ -93,8 +93,10 @@ host supplies endpoint and router (`config/` exists only for tests).
   run through `PhoenixKitAI.TranslationSweep`) and by the journal cleanup
   (`PhoenixKitAI.JournalPruneWorker`).
 - **No streaming chat responses.** `Completion` returns a full
-  `{:ok, response}` and the Playground is request/response. Realtime *voice* is
-  the one streaming path, and it is a separate WebSocket transport.
+  `{:ok, response}` and the Lab is request/response. Realtime *voice* is
+  the one streaming path, and it is a separate WebSocket transport. (OpenRouter
+  speech is streamed on the wire because OpenRouter requires it, but read
+  whole before `speak/3` returns.)
 - **No automatic cleanup without a period.** The request journal, its
   content and the guard's events are kept forever until a person sets a
   period for them (AI → Usage, `PhoenixKitAI.Retention`); the nightly job
@@ -902,6 +904,15 @@ provided the API exposes `<base_url>/chat/completions` and `/models`.
   `size`).
 - **TTS**: `speak/3` posts to `<base_url>/audio/speech` and decodes both
   Mistral's base64 JSON and raw binary, returning `{:ok, %{audio, format}}`.
+  OpenRouter has no `/audio/speech`: on an OpenRouter endpoint `speak/3`
+  asks a speaking chat model (`openai/gpt-audio`, `gpt-audio-mini`) to read
+  the text, streamed (`stream: true` with `modalities: ["text", "audio"]`
+  and `audio: {voice, format: "pcm16"}`; OpenRouter refuses audio output
+  unstreamed), joins the 24 kHz mono PCM pieces into a WAV
+  (`Completion.stream_audio/3`) and returns `format: "wav"`, `transcript:`
+  (what it said) and the stream's `usage.cost`, which the row keeps with
+  its tokens instead of the `TtsPricing` estimate. Every result carries
+  `:cost` (the row's).
   The endpoint form has a `:text`/`:tts` model-type selector (heuristic: a
   `tts` substring in the id or name) and switching it clears the model. The
   default voice lives in `provider_settings["voice"]` — key `voice_id` for
@@ -1528,7 +1539,8 @@ Test database `phoenix_kit_ai_test`.
   "Answer format: …"). `audio`: each model speaks the message (`speak/3`
   with the row's model put on the endpoint, the system prompt as
   `instructions:`, `input["voice"]`); the clip is kept in the AI Playground
-  library and listed in `output_json["audio"]`; any attachment is skipped
+  library and listed in `output_json["audio"]`, what the model said (when it
+  reports it) is the result's `output`; any attachment is skipped
   ("Spoken answers take text only"). `transcript` is no longer offered;
   older runs keep it and reopen with it. The Lab has no dictation button:
   the operating system's own dictation types into any box for free.

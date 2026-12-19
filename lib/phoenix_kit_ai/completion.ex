@@ -545,11 +545,145 @@ defmodule PhoenixKitAI.Completion do
     `PhoenixKitAI.Errors` for the full reason vocabulary and translation.
   """
   def text_to_speech(endpoint, text, opts \\ []) do
-    if xai_provider?(endpoint.provider) do
-      xai_text_to_speech(endpoint, text, opts)
-    else
-      generic_text_to_speech(endpoint, text, opts)
+    cond do
+      xai_provider?(endpoint.provider) -> xai_text_to_speech(endpoint, text, opts)
+      openrouter_provider?(endpoint.provider) -> openrouter_text_to_speech(endpoint, text, opts)
+      true -> generic_text_to_speech(endpoint, text, opts)
     end
+  end
+
+  defp openrouter_provider?(provider) when is_binary(provider),
+    do: Endpoint.base_provider(provider) == "openrouter"
+
+  defp openrouter_provider?(_provider), do: false
+
+  # OpenRouter has no /audio/speech: its speaking models (openai/gpt-audio,
+  # gpt-audio-mini) answer through chat with `modalities: ["text", "audio"]`,
+  # and only streamed. The stream's audio pieces are 24 kHz mono 16-bit PCM,
+  # wrapped here in a WAV header so a browser plays them; the model is told
+  # to read the text, not answer it. The stream's `usage.cost` is the call's
+  # cost (`:cost`), and what it said is `:transcript`.
+  @openrouter_voice "alloy"
+  @pcm_rate 24_000
+
+  defp openrouter_text_to_speech(endpoint, text, opts) do
+    url = build_url(endpoint, "/chat/completions")
+    headers = OpenRouterClient.build_headers_from_endpoint(endpoint)
+    voice = Keyword.get(opts, :voice) || Keyword.get(opts, :voice_id) || @openrouter_voice
+
+    body = %{
+      "model" => endpoint.model,
+      "stream" => true,
+      "modalities" => ["text", "audio"],
+      "audio" => %{"voice" => voice, "format" => "pcm16"},
+      "usage" => %{"include" => true},
+      "messages" => [
+        %{"role" => "system", "content" => read_aloud(Keyword.get(opts, :instructions))},
+        %{"role" => "user", "content" => text}
+      ]
+    }
+
+    start_time = System.monotonic_time(:millisecond)
+    label = call_label(endpoint, "speech")
+
+    case Limiter.run(endpoint, opts, fn -> http_post(url, headers, body, opts) end) do
+      {:ok, %{status_code: 200, body: response_body}} ->
+        stream_audio(response_body, start_time, label)
+
+      {:ok, %{status_code: status, body: response_body}} ->
+        handle_error_status(status, response_body, label)
+
+      {:error, reason} when reason in [:concurrency_limit_timeout, :concurrency_queue_full] ->
+        {:error, reason}
+
+      {:error, :timeout} ->
+        {:error, :request_timeout}
+
+      {:error, reason} ->
+        Logger.warning("TTS transport error: #{inspect(reason)}")
+        {:error, {:connection_error, reason}}
+    end
+  end
+
+  defp read_aloud(instructions) do
+    base =
+      "Read the user's text aloud exactly as written, in its own language. " <>
+        "Do not answer it, comment on it, or add or leave out anything."
+
+    if is_binary(instructions) and String.trim(instructions) != "",
+      do: base <> "\n\nHow to speak: " <> instructions,
+      else: base
+  end
+
+  @doc false
+  # The events of a streamed chat answer with audio: the PCM pieces, what was
+  # said, the cost, or the error the stream carried.
+  def stream_audio(body, start_time, label) when is_binary(body) do
+    case Jason.decode(body) do
+      # An error answered whole, not streamed (no credits, a bad model).
+      {:ok, %{"error" => error}} when is_map(error) ->
+        error_in_body(error_code(error), body, [], label)
+
+      _ ->
+        stream_events(body, start_time, label)
+    end
+  end
+
+  defp stream_events(body, start_time, label) do
+    events =
+      for line <- String.split(body, "\n"),
+          "data: " <> json <- [String.trim_trailing(line)],
+          json != "[DONE]",
+          {:ok, %{} = event} <- [Jason.decode(json)],
+          do: event
+
+    pieces =
+      for event <- events,
+          %{} = audio <- [get_in(event, ["choices", Access.at(0), "delta", "audio"])],
+          do: audio
+
+    pcm =
+      pieces
+      |> Enum.map(&(&1["data"] || ""))
+      |> Enum.map(&(Base.decode64(&1) |> elem_or_empty()))
+      |> IO.iodata_to_binary()
+
+    error = Enum.find_value(events, & &1["error"])
+
+    cond do
+      pcm != "" ->
+        usage = extract_usage(%{"usage" => Enum.find_value(events, & &1["usage"]) || %{}})
+
+        {:ok,
+         %{
+           audio: wav(pcm),
+           format: "wav",
+           latency_ms: System.monotonic_time(:millisecond) - start_time,
+           timestamps: nil,
+           transcript: Enum.map_join(pieces, &(&1["transcript"] || "")),
+           cost: usage.cost,
+           input_tokens: usage.prompt_tokens,
+           output_tokens: usage.completion_tokens
+         }}
+
+      is_map(error) ->
+        error_in_body(error_code(error), Jason.encode!(%{"error" => error}), [], label)
+
+      true ->
+        {:error, :invalid_audio_response}
+    end
+  end
+
+  defp elem_or_empty({:ok, bytes}), do: bytes
+  defp elem_or_empty(:error), do: ""
+
+  # A WAV header for 24 kHz mono 16-bit PCM.
+  defp wav(pcm) do
+    size = byte_size(pcm)
+
+    <<"RIFF", size + 36::little-32, "WAVE", "fmt ", 16::little-32, 1::little-16, 1::little-16,
+      @pcm_rate::little-32, @pcm_rate * 2::little-32, 2::little-16, 16::little-16, "data",
+      size::little-32, pcm::binary>>
   end
 
   defp xai_provider?(provider) when is_binary(provider) do

@@ -3127,7 +3127,8 @@ defmodule PhoenixKitAI do
 
       {:ok,
        result
-       |> Map.take([:audio, :format, :timestamps])
+       |> Map.take([:audio, :format, :timestamps, :transcript])
+       |> Map.put(:cost, logged_cost(logged))
        |> put_request_uuid(:request_uuid, logged)}
     end
   end
@@ -7309,7 +7310,7 @@ defmodule PhoenixKitAI do
       caller_context: caller_context
     }
 
-    log_usage(%{
+    %{
       endpoint_uuid: endpoint.uuid,
       endpoint_name: endpoint.name,
       model: endpoint.model,
@@ -7318,13 +7319,28 @@ defmodule PhoenixKitAI do
       status: "success",
       user_uuid: caller_context[:user_uuid],
       subject_key: caller_context[:subject_key],
-      cost: TtsPricing.cost(endpoint.provider, input_chars, audio_bytes),
+      # OpenRouter's speaking chat models report their cost; the others
+      # are estimated from the rate table.
+      cost: tts_cost(result, endpoint, input_chars, audio_bytes),
       metadata:
         base_metadata
         |> Map.merge(guard)
         |> maybe_add_content(:input, capture_content, fn -> text end)
-    })
+    }
+    |> Map.merge(tts_tokens(result))
+    |> log_usage()
   end
+
+  # Tokens only where the provider counted them (OpenRouter's speaking chat models).
+  defp tts_tokens(%{input_tokens: i, output_tokens: o}) when is_integer(i) and is_integer(o),
+    do: %{input_tokens: i, output_tokens: o, total_tokens: i + o}
+
+  defp tts_tokens(_result), do: %{}
+
+  defp tts_cost(%{cost: %Decimal{} = cost}, _endpoint, _chars, _bytes), do: cost
+
+  defp tts_cost(_result, endpoint, chars, bytes),
+    do: TtsPricing.cost(endpoint.provider, chars, bytes)
 
   # When the caller passed neither :voice nor :voice_id, fall back to a
   # per-endpoint default voice persisted in provider_settings["voice"].

@@ -886,7 +886,8 @@ defmodule PhoenixKitAI.Experiments do
          {:ok, kept} <- keep_audio(spoken, exp, call_opts[:user_uuid]) do
       {:ok,
        %{
-         output: nil,
+         # What the model said, where it reports it (OpenRouter's speaking models).
+         output: blank_nil(spoken[:transcript]),
          json: %{"audio" => [kept]},
          request_uuid: spoken[:request_uuid],
          cost: spoken[:cost],

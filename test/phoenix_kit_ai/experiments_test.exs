@@ -410,9 +410,16 @@ defmodule PhoenixKitAI.ExperimentsTest do
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
         send(test_pid, {:post, conn.request_path, Jason.decode!(raw)})
 
-        conn
-        |> Plug.Conn.put_resp_content_type("audio/mpeg")
-        |> Plug.Conn.send_resp(200, "ID3-fake-mp3")
+        audio = %{"data" => Base.encode64(<<0, 1, 2, 3>>), "transcript" => "Tere"}
+
+        body =
+          "data: " <>
+            Jason.encode!(%{"choices" => [%{"delta" => %{"audio" => audio}}]}) <>
+            "\n\ndata: " <>
+            Jason.encode!(%{"choices" => [], "usage" => %{"cost" => 0.0001}}) <>
+            "\n\ndata: [DONE]\n\n"
+
+        Plug.Conn.send_resp(conn, 200, body)
       end)
 
       e = endpoint()
@@ -426,19 +433,21 @@ defmodule PhoenixKitAI.ExperimentsTest do
               "voice" => "alloy",
               "system" => "Speak slowly"
             },
-            targets: [%{endpoint_uuid: e.uuid, model: "openai/gpt-4o-mini-tts"}]
+            targets: [%{endpoint_uuid: e.uuid, model: "openai/gpt-audio-mini"}]
           },
           sync: true
         )
 
-      assert [%{status: "ok", output_json: %{"audio" => [kept]}}] = exp.results
+      assert [%{status: "ok", output: "Tere", output_json: %{"audio" => [kept]}} = r] =
+               exp.results
+
+      assert Decimal.equal?(r.cost, Decimal.new("0.0001"))
       assert kept["kind"] == "audio"
-      assert_received {:stored, "audio/mpeg", "ID3-fake-mp3"}
-      assert_received {:post, path, body}
-      assert path =~ "/audio/speech"
-      assert body["model"] == "openai/gpt-4o-mini-tts"
-      assert body["input"] == "Tere tulemast"
-      assert body["voice"] == "alloy"
+      assert_received {:stored, "audio/wav", <<"RIFF", _::binary>>}
+      assert_received {:post, "/api/v1/chat/completions", body}
+      assert body["model"] == "openai/gpt-audio-mini"
+      assert body["audio"]["voice"] == "alloy"
+      assert List.last(body["messages"])["content"] == "Tere tulemast"
     end
 
     test "an audio answer with an attachment is skipped: speech takes text only" do
