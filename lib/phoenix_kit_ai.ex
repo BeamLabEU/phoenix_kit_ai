@@ -4197,6 +4197,29 @@ defmodule PhoenixKitAI do
   # COMPLETION API
   # ===========================================
 
+  @doc """
+  What the key behind an OpenRouter endpoint may still spend, in US
+  dollars: `{:ok, %{remaining: …, key_limit_remaining: …, account_remaining:
+  …, …}}` (see `PhoenixKitAI.OpenRouterClient.credits/2`), or
+  `{:error, :not_openrouter}` for an endpoint on another provider. Use it as
+  a gate before a long run ("pause below $30"); it reserves nothing.
+  """
+  @spec credits(String.t() | Endpoint.t()) :: {:ok, map()} | {:error, term()}
+  def credits(endpoint_or_uuid) do
+    with {:ok, endpoint} <- resolve_endpoint(endpoint_or_uuid),
+         true <- Endpoint.openrouter?(endpoint) || {:error, :not_openrouter},
+         {:ok, key} <- credits_key(endpoint) do
+      PhoenixKitAI.OpenRouterClient.credits(key)
+    end
+  end
+
+  defp credits_key(endpoint) do
+    case PhoenixKitAI.OpenRouterClient.resolve_api_key(endpoint) do
+      key when is_binary(key) and key != "" -> {:ok, key}
+      _ -> {:error, :missing_api_key}
+    end
+  end
+
   alias PhoenixKitAI.Completion
 
   @doc """
@@ -4221,6 +4244,14 @@ defmodule PhoenixKitAI do
     first is down, rate-limited or refuses (OpenRouter's model routing); the
     model that answered is recorded as the row's `answered_model`. Each is
     checked by the guard like `:model`; one that does not fit refuses the call.
+  - `:retry_on` - `[:empty]` and/or `[:unexpected_reasoning]`: an answer that
+    came back but is empty (no text, no tool calls), or that reasoned although
+    `reasoning_enabled: false` was sent, is asked again with the upstream
+    provider that gave it added to `provider.ignore` (OpenRouter), up to
+    `:retry_on_attempts` more times (default 2). Every attempt writes its own
+    usage row; retries skip the request cache. The last answer is returned.
+  - `:require_content` - `true` turns an empty answer into
+    `{:error, :empty_response}` (after any `retry_on` retries).
   - `:provider` - OpenRouter only: provider preferences sent as the request's
     `provider` object, e.g. `%{sort: "price", quantizations: ["fp8"],
     ignore: ["SomeHost"]}` or `%{order: ["deepinfra"], allow_fallbacks:
@@ -4292,6 +4323,86 @@ defmodule PhoenixKitAI do
   @spec complete(String.t() | Endpoint.t(), list(map()), keyword()) ::
           {:ok, map()} | {:error, term()}
   def complete(endpoint_uuid, messages, opts \\ []) do
+    {retry_on, opts} = Keyword.pop(opts, :retry_on)
+    {require_content, opts} = Keyword.pop(opts, :require_content, false)
+
+    case List.wrap(retry_on) do
+      [] ->
+        endpoint_uuid |> do_complete(messages, opts) |> require_content(require_content)
+
+      conditions ->
+        attempts = max(Keyword.get(opts, :retry_on_attempts, 2), 0)
+        opts = Keyword.delete(opts, :retry_on_attempts)
+
+        endpoint_uuid
+        |> complete_rotating(messages, opts, conditions, attempts)
+        |> require_content(require_content)
+    end
+  end
+
+  # `retry_on:` — an answer that came back 200 but is no good is asked again
+  # with the upstream provider that gave it added to `provider.ignore`, so
+  # OpenRouter routes the retry to another host. Each attempt is its own
+  # usage row (and cost); retries skip the request cache.
+  defp complete_rotating(endpoint_uuid, messages, opts, conditions, attempts_left) do
+    result = do_complete(endpoint_uuid, messages, opts)
+
+    with {:ok, response} <- result,
+         reason when reason != nil <- bad_answer(response, conditions, opts),
+         true <- attempts_left > 0 do
+      next_opts =
+        opts
+        |> Keyword.put(:cache, false)
+        |> ignore_provider(Completion.answered_provider(response))
+
+      complete_rotating(endpoint_uuid, messages, next_opts, conditions, attempts_left - 1)
+    else
+      _ -> result
+    end
+  end
+
+  defp bad_answer(response, conditions, opts) do
+    cond do
+      :empty in conditions and Completion.empty_answer?(response) ->
+        :empty
+
+      :unexpected_reasoning in conditions and Keyword.get(opts, :reasoning_enabled) == false and
+          Completion.extract_reasoning_tokens(response) > 0 ->
+        :unexpected_reasoning
+
+      true ->
+        nil
+    end
+  end
+
+  defp ignore_provider(opts, nil), do: opts
+
+  defp ignore_provider(opts, provider) do
+    prefs =
+      case Keyword.get(opts, :provider) do
+        nil -> %{}
+        list when is_list(list) -> Map.new(list)
+        map when is_map(map) -> map
+      end
+
+    {key, ignored} =
+      if Map.has_key?(prefs, "ignore"),
+        do: {"ignore", prefs["ignore"]},
+        else: {:ignore, Map.get(prefs, :ignore)}
+
+    ignored = Enum.uniq(List.wrap(ignored) ++ [provider])
+    Keyword.put(opts, :provider, Map.put(prefs, key, ignored))
+  end
+
+  # `require_content: true` — an empty answer is `{:error, :empty_response}`
+  # instead of `{:ok, response}` (its usage row is written either way).
+  defp require_content({:ok, response} = result, true) do
+    if Completion.empty_answer?(response), do: {:error, :empty_response}, else: result
+  end
+
+  defp require_content(result, _required), do: result
+
+  defp do_complete(endpoint_uuid, messages, opts) do
     opts = call_model_opts(opts)
 
     with {:ok, endpoint} <- resolve_endpoint(endpoint_uuid),
@@ -5815,6 +5926,25 @@ defmodule PhoenixKitAI do
   defp region_labels(_labels), do: {:error, :invalid_labels}
 
   @doc """
+  Scores a subject (images, `{:text, text}` or `%{images:, text:}`) against
+  named criteria and does the arithmetic itself: `total`, `weighted`,
+  `normalized` (0..1) from validated per-criterion scores. `criteria` may be
+  a preset atom (`:photography`). See `PhoenixKitAI.Judging.judge/4`.
+  """
+  @spec judge(String.t() | Endpoint.t(), term(), list() | atom(), keyword()) ::
+          {:ok, map()} | {:error, term()}
+  defdelegate judge(endpoint_uuid, subject, criteria, opts \\ []), to: PhoenixKitAI.Judging
+
+  @doc """
+  Picks labels for a subject from a fixed list (`multi: true` for several),
+  each with a confidence; invented labels are dropped. See
+  `PhoenixKitAI.Judging.classify/4`.
+  """
+  @spec classify(String.t() | Endpoint.t(), term(), list(), keyword()) ::
+          {:ok, map()} | {:error, term()}
+  defdelegate classify(endpoint_uuid, subject, labels, opts \\ []), to: PhoenixKitAI.Judging
+
+  @doc """
   Checks statements against images: for each one, do the images support
   it, contradict it, or not show enough to say? Use it to check text
   written about a picture before it is published — a product listing
@@ -6853,6 +6983,8 @@ defmodule PhoenixKitAI do
       |> maybe_put_unbound_placeholders(prompt_info[:unbound_placeholders])
       |> Map.merge(prompt_info[:guard] || %{})
       |> maybe_put_answered_model(endpoint.model, response["model"])
+      |> maybe_put_answered_provider(response)
+      |> maybe_put_reasoning_tokens(response)
 
     metadata =
       if capture_content do
@@ -6986,6 +7118,22 @@ defmodule PhoenixKitAI do
   # The model the provider says answered, where it is not the one asked
   # for (a provider may route a request to another model;
   # `Request.other_model/2`); `model` keeps the one asked for.
+  # Which upstream provider answered (OpenRouter routes one model to many
+  # hosts; a bad host is told apart from a bad model by this).
+  defp maybe_put_answered_provider(metadata, response) do
+    case Completion.answered_provider(response) do
+      nil -> metadata
+      provider -> Map.put(metadata, :answered_provider, provider)
+    end
+  end
+
+  defp maybe_put_reasoning_tokens(metadata, response) do
+    case Completion.extract_reasoning_tokens(response) do
+      0 -> metadata
+      n -> Map.put(metadata, :reasoning_tokens, n)
+    end
+  end
+
   defp maybe_put_answered_model(metadata, asked, answered) do
     case Request.other_model(asked, answered) do
       nil -> metadata

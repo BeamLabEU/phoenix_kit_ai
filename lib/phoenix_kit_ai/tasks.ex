@@ -618,6 +618,7 @@ defmodule PhoenixKitAI.Tasks do
   def need_label(:vision), do: gettext("images")
   def need_label(:file_input), do: gettext("documents")
   def need_label(:audio_input), do: gettext("audio")
+  def need_label(:video_input), do: gettext("video")
   def need_label(:image_output), do: gettext("image generation")
   def need_label(:tools), do: gettext("tools")
   def need_label(:json_schema), do: gettext("JSON schema")

@@ -10,7 +10,7 @@ defmodule PhoenixKitAI.Capabilities do
     * **OpenRouter** (`GET /models`): `image` among
       `architecture.input_modalities` (or on the left side of the older
       `modality` string) → `vision`; `file` among them → `file_input`;
-      `audio` among them → `audio_input`;
+      `audio` among them → `audio_input`; `video` among them → `video_input`;
       `image` among `architecture.output_modalities` (or on the right side
       of `modality`) → `image_output`; `tools` in `supported_parameters` →
       `tools`; `structured_outputs` → `json_schema`; `response_format`
@@ -99,7 +99,15 @@ defmodule PhoenixKitAI.Capabilities do
 
   @table __MODULE__
   @topic "phoenix_kit:ai:capabilities"
-  @declarable [:vision, :file_input, :audio_input, :image_output, :tools, :json_schema]
+  @declarable [
+    :vision,
+    :file_input,
+    :audio_input,
+    :video_input,
+    :image_output,
+    :tools,
+    :json_schema
+  ]
   @anthropic_base_url "https://api.anthropic.com/v1"
   # The providers whose model list says what a model can do: the catalogue
   # kind, the provider key and the API host, tried in this order.
@@ -130,6 +138,7 @@ defmodule PhoenixKitAI.Capabilities do
   defstruct vision: :unknown,
             file_input: :unknown,
             audio_input: :unknown,
+            video_input: :unknown,
             image_output: :unknown,
             tools: :unknown,
             json_schema: :unknown,
@@ -153,6 +162,7 @@ defmodule PhoenixKitAI.Capabilities do
           vision: flag(),
           file_input: flag(),
           audio_input: flag(),
+          video_input: flag(),
           image_output: flag(),
           tools: flag(),
           json_schema: flag(),
@@ -190,7 +200,13 @@ defmodule PhoenixKitAI.Capabilities do
 
   @doc "The capabilities an admin can declare on an endpoint."
   @spec declarable() :: [
-          :vision | :file_input | :audio_input | :image_output | :tools | :json_schema
+          :vision
+          | :file_input
+          | :audio_input
+          | :video_input
+          | :image_output
+          | :tools
+          | :json_schema
         ]
   def declarable, do: @declarable
 
@@ -422,6 +438,7 @@ defmodule PhoenixKitAI.Capabilities do
       vision: input_flag(architecture, "image"),
       file_input: input_flag(architecture, "file"),
       audio_input: input_flag(architecture, "audio"),
+      video_input: input_flag(architecture, "video"),
       image_output: output_flag(architecture, "image"),
       tools: param_flag(params, ["tools"]),
       json_schema: param_flag(params, ["structured_outputs"]),
@@ -431,7 +448,7 @@ defmodule PhoenixKitAI.Capabilities do
     }
   end
 
-  # One kind of input (`image`, `file`, `audio`) from `input_modalities`, else from
+  # One kind of input (`image`, `file`, `audio`, `video`) from `input_modalities`, else from
   # the left side of the older `modality` string.
   defp input_flag(%{"input_modalities" => inputs}, kind) when is_list(inputs),
     do: yes_no(kind in inputs)
@@ -468,6 +485,7 @@ defmodule PhoenixKitAI.Capabilities do
       vision: anthropic_supported(row["capabilities"], "image_input"),
       file_input: anthropic_supported(row["capabilities"], "pdf_input"),
       audio_input: :no,
+      video_input: :no,
       image_output: :no,
       tools: :yes,
       json_schema: :no,
@@ -496,6 +514,7 @@ defmodule PhoenixKitAI.Capabilities do
       # nothing.
       file_input: if(is_list(inputs) and "file" in inputs, do: :yes, else: :unknown),
       audio_input: modality_flag(inputs, "audio"),
+      video_input: modality_flag(inputs, "video"),
       image_output: modality_flag(outputs, "image"),
       context_length: positive_integer(row["context_window"]),
       text_output: if(is_list(outputs), do: "text" in outputs)
@@ -983,6 +1002,7 @@ defmodule PhoenixKitAI.Capabilities do
            :vision,
            :file_input,
            :audio_input,
+           :video_input,
            :image_output,
            :tools,
            :json_schema,
@@ -1014,6 +1034,7 @@ defmodule PhoenixKitAI.Capabilities do
       vision: Atom.to_string(caps.vision),
       file_input: Atom.to_string(caps.file_input),
       audio_input: Atom.to_string(caps.audio_input),
+      video_input: Atom.to_string(caps.video_input),
       image_output: Atom.to_string(caps.image_output),
       tools: Atom.to_string(caps.tools),
       json_schema: Atom.to_string(caps.json_schema),
@@ -1034,6 +1055,7 @@ defmodule PhoenixKitAI.Capabilities do
            vision: parse_flag(row.vision),
            file_input: parse_flag(row.file_input),
            audio_input: parse_flag(row.audio_input),
+           video_input: parse_flag(row.video_input),
            image_output: parse_flag(row.image_output),
            tools: parse_flag(row.tools),
            json_schema: parse_flag(row.json_schema),

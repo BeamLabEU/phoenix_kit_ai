@@ -1150,6 +1150,46 @@ defmodule PhoenixKitAI.Completion do
     %{prompt_tokens: 0, completion_tokens: 0, total_tokens: 0, cost: nil}
   end
 
+  @doc """
+  The reasoning tokens an answer reports
+  (`usage.completion_tokens_details.reasoning_tokens`, OpenAI and OpenRouter);
+  0 when the provider does not say.
+  """
+  @spec extract_reasoning_tokens(map()) :: non_neg_integer()
+  def extract_reasoning_tokens(%{
+        "usage" => %{"completion_tokens_details" => %{"reasoning_tokens" => n}}
+      })
+      when is_integer(n) and n > 0,
+      do: n
+
+  def extract_reasoning_tokens(_response), do: 0
+
+  @doc """
+  Whether a chat answer has nothing in it: no text (or only whitespace) and
+  no tool calls. Some upstream providers answer 200 with an empty message
+  when they fail; `PhoenixKitAI.complete/3`'s `retry_on: [:empty]` and
+  `require_content: true` use this.
+  """
+  @spec empty_answer?(map()) :: boolean()
+  def empty_answer?(response) when is_map(response) do
+    text =
+      case extract_content(response) do
+        {:ok, text} when is_binary(text) -> String.trim(text)
+        _ -> ""
+      end
+
+    text == "" and extract_tool_calls(response) == []
+  end
+
+  def empty_answer?(_response), do: true
+
+  @doc "The upstream provider OpenRouter routed the call to (`response[\"provider\"]`), or nil."
+  @spec answered_provider(map()) :: String.t() | nil
+  def answered_provider(%{"provider" => provider}) when is_binary(provider) and provider != "",
+    do: provider
+
+  def answered_provider(_response), do: nil
+
   # A cost the provider sent: a number (or a decimal string), never negative.
   defp parse_cost(cost) when is_number(cost) or is_binary(cost) do
     case PhoenixKitAI.Money.to_decimal(cost) do

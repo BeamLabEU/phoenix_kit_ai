@@ -8,7 +8,7 @@ defmodule PhoenixKitAI.ModelCapability do
   into its cache at start so a restart without network does not turn every
   model into `:unknown`. The flags are `"yes"`, `"no"` or `"unknown"`
   (`file_input` and `image_output` came with schema V2, `audio_input` with
-  V6).
+  V6, `video_input` with V8).
   """
 
   use Ecto.Schema
@@ -28,6 +28,7 @@ defmodule PhoenixKitAI.ModelCapability do
     field(:file_input, :string, default: "unknown")
     field(:image_output, :string, default: "unknown")
     field(:audio_input, :string, default: "unknown")
+    field(:video_input, :string, default: "unknown")
     field(:context_length, :integer)
     field(:lifecycle, :string)
     field(:fetched_at, :utc_datetime)

@@ -9,7 +9,7 @@ defmodule PhoenixKitAI.Guard do
 
   | verb | implied |
   |---|---|
-  | `complete/3`, `ask/3`, `ask_with_prompt/4`, `complete_with_system_prompt/5` | `image_url` parts in the messages → `:vision`; `file` parts → `:file_input`; `input_audio` parts → `:audio_input` (string or atom keys either way); `tools:` → `:tools`; `schema:` / `json:` → `:json` |
+  | `complete/3`, `ask/3`, `ask_with_prompt/4`, `complete_with_system_prompt/5` | `image_url` parts in the messages → `:vision`; `file` parts → `:file_input`; `input_audio` parts → `:audio_input`; `video_url` parts → `:video_input` (string or atom keys either way); `tools:` → `:tools`; `schema:` / `json:` → `:json` |
   | `describe_image/3` | `:vision`; `:json` with `schema:` / `json:` |
   | `extract_text/3`, `compare_images/4` | `:vision`, `:json` |
   | `generate_image/3`, `edit_image/4`, `process_image/4` | `:image_output` (images given to a generation model are not vision) |
@@ -19,7 +19,7 @@ defmodule PhoenixKitAI.Guard do
   The model checked is the one the verb sends: a `model:` override of the
   vision and image verbs, the endpoint's model otherwise.
 
-  A hard need (`:vision`, `:file_input`, `:audio_input`, `:image_output`,
+  A hard need (`:vision`, `:file_input`, `:audio_input`, `:video_input`, `:image_output`,
   `:tools`, `:json_schema`) the model says no to
   refuses the call with `{:error, {:model_unfit, missing}}`. A need nobody
   knows about lets the call through, unless the module setting
@@ -153,6 +153,7 @@ defmodule PhoenixKitAI.Guard do
     |> add_if(:vision, has_part?(messages, "image_url"))
     |> add_if(:file_input, has_part?(messages, "file"))
     |> add_if(:audio_input, has_part?(messages, "input_audio"))
+    |> add_if(:video_input, has_part?(messages, "video_url"))
     |> add_if(:tools, match?([_ | _], opts[:tools]))
     |> add_if(:json, json_requested?(opts))
   end

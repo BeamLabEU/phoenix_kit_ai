@@ -63,6 +63,7 @@ defmodule PhoenixKitAI.Providers.OpenAICompatible do
         :reasoning_max_tokens,
         :reasoning_exclude,
         :require_parameters,
+        :provider,
         :timeout,
         :retry,
         :concurrency

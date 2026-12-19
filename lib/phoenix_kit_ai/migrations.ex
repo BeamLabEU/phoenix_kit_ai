@@ -103,6 +103,17 @@ defmodule PhoenixKitAI.Migrations do
       takes audio with a chat request (`PhoenixKitAI.Capabilities`, the
       guard's `:audio_input` need). Down to 5 drops the column.
 
+  ## V8: video in, Playground experiments
+
+    * One more flag on `phoenix_kit_ai_model_capabilities`: `video_input`
+      (`yes`, `no` or `unknown`), from OpenRouter's `input_modalities`.
+    * `phoenix_kit_ai_experiments`: one row per Playground send (kind,
+      label, note, starred, the experiment it was rerun from, who ran it,
+      the inputs as JSON, attachments as Storage file references, the
+      models asked) and `phoenix_kit_ai_experiment_results`: one row per
+      model asked (status, answer, parsed JSON, error, the usage row, cost,
+      time, tokens). Down to 7 drops both tables and the column.
+
   ## V7: visitors, one prompt key, content hashes, reviews
 
     * `phoenix_kit_ai_requests.subject_key` — a nullable external subject
@@ -153,7 +164,7 @@ defmodule PhoenixKitAI.Migrations do
 
   alias PhoenixKit.Migrations.Postgres.Helpers
 
-  @current_version 7
+  @current_version 8
   @default_prefix "public"
   @marker_prefix "ai_schema:"
   @version_table "phoenix_kit_ai_model_capabilities"
@@ -288,6 +299,7 @@ defmodule PhoenixKitAI.Migrations do
   defp version_up(5, _prefix, _target), do: []
   defp version_up(6, prefix, _target), do: v6_statements(prefix)
   defp version_up(7, prefix, _target), do: v7_statements(prefix)
+  defp version_up(8, prefix, _target), do: v8_statements(prefix)
 
   defp version_down(1, prefix),
     do: [
@@ -311,6 +323,95 @@ defmodule PhoenixKitAI.Migrations do
     ]
 
   defp version_down(7, prefix), do: v7_down_statements(prefix)
+  defp version_down(8, prefix), do: v8_down_statements(prefix)
+
+  # ── V8: video in, Playground experiments ─────────────────────────────
+  defp v8_statements(prefix) do
+    uuid7 = Helpers.uuid_v7_call(prefix)
+    experiments = Helpers.qualify_table("phoenix_kit_ai_experiments", prefix)
+    results = Helpers.qualify_table("phoenix_kit_ai_experiment_results", prefix)
+    endpoints = Helpers.qualify_table("phoenix_kit_ai_endpoints", prefix)
+    requests = Helpers.qualify_table("phoenix_kit_ai_requests", prefix)
+    users = Helpers.qualify_table("phoenix_kit_users", prefix)
+
+    [
+      flag_column(Helpers.qualify_table(@version_table, prefix), "video_input"),
+      """
+      CREATE TABLE IF NOT EXISTS #{experiments} (
+        uuid uuid DEFAULT #{uuid7} NOT NULL,
+        kind character varying(32) DEFAULT 'compose' NOT NULL,
+        label character varying(200),
+        note text,
+        starred boolean DEFAULT false NOT NULL,
+        parent_uuid uuid,
+        user_uuid uuid,
+        input jsonb DEFAULT '{}'::jsonb NOT NULL,
+        attachments jsonb DEFAULT '[]'::jsonb NOT NULL,
+        targets jsonb DEFAULT '[]'::jsonb NOT NULL,
+        status character varying(16) DEFAULT 'running' NOT NULL,
+        total_cost numeric,
+        inserted_at timestamp without time zone NOT NULL,
+        updated_at timestamp without time zone NOT NULL,
+        CONSTRAINT phoenix_kit_ai_experiments_pkey PRIMARY KEY (uuid),
+        CONSTRAINT phoenix_kit_ai_experiments_parent_uuid_fkey
+          FOREIGN KEY (parent_uuid) REFERENCES #{experiments}(uuid) ON DELETE SET NULL,
+        CONSTRAINT phoenix_kit_ai_experiments_user_uuid_fkey
+          FOREIGN KEY (user_uuid) REFERENCES #{users}(uuid) ON DELETE SET NULL,
+        CONSTRAINT phoenix_kit_ai_experiments_values_check CHECK (
+          status IN ('running', 'done') AND
+          (label IS NULL OR char_length(label) <= 200) AND
+          (note IS NULL OR char_length(note) <= 5000)
+        )
+      )
+      """,
+      "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_experiments_inserted_at_index ON #{experiments} (inserted_at DESC)",
+      "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_experiments_user_uuid_index ON #{experiments} (user_uuid, inserted_at DESC)",
+      "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_experiments_parent_uuid_index ON #{experiments} (parent_uuid) WHERE parent_uuid IS NOT NULL",
+      "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_experiments_starred_index ON #{experiments} (inserted_at DESC) WHERE starred",
+      """
+      CREATE TABLE IF NOT EXISTS #{results} (
+        uuid uuid DEFAULT #{uuid7} NOT NULL,
+        experiment_uuid uuid NOT NULL,
+        position integer DEFAULT 0 NOT NULL,
+        endpoint_uuid uuid,
+        endpoint_name character varying(255),
+        model character varying(255),
+        status character varying(16) DEFAULT 'pending' NOT NULL,
+        output text,
+        output_json jsonb,
+        error jsonb,
+        request_uuid uuid,
+        cost numeric,
+        latency_ms integer,
+        input_tokens integer,
+        output_tokens integer,
+        inserted_at timestamp without time zone NOT NULL,
+        updated_at timestamp without time zone NOT NULL,
+        CONSTRAINT phoenix_kit_ai_experiment_results_pkey PRIMARY KEY (uuid),
+        CONSTRAINT phoenix_kit_ai_experiment_results_experiment_uuid_fkey
+          FOREIGN KEY (experiment_uuid) REFERENCES #{experiments}(uuid) ON DELETE CASCADE,
+        CONSTRAINT phoenix_kit_ai_experiment_results_endpoint_uuid_fkey
+          FOREIGN KEY (endpoint_uuid) REFERENCES #{endpoints}(uuid) ON DELETE SET NULL,
+        CONSTRAINT phoenix_kit_ai_experiment_results_request_uuid_fkey
+          FOREIGN KEY (request_uuid) REFERENCES #{requests}(uuid) ON DELETE SET NULL,
+        CONSTRAINT phoenix_kit_ai_experiment_results_status_check CHECK (
+          status IN ('pending', 'running', 'ok', 'error', 'skipped')
+        )
+      )
+      """,
+      "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_experiment_results_experiment_index ON #{results} (experiment_uuid, position)",
+      "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_experiment_results_request_uuid_index ON #{results} (request_uuid) WHERE request_uuid IS NOT NULL",
+      "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_experiment_results_model_index ON #{results} (model)"
+    ]
+  end
+
+  defp v8_down_statements(prefix) do
+    [
+      "DROP TABLE IF EXISTS #{Helpers.qualify_table("phoenix_kit_ai_experiment_results", prefix)}",
+      "DROP TABLE IF EXISTS #{Helpers.qualify_table("phoenix_kit_ai_experiments", prefix)}",
+      "ALTER TABLE #{Helpers.qualify_table(@version_table, prefix)} DROP COLUMN IF EXISTS video_input"
+    ]
+  end
 
   # ── V7: visitors, one prompt key, content hashes, reviews ─────────────
 

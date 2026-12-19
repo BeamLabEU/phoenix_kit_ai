@@ -53,6 +53,14 @@ defmodule PhoenixKitAI.Errors do
   def message(:invalid_json_response), do: gettext("Invalid JSON response")
   def message(:no_choices_in_response), do: gettext("No choices in response")
   def message(:empty_response), do: gettext("The model's answer was empty")
+  def message(:not_openrouter), do: gettext("Only an OpenRouter endpoint can report its credit")
+  def message(:missing_api_key), do: gettext("The endpoint has no API key")
+
+  def message({:unsupported_input, kinds}) when is_list(kinds),
+    do:
+      gettext("This model doesn't accept %{kinds}",
+        kinds: Enum.map_join(kinds, ", ", &PhoenixKitAI.Tasks.need_label/1)
+      )
 
   def message(:ambiguous_amount),
     do: gettext("A money amount is dollars with a decimal point, such as 20.00")

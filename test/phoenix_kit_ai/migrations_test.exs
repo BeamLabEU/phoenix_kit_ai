@@ -214,10 +214,10 @@ defmodule PhoenixKitAI.MigrationsTest do
 
   describe "the chain as built at boot" do
     test "is at the current version, with its table" do
-      assert Migrations.current_version() == 7
-      assert marker() == "ai_schema:7"
+      assert Migrations.current_version() == 8
+      assert marker() == "ai_schema:8"
       assert existing_tables() == @tables
-      assert Migrations.migrated_version_runtime() == 7
+      assert Migrations.migrated_version_runtime() == 8
     end
 
     test "the base URL and model pair is unique; the flags take yes, no or unknown only" do
@@ -237,7 +237,7 @@ defmodule PhoenixKitAI.MigrationsTest do
       run(Migrations.up_statements("public"))
       run(Migrations.up_statements("public"))
 
-      assert marker() == "ai_schema:7"
+      assert marker() == "ai_schema:8"
       assert existing_tables() == @tables
     end
 
@@ -249,7 +249,7 @@ defmodule PhoenixKitAI.MigrationsTest do
 
       run(Migrations.up_statements("public"))
       assert existing_tables() == @tables
-      assert marker() == "ai_schema:7"
+      assert marker() == "ai_schema:8"
 
       # Built here, from the statements as they are now — not the schema a
       # persistent test database kept from an earlier V1.
@@ -268,8 +268,8 @@ defmodule PhoenixKitAI.MigrationsTest do
     end
 
     test "a version the chain does not have is refused in both directions" do
-      assert_raise ArgumentError, fn -> Migrations.up_statements("public", 8) end
-      assert_raise ArgumentError, fn -> Migrations.down_statements("public", 8) end
+      assert_raise ArgumentError, fn -> Migrations.up_statements("public", 9) end
+      assert_raise ArgumentError, fn -> Migrations.down_statements("public", 9) end
     end
 
     test "an invalid prefix is refused" do
@@ -323,7 +323,7 @@ defmodule PhoenixKitAI.MigrationsTest do
         assert index_names() == [[@task_index]]
 
         run(Migrations.up_statements("public"))
-        assert marker() == "ai_schema:7"
+        assert marker() == "ai_schema:8"
         assert existing_tables() == @tables
         assert_structure()
         assert_v2_structure()
@@ -395,7 +395,7 @@ defmodule PhoenixKitAI.MigrationsTest do
 
       run(Migrations.up_statements("public"))
       assert [["character varying", 255, "YES"]] = subject_column()
-      assert marker() == "ai_schema:7"
+      assert marker() == "ai_schema:8"
 
       assert indexdef("phoenix_kit_ai_content_hashes_namespace_source_key_index") =~
                "UNIQUE INDEX"
@@ -408,6 +408,40 @@ defmodule PhoenixKitAI.MigrationsTest do
       assert {:error, %Postgrex.Error{postgres: %{code: :check_violation}}} =
                Repo.query(
                  "INSERT INTO phoenix_kit_ai_content_hashes (namespace, source_key, content_hash, changed_at, checked_at, inserted_at, updated_at) VALUES ('n', repeat('k', 2049), 'h', now(), now(), now(), now())"
+               )
+    end
+  end
+
+  describe "V8: video in, Playground experiments" do
+    defp video_column do
+      query(
+        "SELECT data_type, column_default FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'phoenix_kit_ai_model_capabilities' AND column_name = 'video_input'"
+      )
+    end
+
+    defp experiment_tables do
+      query(
+        "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('phoenix_kit_ai_experiments', 'phoenix_kit_ai_experiment_results') ORDER BY 1"
+      )
+    end
+
+    test "down to 7 drops the flag and both tables; up adds them again" do
+      assert [["character varying", _]] = video_column()
+      assert length(experiment_tables()) == 2
+
+      run(Migrations.down_statements("public", 7))
+      assert video_column() == []
+      assert experiment_tables() == []
+      assert marker() == "ai_schema:7"
+
+      run(Migrations.up_statements("public"))
+      assert [["character varying", _]] = video_column()
+      assert length(experiment_tables()) == 2
+      assert marker() == "ai_schema:8"
+
+      assert {:error, %Postgrex.Error{postgres: %{code: :check_violation}}} =
+               Repo.query(
+                 "INSERT INTO phoenix_kit_ai_experiments (status, inserted_at, updated_at) VALUES ('sideways', now(), now())"
                )
     end
   end
@@ -499,7 +533,7 @@ defmodule PhoenixKitAI.MigrationsTest do
 
       run(Migrations.up_statements("public"))
       assert [["'unknown'::character varying", "NO"]] = audio_column()
-      assert marker() == "ai_schema:7"
+      assert marker() == "ai_schema:8"
     end
   end
 
@@ -569,7 +603,7 @@ defmodule PhoenixKitAI.MigrationsTest do
 
       run(Migrations.up_statements("public"))
       assert existing_tables() == @tables
-      assert marker() == "ai_schema:7"
+      assert marker() == "ai_schema:8"
       assert_v2_structure()
     end
   end
@@ -626,7 +660,7 @@ defmodule PhoenixKitAI.MigrationsTest do
 
       run(Migrations.up_statements("public"))
       assert existing_tables() == @tables
-      assert marker() == "ai_schema:7"
+      assert marker() == "ai_schema:8"
       assert_v3_structure()
     end
   end
@@ -741,7 +775,7 @@ defmodule PhoenixKitAI.MigrationsTest do
 
       run(Migrations.up_statements("public"))
       assert_converted(seeded)
-      assert marker() == "ai_schema:7"
+      assert marker() == "ai_schema:8"
 
       run(Migrations.up_statements("public"))
       assert_converted(seeded)
@@ -796,7 +830,7 @@ defmodule PhoenixKitAI.MigrationsTest do
       assert %{"input" => 600_000, "output" => 2_200_000} = pricing(seeded.endpoint)
 
       run(Migrations.up_statements("public"))
-      assert marker() == "ai_schema:7"
+      assert marker() == "ai_schema:8"
       assert setting("ai_daily_cap") == "5.00"
 
       assert %{"task" => %{"money" => %{"day" => "1.50"}}} =
@@ -822,7 +856,7 @@ defmodule PhoenixKitAI.MigrationsTest do
 
       assert :ok = Ecto.Migrator.up(Repo, version, SchemaMigration, @migrator_opts)
       assert existing_tables() == @tables
-      assert Migrations.migrated_version_runtime() == 7
+      assert Migrations.migrated_version_runtime() == 8
       assert_structure()
       assert_v2_structure()
       assert_v3_structure()

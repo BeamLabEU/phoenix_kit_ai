@@ -106,6 +106,91 @@ defmodule PhoenixKitAI.OpenRouterClient do
   end
 
   @doc """
+  What an OpenRouter key may still spend, from two reads:
+
+    * `GET /key` — this key's own allowance: `key_limit` (nil = no limit set
+      on the key), `key_usage` and `key_limit_remaining` (nil when unlimited);
+    * `GET /credits` — the account behind it: `account_credits`,
+      `account_usage` and `account_remaining`. Some keys may not read the
+      account; those fields are nil then, and `account_error` says why.
+
+  `remaining` is the smaller of the two that are known (nil when neither
+  is), the figure a run gate should compare. Neither read reserves
+  anything: two callers can both see the same balance.
+  """
+  @spec credits(String.t(), keyword()) :: {:ok, map()} | {:error, term()}
+  def credits(api_key, opts \\ []) when is_binary(api_key) do
+    base = Keyword.get(opts, :base_url, @base_url)
+    headers = build_headers(api_key)
+
+    with {:ok, key} <- get_data("#{base}/key", headers) do
+      key_limit = number_or_nil(key["limit"])
+      key_usage = number_or_nil(key["usage"])
+      key_remaining = number_or_nil(key["limit_remaining"])
+
+      account =
+        case get_data("#{base}/credits", headers) do
+          {:ok, data} ->
+            credits = number_or_nil(data["total_credits"])
+            usage = number_or_nil(data["total_usage"])
+
+            %{
+              account_credits: credits,
+              account_usage: usage,
+              account_remaining: credits && usage && credits - usage,
+              account_error: nil
+            }
+
+          {:error, reason} ->
+            %{
+              account_credits: nil,
+              account_usage: nil,
+              account_remaining: nil,
+              account_error: reason
+            }
+        end
+
+      remaining =
+        [key_remaining, account.account_remaining]
+        |> Enum.reject(&is_nil/1)
+        |> Enum.min(fn -> nil end)
+
+      {:ok,
+       Map.merge(account, %{
+         key_limit: key_limit,
+         key_usage: key_usage,
+         key_limit_remaining: key_remaining,
+         remaining: remaining
+       })}
+    end
+  end
+
+  defp get_data(url, headers) do
+    case http_get(url, headers) do
+      {:ok, %{status_code: 200, body: body}} ->
+        case Jason.decode(body) do
+          {:ok, %{"data" => data}} when is_map(data) -> {:ok, data}
+          _ -> {:error, :invalid_response_format}
+        end
+
+      {:ok, %{status_code: 401}} ->
+        {:error, :invalid_api_key}
+
+      {:ok, %{status_code: 403}} ->
+        {:error, :api_key_forbidden}
+
+      {:ok, %{status_code: status}} ->
+        {:error, {:api_error, status}}
+
+      {:error, reason} ->
+        {:error, {:connection_error, reason}}
+    end
+  end
+
+  defp number_or_nil(n) when is_number(n), do: n
+  defp number_or_nil(_), do: nil
+
+  @doc """
   Fetches available models from OpenRouter.
 
   Returns `{:ok, models}` where models is a list of model objects,
