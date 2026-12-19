@@ -380,7 +380,7 @@ window.PhoenixKitAIHooks = (function () {
       bar.append(undo, clear, save);
 
       this.canvas = document.createElement("canvas");
-      this.canvas.className = "max-w-full h-auto rounded border border-base-300 cursor-crosshair touch-none";
+      this.canvas.className = "max-w-full rounded border border-base-300 cursor-crosshair touch-none";
       this.ctx = this.canvas.getContext("2d");
       this.el.append(bar, this.canvas);
 
@@ -403,6 +403,11 @@ window.PhoenixKitAIHooks = (function () {
       this.canvas.width = Math.round(this.img.naturalWidth * scale);
       this.canvas.height = Math.round(this.img.naturalHeight * scale);
       this.line = Math.max(3, Math.round(Math.max(this.canvas.width, this.canvas.height) / 250));
+      // Shown as large as the dialog allows, small images included.
+      const ratio = this.canvas.width / this.canvas.height;
+      const width = Math.min(this.el.clientWidth || 800, window.innerHeight * 0.7 * ratio);
+      this.canvas.style.width = Math.round(width) + "px";
+      this.canvas.style.height = Math.round(width / ratio) + "px";
       this.draw();
     },
 

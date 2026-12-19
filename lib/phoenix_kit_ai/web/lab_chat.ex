@@ -415,8 +415,14 @@ defmodule PhoenixKitAI.Web.LabChat do
 
   defp money(nil), do: "—"
 
-  defp money(%Decimal{} = d),
-    do: "$" <> (d |> Decimal.round(5) |> Decimal.normalize() |> Decimal.to_string(:normal))
+  # A reply can cost a fraction of a hundred-thousandth of a dollar.
+  defp money(%Decimal{} = d) do
+    rounded = Decimal.round(d, 5)
+
+    if Decimal.eq?(rounded, 0) and Decimal.gt?(d, 0),
+      do: "< $0.00001",
+      else: "$" <> (rounded |> Decimal.normalize() |> Decimal.to_string(:normal))
+  end
 
   defp money(s) when is_binary(s) do
     case Decimal.parse(s) do
@@ -490,12 +496,13 @@ defmodule PhoenixKitAI.Web.LabChat do
                 <p class="font-mono text-xs font-semibold truncate" title={r.model}>{r.model}</p>
                 <p class="text-xs opacity-60 truncate">{r.endpoint_name} · {money(r.cost)}</p>
               </div>
-              <div class="p-3 space-y-3 max-h-[60vh] overflow-y-auto flex-1">
+              <div class="max-h-[60vh] overflow-y-auto flex-1 flex flex-col-reverse">
+              <div class="p-3 space-y-3">
                 <p :if={turns(@chat) == []} class="text-sm opacity-60">{gettext("Say something to start.")}</p>
                 <div :for={{turn, i} <- Enum.with_index(turns(@chat))} class="space-y-2">
                   <div class="chat chat-end">
-                    <div class="chat-bubble chat-bubble-primary text-sm whitespace-pre-wrap break-words">
-                      {turn["text"]}
+                    <div class="chat-bubble chat-bubble-primary text-sm">
+                      <p class="whitespace-pre-wrap break-words">{turn["text"]}</p>
                       <span :for={a <- turn["attachments"] || []} class="flex items-center gap-1 text-xs opacity-80 mt-1">
                         <.icon name={kind_icon(a["kind"])} class="w-3.5 h-3.5" /> {a["name"]}
                       </span>
@@ -513,6 +520,7 @@ defmodule PhoenixKitAI.Web.LabChat do
                     </div>
                   </div>
                 </div>
+              </div>
               </div>
             </div>
           </div>
