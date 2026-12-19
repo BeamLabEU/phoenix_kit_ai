@@ -268,7 +268,7 @@ Repo-local aliases:
   `priv/static/assets/phoenix_kit_ai.js` — `PhoenixKitAIManualModelInput` and
   `PhoenixKitAIModelGridSearch` for the endpoint form, `PhoenixKitAIScrollIntoView`
   (no page uses it since the chat card left the Playground; kept for its shape), `PhoenixKitAIDictate` on
-  `Dictate`'s root when it has an `into`, `XaiVoiceStream` for realtime audio (`Web.LiveVoice`). The scroll hook is the shape to copy for a page-level
+  `Dictate`'s root when it has an `into`, `PhoenixKitAIImageMarkup` (the Lab's "Mark up": boxes, arrows and a pen on an attached image, the image in as a data URL, the marked copy back as one in `markup_save`; stored beside the original by `Files.store_bytes/4`, named "… (marked)", `marked_from` the original's file uuid, and sent in its place), `XaiVoiceStream` for realtime audio (`Web.LiveVoice`). The scroll hook is the shape to copy for a page-level
   listener: the cards dispatch `phx:scroll-into-view` on themselves via
   `phx-mounted` and it bubbles to the container hook, which binds in
   `mounted()` and unbinds in `destroyed()`. A `document.addEventListener` in

@@ -31,6 +31,7 @@ defmodule PhoenixKitAI.Web.Experiments do
   alias PhoenixKitAI.Web.{Lab, MessageShape}
 
   @recorder "experiments-recorder"
+  @markup_max_bytes 15_000_000
   @max_targets 12
 
   @impl true
@@ -287,6 +288,63 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   def handle_event("open_picker", _, socket), do: {:noreply, assign(socket, show_picker: true)}
 
+  # Marking up an attached image: its bytes go to the editor as a data URL;
+  # the marked copy is stored beside the original and takes its place in
+  # the message.
+  def handle_event("markup", %{"i" => i}, socket) do
+    with {n, ""} <- Integer.parse(to_string(i)),
+         %{"kind" => "image"} = a <- Enum.at(socket.assigns.attachments, n),
+         {:ok, bytes, type} when byte_size(bytes) <= @markup_max_bytes <- files().read(a) do
+      {:noreply,
+       assign(socket,
+         markup: %{
+           i: n,
+           name: a["name"],
+           type: type,
+           src: "data:#{type};base64," <> Base.encode64(bytes)
+         }
+       )}
+    else
+      {:ok, _bytes, _type} ->
+        {:noreply, put_flash(socket, :error, gettext("This image is too large to mark up here."))}
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_event("markup_close", _, socket), do: {:noreply, assign(socket, markup: nil)}
+
+  def handle_event("markup_save", %{"data" => "data:image/" <> rest}, socket) do
+    with %{i: i, name: name} <- socket.assigns.markup,
+         [subtype, b64] <- String.split(rest, ";base64,", parts: 2),
+         subtype when subtype in ["png", "jpeg"] <- subtype,
+         {:ok, bytes} <- Base.decode64(b64) do
+      user = PhoenixKitWeb.Actor.uuid(socket)
+      ext = if subtype == "png", do: "png", else: "jpg"
+      marked = Path.rootname(name || "image") <> " (marked)." <> ext
+      lv = self()
+      token = socket.assigns.composer
+
+      Task.start(fn ->
+        result =
+          try do
+            files().store_bytes(bytes, marked, "image/" <> subtype, user)
+          catch
+            _kind, _ -> {:error, :raised}
+          end
+
+        send(lv, {:marked, token, i, result})
+      end)
+
+      {:noreply, assign(socket, markup: nil, storing: socket.assigns.storing + 1)}
+    else
+      _ -> {:noreply, assign(socket, markup: nil)}
+    end
+  end
+
+  def handle_event("markup_save", _params, socket), do: {:noreply, assign(socket, markup: nil)}
+
   def handle_event("set_mode", %{"mode" => mode}, socket),
     do: {:noreply, assign(socket, form: put_mode(socket.assigns.form, mode))}
 
@@ -431,6 +489,30 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   # A file stored for an earlier composer (New, or another experiment
   # opened meanwhile) is not added to this one.
+  # The marked copy replaces the image it was drawn on.
+  def handle_info({:marked, token, i, result}, socket) do
+    socket = assign(socket, storing: max(socket.assigns.storing - 1, 0))
+
+    case result do
+      _ when token != socket.assigns.composer ->
+        {:noreply, socket}
+
+      {:ok, attachment} ->
+        original = Enum.at(socket.assigns.attachments, i)
+        attachment = Map.put(attachment, "marked_from", original && original["file_uuid"])
+
+        attachments =
+          if original,
+            do: List.replace_at(socket.assigns.attachments, i, attachment),
+            else: socket.assigns.attachments ++ [attachment]
+
+        {:noreply, assign(socket, attachments: attachments)}
+
+      other ->
+        {:noreply, stored_failed(socket, other)}
+    end
+  end
+
   def handle_info({:stored, token, result}, socket) do
     socket = assign(socket, storing: max(socket.assigns.storing - 1, 0))
 
@@ -453,6 +535,8 @@ defmodule PhoenixKitAI.Web.Experiments do
 
     {:noreply, socket}
   end
+
+  defp files, do: Application.get_env(:phoenix_kit_ai, :experiment_files, Files)
 
   defp audio_subtype("mp3"), do: "mpeg"
   defp audio_subtype(other), do: other
@@ -946,8 +1030,11 @@ defmodule PhoenixKitAI.Web.Experiments do
                   <.icon :if={!thumb(a)} name={kind_icon(a["kind"])} class="w-6 h-6 opacity-70 m-2" />
                   <div class="text-xs max-w-40">
                     <div class="truncate font-medium">{a["name"]}</div>
-                    <div class="opacity-60">{a["kind"]} · {size_text(a["bytes"])}</div>
+                    <div class="opacity-60">{a["kind"]} · {size_text(a["bytes"])}<span :if={a["marked_from"]}> · {gettext("marked")}</span></div>
                   </div>
+                  <button :if={a["kind"] == "image"} type="button" class="btn btn-ghost btn-xs" phx-click="markup" phx-value-i={i} title={gettext("Draw boxes, arrows or lines on it; the marked copy is sent")}>
+                    <.icon name="hero-pencil" class="w-3.5 h-3.5" /> {gettext("Mark up")}
+                  </button>
                   <button type="button" class="btn btn-ghost btn-xs btn-square" phx-click="remove_attachment" phx-value-i={i} aria-label={gettext("Remove")}>×</button>
                 </div>
               </div>
@@ -1128,6 +1215,33 @@ defmodule PhoenixKitAI.Web.Experiments do
             </div>
           </div>
         </div>
+
+      <div :if={@markup} class="modal modal-open" role="dialog" aria-modal="true" aria-labelledby="markup-title">
+        <div class="modal-box max-w-5xl">
+          <div class="flex items-center gap-2 mb-2">
+            <h3 id="markup-title" class="font-semibold flex-1 truncate">{gettext("Mark up")} · {@markup.name}</h3>
+            <button type="button" class="btn btn-ghost btn-sm btn-square" phx-click="markup_close" aria-label={gettext("Close")}>
+              <.icon name="hero-x-mark" class="w-4 h-4" />
+            </button>
+          </div>
+          <p class="text-xs opacity-60 mb-2">{gettext("Drag to draw. The marked copy is stored beside the original and sent in its place.")}</p>
+          <div
+            id={"markup-editor-#{@composer}-#{@markup.i}"}
+            phx-hook="PhoenixKitAIImageMarkup"
+            phx-update="ignore"
+            data-src={@markup.src}
+            data-type={@markup.type}
+            data-label-box={gettext("Box")}
+            data-label-arrow={gettext("Arrow")}
+            data-label-pen={gettext("Pen")}
+            data-label-undo={gettext("Undo")}
+            data-label-clear={gettext("Clear")}
+            data-label-save={gettext("Use the marked copy")}
+          >
+          </div>
+        </div>
+        <div class="modal-backdrop" phx-click="markup_close"></div>
+      </div>
 
       <.live_component
         module={PhoenixKitWeb.Live.Components.MediaSelectorModal}

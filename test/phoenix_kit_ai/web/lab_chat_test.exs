@@ -10,6 +10,19 @@ defmodule PhoenixKitAI.Web.LabChatTest do
   alias PhoenixKit.Users.Auth.Scope
   alias PhoenixKitAI.Experiments
 
+  defmodule MarkupFiles do
+    @moduledoc false
+    def read(%{"name" => "big.png"}), do: {:ok, :binary.copy("x", 15_000_001), "image/png"}
+    def read(_attachment), do: {:ok, "png-bytes", "image/png"}
+
+    def store_bytes(bytes, name, type, _user) do
+      send(Application.get_env(:phoenix_kit_ai, :markup_test_pid), {:stored, name, type, bytes})
+
+      {:ok,
+       %{"file_uuid" => "marked-1", "name" => name, "content_type" => type, "kind" => "image"}}
+    end
+  end
+
   setup %{conn: conn} do
     PhoenixKitAI.enable_system()
     PhoenixKitAI.RequestCache.clear()
@@ -139,5 +152,61 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     assert has_element?(view, "#ai-lab-tabs a[aria-selected=true]", "Voice")
     assert html =~ "Kept chat"
     assert has_element?(view, "#lab-item-#{chat.uuid}")
+  end
+
+  test "an attached image is marked up and the marked copy takes its place", %{conn: conn} do
+    Application.put_env(:phoenix_kit_ai, :experiment_files, MarkupFiles)
+    Application.put_env(:phoenix_kit_ai, :markup_test_pid, self())
+
+    on_exit(fn ->
+      Application.delete_env(:phoenix_kit_ai, :experiment_files)
+      Application.delete_env(:phoenix_kit_ai, :markup_test_pid)
+    end)
+
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab")
+
+    photo = %{
+      "file_uuid" => "orig-1",
+      "name" => "photo.png",
+      "content_type" => "image/png",
+      "kind" => "image",
+      "bytes" => 9
+    }
+
+    send(view.pid, {:stored, 0, {:ok, photo}})
+
+    send(
+      view.pid,
+      {:stored, 0, {:ok, Map.merge(photo, %{"name" => "big.png", "file_uuid" => "big-1"})}}
+    )
+
+    view |> element("button[phx-click=markup][phx-value-i='1']") |> render_click()
+    assert render(view) =~ "too large to mark up"
+
+    view |> element("button[phx-click=markup][phx-value-i='0']") |> render_click()
+
+    assert has_element?(
+             view,
+             "[phx-hook=PhoenixKitAIImageMarkup][data-src^='data:image/png;base64,']"
+           )
+
+    view
+    |> element("[phx-hook=PhoenixKitAIImageMarkup]")
+    |> render_hook("markup_save", %{"data" => "data:image/png;base64," <> Base.encode64("drawn")})
+
+    assert_receive {:stored, "photo (marked).png", "image/png", "drawn"}
+    html = render(view)
+    assert html =~ "photo (marked).png"
+    assert html =~ "marked"
+    refute has_element?(view, "[phx-hook=PhoenixKitAIImageMarkup]")
+
+    # Junk from the editor closes it and changes nothing.
+    view |> element("button[phx-click=markup][phx-value-i='0']") |> render_click()
+
+    view
+    |> element("[phx-hook=PhoenixKitAIImageMarkup]")
+    |> render_hook("markup_save", %{"data" => "javascript:x"})
+
+    refute has_element?(view, "[phx-hook=PhoenixKitAIImageMarkup]")
   end
 end

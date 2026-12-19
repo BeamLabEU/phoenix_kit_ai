@@ -5,7 +5,7 @@
 // unique across every module's bundle.
 window.PhoenixKitAIHooks = (function () {
   // Must match PhoenixKitAI.Realtime.Session's `sample_rate` (currently
-  // hardcoded to 24_000 in lib/phoenix_kit_ai/web/playground.ex) and the
+  // hardcoded to 24_000 in lib/phoenix_kit_ai/web/live_voice.ex) and the
   // `codec: "pcm"` it requests from Xai.Realtime.connect_tts/1 — xAI's
   // realtime PCM is 16-bit signed little-endian, mono, matching the
   // convention used by comparable streaming TTS/voice APIs.
@@ -318,6 +318,165 @@ window.PhoenixKitAIHooks = (function () {
     },
   };
 
+
+  // Drawing on an image before it is sent (the Lab's Compare tab): boxes,
+  // arrows and a pen in a few colours, undo and clear. The image comes in
+  // `data-src` as a data URL (no cross-origin canvas taint); the marked copy
+  // goes back as a data URL in "markup_save". Everything inside is the
+  // hook's own (`phx-update="ignore"`).
+  const PhoenixKitAIImageMarkup = {
+    mounted() {
+      this.shapes = [];
+      this.tool = "box";
+      this.color = "#ef4444";
+      this.drawing = null;
+      this.build();
+      this.img = new Image();
+      this.img.onload = () => this.fit();
+      this.img.src = this.el.dataset.src;
+    },
+
+    build() {
+      const bar = document.createElement("div");
+      bar.className = "flex flex-wrap items-center gap-2 mb-2";
+      const tools = [["box", this.el.dataset.labelBox || "Box"], ["arrow", this.el.dataset.labelArrow || "Arrow"], ["pen", this.el.dataset.labelPen || "Pen"]];
+      this.toolButtons = tools.map(([tool, label]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = label;
+        b.className = "btn btn-sm";
+        b.addEventListener("click", () => { this.tool = tool; this.paintBar(); });
+        b.dataset.tool = tool;
+        bar.appendChild(b);
+        return b;
+      });
+      const colors = ["#ef4444", "#facc15", "#22c55e", "#3b82f6", "#ffffff"];
+      this.colorButtons = colors.map((c) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "w-6 h-6 rounded-full border-2";
+        b.style.background = c;
+        b.setAttribute("aria-label", c);
+        b.addEventListener("click", () => { this.color = c; this.paintBar(); });
+        b.dataset.color = c;
+        bar.appendChild(b);
+        return b;
+      });
+      const undo = document.createElement("button");
+      undo.type = "button";
+      undo.className = "btn btn-sm btn-ghost";
+      undo.textContent = this.el.dataset.labelUndo || "Undo";
+      undo.addEventListener("click", () => { this.shapes.pop(); this.draw(); });
+      const clear = document.createElement("button");
+      clear.type = "button";
+      clear.className = "btn btn-sm btn-ghost";
+      clear.textContent = this.el.dataset.labelClear || "Clear";
+      clear.addEventListener("click", () => { this.shapes = []; this.draw(); });
+      const save = document.createElement("button");
+      save.type = "button";
+      save.className = "btn btn-sm btn-primary ml-auto";
+      save.textContent = this.el.dataset.labelSave || "Use the marked copy";
+      save.addEventListener("click", () => this.save());
+      bar.append(undo, clear, save);
+
+      this.canvas = document.createElement("canvas");
+      this.canvas.className = "max-w-full h-auto rounded border border-base-300 cursor-crosshair touch-none";
+      this.ctx = this.canvas.getContext("2d");
+      this.el.append(bar, this.canvas);
+
+      this.canvas.addEventListener("pointerdown", (e) => this.down(e));
+      this.canvas.addEventListener("pointermove", (e) => this.move(e));
+      this.canvas.addEventListener("pointerup", (e) => this.up(e));
+      this.canvas.addEventListener("pointercancel", () => { this.drawing = null; this.draw(); });
+      this.paintBar();
+    },
+
+    paintBar() {
+      this.toolButtons.forEach((b) => b.classList.toggle("btn-active", b.dataset.tool === this.tool));
+      this.colorButtons.forEach((b) => b.classList.toggle("border-base-content", b.dataset.color === this.color));
+    },
+
+    // At most 2048 px on the long side: enough to read, small to send.
+    fit() {
+      const max = 2048;
+      const scale = Math.min(1, max / Math.max(this.img.naturalWidth, this.img.naturalHeight));
+      this.canvas.width = Math.round(this.img.naturalWidth * scale);
+      this.canvas.height = Math.round(this.img.naturalHeight * scale);
+      this.line = Math.max(3, Math.round(Math.max(this.canvas.width, this.canvas.height) / 250));
+      this.draw();
+    },
+
+    point(e) {
+      const r = this.canvas.getBoundingClientRect();
+      return [(e.clientX - r.left) * (this.canvas.width / r.width), (e.clientY - r.top) * (this.canvas.height / r.height)];
+    },
+
+    down(e) {
+      this.canvas.setPointerCapture(e.pointerId);
+      const p = this.point(e);
+      this.drawing = { tool: this.tool, color: this.color, points: [p, p] };
+    },
+
+    move(e) {
+      if (!this.drawing) return;
+      const p = this.point(e);
+      if (this.drawing.tool === "pen") this.drawing.points.push(p);
+      else this.drawing.points[1] = p;
+      this.draw();
+    },
+
+    up() {
+      if (!this.drawing) return;
+      const [a, b] = [this.drawing.points[0], this.drawing.points[this.drawing.points.length - 1]];
+      if (this.drawing.tool === "pen" || Math.hypot(b[0] - a[0], b[1] - a[1]) > 4) this.shapes.push(this.drawing);
+      this.drawing = null;
+      this.draw();
+    },
+
+    draw() {
+      const ctx = this.ctx;
+      if (!this.img.complete || !this.canvas.width) return;
+      ctx.drawImage(this.img, 0, 0, this.canvas.width, this.canvas.height);
+      const all = this.drawing ? this.shapes.concat([this.drawing]) : this.shapes;
+      all.forEach((s) => this.shape(ctx, s));
+    },
+
+    shape(ctx, s) {
+      ctx.strokeStyle = s.color;
+      ctx.fillStyle = s.color;
+      ctx.lineWidth = this.line;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      const [a, b] = [s.points[0], s.points[s.points.length - 1]];
+      if (s.tool === "box") {
+        ctx.strokeRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+      } else if (s.tool === "arrow") {
+        ctx.beginPath();
+        ctx.moveTo(a[0], a[1]);
+        ctx.lineTo(b[0], b[1]);
+        ctx.stroke();
+        const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        const head = this.line * 5;
+        ctx.beginPath();
+        ctx.moveTo(b[0], b[1]);
+        ctx.lineTo(b[0] - head * Math.cos(angle - Math.PI / 6), b[1] - head * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(b[0] - head * Math.cos(angle + Math.PI / 6), b[1] - head * Math.sin(angle + Math.PI / 6));
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        s.points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+        ctx.stroke();
+      }
+    },
+
+    save() {
+      if (!this.canvas.width) return;
+      const type = this.el.dataset.type === "image/png" ? "image/png" : "image/jpeg";
+      this.pushEvent("markup_save", { data: this.canvas.toDataURL(type, 0.92) });
+    },
+  };
+
   function base64ToInt16Array(base64Data) {
     const binary = atob(base64Data);
     const bytes = new Uint8Array(binary.length);
@@ -335,5 +494,6 @@ window.PhoenixKitAIHooks = (function () {
     PhoenixKitAIModelGridSearch,
     PhoenixKitAIScrollIntoView,
     PhoenixKitAIDictate,
+    PhoenixKitAIImageMarkup,
   };
 })();
