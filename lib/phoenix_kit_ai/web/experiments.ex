@@ -43,6 +43,9 @@ defmodule PhoenixKitAI.Web.Experiments do
       socket
       |> assign(
         page_title: gettext("Playground"),
+        page_section: gettext("AI"),
+        page_section_path: PhoenixKitAI.Routes.ai_path(),
+        page_crumbs: [],
         current_path: path(),
         endpoints: endpoints,
         prompts: AI.list_prompts(enabled: true),
@@ -777,7 +780,7 @@ defmodule PhoenixKitAI.Web.Experiments do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="px-4 pt-4">
+    <div class="px-4 pt-6">
       <.playground_tabs current={:compose} />
     </div>
     <div class="px-4 py-4 grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
