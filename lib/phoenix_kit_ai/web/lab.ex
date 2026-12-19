@@ -7,9 +7,9 @@ defmodule PhoenixKitAI.Web.Lab do
   Tabs: Compare (`PhoenixKitAI.Web.Experiments`: one message to several
   models, kept as a *run*), Chat (`PhoenixKitAI.Web.LabChat`: a conversation
   with one to four models side by side, kept as a *chat*) and Voice
-  (`PhoenixKitAI.Web.LabVoice`: xAI's realtime voice, not kept). The
-  history lists the current tab's items; "All" lists both kinds, and an
-  item opens in its own tab.
+  (`PhoenixKitAI.Web.LabVoice`: xAI's realtime voice, each session kept
+  as a *voice* item with the lines spoken). The history lists the current
+  tab's items; "All" lists every kind, and an item opens in its own tab.
 
   A tab's LiveView calls `mount_history/2`, routes the history events
   (`"history_search"`, `"history_all"`, `"star"`) to `handle_history/3`,
@@ -34,10 +34,12 @@ defmodule PhoenixKitAI.Web.Lab do
   def path(:voice), do: Routes.path("/admin/ai/lab/voice")
 
   def path(%{kind: "chat", uuid: uuid}), do: path(:chat, uuid)
+  def path(%{kind: "voice", uuid: uuid}), do: path(:voice, uuid)
   def path(%{uuid: uuid}), do: path(:compose, uuid)
 
   def path(:compose, uuid), do: Routes.path("/admin/ai/lab/#{uuid}")
   def path(:chat, uuid), do: Routes.path("/admin/ai/lab/chat/#{uuid}")
+  def path(:voice, uuid), do: Routes.path("/admin/ai/lab/voice/#{uuid}")
 
   # ── who sees what ────────────────────────────────────────────────────
 
@@ -76,7 +78,7 @@ defmodule PhoenixKitAI.Web.Lab do
       lab_tab: tab,
       history_q: "",
       history_starred: false,
-      history_all: tab == :voice,
+      history_all: false,
       history_timer: nil
     )
     |> load_history()
@@ -89,6 +91,7 @@ defmodule PhoenixKitAI.Web.Lab do
       cond do
         a.history_all -> nil
         a.lab_tab == :chat -> "chat"
+        a.lab_tab == :voice -> "voice"
         true -> "compose"
       end
 
@@ -180,9 +183,9 @@ defmodule PhoenixKitAI.Web.Lab do
       <div class="grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
         <aside class="card bg-base-100 border border-base-300 xl:h-[calc(100vh-11rem)] xl:sticky xl:top-20 overflow-hidden flex flex-col">
           <div class="p-3 border-b border-base-300 space-y-2">
-            <button :if={@tab != :voice} type="button" class="btn btn-sm btn-primary w-full" phx-click="new">
+            <button type="button" class="btn btn-sm btn-primary w-full" phx-click="new">
               <.icon name="hero-plus" class="w-4 h-4" />
-              {if @tab == :chat, do: gettext("New chat"), else: gettext("New run")}
+              {new_label(@tab)}
             </button>
             <form
               id="lab-history-search"
@@ -204,7 +207,6 @@ defmodule PhoenixKitAI.Web.Lab do
                   <span class="label-text text-xs">{gettext("Starred only")}</span>
                 </label>
                 <button
-                  :if={@tab != :voice}
                   type="button"
                   phx-click="history_all"
                   class={["btn btn-xs ml-auto", if(@history_all, do: "btn-active", else: "btn-ghost")]}
@@ -226,7 +228,7 @@ defmodule PhoenixKitAI.Web.Lab do
                 <.link navigate={path(e)} class="flex-1 min-w-0">
                   <span class="flex items-center gap-1 text-sm">
                     <.icon
-                      name={if e.kind == "chat", do: "hero-chat-bubble-left-right", else: "hero-squares-2x2"}
+                      name={kind_icon(e.kind)}
                       class="w-3.5 h-3.5 shrink-0 opacity-50"
                     />
                     <span class={["truncate", !e.label && "opacity-80"]}>{title(e)}</span>
@@ -261,6 +263,14 @@ defmodule PhoenixKitAI.Web.Lab do
     """
   end
 
+  defp new_label(:chat), do: gettext("New chat")
+  defp new_label(:voice), do: gettext("New voice session")
+  defp new_label(_tab), do: gettext("New run")
+
+  defp kind_icon("chat"), do: "hero-chat-bubble-left-right"
+  defp kind_icon("voice"), do: "hero-speaker-wave"
+  defp kind_icon(_kind), do: "hero-squares-2x2"
+
   defp tabs do
     [
       {:compose, gettext("Compare"), "hero-squares-2x2"},
@@ -279,6 +289,13 @@ defmodule PhoenixKitAI.Web.Lab do
     end
   end
 
+  def title(%{kind: "voice", input: input}) do
+    case input["lines"] do
+      [line | _] when is_binary(line) and line != "" -> String.slice(line, 0, 70)
+      _ -> gettext("(new voice session)")
+    end
+  end
+
   def title(%{input: input}) do
     case to_string(input["message"]) |> String.slice(0, 70) do
       "" -> gettext("(files only)")
@@ -292,6 +309,9 @@ defmodule PhoenixKitAI.Web.Lab do
     ngettext("%{count} message", "%{count} messages", turns) <>
       " · " <> ngettext("%{count} model", "%{count} models", length(e.results))
   end
+
+  defp item_line(%{kind: "voice"} = e),
+    do: ngettext("%{count} line", "%{count} lines", length(e.input["lines"] || []))
 
   defp item_line(e), do: ngettext("%{count} model", "%{count} models", length(e.results))
 end

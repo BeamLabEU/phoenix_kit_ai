@@ -143,15 +143,35 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     assert render(view) =~ "New chat"
   end
 
-  test "the Voice tab holds the live voice panel and the history", %{conn: conn, endpoint: e} do
+  test "the Voice tab lists voice sessions only, and opens one with its lines", %{
+    conn: conn,
+    endpoint: e
+  } do
     {:ok, chat} =
       Experiments.start_chat(%{label: "Kept chat", targets: [%{endpoint_uuid: e.uuid}]})
+
+    {:ok, item} = Experiments.record_voice_line(nil, "Hello from the lab", %{voice: "eve"})
+    {:ok, item} = Experiments.record_voice_line(item, "Second line")
+    assert item.input["lines"] == ["Hello from the lab", "Second line"]
 
     {:ok, view, html} = live(conn, "/en/admin/ai/lab/voice")
     assert has_element?(view, "#live-voice-panel")
     assert has_element?(view, "#ai-lab-tabs a[aria-selected=true]", "Voice")
-    assert html =~ "Kept chat"
+    assert has_element?(view, "#lab-item-#{item.uuid}")
+    refute html =~ "Kept chat"
+
+    view |> element("#lab-history-all") |> render_click()
     assert has_element?(view, "#lab-item-#{chat.uuid}")
+
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/voice/#{item.uuid}")
+    assert has_element?(view, "#lab-item-#{item.uuid} .bg-base-200, #lab-item-#{item.uuid}")
+    voice = find_live_child(view, "live-voice-view")
+    assert render(voice) =~ "Second line"
+
+    assert {:error, {:live_redirect, %{to: to}}} =
+             live(conn, "/en/admin/ai/lab/voice/#{chat.uuid}")
+
+    assert to =~ "/admin/ai/lab/chat/#{chat.uuid}"
   end
 
   test "an attached image is marked up and the marked copy takes its place", %{conn: conn} do

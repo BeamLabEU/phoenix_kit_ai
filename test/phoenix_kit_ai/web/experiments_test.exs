@@ -215,9 +215,12 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
     assert view |> element("input[name='v[Subject]']") |> render() =~ ~s(value="this photo")
   end
 
-  test "the message has a Dictate button on the first model's endpoint", %{conn: conn} do
+  test "the message box has no dictation button (the system's own dictation does that)", %{
+    conn: conn
+  } do
     {:ok, view, _} = live(conn, "/en/admin/ai/lab")
-    assert has_element?(view, ~s(#experiments-dictate-dictate[phx-hook="PhoenixKitAIDictate"]))
+    refute has_element?(view, ~s([phx-hook="PhoenixKitAIDictate"]))
+    assert has_element?(view, "button", "Attach a recording")
   end
 
   test "the old addresses still open the composer", %{conn: conn} do
@@ -227,37 +230,61 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
     end
   end
 
-  test "image and transcript answers have their own settings", %{conn: conn} do
+  test "answers come as text (in a format), an image or audio", %{conn: conn, endpoint: e} do
     {:ok, view, _} = live(conn, "/en/admin/ai/lab")
-    assert has_element?(view, "button[phx-click=set_mode][phx-value-mode=image]")
 
-    view |> element("button[phx-value-mode=transcript]") |> render_click()
-    assert has_element?(view, "input[name='f[language]']")
-    assert has_element?(view, "select[name='f[transport]'] option[value=transcriptions]")
+    for out <- ~w(text image audio),
+        do: assert(has_element?(view, "#experiment-answer-as button[phx-value-mode=#{out}]"))
 
-    view |> element("button[phx-value-mode=image]") |> render_click()
-    refute has_element?(view, "input[name='f[language]']")
+    refute has_element?(view, "button[phx-value-mode=transcript]")
+    assert has_element?(view, "button[phx-value-mode=json]", "JSON")
+
+    view |> element("#experiment-answer-as button[phx-value-mode=image]") |> render_click()
+    refute has_element?(view, "button[phx-value-mode=json]")
     assert render(view) =~ "without, it makes a new one"
-  end
 
-  test "a transcript's language and path are kept with the experiment", %{
-    conn: conn,
-    endpoint: e
-  } do
-    {:ok, view, _} = live(conn, "/en/admin/ai/lab")
-    view |> element("button[phx-value-mode=transcript]") |> render_click()
+    view |> element("#experiment-answer-as button[phx-value-mode=audio]") |> render_click()
+    assert has_element?(view, "input[name='f[voice]']")
 
     view
     |> form("#experiment-form", %{
-      "f" => %{"message" => "names: Tõnu", "language" => "et", "transport" => "transcriptions"},
-      "t" => %{"0" => %{"endpoint_uuid" => e.uuid, "model" => ""}}
+      "f" => %{"message" => "Hello there", "voice" => "alloy"},
+      "t" => %{"0" => %{"endpoint_uuid" => e.uuid, "model" => "openai/gpt-4o-mini-tts"}}
     })
     |> render_submit()
 
     [exp | _] = Experiments.list()
+    assert %{"mode" => "audio", "voice" => "alloy"} = exp.input
+  end
 
-    assert %{"mode" => "transcript", "language" => "et", "transport" => "transcriptions"} =
-             exp.input
+  test "an older transcript run reopens with its own format", %{conn: conn, endpoint: e} do
+    {:ok, exp} =
+      Experiments.run(
+        %{
+          input: %{"message" => "names", "mode" => "transcript", "language" => "et"},
+          targets: [%{endpoint_uuid: e.uuid}]
+        },
+        sync: true,
+        call: fn _e, _r, _m -> {:ok, %{output: "tere"}} end
+      )
+
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/#{exp.uuid}")
+    assert has_element?(view, "button[phx-value-mode=transcript][aria-pressed=true]")
+    assert has_element?(view, "input[name='f[language]'][value=et]")
+  end
+
+  test "a spoken answer shows a player", %{conn: conn, endpoint: e} do
+    {:ok, exp} =
+      Experiments.run(
+        %{input: %{"message" => "Hi", "mode" => "audio"}, targets: [%{endpoint_uuid: e.uuid}]},
+        sync: true,
+        call: fn _e, _r, _m ->
+          {:ok, %{json: %{"audio" => [%{"file_uuid" => UUIDv7.generate(), "kind" => "audio"}]}}}
+        end
+      )
+
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/#{exp.uuid}")
+    assert has_element?(view, "#experiment-results audio[controls]")
   end
 
   test "an image answer shows its pictures", %{conn: conn, endpoint: e} do

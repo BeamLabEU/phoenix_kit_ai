@@ -36,8 +36,9 @@ host supplies endpoint and router (`config/` exists only for tests).
   `ai/lab/<uuid>`; the old `ai/playground[/<uuid>]` and
   `ai/experiments[/<uuid>]` addresses still open it), **Chat**
   (`Web.LabChat`, `ai/lab/chat[/<uuid>]`) and **Voice** (`Web.LabVoice`,
-  `ai/lab/voice`: xAI's realtime voice, `Web.LiveVoice` as a
-  `live_render/3` child, not kept). An item opened in the wrong tab's
+  `ai/lab/voice[/<uuid>]`: xAI's realtime voice, `Web.LiveVoice` as a
+  `live_render/3` child; each session kept as a *voice* item of the lines
+  typed, `Experiments.record_voice_line/4`, the audio not kept). An item opened in the wrong tab's
   address is sent to its own. Sub-routes for the new/edit forms come from
   `route_module/0`.
 - **Module key** `"ai"`; settings prefix `ai_`.
@@ -1520,9 +1521,17 @@ Test database `phoenix_kit_ai_test`.
   `:audio_recorder` env at render (a module that does not exist there raises); a
   raise in the task reaches `Task`'s crash report, as in any `start_async`, whatever
   our own log line leaves out. `into` is the `PhoenixKitAIDictate` hook.
-- Answer types of the Lab's Compare tab (`input["mode"]`): `text`, `json`, `judge`
-  (scores by criteria), `image`, `transcript` and `custom` (`input["format"]`,
-  any instruction, sent after the system prompt as "Answer format: …").
+- Answer types of the Lab's Compare tab (`input["mode"]`). The page offers
+  three outputs — Text, Image, Audio — and for Text a format: free text
+  (`text`), `json`, scores per criterion (`judge`) or `custom`
+  (`input["format"]`, any instruction, sent after the system prompt as
+  "Answer format: …"). `audio`: each model speaks the message (`speak/3`
+  with the row's model put on the endpoint, the system prompt as
+  `instructions:`, `input["voice"]`); the clip is kept in the AI Playground
+  library and listed in `output_json["audio"]`; any attachment is skipped
+  ("Spoken answers take text only"). `transcript` is no longer offered;
+  older runs keep it and reopen with it. The Lab has no dictation button:
+  the operating system's own dictation types into any box for free.
   Picking JSON or Scores with an empty box fills it with an example to edit
   (a schema; the eight photography criteria as `Name: description` lines). `image`: with images
   attached each model edits them (`edit_image/4`, the system prompt and the

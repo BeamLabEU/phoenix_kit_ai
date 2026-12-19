@@ -117,6 +117,7 @@ defmodule PhoenixKitAI.Web.Experiments do
       "schema" => "",
       "criteria" => "",
       "format" => "",
+      "voice" => "",
       "temperature" => "",
       "max_tokens" => "",
       "label" => "",
@@ -201,13 +202,11 @@ defmodule PhoenixKitAI.Web.Experiments do
       "mode" => input["mode"] || "text",
       "schema" => schema_text(input["schema"]),
       "criteria" => criteria_text(input["criteria"]),
-      "format" => input["format"] || "",
-      "language" => input["language"] || "",
-      "transport" => input["transport"] || "",
       "temperature" => to_string(input["temperature"] || ""),
       "max_tokens" => to_string(input["max_tokens"] || ""),
       "label" => exp.label || ""
     })
+    |> Map.merge(Map.new(~w(format voice language transport), &{&1, input[&1] || ""}))
   end
 
   # The template's own text when there is one, else what was sent.
@@ -442,10 +441,6 @@ defmodule PhoenixKitAI.Web.Experiments do
       do: {:noreply, refresh_current(socket)},
       else: {:noreply, socket}
   end
-
-  # The Dictate button already put the words into the message box; its
-  # input event brings them in with the form.
-  def handle_info({:dictated, "experiments-dictate", _text}, socket), do: {:noreply, socket}
 
   def handle_info(:reload_history, socket), do: {:noreply, Lab.reload(socket)}
 
@@ -729,6 +724,8 @@ defmodule PhoenixKitAI.Web.Experiments do
      )}
   end
 
+  defp mode_input("audio", f, base), do: {:ok, put_present(base, "voice", f["voice"])}
+
   defp mode_input("custom", f, base) do
     case String.trim(f["format"] || "") do
       "" -> {:error, gettext("Describe the answer format, or pick another answer type.")}
@@ -738,17 +735,28 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   defp mode_input(_mode, _f, base), do: {:ok, base}
 
-  @modes ~w(text json judge image transcript custom)
+  @modes ~w(text json judge image audio custom)
 
-  defp answer_types do
+  # What comes back: text (in a format), a picture or speech.
+  defp outputs do
     [
-      {"text", gettext("Text")},
-      {"json", gettext("JSON")},
-      {"judge", gettext("Scores")},
-      {"image", gettext("Image")},
-      {"transcript", gettext("Transcript")},
-      {"custom", gettext("Custom")}
+      {"text", gettext("Text"), "hero-document-text"},
+      {"image", gettext("Image"), "hero-photo"},
+      {"audio", gettext("Audio"), "hero-speaker-wave"}
     ]
+  end
+
+  defp output_of(mode) when mode in ["image", "audio"], do: mode
+  defp output_of(_mode), do: "text"
+
+  # The formats of a text answer; an older run's transcript keeps its own.
+  defp text_formats(mode) do
+    [
+      {"text", gettext("Free text")},
+      {"json", gettext("JSON")},
+      {"judge", gettext("Scores per criterion")},
+      {"custom", gettext("Custom")}
+    ] ++ if(mode == "transcript", do: [{"transcript", gettext("Transcript")}], else: [])
   end
 
   # Picking an answer type fills its box with an example when it is empty,
@@ -894,17 +902,27 @@ defmodule PhoenixKitAI.Web.Experiments do
     end
   end
 
-  # Dictation goes to the first model's endpoint.
-  defp dictation_endpoint([%{"endpoint_uuid" => uuid} | _], endpoints) when is_binary(uuid),
-    do: Enum.find(endpoints, &(&1.uuid == uuid))
-
-  defp dictation_endpoint(_targets, _endpoints), do: nil
-
   # The pictures of an image answer: kept files, or a provider's link.
   defp answer_images(%{output_json: %{"images" => images}}) when is_list(images),
     do: Enum.filter(images, &is_map/1)
 
   defp answer_images(_result), do: []
+
+  # The clips of a spoken answer, kept in the library.
+  defp answer_clips(%{output_json: %{"audio" => clips}}) when is_list(clips),
+    do: Enum.filter(clips, &match?(%{"file_uuid" => uuid} when is_binary(uuid), &1))
+
+  defp answer_clips(_result), do: []
+
+  attr(:clips, :list, required: true)
+
+  defp answer_audio(assigns) do
+    ~H"""
+    <div :for={c <- @clips} class="space-y-1">
+      <audio controls preload="none" src={image_url(c, "original")} class="w-full"></audio>
+    </div>
+    """
+  end
 
   attr(:images, :list, required: true)
 
@@ -972,19 +990,9 @@ defmodule PhoenixKitAI.Web.Experiments do
             </details>
 
             <div class="relative">
-              <textarea id="experiment-message" name="f[message]" rows="4" class="textarea textarea-bordered w-full pb-12" placeholder={gettext("Your message, e.g. Rate the artistic value of this photo")}
+              <textarea id="experiment-message" name="f[message]" rows="4" class="textarea textarea-bordered w-full" placeholder={gettext("Your message, e.g. Rate the artistic value of this photo")}
                 phx-debounce="300">{@form["message"]}</textarea>
-              <div :if={dictation_endpoint(@targets, @endpoints)} class="absolute bottom-2 right-2" title={gettext("Speak and the words are typed into the message")}>
-                <.live_component
-                  module={PhoenixKitAI.Web.Components.Dictate}
-                  id="experiments-dictate"
-                  endpoint={dictation_endpoint(@targets, @endpoints)}
-                  into="experiment-message"
-                  mode={:at_cursor}
-                  label={gettext("Speak to type")}
-                  source="PhoenixKitAI.Web.Experiments.Dictate"
-                />
-              </div>
+
             </div>
 
             <div :if={variables(@form) != []} class="grid gap-2 sm:grid-cols-2" id="experiment-variables">
@@ -1047,9 +1055,25 @@ defmodule PhoenixKitAI.Web.Experiments do
                 <span class="text-sm font-medium">{gettext("Answer as")}</span>
                 <div class="join" role="group" aria-label={gettext("Answer as")}>
                   <button
-                    :for={{mode, label} <- answer_types()}
+                    :for={{out, label, icon} <- outputs()}
                     type="button"
-                    class={["btn btn-sm join-item", if(@form["mode"] == mode, do: "btn-primary", else: "btn-outline")]}
+                    class={["btn btn-sm join-item gap-1", if(output_of(@form["mode"]) == out, do: "btn-primary", else: "btn-outline")]}
+                    phx-click="set_mode"
+                    phx-value-mode={out}
+                    aria-pressed={to_string(output_of(@form["mode"]) == out)}
+                  >
+                    <.icon name={icon} class="w-4 h-4" /> {label}
+                  </button>
+                </div>
+              </div>
+
+              <div :if={output_of(@form["mode"]) == "text"} class="space-y-2 pl-1">
+                <div class="flex flex-wrap items-center gap-1" role="group" aria-label={gettext("Format")}>
+                  <span class="text-xs opacity-70 mr-1">{gettext("Format")}</span>
+                  <button
+                    :for={{mode, label} <- text_formats(@form["mode"])}
+                    type="button"
+                    class={["btn btn-xs", if(@form["mode"] == mode, do: "btn-active btn-neutral", else: "btn-ghost")]}
                     phx-click="set_mode"
                     phx-value-mode={mode}
                     aria-pressed={to_string(@form["mode"] == mode)}
@@ -1057,41 +1081,41 @@ defmodule PhoenixKitAI.Web.Experiments do
                     {label}
                   </button>
                 </div>
+                <p :if={@form["mode"] == "text"} class="text-xs opacity-70">
+                  {gettext("Each model answers in its own words.")}
+                </p>
+                <div :if={@form["mode"] == "custom"} class="form-control">
+                  <textarea name="f[format]" rows="3" class="textarea textarea-bordered textarea-sm text-sm" phx-debounce="400"
+                    placeholder={gettext("Describe the answer, e.g. Answer only in Morse code, or A table with three columns: object, colour, count")}>{@form["format"]}</textarea>
+                  <span class="text-xs opacity-60 mt-1">{gettext("Sent after the system prompt as the answer format.")}</span>
+                </div>
+                <div :if={@form["mode"] == "json"} class="form-control">
+                  <textarea name="f[schema]" rows="10" class="textarea textarea-bordered textarea-sm font-mono text-xs" phx-debounce="500">{@form["schema"]}</textarea>
+                  <span class="text-xs opacity-60 mt-1">{gettext("A JSON schema: edit the example or empty it for any JSON object. The answers line up as a table, one column per key.")}</span>
+                </div>
+                <div :if={@form["mode"] == "judge"} class="form-control">
+                  <textarea name="f[criteria]" rows="8" class="textarea textarea-bordered textarea-sm text-sm" phx-debounce="500">{@form["criteria"]}</textarea>
+                  <span class="text-xs opacity-60 mt-1">{gettext("One criterion per line, as Name: what it means. Each gets a score from 1 to 10 with a reason; the scores line up as a table.")}</span>
+                </div>
+                <div :if={@form["mode"] == "transcript"} class="grid gap-2 sm:grid-cols-2 items-end">
+                  <label class="form-control">
+                    <span class="label-text text-xs">{gettext("Language (optional)")}</span>
+                    <input type="text" name="f[language]" value={@form["language"]} placeholder="en, et, ru…" class="input input-sm input-bordered" phx-debounce="400" />
+                  </label>
+                  <input type="hidden" name="f[transport]" value={@form["transport"]} />
+                </div>
               </div>
-              <p :if={@form["mode"] == "text"} class="text-xs opacity-70">
-                {gettext("Each model answers in its own words.")}
-              </p>
-              <div :if={@form["mode"] == "custom"} class="form-control">
-                <textarea name="f[format]" rows="3" class="textarea textarea-bordered textarea-sm text-sm" phx-debounce="400"
-                  placeholder={gettext("Describe the answer, e.g. Answer only in Morse code, or A table with three columns: object, colour, count")}>{@form["format"]}</textarea>
-                <span class="text-xs opacity-60 mt-1">{gettext("Sent after the system prompt as the answer format.")}</span>
-              </div>
-              <div :if={@form["mode"] == "json"} class="form-control">
-                <textarea name="f[schema]" rows="10" class="textarea textarea-bordered textarea-sm font-mono text-xs" phx-debounce="500">{@form["schema"]}</textarea>
-                <span class="text-xs opacity-60 mt-1">{gettext("A JSON schema: edit the example or empty it for any JSON object. The answers line up as a table, one column per key.")}</span>
-              </div>
-              <div :if={@form["mode"] == "judge"} class="form-control">
-                <textarea name="f[criteria]" rows="8" class="textarea textarea-bordered textarea-sm text-sm" phx-debounce="500">{@form["criteria"]}</textarea>
-                <span class="text-xs opacity-60 mt-1">{gettext("One criterion per line, as Name: what it means. Each gets a score from 1 to 10 with a reason; the scores line up as a table.")}</span>
-              </div>
+
               <p :if={@form["mode"] == "image"} class="text-xs opacity-70">
                 {gettext("With images attached, each model edits them as the message says; without, it makes a new one. Pick image models (e.g. google/gemini-2.5-flash-image). The pictures are kept in the AI Playground library.")}
               </p>
-              <div :if={@form["mode"] == "transcript"} class="grid gap-2 sm:grid-cols-[1fr_1fr] items-end">
-                <p class="text-xs opacity-70 sm:col-span-2">
-                  {gettext("Each model writes down the first audio file or recording; the message, if any, tells it names, spelling or the subject.")}
+              <div :if={@form["mode"] == "audio"} class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_14rem] items-end">
+                <p class="text-xs opacity-70">
+                  {gettext("Each model speaks the message; the system prompt, if any, tells it how (tone, accent, pace). Pick text-to-speech models (e.g. openai/gpt-4o-mini-tts). The clips are kept in the AI Playground library.")}
                 </p>
                 <label class="form-control">
-                  <span class="label-text text-xs">{gettext("Language (optional)")}</span>
-                  <input type="text" name="f[language]" value={@form["language"]} placeholder="en, et, ru…" class="input input-sm input-bordered" phx-debounce="400" />
-                </label>
-                <label class="form-control">
-                  <span class="label-text text-xs">{gettext("Path")}</span>
-                  <select name="f[transport]" class="select select-sm select-bordered">
-                    <option value="" selected={@form["transport"] in ["", nil]}>{gettext("Automatic (by the model)")}</option>
-                    <option value="chat" selected={@form["transport"] == "chat"}>{gettext("Chat (a model that hears)")}</option>
-                    <option value="transcriptions" selected={@form["transport"] == "transcriptions"}>{gettext("Speech-to-text API (e.g. whisper)")}</option>
-                  </select>
+                  <span class="label-text text-xs">{gettext("Voice (optional)")}</span>
+                  <input type="text" name="f[voice]" value={@form["voice"]} placeholder="alloy, eve…" class="input input-sm input-bordered" phx-debounce="400" />
                 </label>
               </div>
             </div>
@@ -1198,17 +1222,19 @@ defmodule PhoenixKitAI.Web.Experiments do
                   {r.error["message"]}
                 </div>
                 <.answer_pictures images={answer_images(r)} />
+                <.answer_audio clips={answer_clips(r)} />
                 <div :if={r.output} class="text-sm whitespace-pre-wrap break-words max-h-80 overflow-y-auto">{r.output}</div>
                 <details :if={r.output_json && keys == [] && answer_images(r) == []} class="text-xs">
                   <summary class="cursor-pointer opacity-70">JSON</summary>
                   <pre class="whitespace-pre-wrap break-all">{Jason.encode!(r.output_json, pretty: true)}</pre>
                 </details>
                 <% before = parent_result(@parent, r) %>
-                <details :if={before && (before.output || answer_images(before) != [])} class="text-xs border-t border-base-300 pt-2">
+                <details :if={before && (is_binary(before.output) or answer_images(before) != [] or answer_clips(before) != [])} class="text-xs border-t border-base-300 pt-2">
                   <summary class="cursor-pointer opacity-70">
                     {gettext("Earlier answer")} ({before.model})
                   </summary>
                   <.answer_pictures images={answer_images(before)} />
+                  <.answer_audio clips={answer_clips(before)} />
                   <div class="whitespace-pre-wrap break-words opacity-80 mt-1 max-h-60 overflow-y-auto">{before.output}</div>
                 </details>
               </div>

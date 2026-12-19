@@ -402,6 +402,63 @@ defmodule PhoenixKitAI.ExperimentsTest do
                refused.results
     end
 
+    test "an audio answer: each model speaks the message with its own model; the clip is kept" do
+      test_pid = self()
+      use_files(test_pid)
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        send(test_pid, {:post, conn.request_path, Jason.decode!(raw)})
+
+        conn
+        |> Plug.Conn.put_resp_content_type("audio/mpeg")
+        |> Plug.Conn.send_resp(200, "ID3-fake-mp3")
+      end)
+
+      e = endpoint()
+
+      {:ok, exp} =
+        Experiments.run(
+          %{
+            input: %{
+              "message" => "Tere tulemast",
+              "mode" => "audio",
+              "voice" => "alloy",
+              "system" => "Speak slowly"
+            },
+            targets: [%{endpoint_uuid: e.uuid, model: "openai/gpt-4o-mini-tts"}]
+          },
+          sync: true
+        )
+
+      assert [%{status: "ok", output_json: %{"audio" => [kept]}}] = exp.results
+      assert kept["kind"] == "audio"
+      assert_received {:stored, "audio/mpeg", "ID3-fake-mp3"}
+      assert_received {:post, path, body}
+      assert path =~ "/audio/speech"
+      assert body["model"] == "openai/gpt-4o-mini-tts"
+      assert body["input"] == "Tere tulemast"
+      assert body["voice"] == "alloy"
+    end
+
+    test "an audio answer with an attachment is skipped: speech takes text only" do
+      use_files(self())
+      e = endpoint()
+
+      {:ok, exp} =
+        Experiments.run(
+          %{
+            input: %{"message" => "Read this", "mode" => "audio"},
+            attachments: [attachment("photo.png", "image/png")],
+            targets: [%{endpoint_uuid: e.uuid}]
+          },
+          sync: true
+        )
+
+      assert [%{status: "skipped", error: %{"message" => "Spoken answers take text only"}}] =
+               exp.results
+    end
+
     test "a transcript answer writes down the audio, with the message as instructions" do
       test_pid = self()
       use_files(test_pid)

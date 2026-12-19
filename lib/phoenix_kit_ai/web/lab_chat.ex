@@ -266,9 +266,6 @@ defmodule PhoenixKitAI.Web.LabChat do
 
   def handle_info(:reload_history, socket), do: {:noreply, Lab.reload(socket)}
 
-  # "Speak to type" already put the words into the message box.
-  def handle_info({:dictated, "lab-chat-dictate", _text}, socket), do: {:noreply, socket}
-
   def handle_info({:audio_recorded, @recorder, clip}, socket) do
     user = PhoenixKitWeb.Actor.uuid(socket)
     format = to_string(clip[:format] || "wav")
@@ -390,15 +387,6 @@ defmodule PhoenixKitAI.Web.LabChat do
 
   defp endpoint_model(endpoints, uuid),
     do: Enum.find_value(endpoints, nil, &(&1.uuid == uuid && &1.model))
-
-  defp dictation_endpoint(%{chat: %{results: [r | _]}, endpoints: endpoints}),
-    do: Enum.find(endpoints, &(&1.uuid == r.endpoint_uuid))
-
-  defp dictation_endpoint(%{targets: [%{"endpoint_uuid" => uuid} | _], endpoints: endpoints})
-       when is_binary(uuid),
-       do: Enum.find(endpoints, &(&1.uuid == uuid))
-
-  defp dictation_endpoint(_assigns), do: nil
 
   defp kind_icon("image"), do: "hero-photo"
   defp kind_icon("audio"), do: "hero-musical-note"
@@ -568,19 +556,9 @@ defmodule PhoenixKitAI.Web.LabChat do
           </div>
 
           <div class="relative">
-            <textarea id="lab-chat-message" name="message" rows="3" class="textarea textarea-bordered w-full pb-12"
+            <textarea id="lab-chat-message" name="message" rows="3" class="textarea textarea-bordered w-full"
               placeholder={gettext("Your message")} phx-debounce="300">{@message}</textarea>
-            <div :if={dictation_endpoint(assigns)} class="absolute bottom-2 right-2" title={gettext("Speak and the words are typed into the message")}>
-              <.live_component
-                module={PhoenixKitAI.Web.Components.Dictate}
-                id="lab-chat-dictate"
-                endpoint={dictation_endpoint(assigns)}
-                into="lab-chat-message"
-                mode={:at_cursor}
-                label={gettext("Speak to type")}
-                source="PhoenixKitAI.Web.LabChat.Dictate"
-              />
-            </div>
+
           </div>
 
           <div class="flex flex-wrap items-center gap-2">

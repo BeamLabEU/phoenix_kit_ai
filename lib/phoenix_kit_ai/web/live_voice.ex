@@ -1,10 +1,12 @@
 defmodule PhoenixKitAI.Web.LiveVoice do
   @moduledoc """
-  xAI's realtime voice (streaming text to speech), a panel the Playground's
-  composer opens with its "Live voice" button (`live_render/3`, its own
-  process, so the WebSocket session and its audio chunks stay out of the
-  composer). Only endpoints whose provider declares realtime voice are
-  offered.
+  xAI's realtime voice (streaming text to speech), the panel of the Lab's
+  Voice tab (`live_render/3`, its own process, so the WebSocket session and
+  its audio chunks stay out of the page). Only endpoints whose provider
+  declares realtime voice are offered. With `"user_uuid"` in its session
+  each line spoken is kept (`Experiments.record_voice_line/4`) in the item
+  of `"item_uuid"`, or in a new one, which the parent is told of
+  (`{:voice_item, uuid}`).
   """
 
   use PhoenixKitWeb, :live_view
@@ -30,7 +32,7 @@ defmodule PhoenixKitAI.Web.LiveVoice do
   ]
 
   @impl true
-  def mount(_params, _session, socket) do
+  def mount(_params, session, socket) do
     {endpoints, _} = AI.list_endpoints(enabled: true, page: 1, page_size: 100)
     endpoints = Enum.filter(endpoints, &Endpoint.realtime_voice_capable?(&1.provider))
 
@@ -46,7 +48,9 @@ defmodule PhoenixKitAI.Web.LiveVoice do
         voice_session_pid: nil,
         voice_monitor_ref: nil,
         voice_options: @default_voice_options,
-        voice_selected: "eve"
+        voice_selected: "eve",
+        user_uuid: session_value(session, "user_uuid"),
+        item: load_item(session_value(session, "item_uuid"), session_value(session, "user_uuid"))
       )
 
     {:ok, socket}
@@ -75,14 +79,71 @@ defmodule PhoenixKitAI.Web.LiveVoice do
       else: {:noreply, ai_off(socket)}
   end
 
-  def handle_event("speak_voice", %{"text" => text}, socket) when is_binary(text),
-    do: speak_voice(socket, text)
+  def handle_event("speak_voice", %{"text" => text}, socket) when is_binary(text) do
+    {:noreply, socket} = speak_voice(socket, text)
+    {:noreply, keep_line(socket, text)}
+  end
+
+  # A line of the item spoken again: not added a second time.
+  def handle_event("speak_line", %{"i" => i}, socket) do
+    with %{} = item <- socket.assigns.item,
+         {n, ""} <- Integer.parse(to_string(i)),
+         line when is_binary(line) <- Enum.at(item.input["lines"] || [], n) do
+      speak_voice(socket, line)
+    else
+      _ -> {:noreply, socket}
+    end
+  end
 
   def handle_event("speak_voice", _params, socket), do: {:noreply, socket}
 
   def handle_event("stop_voice", _params, socket) do
     if pid = socket.assigns.voice_session_pid, do: Session.close(pid)
     {:noreply, socket}
+  end
+
+  defp session_value(session, key) do
+    case session[key] do
+      v when is_binary(v) and v != "" -> v
+      _ -> nil
+    end
+  end
+
+  # The item to add to, when it is a voice item of this person.
+  defp load_item(nil, _user), do: nil
+
+  defp load_item(uuid, user) do
+    case PhoenixKitAI.Experiments.get(uuid) do
+      %{kind: "voice", user_uuid: owner} = item when owner == user or is_nil(owner) -> item
+      _ -> nil
+    end
+  end
+
+  # Only a line actually sent is kept: connected, not blank.
+  defp keep_line(%{assigns: %{user_uuid: nil}} = socket, _text), do: socket
+
+  defp keep_line(socket, text) do
+    a = socket.assigns
+
+    if a.voice_status == :connected and is_pid(a.voice_session_pid) and String.trim(text) != "",
+      do: record_line(socket, text),
+      else: socket
+  end
+
+  defp record_line(socket, text) do
+    a = socket.assigns
+    attrs = %{voice: a.voice_selected, endpoint_uuid: a.selected_endpoint_uuid}
+
+    case PhoenixKitAI.Experiments.record_voice_line(a.item, text, attrs, user_uuid: a.user_uuid) do
+      {:ok, item} ->
+        if is_nil(a.item) and socket.parent_pid,
+          do: send(socket.parent_pid, {:voice_item, item.uuid})
+
+        assign(socket, item: item, voice_text: "")
+
+      _ ->
+        socket
+    end
   end
 
   defp select_endpoint(socket, uuid) do
@@ -360,6 +421,23 @@ defmodule PhoenixKitAI.Web.LiveVoice do
           </div>
         </div>
       </form>
+
+      <div :if={@item && (@item.input["lines"] || []) != []} class="space-y-1" id="live-voice-lines">
+        <p class="text-xs opacity-60">{gettext("Spoken in this session")}</p>
+        <div :for={{line, i} <- Enum.with_index(@item.input["lines"] || [])} class="flex items-start gap-2 rounded-box bg-base-200/50 px-2 py-1">
+          <p class="text-sm flex-1 whitespace-pre-wrap break-words">{line}</p>
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs"
+            phx-click="speak_line"
+            phx-value-i={i}
+            disabled={@voice_status != :connected}
+            title={gettext("Speak it again")}
+          >
+            <.icon name="hero-speaker-wave" class="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
 
       <div :if={@selected_endpoint} id="xai-voice-stream" phx-hook="XaiVoiceStream" phx-update="ignore"></div>
     </div>

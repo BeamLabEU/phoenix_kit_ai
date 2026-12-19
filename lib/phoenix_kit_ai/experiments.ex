@@ -51,7 +51,7 @@ defmodule PhoenixKitAI.Experiments do
   @doc """
   Experiments, newest first: `user:` (a user uuid), `starred: true`,
   `q:` (title, note, or any text of the input: message, system prompt, a
-  chat's messages), `kind:` (`"compose"` or `"chat"`), `limit:` (50),
+  chat's messages), `kind:` (`"compose"`, `"chat"` or `"voice"`), `limit:` (50),
   `before:`.
   """
   def list(opts \\ []) do
@@ -229,6 +229,63 @@ defmodule PhoenixKitAI.Experiments do
       opts
     )
   end
+
+  # ── voice sessions ───────────────────────────────────────────────────
+
+  @doc """
+  Keeps what was spoken in a live voice session (`kind: "voice"`, the
+  Lab's Voice tab): `input["lines"]`, the voice and the endpoint. No
+  answers are kept (the audio streams to the browser only). `nil` starts
+  a new item; an item appends the line.
+  """
+  def record_voice_line(item, text, attrs \\ %{}, opts \\ [])
+
+  def record_voice_line(nil, text, attrs, opts) when is_binary(text) do
+    attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
+    line = String.slice(text, 0, 4000)
+
+    exp =
+      insert_experiment!(
+        %{
+          "kind" => "voice",
+          "input" => %{"lines" => [line], "voice" => attrs["voice"]}
+        },
+        [%{"endpoint_uuid" => attrs["endpoint_uuid"], "model" => nil}],
+        opts
+      )
+
+    repo().update_all(from(e in Experiment, where: e.uuid == ^exp.uuid), set: [status: "done"])
+    broadcast(exp.uuid)
+    {:ok, get(exp.uuid)}
+  end
+
+  def record_voice_line(%Experiment{kind: "voice", uuid: uuid}, text, _attrs, _opts)
+      when is_binary(text) do
+    line = String.slice(text, 0, 4000)
+    now = NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
+
+    from(e in Experiment,
+      where: e.uuid == ^uuid,
+      update: [
+        set: [
+          updated_at: ^now,
+          input:
+            fragment(
+              "jsonb_set(?, '{lines}', coalesce(?->'lines', '[]'::jsonb) || to_jsonb(?::text))",
+              e.input,
+              e.input,
+              ^line
+            )
+        ]
+      ]
+    )
+    |> repo().update_all([])
+
+    broadcast(uuid)
+    {:ok, get(uuid)}
+  end
+
+  def record_voice_line(_item, _text, _attrs, _opts), do: {:error, :not_a_voice_item}
 
   # ── chats ────────────────────────────────────────────────────────────
 
@@ -673,6 +730,9 @@ defmodule PhoenixKitAI.Experiments do
     end
   end
 
+  defp check("audio", [], _caps), do: :ok
+  defp check("audio", _kinds, _caps), do: {:skip, "Spoken answers take text only"}
+
   defp check(mode, kinds, caps) do
     refused = Enum.find(kinds, &(Map.get(caps, Parts.need(&1)) == :no))
 
@@ -697,9 +757,14 @@ defmodule PhoenixKitAI.Experiments do
     mode = mode(exp)
 
     case opts[:call] do
-      fun when is_function(fun, 3) -> fun.(exp, r, media)
-      _ when mode in ["image", "transcript"] -> made_call(mode, exp, endpoint, media, call_opts)
-      _ -> real_call(mode, exp, endpoint, media, call_opts)
+      fun when is_function(fun, 3) ->
+        fun.(exp, r, media)
+
+      _ when mode in ["image", "transcript", "audio"] ->
+        made_call(mode, exp, endpoint, media, call_opts)
+
+      _ ->
+        real_call(mode, exp, endpoint, media, call_opts)
     end
   end
 
@@ -802,6 +867,34 @@ defmodule PhoenixKitAI.Experiments do
     end
   end
 
+  # Audio: the message spoken by a text-to-speech model (`speak/3`); the
+  # system prompt is its instructions (tone, accent, pace) where the model
+  # takes them. The clip is kept in the Playground library.
+  defp made_call("audio", exp, endpoint, _media, call_opts) do
+    input = exp.input || %{}
+
+    opts =
+      call_opts
+      |> Keyword.drop([:max_tokens, :temperature])
+      |> put_text(:instructions, input["system"])
+      |> put_text(:voice, input["voice"])
+
+    # speak/3 speaks with the endpoint's model: the row's is put on it.
+    endpoint = %{endpoint | model: call_opts[:model] || endpoint.model}
+
+    with {:ok, spoken} <- PhoenixKitAI.speak(endpoint, input["message"] || "", opts),
+         {:ok, kept} <- keep_audio(spoken, exp, call_opts[:user_uuid]) do
+      {:ok,
+       %{
+         output: nil,
+         json: %{"audio" => [kept]},
+         request_uuid: spoken[:request_uuid],
+         cost: spoken[:cost],
+         model: spoken[:model]
+       }}
+    end
+  end
+
   # A transcript: the first audio attachment written down; the message, if
   # any, is the instructions (names, spelling, what it is about).
   defp made_call("transcript", exp, endpoint, media, call_opts) do
@@ -869,6 +962,19 @@ defmodule PhoenixKitAI.Experiments do
     do: {:ok, %{"url" => url, "name" => "image", "content_type" => "image/*", "kind" => "image"}}
 
   defp keep_image(_img, _exp, _i, _user), do: {:error, :empty}
+
+  defp keep_audio(%{audio: data} = spoken, exp, user_uuid) when is_binary(data) and data != "" do
+    format = to_string(spoken[:format] || "mp3")
+    type = "audio/" <> if(format == "mp3", do: "mpeg", else: format)
+    name = "answer-#{String.slice(exp.uuid, -6, 6)}.#{format}"
+
+    case files().store_bytes(data, name, type, user_uuid) do
+      {:ok, kept} -> {:ok, Map.put(kept, "kind", "audio")}
+      _ -> {:error, %{"message" => "The audio could not be kept in storage"}}
+    end
+  end
+
+  defp keep_audio(_spoken, _exp, _user), do: {:error, %{"message" => "No audio came back"}}
 
   defp judge_subject([], text), do: {:text, text || ""}
   defp judge_subject(images, nil), do: images
