@@ -1,0 +1,96 @@
+defmodule PhoenixKitAI.Parts do
+  @moduledoc """
+  Chat content parts built from media, in the OpenAI / OpenRouter shape
+  `complete/3` sends: text, images, audio, video and documents mixed in one
+  message.
+
+      [Parts.text("Rate this"), Parts.media(jpeg, "image/jpeg"), Parts.media(mp3, "audio/mpeg")]
+
+  The guard reads each part's need (`:vision`, `:audio_input`,
+  `:video_input`, `:file_input`); usage rows keep only a placeholder with
+  the size of each payload (`PhoenixKitAI.MessageParts`).
+  """
+
+  @type kind :: :image | :audio | :video | :file
+
+  @doc "A text part."
+  def text(text), do: %{"type" => "text", "text" => to_string(text)}
+
+  @doc """
+  A media part for `bytes` of `content_type`, or for an `http(s)` URL (images
+  and video only; a provider fetches it). `name` names a document.
+  """
+  def media(bytes_or_url, content_type, name \\ nil)
+
+  def media("http" <> _ = url, content_type, _name) do
+    case kind(content_type) do
+      :video -> %{"type" => "video_url", "video_url" => %{"url" => url}}
+      _ -> %{"type" => "image_url", "image_url" => %{"url" => url}}
+    end
+  end
+
+  def media(bytes, content_type, name) when is_binary(bytes) do
+    case kind(content_type) do
+      :image ->
+        %{"type" => "image_url", "image_url" => %{"url" => data_url(bytes, content_type)}}
+
+      :video ->
+        %{"type" => "video_url", "video_url" => %{"url" => data_url(bytes, content_type)}}
+
+      :audio ->
+        %{
+          "type" => "input_audio",
+          "input_audio" => %{
+            "data" => Base.encode64(bytes),
+            "format" => audio_format(content_type)
+          }
+        }
+
+      :file ->
+        %{
+          "type" => "file",
+          "file" => %{
+            "filename" => name || "document",
+            "file_data" => data_url(bytes, content_type || "application/octet-stream")
+          }
+        }
+    end
+  end
+
+  @doc "What a content type is to a model."
+  @spec kind(String.t() | nil) :: kind()
+  def kind("image/" <> _), do: :image
+  def kind("audio/" <> _), do: :audio
+  def kind("video/" <> _), do: :video
+  def kind(_), do: :file
+
+  @doc "The capability a kind needs."
+  def need(:image), do: :vision
+  def need(:audio), do: :audio_input
+  def need(:video), do: :video_input
+  def need(:file), do: :file_input
+
+  @doc "A short word for a kind, for messages (\"doesn't take audio\")."
+  def kind_label(:image), do: "images"
+  def kind_label(:audio), do: "audio"
+  def kind_label(:video), do: "video"
+  def kind_label(:file), do: "documents"
+
+  defp data_url(bytes, content_type), do: "data:#{content_type};base64," <> Base.encode64(bytes)
+
+  # The `format` OpenAI's input_audio takes: wav or mp3; OpenRouter also
+  # passes the others through to models that read them.
+  defp audio_format(content_type) do
+    case content_type do
+      ct when ct in ["audio/mpeg", "audio/mp3"] -> "mp3"
+      ct when ct in ["audio/wav", "audio/x-wav", "audio/wave"] -> "wav"
+      "audio/ogg" <> _ -> "ogg"
+      "audio/webm" <> _ -> "webm"
+      "audio/mp4" -> "m4a"
+      "audio/x-m4a" -> "m4a"
+      "audio/flac" -> "flac"
+      "audio/aac" -> "aac"
+      other -> other |> String.split("/") |> List.last() |> String.split(";") |> hd()
+    end
+  end
+end

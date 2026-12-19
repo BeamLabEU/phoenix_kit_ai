@@ -8,7 +8,8 @@ defmodule PhoenixKitAI.AutomationNodesTest do
   alias PhoenixKitAI.{AutomationNodes, Request}
   alias PhoenixKitAI.Test.Repo, as: TestRepo
 
-  @png "data:image/png;base64," <> Base.encode64(<<0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2>>)
+  @png "data:image/png;base64," <>
+         Base.encode64(<<0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2>>)
 
   setup do
     PhoenixKitAI.RequestCache.clear()
@@ -31,7 +32,12 @@ defmodule PhoenixKitAI.AutomationNodesTest do
       Req.Test.json(conn, %{
         "model" => "google/gemma-4-26b",
         "choices" => [%{"message" => %{"role" => "assistant", "content" => content}}],
-        "usage" => %{"prompt_tokens" => 10, "completion_tokens" => 5, "total_tokens" => 15, "cost" => 0.002}
+        "usage" => %{
+          "prompt_tokens" => 10,
+          "completion_tokens" => 5,
+          "total_tokens" => 15,
+          "cost" => 0.002
+        }
       })
     end)
   end
@@ -44,8 +50,16 @@ defmodule PhoenixKitAI.AutomationNodesTest do
     end
   end
 
-  test "judge: scores and totals, cost back to the run, the call tagged with run and step", %{ep: ep, ctx: ctx} do
-    stub(Jason.encode!(%{"scores" => %{"beauty" => %{"score" => 7, "reason" => "r"}}, "summary" => "s"}))
+  test "judge: scores and totals, cost back to the run, the call tagged with run and step", %{
+    ep: ep,
+    ctx: ctx
+  } do
+    stub(
+      Jason.encode!(%{
+        "scores" => %{"beauty" => %{"score" => 7, "reason" => "r"}},
+        "summary" => "s"
+      })
+    )
 
     settings = %{
       "endpoint" => ep.uuid,
@@ -68,7 +82,11 @@ defmodule PhoenixKitAI.AutomationNodesTest do
     stub(Jason.encode!(%{"tags" => ["Red Coat", "rain", "rain", " ", "street"]}))
 
     assert {:ok, %{"tags" => ["red coat", "rain"]}, _} =
-             AutomationNodes.run_tags(%{}, %{"endpoint" => ep.uuid, "image" => @png, "count" => 2}, ctx)
+             AutomationNodes.run_tags(
+               %{},
+               %{"endpoint" => ep.uuid, "image" => @png, "count" => 2},
+               ctx
+             )
   end
 
   test "media that is not a file, URL or data URL is a fatal error" do

@@ -1,0 +1,133 @@
+defmodule PhoenixKitAI.Experiments.Files do
+  @moduledoc """
+  Where Playground media lives: the "AI Playground" storage library, so an
+  experiment can be rerun next week with the very bytes it used.
+
+  An upload is stored there; a file picked from another library is copied in
+  (`Storage.link_copy/3`, else a full copy), so editing or deleting the
+  original does not change the experiment. An attachment is the map
+  `%{"file_uuid", "name", "content_type", "kind", "bytes"}`.
+  """
+
+  require Logger
+
+  alias PhoenixKit.Modules.Storage
+  alias PhoenixKit.Modules.Storage.Libraries
+  alias PhoenixKit.Utils.FileHash
+  alias PhoenixKitAI.Parts
+
+  @slug "ai-playground"
+
+  def library_slug, do: @slug
+
+  @doc "The library, created the first time it is needed."
+  def library do
+    case Libraries.get_system_library_by_slug(@slug) do
+      nil ->
+        case Libraries.create_system_library(%{"name" => "AI Playground", "slug" => @slug}) do
+          {:ok, lib} -> {:ok, lib}
+          error -> lookup_again(error)
+        end
+
+      lib ->
+        {:ok, lib}
+    end
+  rescue
+    e -> {:error, {:storage, Exception.message(e)}}
+  end
+
+  defp lookup_again(error) do
+    case Libraries.get_system_library_by_slug(@slug) do
+      nil -> error
+      lib -> {:ok, lib}
+    end
+  end
+
+  @doc "Stores an uploaded file (a path on disk) in the library."
+  def store_upload(path, name, content_type, user_uuid) do
+    with {:ok, lib} <- library() do
+      ext = name |> Path.extname() |> String.trim_leading(".")
+      ext = if ext == "", do: nil, else: ext
+
+      result =
+        Storage.store_file_in_buckets(
+          path,
+          Storage.determine_file_type(content_type, name),
+          user_uuid,
+          FileHash.sha256!(path),
+          ext || "bin",
+          name,
+          library_uuid: lib.uuid
+        )
+
+      case result do
+        {:ok, file} -> {:ok, attachment(file)}
+        {:ok, file, _how} -> {:ok, attachment(file)}
+        {:error, _} = error -> error
+      end
+    end
+  end
+
+  @doc """
+  Copies a file of any library into the Playground's, for keeps. A file
+  already in the Playground library is used as it is.
+  """
+  def copy_in(file_uuid, user_uuid) do
+    with {:ok, lib} <- library(),
+         %Storage.File{} = file <- Storage.get_file(file_uuid) || {:error, :file_not_found} do
+      if Map.get(file, :library_uuid) == lib.uuid do
+        {:ok, attachment(file)}
+      else
+        case safe_link_copy(file, user_uuid, lib.uuid) do
+          {:ok, copy} -> {:ok, attachment(copy)}
+          {:error, :storage_unavailable} = error -> error
+          {:error, _} -> full_copy(file, user_uuid)
+        end
+      end
+    end
+  end
+
+  defp safe_link_copy(file, user_uuid, library_uuid) do
+    Storage.link_copy(file, user_uuid, library_uuid: library_uuid, managed: :owner)
+  rescue
+    e -> {:error, {:link_copy, Exception.message(e)}}
+  end
+
+  defp full_copy(file, user_uuid) do
+    with {:ok, path, file} <- Storage.retrieve_file(file.uuid) do
+      try do
+        store_upload(path, file.original_file_name || "file", file.mime_type, user_uuid)
+      after
+        File.rm(path)
+      end
+    end
+  end
+
+  @doc "The bytes of an attachment: `{:ok, bytes, content_type}`."
+  def read(%{"file_uuid" => uuid} = attachment) do
+    case Storage.retrieve_file(uuid) do
+      {:ok, path, file} ->
+        try do
+          {:ok, File.read!(path), attachment["content_type"] || file.mime_type}
+        after
+          File.rm(path)
+        end
+
+      {:error, reason} ->
+        {:error, {:file_unavailable, attachment["name"], reason}}
+    end
+  end
+
+  @doc "An attachment map for a stored file."
+  def attachment(file) do
+    content_type = file.mime_type || "application/octet-stream"
+
+    %{
+      "file_uuid" => file.uuid,
+      "name" => file.original_file_name,
+      "content_type" => content_type,
+      "kind" => Atom.to_string(Parts.kind(content_type)),
+      "bytes" => file.size
+    }
+  end
+end

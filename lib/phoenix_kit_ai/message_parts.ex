@@ -10,9 +10,10 @@ defmodule PhoenixKitAI.MessageParts do
   |---|---|
   | `input_audio` with `data` (OpenAI, OpenRouter) or a base64 string (Mistral) | `%{"type" => "input_audio", "input_audio" => %{"format" => "wav", "bytes" => n, "omitted" => true}}` |
   | `image_url` with a `data:` URL | `%{"type" => "image_url", "image_url" => %{"content_type" => "image/png", "bytes" => n, "omitted" => true}}` |
+  | `video_url` with a `data:` URL | `%{"type" => "video_url", "video_url" => %{"content_type" => "video/mp4", "bytes" => n, "omitted" => true}}` |
   | `file` with `file_data` | the `file` map without `file_data`, plus `"bytes"` and `"omitted"` |
 
-  An `image_url` with an http(s) URL is kept as sent. Keys of the stored
+  An `image_url` or `video_url` with an http(s) URL is kept as sent. Keys of the stored
   parts are strings; a part given with atom keys is read the same.
 
   A recording is megabytes (three minutes of 16 kHz WAV is about 5.8 MB, 7.7
@@ -39,6 +40,7 @@ defmodule PhoenixKitAI.MessageParts do
     case get(part, "type") do
       "input_audio" -> audio_part(get(part, "input_audio"), part)
       "image_url" -> image_part(get(part, "image_url"), part)
+      "video_url" -> video_part(get(part, "video_url"), part)
       "file" -> file_part(get(part, "file"), part)
       _other -> part
     end
@@ -82,6 +84,20 @@ defmodule PhoenixKitAI.MessageParts do
   end
 
   defp image_url(_url, part), do: part
+
+  defp video_part(%{} = video, part), do: video_url(get(video, "url"), part)
+  defp video_part(url, part) when is_binary(url), do: video_url(url, part)
+  defp video_part(_other, part), do: part
+
+  defp video_url("data:" <> _ = url, _part) do
+    placeholder =
+      %{"bytes" => payload_bytes(url), "omitted" => true}
+      |> put_present("content_type", data_url_type(url))
+
+    %{"type" => "video_url", "video_url" => placeholder}
+  end
+
+  defp video_url(_url, part), do: part
 
   defp file_part(%{} = file, _part) do
     case get(file, "file_data") do
@@ -154,6 +170,7 @@ defmodule PhoenixKitAI.MessageParts do
     "type" => :type,
     "input_audio" => :input_audio,
     "image_url" => :image_url,
+    "video_url" => :video_url,
     "file" => :file,
     "file_data" => :file_data,
     "data" => :data,
