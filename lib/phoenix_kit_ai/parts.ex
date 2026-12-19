@@ -19,7 +19,7 @@ defmodule PhoenixKitAI.Parts do
   @doc """
   A media part for `bytes` of `content_type`, or for `{:url, url}` (images
   and video only; a provider fetches it). `name` names a document. Bytes are
-  always bytes, whatever they start with.
+  bytes, except an http(s) URL given for an image or video.
   """
   def media(bytes_or_url, content_type, name \\ nil)
 
@@ -30,7 +30,18 @@ defmodule PhoenixKitAI.Parts do
     end
   end
 
-  def media(bytes, content_type, name) when is_binary(bytes) do
+  # An image or video given as an http(s) URL is still sent as a URL (bytes of
+  # a real image or video never start with "http"); every other kind is bytes.
+  def media("http" <> _ = url, content_type, name) do
+    if kind(content_type) in [:image, :video] and not String.contains?(url, ["\n", " "]),
+      do: media({:url, url}, content_type, name),
+      else: bytes_part(url, content_type, name)
+  end
+
+  def media(bytes, content_type, name) when is_binary(bytes),
+    do: bytes_part(bytes, content_type, name)
+
+  defp bytes_part(bytes, content_type, name) do
     case kind(content_type) do
       :image ->
         %{"type" => "image_url", "image_url" => %{"url" => data_url(bytes, content_type)}}

@@ -255,5 +255,27 @@ defmodule PhoenixKitAI.ExperimentsTest do
   test "a document whose bytes start with http stays a document" do
     assert %{"type" => "file"} = Parts.media("https://example.org\nnotes", "text/plain", "n.txt")
     assert %{"type" => "image_url"} = Parts.media({:url, "https://x.test/a.jpg"}, "image/jpeg")
+
+    assert %{"type" => "image_url", "image_url" => %{"url" => "https://x.test/a.jpg"}} =
+             Parts.media("https://x.test/a.jpg", "image/jpeg")
+  end
+
+  test "a cost that isn't a finite amount is not kept" do
+    e = endpoint()
+
+    {:ok, exp} =
+      Experiments.run(%{input: %{"message" => "hi"}, targets: [%{endpoint_uuid: e.uuid}]},
+        sync: true,
+        call: fn _, _, _ -> {:ok, %{output: "x", cost: "NaN"}} end
+      )
+
+    assert [%{status: "ok", cost: nil}] = exp.results
+    assert Decimal.equal?(exp.total_cost, 0)
+  end
+
+  test "copy_in takes junk ids as not found" do
+    scope = PhoenixKit.Users.Auth.Scope.for_user(nil)
+    assert {:error, :file_not_found} = PhoenixKitAI.Experiments.Files.copy_in("not-a-uuid", scope)
+    assert {:error, :file_not_found} = PhoenixKitAI.Experiments.Files.copy_in(nil, scope)
   end
 end

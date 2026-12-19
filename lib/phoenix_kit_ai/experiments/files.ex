@@ -78,7 +78,8 @@ defmodule PhoenixKitAI.Experiments.Files do
   def copy_in(file_uuid, %Scope{} = scope) do
     user_uuid = Scope.user_uuid(scope)
 
-    with {:ok, lib} <- library(),
+    with {:ok, file_uuid} <- cast_uuid(file_uuid),
+         {:ok, lib} <- library(),
          %Storage.File{} = file <- Storage.get_file(file_uuid) || {:error, :file_not_found},
          true <- Libraries.can?(scope, file, :read) || {:error, :forbidden} do
       if Map.get(file, :library_uuid) == lib.uuid,
@@ -86,6 +87,15 @@ defmodule PhoenixKitAI.Experiments.Files do
         else: copy_file(file, user_uuid, lib)
     end
   end
+
+  defp cast_uuid(v) when is_binary(v) do
+    case Ecto.UUID.cast(v) do
+      {:ok, u} -> {:ok, u}
+      :error -> {:error, :file_not_found}
+    end
+  end
+
+  defp cast_uuid(_), do: {:error, :file_not_found}
 
   defp copy_file(file, user_uuid, lib) do
     case safe_link_copy(file, user_uuid, lib.uuid) do

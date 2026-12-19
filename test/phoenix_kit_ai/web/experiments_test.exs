@@ -133,6 +133,8 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
     render_click(view, "star", %{"uuid" => "bad"})
     render_click(view, "delete", %{"uuid" => "bad"})
     render_click(view, "cancel_upload", %{"ref" => "nope"})
+    render_click(view, "remove_attachment", %{"i" => %{}})
+    render_change(view, "change", %{"f" => %{"system" => %{"x" => 1}, "message" => ["a"]}})
     assert render(view) =~ "New experiment"
   end
 

@@ -224,6 +224,9 @@ defmodule PhoenixKitAI.Experiments do
       nil -> Task.start(fun)
       _ -> Task.Supervisor.start_child(PhoenixKit.TaskSupervisor, fun)
     end
+  catch
+    # The supervisor went away between the lookup and the call.
+    :exit, _ -> {:error, :not_started}
   end
 
   @doc false
@@ -240,7 +243,16 @@ defmodule PhoenixKitAI.Experiments do
     kind, reason ->
       Logger.error("[PhoenixKitAI.Experiments] run failed: #{describe(kind, reason)}")
   after
-    finish(exp, "No answer")
+    safe_finish(exp, "No answer")
+  end
+
+  # The database can fail here too; `finish_abandoned/1` closes what this
+  # could not.
+  defp safe_finish(exp, unanswered) do
+    finish(exp, unanswered)
+  rescue
+    e ->
+      Logger.error("[PhoenixKitAI.Experiments] finishing a run failed: #{inspect(e.__struct__)}")
   end
 
   defp stream(results, fun, timeout) do
@@ -261,7 +273,11 @@ defmodule PhoenixKitAI.Experiments do
   Experiments still "running" after `minutes` (30) — the node was
   restarted mid-run — are finished: their unanswered models get an error.
   """
-  def finish_abandoned(minutes \\ 30) do
+  def finish_abandoned(minutes \\ 30)
+
+  # 30 minutes is far past the default model timeout (5 minutes); a caller
+  # that runs experiments with a longer `timeout:` passes more.
+  def finish_abandoned(minutes) do
     cutoff = NaiveDateTime.add(NaiveDateTime.utc_now(), -minutes * 60, :second)
 
     from(e in Experiment, where: e.status == "running" and e.updated_at < ^cutoff)
@@ -493,10 +509,11 @@ defmodule PhoenixKitAI.Experiments do
 
   defp money(%Decimal{} = d), do: d
   defp money(n) when is_float(n), do: Decimal.from_float(n)
+  defp money(0), do: Decimal.new(0)
 
   defp money(s) when is_binary(s) do
     case Decimal.parse(s) do
-      {d, ""} -> d
+      {d, ""} -> if Decimal.inf?(d) or Decimal.nan?(d), do: nil, else: d
       _ -> nil
     end
   end

@@ -13,6 +13,7 @@ defmodule PhoenixKitAI.Web.Experiments do
   require Logger
 
   alias PhoenixKit.Modules.Storage.URLSigner
+  alias PhoenixKit.PubSub.Manager, as: PubSubManager
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitAI, as: AI
   alias PhoenixKitAI.Experiments
@@ -109,11 +110,7 @@ defmodule PhoenixKitAI.Web.Experiments do
   defp watch(socket, uuid) do
     if connected?(socket) and socket.assigns.watching != uuid do
       if old = socket.assigns.watching,
-        do:
-          Phoenix.PubSub.unsubscribe(
-            PhoenixKit.PubSubHelper.pubsub(),
-            Experiments.topic() <> ":" <> old
-          )
+        do: PubSubManager.unsubscribe(Experiments.topic() <> ":" <> old)
 
       Experiments.subscribe(uuid)
       assign(socket, watching: uuid)
@@ -144,8 +141,35 @@ defmodule PhoenixKitAI.Web.Experiments do
          else: (_ -> nil)
   end
 
+  # Files still uploading belong to the composer being left.
+  defp drop_uploads(socket) do
+    Enum.reduce(socket.assigns.uploads.media.entries, socket, &cancel_upload(&2, :media, &1.ref))
+  end
+
+  # Gates go stale when a permission changes on an open page: the history and
+  # the experiment shown are checked again.
+  @doc false
+  def phoenix_kit_scope_changed(socket) do
+    socket = load_history(socket)
+
+    case socket.assigns.experiment do
+      %{} = exp ->
+        if may_see?(socket, exp),
+          do: socket,
+          else:
+            socket
+            |> assign(experiment: nil, parent: nil, form: blank_form(), attachments: [])
+            |> push_patch(to: path())
+
+      _ ->
+        socket
+    end
+  end
+
   defp open(socket, exp) do
-    assign(socket,
+    socket
+    |> drop_uploads()
+    |> assign(
       composer: socket.assigns.composer + 1,
       experiment: exp,
       parent: exp.parent_uuid && Experiments.get(exp.parent_uuid),
@@ -204,6 +228,8 @@ defmodule PhoenixKitAI.Web.Experiments do
   @impl true
   def handle_event("change", %{"f" => %{} = f} = params, socket) do
     targets = parse_targets(params["t"], socket.assigns.targets)
+    # Form fields are strings; anything else is ignored.
+    f = Map.filter(f, fn {k, v} -> is_binary(k) and is_binary(v) end)
     {:noreply, assign(socket, form: Map.merge(socket.assigns.form, f), targets: targets)}
   end
 
@@ -238,6 +264,7 @@ defmodule PhoenixKitAI.Web.Experiments do
   def handle_event("new", _, socket) do
     {:noreply,
      socket
+     |> drop_uploads()
      |> assign(
        experiment: nil,
        parent: nil,
@@ -263,7 +290,7 @@ defmodule PhoenixKitAI.Web.Experiments do
         attachments: a.attachments,
         targets: targets,
         label: a.form["label"],
-        parent_uuid: a.experiment && a.experiment.uuid
+        parent_uuid: a.experiment && may_see?(socket, a.experiment) && a.experiment.uuid
       }
 
       case Experiments.run(attrs, user_uuid: PhoenixKitWeb.Actor.uuid(socket)) do
@@ -307,13 +334,7 @@ defmodule PhoenixKitAI.Web.Experiments do
         {:noreply, socket}
 
       exp ->
-        case Experiments.update_meta(exp, %{"label" => label, "note" => note}) do
-          {:ok, exp} ->
-            {:noreply, socket |> assign(experiment: exp) |> load_history()}
-
-          {:error, _} ->
-            {:noreply, put_flash(socket, :error, gettext("The label or note is too long."))}
-        end
+        save_meta(socket, exp, label, note)
     end
   end
 
@@ -435,8 +456,9 @@ defmodule PhoenixKitAI.Web.Experiments do
       result =
         try do
           fun.()
-        rescue
-          e -> {:error, {:raised, e.__struct__}}
+        catch
+          :error, e when is_exception(e) -> {:error, {:raised, e.__struct__}}
+          kind, _ -> {:error, kind}
         end
 
       send(lv, {:stored, token, result})
@@ -456,8 +478,10 @@ defmodule PhoenixKitAI.Web.Experiments do
   defp reason_kind({tag, _, _}) when is_atom(tag), do: Atom.to_string(tag)
   defp reason_kind(_), do: "error"
 
+  defp delete_at(list, i) when not is_binary(i), do: list
+
   defp delete_at(list, i) do
-    case Integer.parse(to_string(i)) do
+    case Integer.parse(i) do
       {n, ""} when n >= 0 -> List.delete_at(list, n)
       _ -> list
     end
@@ -605,6 +629,20 @@ defmodule PhoenixKitAI.Web.Experiments do
   defp value_text(v) when is_float(v), do: :erlang.float_to_binary(v, decimals: 2)
   defp value_text(v) when is_map(v) or is_list(v), do: v |> Jason.encode!() |> String.slice(0, 60)
   defp value_text(v), do: to_string(v)
+
+  defp save_meta(socket, exp, label, note) do
+    if may_see?(socket, exp) and is_binary(label) and is_binary(note) do
+      case Experiments.update_meta(exp, %{"label" => label, "note" => note}) do
+        {:ok, exp} ->
+          {:noreply, socket |> assign(experiment: exp) |> load_history()}
+
+        {:error, _} ->
+          {:noreply, put_flash(socket, :error, gettext("The label or note is too long."))}
+      end
+    else
+      {:noreply, socket}
+    end
+  end
 
   @impl true
   def render(assigns) do
