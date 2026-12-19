@@ -1326,6 +1326,13 @@ defmodule PhoenixKitAI do
   @spec css_sources() :: [atom()]
   def css_sources, do: [:phoenix_kit_ai]
 
+  @doc """
+  The module's nodes for PhoenixKit Automation (`PhoenixKitAI.AutomationNodes`):
+  describe, judge, classify, tag, read text, ask a model, embed, transcribe.
+  Plain data; Automation finds this function on any loaded kit module.
+  """
+  def automation_nodes, do: PhoenixKitAI.AutomationNodes.nodes()
+
   @impl PhoenixKit.Module
   @spec js_sources() :: [map()]
   def js_sources do

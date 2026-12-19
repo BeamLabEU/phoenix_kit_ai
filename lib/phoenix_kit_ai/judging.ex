@@ -228,6 +228,8 @@ defmodule PhoenixKitAI.Judging do
     end
   end
 
+  defp criterion(other), do: {:error, {:not_a_criterion, other}}
+
   defp criterion_problem(name, _key, _scale, _weight) when not is_binary(name) or name == "",
     do: :no_name
 
@@ -243,8 +245,6 @@ defmodule PhoenixKitAI.Judging do
        do: :bad_weight
 
   defp criterion_problem(_name, _key, _scale, _weight), do: nil
-
-  defp criterion(other), do: {:error, {:not_a_criterion, other}}
 
   defp scale(nil), do: {1, 10}
   defp scale({low, high}), do: {low, high}
