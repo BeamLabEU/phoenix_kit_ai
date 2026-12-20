@@ -1695,14 +1695,17 @@ Test database `phoenix_kit_ai_test`.
   chat with `input["live"]` (`Experiments.start_live/2`): the person's words
   are messages (`record_heard/2`, `"spoken": true`), the agent's are its
   replies (`record_said/2`; one before anyone spoke is turn -1, a second
-  answer to the same message is added to the first); the audio is not
-  kept. xAI bills the call by the minute: the page writes a usage row
+  answer to the same message is added to the first). The audio of both
+  sides is kept in the AI Playground library: each message's clip in its
+  `attachments`, each answer's in `"audio"` (`"more_audio"` after an
+  interruption); the call is drawn in the chat card, and its cost adds up
+  on the conversation (`add_live_cost/2`). xAI bills the call by the minute: the page writes a usage row
   (`request_type: "realtime"`, no task, `run: "experiment:<uuid>"`, step
   `live`, `call_seconds`, `price_per_minute`, `cost_source: "rate"`) for
-  each minute while the call lasts and for the rest when it ends, priced
+  each 15 seconds while the call lasts and for the rest when it ends, priced
   at `:realtime_price_per_minute` (default `"0.08"`, xAI's at the time of
   writing). The spend caps (`Budget.check/3`) are asked before the call
-  starts and after each minute; a reached cap refuses the call or ends it
+  starts and after each 15 seconds; a reached cap refuses the call or ends it
   with the cap's message. A call is not a task, so task limits do not
   apply. Tried against xAI itself on 2026-12-20 (`api.x.ai`, `grok-voice-latest`):
   `session.updated`, speech started, the person's words transcribed, the

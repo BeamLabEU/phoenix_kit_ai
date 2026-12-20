@@ -41,7 +41,9 @@ defmodule PhoenixKitAI.Web.LiveTalk do
 
   @default_voices [{"Eve", "eve"}, {"Ara", "ara"}, {"Leo", "leo"}, {"Rex", "rex"}, {"Sal", "sal"}]
   @default_model "grok-voice-latest"
-  @bill_every_ms 60_000
+  # The journal and the caps are checked this often during a call: a call
+  # can run at most this long past a reached cap.
+  @bill_every_ms 15_000
   # 24 kHz 16-bit mono: bytes a second.
   @bytes_per_second 48_000
   # Kept from before the agent heard speech start (its detection lags).
@@ -168,8 +170,8 @@ defmodule PhoenixKitAI.Web.LiveTalk do
      |> push_event("talk-ready", %{})}
   end
 
-  # Every minute of a call: the minute is written to the journal and the
-  # spend caps are asked again; a reached cap ends the call.
+  # Every 15 seconds of a call: the stretch is written to the journal and
+  # the spend caps are asked again; a reached cap ends the call.
   def handle_info({:bill, ref}, %{assigns: %{talk_ref: ref, talk_pid: pid}} = socket)
       when not is_nil(ref) do
     socket = bill(socket)
@@ -399,8 +401,8 @@ defmodule PhoenixKitAI.Web.LiveTalk do
     |> push_event("talk-stopped", %{})
   end
 
-  # The call is billed by the minute (xAI's price, `:realtime_price_per_minute`),
-  # in one journal row per stretch since the last one, so the spend caps see
+  # The call is priced by the minute (xAI's price, `:realtime_price_per_minute`),
+  # in one journal row per 15-second stretch since the last one, so the spend caps see
   # a call while it lasts. The row has no task (a call is not a task) and is
   # tagged with the conversation's run.
   defp bill(%{assigns: %{call_started: started, endpoint: %Endpoint{} = endpoint}} = socket)
