@@ -444,7 +444,7 @@ defmodule PhoenixKitAI.Experiments do
     outcome =
       with {:ok, endpoint} <- endpoint_for(r),
            :ok <- media_ok(List.flatten(media)),
-           :ok <- accepts(endpoint, r.model, List.last(media) || [], "text") do
+           :ok <- accepts(endpoint, r.model, List.last(media) || [], chat_check_key(exp)) do
         chat_call(exp, r, endpoint, turns, media, opts)
       end
 
@@ -468,19 +468,166 @@ defmodule PhoenixKitAI.Experiments do
           call_options(exp, r, endpoint, opts)
           |> Keyword.put(:step, "#{r.position}:#{length(turns)}")
 
-        messages = system_message(exp.input["system"]) ++ thread(r, turns, media)
-
-        with {:ok, response} <- PhoenixKitAI.complete(endpoint.uuid, messages, call_opts) do
-          answer = %{
-            output: content(response),
-            request_uuid: response["request_uuid"],
-            model: response["model"]
-          }
-
-          {:ok, maybe_speak_reply(answer, exp, endpoint, call_opts)}
-        end
+        chat_reply(chat_outputs(exp.input), exp, r, endpoint, turns, media, call_opts)
     end
   end
+
+  # What a reply is made of decides the call: a picture, a speaking model's
+  # own voice, or written words (read aloud afterwards with Audio on).
+  defp chat_reply(outs, exp, r, endpoint, turns, media, call_opts) do
+    cond do
+      "image" in outs ->
+        with {:ok, answer} <- chat_picture(exp, r, endpoint, turns, media, call_opts) do
+          {:ok, maybe_speak_reply(answer, exp, endpoint, call_opts)}
+        end
+
+      "audio" in outs and speaking_model?(call_opts[:model] || endpoint.model) ->
+        chat_spoken(exp, r, endpoint, turns, media, call_opts)
+
+      true ->
+        chat_written(exp, r, endpoint, turns, media, call_opts)
+    end
+  end
+
+  # A written reply with the whole thread, read aloud afterwards with Audio on.
+  defp chat_written(exp, r, endpoint, turns, media, call_opts) do
+    messages = system_message(exp.input["system"]) ++ thread(r, turns, media)
+
+    with {:ok, response} <- PhoenixKitAI.complete(endpoint.uuid, messages, call_opts) do
+      answer = %{
+        output: content(response),
+        request_uuid: response["request_uuid"],
+        model: response["model"]
+      }
+
+      {:ok, maybe_speak_reply(answer, exp, endpoint, call_opts)}
+    end
+  end
+
+  @doc """
+  What a chat's replies are made of: any of `"text"`, `"image"` and
+  `"audio"` (`input["outputs"]`). A chat saved when a reply was text or
+  voice (`input["reply_as"]`) reads as text, or text and audio.
+  """
+  def chat_outputs(input) when is_map(input) do
+    cond do
+      is_list(input["outputs"]) -> outputs(input)
+      input["reply_as"] == "voice" -> ["text", "audio"]
+      true -> ["text"]
+    end
+  end
+
+  def chat_outputs(_input), do: ["text"]
+
+  defp chat_check_key(exp),
+    do: if("image" in chat_outputs(exp.input), do: "image", else: "text")
+
+  # A picture in reply: the image models take one prompt, so the
+  # conversation so far is written into it, and the pictures of the last
+  # message are what is edited. With Text on too an OpenRouter model also
+  # writes (the chat path).
+  defp chat_picture(exp, r, endpoint, turns, media, call_opts) do
+    prompt =
+      [exp.input["system"], conversation_prompt(r, turns)]
+      |> Enum.reject(&blank?/1)
+      |> Enum.join("\n\n")
+
+    images =
+      case for {:ok, _a, bytes, type} <- List.last(media) || [],
+               Parts.kind(type) == :image,
+               do: %{data: bytes, content_type: type} do
+        [] -> last_pictures(r, length(turns) - 2)
+        attached -> attached
+      end
+
+    opts =
+      call_opts
+      |> Keyword.drop([:temperature, :max_tokens])
+      |> words_with_pictures(%{"outputs" => chat_outputs(exp.input)}, endpoint)
+
+    result =
+      if images == [],
+        do: PhoenixKitAI.generate_image(endpoint.uuid, prompt, opts),
+        else: PhoenixKitAI.edit_image(endpoint.uuid, prompt, images, opts)
+
+    with {:ok, made} <- result,
+         {:ok, kept} <- keep_images(made[:images] || [], exp, call_opts[:user_uuid]) do
+      {:ok,
+       %{
+         output: blank_nil(made[:text]),
+         images: kept,
+         request_uuid: made[:request_uuid],
+         cost: made[:cost],
+         model: made[:model]
+       }}
+    end
+  end
+
+  # A message with no picture of its own changes the model's last picture
+  # ("now make it yellow"): its pictures are read back from the library.
+  defp last_pictures(_r, turn) when turn < 0, do: []
+
+  defp last_pictures(r, turn) do
+    for kept <- (reply_to(r, turn) || %{})["images"] || [],
+        {:ok, bytes, type} <- [files().read(kept)],
+        do: %{data: bytes, content_type: type}
+  end
+
+  # A speaking model (openai/gpt-audio…) answers in its own voice, in one
+  # call: text only, the conversation written into its message.
+  defp chat_spoken(exp, r, endpoint, turns, media, call_opts) do
+    if List.flatten(media) != [] do
+      {:skip, "A speaking model answers text only"}
+    else
+      opts =
+        call_opts
+        |> Keyword.drop([:max_tokens, :temperature])
+        |> Keyword.put(:answer, true)
+        |> put_text(:instructions, exp.input["system"])
+        |> put_text(:voice, exp.input["voice"])
+
+      endpoint = %{endpoint | model: call_opts[:model] || endpoint.model}
+
+      with {:ok, spoken} <- PhoenixKitAI.speak(endpoint, conversation_prompt(r, turns), opts),
+           {:ok, kept} <- keep_audio(spoken, exp, call_opts[:user_uuid]) do
+        {:ok,
+         %{
+           output: blank_nil(spoken[:transcript]) || "",
+           audio: kept,
+           request_uuid: spoken[:request_uuid],
+           cost: spoken[:cost],
+           model: spoken[:model]
+         }}
+      end
+    end
+  end
+
+  # The last message alone when it is the first; else the conversation so
+  # far as text, for the calls that take one prompt.
+  defp conversation_prompt(r, turns) do
+    last = List.last(turns)["text"] || ""
+
+    case Enum.drop(turns, -1) do
+      [] ->
+        last
+
+      earlier ->
+        lines =
+          earlier
+          |> Enum.with_index()
+          |> Enum.flat_map(fn {turn, i} ->
+            ["Person: " <> (turn["text"] || "")] ++ said_line(reply_to(r, i))
+          end)
+
+        "Conversation so far:\n" <>
+          Enum.join(lines, "\n") <> "\n\nAnswer the person's last message:\n" <> last
+    end
+  end
+
+  # This model's words to an earlier message; a failed or wordless reply
+  # (a picture alone) adds no line.
+  defp said_line(%{"text" => text}) when is_binary(text) and text != "", do: ["You: " <> text]
+  defp said_line(_reply), do: []
 
   # "Reply as voice": the model's answer, read aloud by a speaking model
   # (`input["voice_model"]`, on the same connection) and kept with the reply.
@@ -489,11 +636,23 @@ defmodule PhoenixKitAI.Experiments do
 
   defp maybe_speak_reply(
          %{output: text} = answer,
-         %{input: %{"reply_as" => "voice"}} = exp,
+         %{input: input} = exp,
          endpoint,
          call_opts
        )
        when is_binary(text) and text != "" do
+    if "audio" in chat_outputs(input),
+      do: speak_reply(answer, exp, endpoint, call_opts),
+      else: answer
+  end
+
+  defp maybe_speak_reply(answer, exp, _endpoint, _call_opts) do
+    if "audio" in chat_outputs(exp.input) and answer[:images],
+      do: Map.put(answer, :audio_error, "No words to speak"),
+      else: answer
+  end
+
+  defp speak_reply(%{output: text} = answer, exp, endpoint, call_opts) do
     input = exp.input
     model = blank_nil(input["voice_model"]) || @default_voice_model
 
@@ -511,8 +670,6 @@ defmodule PhoenixKitAI.Experiments do
       {:error, reason} -> Map.put(answer, :audio_error, Errors.message(reason))
     end
   end
-
-  defp maybe_speak_reply(answer, _exp, _endpoint, _call_opts), do: answer
 
   @doc """
   A chat model's reply to message `i` (0-based), or nil: replies carry the
@@ -537,7 +694,7 @@ defmodule PhoenixKitAI.Experiments do
       user = %{"role" => "user", "content" => parts}
 
       case reply_to(r, i) do
-        %{"text" => text} when is_binary(text) ->
+        %{"text" => text} when is_binary(text) and text != "" ->
           [user, %{"role" => "assistant", "content" => text}]
 
         _ ->
@@ -557,6 +714,7 @@ defmodule PhoenixKitAI.Experiments do
       "cost" => cost && Decimal.to_string(cost),
       "request_uuid" => row && row.uuid,
       "audio" => map[:audio],
+      "images" => map[:images],
       "audio_error" => map[:audio_error]
     }
     |> Map.reject(fn {_k, v} -> is_nil(v) end)

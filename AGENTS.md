@@ -667,6 +667,7 @@ so the context function gets that same, current scope.
 | `:req_options` | `[]` | Extra `Req` opts appended to every HTTP call — tests use it for `Req.Test` plug stubs |
 | `:realtime_module` | `Xai.Realtime` | Swappable realtime client; tests point it at a Mox mock of `Xai.RealtimeBehaviour` |
 | `:experiment_files` | `PhoenixKitAI.Experiments.Files` | Where the Playground reads experiment attachments (`read/1`) and stores image answers (`store_bytes/4`); tests point it at a stand-in |
+| `:realtime_price_per_minute` | `"0.08"` | Dollars per minute of a live voice call (xAI's price when written; a string or `Decimal`), for its usage rows |
 | `:audio_recorder` | `PhoenixKitWeb.Components.Core.AudioRecorder` | The recorder `Dictate` and the Playground render; tests point it at a stand-in that delivers a clip on a click, since no browser records in them |
 | `:provider_adapters` | `%{}` | Provider key → `PhoenixKitAI.Provider` module, merged over the built-in adapters (add a provider without touching this module) |
 | `:image_operations` | `%{}` | Extra or replacement image operations for `PhoenixKitAI.Images.Operations` (string or atom keys) |
@@ -1612,12 +1613,26 @@ Test database `phoenix_kit_ai_test`.
   button reads "Attach" (core's `send_label`, which an older core
   ignores).
   A message can be typed or a recording ("Record a voice message", sent
-  as audio to models that take it). With `input["reply_as"] == "voice"`
-  each answer is also read aloud by a speaking model on the same
-  connection (`input["voice_model"]`, default `openai/gpt-audio-mini`,
-  `input["voice"]`), the clip kept in the AI Playground library as the
-  reply's `"audio"` and its cost added to the reply's; a reply that could
-  not be spoken keeps its text and says why (`"audio_error"`).
+  as audio to models that take it). A reply is any mix of Text, Image and
+  Audio (`input["outputs"]`, `Experiments.chat_outputs/1`; a chat saved
+  with `input["reply_as"] == "voice"` reads as text and audio). Image: the
+  image verbs take one prompt, so the conversation so far is written into
+  it as text (`conversation_prompt/2`: "Person: … / You: …", then the last
+  message); the pictures attached to the last message are edited, and with
+  none the model's own last pictures are read back from the library and
+  edited ("now make it yellow"); with Text on too an OpenRouter endpoint
+  takes the chat path and writes as well. The pictures are kept in the AI
+  Playground library as the reply's `"images"`. Audio with a speaking model
+  (`speaking_model?/1`) is one `speak/3` call with `answer: true` and the
+  conversation as its text (an attachment is `skipped`); with any other
+  model the written answer is read aloud by `input["voice_model"]`
+  (default `openai/gpt-audio-mini`, `input["voice"]`), the clip kept as
+  the reply's `"audio"` and its cost added to the reply's; a reply that
+  could not be spoken keeps its text and says why (`"audio_error"`). A
+  reply without words (a picture alone) is left out of the thread sent
+  to a text model. Both tabs head their models with `Lab.models_head/1`:
+  "New endpoint" (the form in a new tab) and the columns' names; the pages
+  subscribe to the endpoints topic and reload the list on any change.
   `input["turns"]` holds the messages (text and attachments); each model's
   result holds its replies in `output_json["replies"]`, each naming the
   message it answers (`"turn"`, read with `reply_to/2`), so an
@@ -1644,8 +1659,15 @@ Test database `phoenix_kit_ai_test`.
   are messages (`record_heard/2`, `"spoken": true`), the agent's are its
   replies (`record_said/2`; one before anyone spoke is turn -1, a second
   answer to the same message is added to the first); the audio is not
-  kept. No usage row and no spend cap: xAI bills the call by the minute
-  ($0.08 at the time of writing), and the call is not a task. Not yet
+  kept. xAI bills the call by the minute: the page writes a usage row
+  (`request_type: "realtime"`, no task, `run: "experiment:<uuid>"`, step
+  `live`, `call_seconds`, `price_per_minute`, `cost_source: "rate"`) for
+  each minute while the call lasts and for the rest when it ends, priced
+  at `:realtime_price_per_minute` (default `"0.08"`, xAI's at the time of
+  writing). The spend caps (`Budget.check/3`) are asked before the call
+  starts and after each minute; a reached cap refuses the call or ends it
+  with the cap's message. A call is not a task, so task limits do not
+  apply. Not yet
   tried against xAI itself (no key on the dev box): xAI's guide names the
   host `api.grok.com`, the `xai` package connects to `api.x.ai`; the
   names of the audio and transcript fields (`"audio"`, `"delta"`,
@@ -1783,8 +1805,8 @@ folder with no `FOLLOW_UP.md` means "not triaged yet"; a stub file is what
   across verbs instead of provider-shaped maps; streaming chat/TTS with
   cancellation and an async (Oban) mode for slow verbs; provider-neutral
   tool calling; pre- and post-dispatch policy hooks for tenancy and
-  redaction; usage rows (and a spend cap) for the realtime voice sessions,
-  the live call included.
+  redaction; usage rows (and a spend cap) for the realtime text-to-speech
+  session (`Realtime.Session`; the live call has both).
 - Image layer follow-ups, in rough order of value:
   async execution (an Oban worker with progress and cancellation for
   batch jobs); retries with backoff and idempotent replay on top of the

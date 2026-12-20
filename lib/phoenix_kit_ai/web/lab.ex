@@ -443,6 +443,39 @@ defmodule PhoenixKitAI.Web.Lab do
     """
   end
 
+  attr(:title, :string, required: true)
+  slot(:actions)
+
+  @doc """
+  The models section's head: its title, a new endpoint (the form in a new
+  tab; the page's list refreshes when it is saved), the Endpoints tab, the
+  page's own actions, and the two columns' names.
+  """
+  def models_head(assigns) do
+    ~H"""
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="text-sm font-medium flex-1">{@title}</span>
+      <a href={PhoenixKitAI.Routes.ai_path() <> "/endpoints/new"} target="_blank" rel="noopener" class="btn btn-xs btn-ghost">
+        <.icon name="hero-plus-circle" class="w-3.5 h-3.5" /> {gettext("New endpoint")}
+      </a>
+      <.link navigate={PhoenixKitAI.Routes.ai_path() <> "/endpoints"} class="btn btn-xs btn-ghost">
+        <.icon name="hero-cog-6-tooth" class="w-3.5 h-3.5" /> {gettext("Endpoints")}
+      </.link>
+      {render_slot(@actions)}
+    </div>
+    <div class="flex gap-2 text-xs opacity-60 px-1">
+      <span class="w-48">{gettext("Endpoint")}</span>
+      <span class="flex-1">{gettext("Model (empty: the endpoint's own)")}</span>
+    </div>
+    """
+  end
+
+  @doc "The enabled endpoints, for a page that lists them (after one is saved)."
+  def enabled_endpoints do
+    {endpoints, _} = PhoenixKitAI.list_endpoints(enabled: true, page: 1, page_size: 100)
+    endpoints
+  end
+
   attr(:prefix, :string, required: true, doc: "The form's name prefix: f or s.")
   attr(:form, :map, required: true)
   attr(:endpoint, :any, required: true, doc: "Whose speaking models are listed.")

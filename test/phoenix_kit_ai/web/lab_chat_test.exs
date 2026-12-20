@@ -186,13 +186,15 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     assert has_element?(view, "#lab-conversation-modes a[aria-current=page]", "Turn by turn")
     assert has_element?(view, "button", "Record a voice message")
 
-    view |> form("#lab-chat-form", %{"s" => %{"reply_as" => "voice"}}) |> render_change()
+    view |> element("#lab-chat-reply-as button", "Audio") |> render_click()
+    assert has_element?(view, "#lab-chat-reply-as button[aria-pressed=true]", "Text")
+    assert has_element?(view, "#lab-chat-reply-as button[aria-pressed=true]", "Audio")
     assert has_element?(view, "select[name='s[voice_model]']", "openai/gpt-audio-mini")
     assert has_element?(view, "select[name='s[voice]'] option[value=coral]")
 
     view
     |> form("#lab-chat-form", %{
-      "s" => %{"reply_as" => "voice", "voice" => "coral"},
+      "s" => %{"voice" => "coral"},
       "t" => %{"0" => %{"endpoint_uuid" => e.uuid, "model" => ""}},
       "message" => "Hi"
     })
@@ -205,11 +207,132 @@ defmodule PhoenixKitAI.Web.LabChatTest do
 
     [chat] = Experiments.list(kind: "chat")
     chat = wait_done(chat.uuid)
-    assert chat.input["reply_as"] == "voice"
+    assert chat.input["outputs"] == ["text", "audio"]
     [r] = chat.results
 
     assert %{"text" => "Hello there", "audio" => %{"kind" => "audio"}} =
              Experiments.reply_to(r, 0)
+  end
+
+  test "a reply can be a picture, with words, from the conversation so far", %{
+    conn: conn,
+    endpoint: e
+  } do
+    Application.put_env(:phoenix_kit_ai, :experiment_files, MarkupFiles)
+    Application.put_env(:phoenix_kit_ai, :markup_test_pid, self())
+    on_exit(fn -> Application.delete_env(:phoenix_kit_ai, :experiment_files) end)
+    test_pid = self()
+
+    png = Base.encode64(<<137, 80, 78, 71, 13, 10, 26, 10, 0, 0>>)
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      {:ok, raw, conn} = Plug.Conn.read_body(conn)
+      body = Jason.decode!(raw)
+      send(test_pid, {:asked, conn.request_path, body})
+
+      Req.Test.json(conn, %{
+        "model" => body["model"],
+        "choices" => [
+          %{
+            "message" => %{
+              "role" => "assistant",
+              "content" => "A red boat.",
+              "images" => [
+                %{
+                  "type" => "image_url",
+                  "image_url" => %{"url" => "data:image/png;base64," <> png}
+                }
+              ]
+            }
+          }
+        ],
+        "usage" => %{"prompt_tokens" => 3, "completion_tokens" => 2, "cost" => 0.04}
+      })
+    end)
+
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat")
+    view |> element("#lab-chat-reply-as button", "Image") |> render_click()
+    assert render(view) =~ "Pick an image model"
+
+    view
+    |> form("#lab-chat-form", %{
+      "t" => %{"0" => %{"endpoint_uuid" => e.uuid, "model" => "g/image-model"}},
+      "message" => "Paint a boat"
+    })
+    |> render_change()
+
+    view |> form("#lab-chat-form") |> render_submit()
+
+    # Text and Image on, on OpenRouter: the chat path, which answers with both.
+    assert_receive {:asked, "/api/v1/chat/completions", body}, 2_000
+    assert body["modalities"] == ["image", "text"]
+    assert_receive {:stored, _name, "image/png", _bytes}, 2_000
+
+    [chat] = Experiments.list(kind: "chat")
+    chat = wait_done(chat.uuid)
+    [r] = chat.results
+
+    assert %{"text" => "A red boat.", "images" => [%{"kind" => "image"}]} =
+             Experiments.reply_to(r, 0)
+
+    # The second message carries the conversation so far.
+    view |> form("#lab-chat-form", %{"message" => "Now make it blue"}) |> render_submit()
+    assert_receive {:asked, _path, body2}, 2_000
+    prompt = body2 |> inspect()
+    assert prompt =~ "Person: Paint a boat"
+    assert prompt =~ "You: A red boat."
+    assert prompt =~ "Now make it blue"
+    # No picture with it: the model's last picture is what it changes.
+    assert [_text, %{"type" => "image_url"}] = List.last(body2["messages"])["content"]
+    wait_done(chat.uuid)
+  end
+
+  test "a speaking model answers in its own voice, in one call" do
+    exp_files = Application.get_env(:phoenix_kit_ai, :experiment_files)
+    Application.put_env(:phoenix_kit_ai, :experiment_files, MarkupFiles)
+    Application.put_env(:phoenix_kit_ai, :markup_test_pid, self())
+
+    on_exit(fn ->
+      if exp_files,
+        do: Application.put_env(:phoenix_kit_ai, :experiment_files, exp_files),
+        else: Application.delete_env(:phoenix_kit_ai, :experiment_files)
+    end)
+
+    test_pid = self()
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      {:ok, raw, conn} = Plug.Conn.read_body(conn)
+      body = Jason.decode!(raw)
+      send(test_pid, {:asked, body})
+      audio = %{"data" => Base.encode64(<<1, 2, 3, 4>>), "transcript" => "Hi!"}
+
+      Plug.Conn.send_resp(
+        conn,
+        200,
+        "data: " <>
+          Jason.encode!(%{"choices" => [%{"delta" => %{"audio" => audio}}]}) <>
+          "\n\ndata: [DONE]\n\n"
+      )
+    end)
+
+    e = fixture_endpoint(%{name: "Voice", provider: "openrouter", model: "openai/gpt-audio-mini"})
+
+    {:ok, chat} =
+      Experiments.start_chat(%{
+        input: %{"outputs" => ["audio"], "system" => "Be cheerful."},
+        targets: [%{"endpoint_uuid" => e.uuid, "model" => ""}]
+      })
+
+    {:ok, _} = Experiments.send_turn(chat, %{"text" => "Say hi"}, sync: true)
+
+    assert_receive {:asked, body}, 2_000
+    assert body["stream"] == true
+    assert body["model"] == "openai/gpt-audio-mini"
+    # Only one call: the model answers itself, nobody reads its words.
+    refute_receive {:asked, _}, 200
+
+    [r] = Experiments.get(chat.uuid).results
+    assert %{"text" => "Hi!", "audio" => %{"kind" => "audio"}} = Experiments.reply_to(r, 0)
   end
 
   defp wait_done(uuid, tries \\ 40) do

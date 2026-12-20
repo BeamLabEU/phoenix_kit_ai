@@ -118,6 +118,20 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
     render_hook(talk, "stop", %{})
     assert_push_event(talk, "talk-stopped", %{}, 1_000)
 
+    # The call's time is in the journal, priced by the minute, under the
+    # conversation's run, so the spend caps count it.
+    assert eventually(fn ->
+             match?(
+               [_ | _],
+               PhoenixKitAI.list_requests(run: "experiment:#{item.uuid}") |> requests_of()
+             )
+           end)
+
+    [row | _] = PhoenixKitAI.list_requests(run: "experiment:#{item.uuid}") |> requests_of()
+    assert row.request_type == "realtime"
+    assert row.status == "success"
+    assert row.metadata["price_per_minute"] == "0.08"
+
     # Reopened: the transcript, and the chat address sends it here.
     {:ok, again, _} = live(conn, "/en/admin/ai/lab/live/#{item.uuid}")
     assert render(find_live_child(again, "live-talk-#{item.uuid}")) =~ "Mostly photos."
@@ -127,6 +141,27 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
 
     assert to =~ "/admin/ai/lab/live/#{item.uuid}"
     _ = endpoint
+  end
+
+  test "a reached spend cap refuses the call before it connects", %{conn: conn} do
+    endpoint = fixture_endpoint(%{provider: "xai", model: "grok-4", api_key: "xai-key"})
+    PhoenixKit.Settings.update_setting("ai_daily_cap", "0.01")
+
+    {:ok, _} =
+      PhoenixKitAI.create_request(%{
+        endpoint_uuid: endpoint.uuid,
+        model: "grok-4",
+        request_type: "chat",
+        status: "success",
+        cost: Decimal.new("1.00")
+      })
+
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/live")
+    talk = find_live_child(view, "live-talk-new")
+    render_hook(talk, "start", %{})
+    assert_push_event(talk, "talk-stopped", %{})
+    assert render(talk) =~ "budget for the last 24 hours"
+    assert Experiments.list(kind: "chat") == []
   end
 
   test "a refused microphone says so and starts nothing", %{conn: conn} do
@@ -156,4 +191,6 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
       true -> Process.sleep(20) && eventually(check, tries - 1)
     end
   end
+
+  defp requests_of({rows, _total}), do: rows
 end

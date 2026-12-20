@@ -38,6 +38,7 @@ defmodule PhoenixKitAI.Web.Experiments do
   def mount(_params, _session, socket) do
     if connected?(socket) do
       Experiments.subscribe()
+      AI.subscribe_endpoints()
       # A node restarted mid-run leaves experiments "running"; finish them.
       Experiments.finish_abandoned()
     end
@@ -533,6 +534,11 @@ defmodule PhoenixKitAI.Web.Experiments do
         {:noreply, stored_failed(socket, result)}
     end
   end
+
+  # An endpoint saved (in another tab, say): the lists follow.
+  def handle_info({event, _uuid}, socket)
+      when event in [:endpoint_created, :endpoint_updated, :endpoint_deleted],
+      do: {:noreply, assign(socket, endpoints: Lab.enabled_endpoints())}
 
   def handle_info(msg, socket) do
     Logger.debug(
@@ -1218,22 +1224,20 @@ defmodule PhoenixKitAI.Web.Experiments do
 
             <%!-- models --%>
             <div class="space-y-2">
-              <div class="flex items-center gap-2">
-                <span class="text-sm font-medium flex-1">{gettext("Models")} ({length(@targets)})</span>
-                <.link navigate={PhoenixKitAI.Routes.ai_path() <> "/endpoints"} class="btn btn-xs btn-ghost">
-                  <.icon name="hero-cog-6-tooth" class="w-3.5 h-3.5" /> {gettext("Endpoints")}
-                </.link>
-                <button type="button" class="btn btn-xs btn-ghost" phx-click="add_target" disabled={length(@targets) >= 12}>
-                  <.icon name="hero-plus" class="w-3.5 h-3.5" /> {gettext("Add a model")}
-                </button>
-              </div>
-              <p :if={@endpoints == []} class="text-sm text-warning">{gettext("No endpoint is set up yet: add one on the Endpoints tab.")}</p>
+              <Lab.models_head title={gettext("Models") <> " (#{length(@targets)})"}>
+                <:actions>
+                  <button type="button" class="btn btn-xs btn-ghost" phx-click="add_target" disabled={length(@targets) >= 12}>
+                    <.icon name="hero-plus" class="w-3.5 h-3.5" /> {gettext("Add a model")}
+                  </button>
+                </:actions>
+              </Lab.models_head>
+              <p :if={@endpoints == []} class="text-sm text-warning">{gettext("No endpoint is set up yet: add one with New endpoint.")}</p>
               <Lab.model_lists endpoints={@endpoints} />
               <div :for={{t, i} <- Enum.with_index(@targets)} class="flex gap-2 items-center">
                 <Lab.model_row name={"t[#{i}]"} target={t} endpoints={@endpoints} />
                 <button type="button" class="btn btn-ghost btn-xs btn-square" phx-click="remove_target" phx-value-i={i} aria-label={gettext("Remove")}>×</button>
               </div>
-              <p class="text-xs opacity-60">{gettext("Each endpoint answers with its own model; to try another through the same connection, pick it from the list or type its id.")}</p>
+              <p class="text-xs opacity-60">{gettext("Pick the endpoint (the connection) on the left. Leave the model empty for the endpoint's own, or pick another from the list to try it through the same connection.")}</p>
             </div>
 
             <details class="collapse collapse-arrow bg-base-200/40 rounded-box">

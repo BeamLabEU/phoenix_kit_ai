@@ -27,6 +27,7 @@ defmodule PhoenixKitAI.Web.LiveTalk do
 
   alias PhoenixKitAI, as: AI
   alias PhoenixKitAI.Endpoint
+  alias PhoenixKitAI.Errors
   alias PhoenixKitAI.Experiments
   alias PhoenixKitAI.OpenRouterClient
   alias PhoenixKitAI.Realtime.Talk
@@ -34,6 +35,7 @@ defmodule PhoenixKitAI.Web.LiveTalk do
 
   @default_voices [{"Eve", "eve"}, {"Ara", "ara"}, {"Leo", "leo"}, {"Rex", "rex"}, {"Sal", "sal"}]
   @default_model "grok-voice-latest"
+  @bill_every_ms 60_000
 
   @impl true
   def mount(_params, session, socket) do
@@ -59,6 +61,8 @@ defmodule PhoenixKitAI.Web.LiveTalk do
        error: nil,
        talk_pid: nil,
        talk_ref: nil,
+       call_started: nil,
+       billed_ms: 0,
        user_uuid: user,
        item: item,
        lines: lines_of(item),
@@ -102,7 +106,13 @@ defmodule PhoenixKitAI.Web.LiveTalk do
         {:noreply, socket |> assign(error: gettext("Pick an xAI endpoint first.")) |> stopped()}
 
       true ->
-        {:noreply, start_call(socket)}
+        case budget_check(socket) do
+          :ok ->
+            {:noreply, start_call(socket)}
+
+          {:error, reason} ->
+            {:noreply, socket |> assign(error: Errors.message(reason)) |> stopped()}
+        end
     end
   end
 
@@ -134,8 +144,32 @@ defmodule PhoenixKitAI.Web.LiveTalk do
 
   @impl true
   def handle_info({:talk, :ready}, socket) do
-    {:noreply, socket |> assign(status: :live) |> push_event("talk-ready", %{})}
+    Process.send_after(self(), {:bill, socket.assigns.talk_ref}, @bill_every_ms)
+
+    {:noreply,
+     socket
+     |> assign(status: :live, call_started: System.monotonic_time(:millisecond), billed_ms: 0)
+     |> push_event("talk-ready", %{})}
   end
+
+  # Every minute of a call: the minute is written to the journal and the
+  # spend caps are asked again; a reached cap ends the call.
+  def handle_info({:bill, ref}, %{assigns: %{talk_ref: ref, talk_pid: pid}} = socket)
+      when not is_nil(ref) do
+    socket = bill(socket)
+
+    case budget_check(socket) do
+      :ok ->
+        Process.send_after(self(), {:bill, ref}, @bill_every_ms)
+        {:noreply, socket}
+
+      {:error, reason} ->
+        Talk.close(pid)
+        {:noreply, assign(socket, error: Errors.message(reason))}
+    end
+  end
+
+  def handle_info({:bill, _old_ref}, socket), do: {:noreply, socket}
 
   def handle_info({:talk, {:audio, data}}, socket),
     do: {:noreply, push_event(socket, "talk-audio", %{data: data})}
@@ -251,8 +285,62 @@ defmodule PhoenixKitAI.Web.LiveTalk do
 
   defp stopped(socket) do
     socket
-    |> assign(status: :idle, talk_pid: nil, talk_ref: nil, partial: "")
+    |> bill()
+    |> assign(status: :idle, talk_pid: nil, talk_ref: nil, partial: "", call_started: nil)
     |> push_event("talk-stopped", %{})
+  end
+
+  # The call is billed by the minute (xAI's price, `:realtime_price_per_minute`),
+  # in one journal row per stretch since the last one, so the spend caps see
+  # a call while it lasts. The row has no task (a call is not a task) and is
+  # tagged with the conversation's run.
+  defp bill(%{assigns: %{call_started: started, endpoint: %Endpoint{} = endpoint}} = socket)
+       when is_integer(started) do
+    a = socket.assigns
+    total = System.monotonic_time(:millisecond) - started
+    ms = total - a.billed_ms
+
+    if ms > 0 do
+      rate = price_per_minute()
+      cost = rate |> Decimal.mult(Decimal.new(ms)) |> Decimal.div(60_000) |> Decimal.round(6)
+
+      AI.log_usage(%{
+        endpoint_uuid: endpoint.uuid,
+        endpoint_name: endpoint.name,
+        model: (a.item && first_model(a.item)) || a.setup["model"] || @default_model,
+        request_type: "realtime",
+        status: "success",
+        latency_ms: ms,
+        user_uuid: a.user_uuid,
+        cost: cost,
+        metadata: %{
+          "run" => a.item && "experiment:" <> a.item.uuid,
+          "step" => "live",
+          "call_seconds" => Float.round(ms / 1000, 1),
+          "price_per_minute" => Decimal.to_string(rate),
+          "cost_source" => "rate"
+        }
+      })
+    end
+
+    assign(socket, billed_ms: total)
+  end
+
+  defp bill(socket), do: socket
+
+  defp budget_check(%{assigns: %{endpoint: %Endpoint{} = endpoint, user_uuid: user}}),
+    do: PhoenixKitAI.Budget.check(endpoint, user_uuid: user)
+
+  defp budget_check(_socket), do: :ok
+
+  @doc false
+  # Dollars per minute of a live call; xAI's price when this was written.
+  def price_per_minute do
+    case Application.get_env(:phoenix_kit_ai, :realtime_price_per_minute, "0.08") do
+      %Decimal{} = d -> d
+      v when is_binary(v) -> Decimal.new(v)
+      _ -> Decimal.new("0.08")
+    end
   end
 
   defp add_line(socket, who, text),
