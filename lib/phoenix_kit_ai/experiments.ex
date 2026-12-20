@@ -356,7 +356,10 @@ defmodule PhoenixKitAI.Experiments do
 
   @doc """
   Sends one message of a chat (`%{"text" => …, "attachments" => [...]}`) to
-  every model in it; each answers with its own conversation so far.
+  every model in it; each answers with its own conversation so far. The
+  message may name what its reply is made of (`"outputs"`, any of text,
+  image and audio) and the speaking model and voice (`"voice_model"`,
+  `"voice"`); without them the chat's own settings hold.
   `{:error, :busy}` while the last message is still being answered,
   `{:error, :empty_input}` for nothing to send. Options as `run/2`.
   """
@@ -368,13 +371,55 @@ defmodule PhoenixKitAI.Experiments do
     attachments = turn["attachments"] || []
 
     with :ok <- not_empty(text, attachments),
-         {:ok, exp} <- claim_turn(exp, %{"text" => text, "attachments" => attachments}) do
+         {:ok, exp} <- claim_turn(exp, turn_entry(text, attachments, turn)) do
       broadcast(exp.uuid)
       answer_turn(exp, opts)
     end
   end
 
   def send_turn(_exp, _turn, _opts), do: {:error, :not_a_chat}
+
+  # A message as stored: its words, files and, when it names them, the
+  # reply's formats and voice.
+  defp turn_entry(text, attachments, turn) do
+    entry = %{"text" => text, "attachments" => attachments}
+
+    entry =
+      if is_list(turn["outputs"]),
+        do: Map.put(entry, "outputs", outputs(%{"outputs" => turn["outputs"]})),
+        else: entry
+
+    Enum.reduce(~w(voice_model voice), entry, &put_turn_text(&2, &1, turn[&1]))
+  end
+
+  defp put_turn_text(entry, key, v) when is_binary(v),
+    do: Map.put(entry, key, String.slice(String.trim(v), 0, 200))
+
+  defp put_turn_text(entry, _key, _v), do: entry
+
+  @doc """
+  What the reply to message `i` of a chat was asked to be: the message's
+  own `"outputs"`, else the chat's (`chat_outputs/1`).
+  """
+  def turn_outputs(%Experiment{input: input}, i) when is_integer(i) do
+    case Enum.at(input["turns"] || [], i) do
+      %{"outputs" => outs} when is_list(outs) -> outputs(%{"outputs" => outs})
+      _ -> chat_outputs(input)
+    end
+  end
+
+  # The last message's own formats and voice, over the chat's, for the
+  # calls answering it.
+  defp with_turn_settings(%Experiment{input: input} = exp, turns) do
+    last = List.last(turns) || %{}
+
+    input =
+      Enum.reduce(~w(outputs voice_model voice), input, fn key, acc ->
+        if Map.has_key?(last, key), do: Map.put(acc, key, last[key]), else: acc
+      end)
+
+    %{exp | input: input}
+  end
 
   defp not_empty(text, attachments) do
     if blank?(text) and attachments == [], do: {:error, :empty_input}, else: :ok
@@ -427,6 +472,7 @@ defmodule PhoenixKitAI.Experiments do
   def execute_turn(%Experiment{} = exp, opts) do
     turns = exp.input["turns"] || []
     media = Enum.map(turns, &load_media(&1["attachments"]))
+    exp = with_turn_settings(exp, turns)
 
     exp.results
     |> stream(&reply(exp, &1, turns, media, opts), opts[:timeout] || 300_000)

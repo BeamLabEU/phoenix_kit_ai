@@ -111,6 +111,33 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     assert has_element?(view, "#lab-chat-col-1")
   end
 
+  test "each message carries its own reply formats; the reply says what was asked", %{
+    conn: conn,
+    endpoint: e
+  } do
+    {:ok, chat} =
+      Experiments.start_chat(%{
+        input: %{"outputs" => ["text"]},
+        targets: [%{endpoint_uuid: e.uuid}]
+      })
+
+    {:ok, chat} =
+      Experiments.send_turn(
+        chat,
+        %{"text" => "Hi", "outputs" => ["text", "image"], "voice" => "nova"},
+        sync: true,
+        call: fn _e, _r, _t, _m -> {:ok, %{output: "Hello"}} end
+      )
+
+    assert [%{"outputs" => ["text", "image"], "voice" => "nova"}] = chat.input["turns"]
+    assert Experiments.turn_outputs(chat, 0) == ["text", "image"]
+
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat/#{chat.uuid}")
+    # The switches start as the last message left them, beside the message box.
+    assert has_element?(view, "#lab-chat-composer button[aria-pressed=true]", "Image")
+    assert has_element?(view, "#lab-chat-columns .chat-footer", "Text + Image")
+  end
+
   test "nothing to send says so; the title is saved", %{conn: conn, endpoint: e} do
     {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat")
     html = view |> form("#lab-chat-form", %{"message" => " "}) |> render_submit()
@@ -119,9 +146,7 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     {:ok, chat} = Experiments.start_chat(%{targets: [%{endpoint_uuid: e.uuid}]})
     {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat/#{chat.uuid}")
 
-    view
-    |> form("#lab-chat form[phx-submit=save_title]", %{"label" => "Named"})
-    |> render_submit()
+    view |> form("#lab-chat-form", %{"s" => %{"label" => "Named"}}) |> render_change()
 
     assert Experiments.get(chat.uuid).label == "Named"
   end
@@ -254,7 +279,7 @@ defmodule PhoenixKitAI.Web.LabChatTest do
 
     {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat")
     view |> element("#lab-chat-reply-as button", "Image") |> render_click()
-    assert render(view) =~ "Pick an image model"
+    assert render(view) =~ "Every reply is a picture"
 
     view
     |> form("#lab-chat-form", %{
@@ -279,7 +304,18 @@ defmodule PhoenixKitAI.Web.LabChatTest do
 
     # Its size is kept, so the page holds its place before it loads.
     assert %{"width" => 640, "height" => 480} = img
-    assert has_element?(view, "#lab-chat-columns img.skeleton[width='341'][height='256']")
+    assert has_element?(view, "#lab-chat-columns img.skeleton[width='427'][height='320']")
+
+    # A click enlarges it over the page; Escape closes it.
+    view |> element("#lab-chat-columns button[phx-click=lightbox]") |> render_click()
+    assert has_element?(view, "#lab-lightbox img")
+    assert has_element?(view, "#lab-lightbox a[download]")
+    render_keydown(view, "lightbox_close", %{"key" => "Escape"})
+    refute has_element?(view, "#lab-lightbox")
+
+    # Only this site's addresses (or https) are shown in it.
+    render_click(view, "lightbox", %{"src" => "javascript:alert(1)"})
+    refute has_element?(view, "#lab-lightbox")
 
     # The second message carries the conversation so far.
     view |> form("#lab-chat-form", %{"message" => "Now make it blue"}) |> render_submit()

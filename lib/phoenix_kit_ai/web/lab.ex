@@ -234,7 +234,7 @@ defmodule PhoenixKitAI.Web.Lab do
                     />
                     <span class={["truncate", !e.label && "opacity-80"]}>{title(e)}</span>
                   </span>
-                  <span class="block text-xs opacity-60">
+                  <span class="block text-xs opacity-60 truncate" title={item_line(e)}>
                     {item_line(e)} · {Calendar.strftime(e.inserted_at, "%d.%m %H:%M")}
                     <span :if={e.parent_uuid}> · {gettext("rerun")}</span>
                   </span>
@@ -306,7 +306,7 @@ defmodule PhoenixKitAI.Web.Lab do
       <span class="text-xs opacity-70">
         {if @live,
           do: gettext("Talk and hear the answer as it is spoken; interrupt any time. One model (xAI's voice agent)."),
-          else: gettext("Type or record a message; the model answers in text or aloud.")}
+          else: gettext("Type or record a message; the switches under the conversation say what each reply is made of.")}
       </span>
     </div>
     """
@@ -458,7 +458,14 @@ defmodule PhoenixKitAI.Web.Lab do
     assigns = assign(assigns, w: w, h: h)
 
     ~H"""
-    <a href={@href || @src} target="_blank" rel="noopener" class="block max-w-full">
+    <button
+      type="button"
+      class="block max-w-full cursor-zoom-in"
+      phx-click="lightbox"
+      phx-value-src={@href || @src}
+      phx-value-name={@img["name"] || ""}
+      aria-label={gettext("Enlarge %{name}", name: @img["name"] || gettext("picture"))}
+    >
       <img
         src={@src}
         width={@w}
@@ -466,9 +473,71 @@ defmodule PhoenixKitAI.Web.Lab do
         alt={@img["name"] || ""}
         class="skeleton block max-w-full h-auto rounded-box object-contain border border-base-300"
       />
-    </a>
+    </button>
     """
   end
+
+  attr(:lightbox, :map, default: nil, doc: "%{src, name} of the picture shown, or nil.")
+
+  @doc """
+  A picture enlarged over the page (`picture/1`'s click): Escape, the
+  backdrop or × closes it; it can be opened alone or downloaded. The page
+  handles `"lightbox"` / `"lightbox_close"` with `lightbox_event/3`.
+  """
+  def lightbox(assigns) do
+    ~H"""
+    <div
+      :if={@lightbox}
+      id="lab-lightbox"
+      class="modal modal-open"
+      role="dialog"
+      aria-modal="true"
+      aria-label={@lightbox.name}
+      phx-window-keydown="lightbox_close"
+      phx-key="Escape"
+    >
+      <div class="modal-box max-w-[min(96vw,1400px)] w-auto p-3 bg-base-100">
+        <div class="flex items-center gap-2 mb-2">
+          <p class="flex-1 truncate text-sm font-medium">{@lightbox.name}</p>
+          <a href={@lightbox.src} target="_blank" rel="noopener" class="btn btn-ghost btn-sm gap-1">
+            <.icon name="hero-arrow-top-right-on-square" class="w-4 h-4" /> {gettext("Open alone")}
+          </a>
+          <a href={@lightbox.src} download={@lightbox.name} class="btn btn-ghost btn-sm gap-1">
+            <.icon name="hero-arrow-down-tray" class="w-4 h-4" /> {gettext("Download")}
+          </a>
+          <button type="button" class="btn btn-ghost btn-sm btn-square" phx-click="lightbox_close" aria-label={gettext("Close")}>
+            <.icon name="hero-x-mark" class="w-5 h-5" />
+          </button>
+        </div>
+        <img src={@lightbox.src} alt={@lightbox.name} class="block max-h-[82vh] max-w-full mx-auto rounded-box object-contain" />
+      </div>
+      <button type="button" class="modal-backdrop" phx-click="lightbox_close" aria-label={gettext("Close")}></button>
+    </div>
+    """
+  end
+
+  @doc """
+  The lightbox's events for a page: `{:ok, socket}` when the event was one
+  of them. Only an address of this site or https is shown.
+  """
+  def lightbox_event("lightbox", %{"src" => src} = params, socket) when is_binary(src) do
+    if (String.starts_with?(src, "/") and not String.starts_with?(src, "//")) or
+         String.starts_with?(src, "https://") do
+      name =
+        if is_binary(params["name"]) and params["name"] != "",
+          do: params["name"],
+          else: gettext("Picture")
+
+      {:ok, Phoenix.Component.assign(socket, lightbox: %{src: src, name: name})}
+    else
+      {:ok, socket}
+    end
+  end
+
+  def lightbox_event("lightbox_close", _params, socket),
+    do: {:ok, Phoenix.Component.assign(socket, lightbox: nil)}
+
+  def lightbox_event(_event, _params, _socket), do: :other
 
   # Shown at most `max` tall and 1.5 × `max` wide, never larger than it is.
   defp fit(%{"width" => w, "height" => h}, max)

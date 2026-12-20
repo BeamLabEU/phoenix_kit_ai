@@ -1633,6 +1633,18 @@ Test database `phoenix_kit_ai_test`.
   to a text model. Both tabs head their models with `Lab.models_head/1`:
   "New endpoint" (the form in a new tab) and the columns' names; the pages
   subscribe to the endpoints topic and reload the list on any change.
+  The page is one card (`Web.LabChat`): header (title, saved as it is
+  typed, the model, the total), the conversation, and the message box with
+  the Text / Image / Audio switches always beside it. Each message stores
+  what its reply was asked to be (`"outputs"`, and `"voice_model"` /
+  `"voice"` when given) over the chat's own `input["outputs"]`
+  (`Experiments.turn_outputs/2`; `execute_turn/2` answers with the last
+  message's settings), and each reply's footer names them. Pictures
+  (`Lab.picture/1`) open in `Lab.lightbox/1` (Escape or the backdrop
+  closes it; "Open alone" and "Download"; only a local or https address is
+  shown); while a model works its place is `Lab.answer_skeleton/1`, shaped
+  by the outputs asked for, and a kept picture's `"width"`/`"height"`
+  (read from its bytes) hold its place before it loads.
   `input["turns"]` holds the messages (text and attachments); each model's
   result holds its replies in `output_json["replies"]`, each naming the
   message it answers (`"turn"`, read with `reply_to/2`), so an

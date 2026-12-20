@@ -65,6 +65,7 @@ defmodule PhoenixKitAI.Web.Experiments do
         error: nil,
         show_picker: false,
         markup: nil,
+        lightbox: nil,
         storing: 0,
         composer: 0,
         watching: nil,
@@ -240,6 +241,11 @@ defmodule PhoenixKitAI.Web.Experiments do
   # ── events: composing ────────────────────────────────────────────────
 
   @impl true
+  def handle_event(event, params, socket) when event in ["lightbox", "lightbox_close"] do
+    {:ok, socket} = Lab.lightbox_event(event, params, socket)
+    {:noreply, socket}
+  end
+
   def handle_event("change", %{"f" => %{} = f} = params, socket) do
     targets = parse_targets(params["t"], socket.assigns.targets)
     # Form fields are strings; anything else is ignored.
@@ -1386,6 +1392,7 @@ defmodule PhoenixKitAI.Web.Experiments do
         phoenix_kit_current_user={@phoenix_kit_current_scope && @phoenix_kit_current_scope.user}
         title={gettext("Add from the media library")}
       />
+      <Lab.lightbox lightbox={@lightbox} />
     </Lab.lab>
     """
   end

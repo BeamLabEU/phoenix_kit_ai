@@ -47,6 +47,7 @@ defmodule PhoenixKitAI.Web.LabChat do
        message: "",
        attachments: [],
        storing: 0,
+       lightbox: nil,
        composer: 0,
        error: nil,
        recorder_id: @recorder
@@ -68,6 +69,11 @@ defmodule PhoenixKitAI.Web.LabChat do
         {:noreply, push_navigate(socket, to: Lab.path(call))}
 
       %{kind: "chat"} = chat ->
+        socket =
+          if socket.assigns.watching == chat.uuid,
+            do: socket,
+            else: assign(socket, setup: setup_from(chat))
+
         {:noreply, socket |> watch(chat.uuid) |> assign(chat: chat, error: nil)}
 
       %{} = run ->
@@ -116,6 +122,11 @@ defmodule PhoenixKitAI.Web.LabChat do
   # ── events ───────────────────────────────────────────────────────────
 
   @impl true
+  def handle_event(event, params, socket) when event in ["lightbox", "lightbox_close"] do
+    {:ok, socket} = Lab.lightbox_event(event, params, socket)
+    {:noreply, socket}
+  end
+
   def handle_event(event, params, socket) when event in ~w(history_search history_all star) do
     {:noreply, socket} = Lab.handle_history(event, params, socket)
     {:noreply, refresh(socket)}
@@ -154,6 +165,8 @@ defmodule PhoenixKitAI.Web.LabChat do
   def handle_event("toggle_output", _params, socket), do: {:noreply, socket}
 
   def handle_event("change", params, socket) do
+    socket = maybe_save_title(socket, params["s"])
+
     setup =
       case params["s"] do
         %{} = s ->
@@ -188,7 +201,13 @@ defmodule PhoenixKitAI.Web.LabChat do
     {:noreply, socket} = handle_event("change", params, socket)
     a = socket.assigns
 
-    turn = %{"text" => String.trim(a.message), "attachments" => a.attachments}
+    turn = %{
+      "text" => String.trim(a.message),
+      "attachments" => a.attachments,
+      "outputs" => a.setup["outputs"],
+      "voice_model" => String.trim(a.setup["voice_model"] || ""),
+      "voice" => String.trim(a.setup["voice"] || "")
+    }
 
     with {:ok, chat} <- ensure_chat(socket),
          {:ok, chat} <-
@@ -244,6 +263,32 @@ defmodule PhoenixKitAI.Web.LabChat do
   end
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  defp maybe_save_title(%{assigns: %{chat: %{} = chat}} = socket, %{"label" => label})
+       when is_binary(label) do
+    with true <- String.trim(label) != String.trim(chat.label || ""),
+         true <- Lab.may_see?(socket, chat),
+         {:ok, chat} <- Experiments.update_meta(chat, %{"label" => label}) do
+      socket |> assign(chat: chat) |> Lab.load_history()
+    else
+      _ -> socket
+    end
+  end
+
+  defp maybe_save_title(socket, _s), do: socket
+
+  # An open chat's switches start as its last message left them.
+  defp setup_from(chat) do
+    turns = turns(chat)
+    last = List.last(turns) || %{}
+
+    Map.merge(blank_setup(), %{
+      "label" => chat.label || "",
+      "outputs" => Experiments.turn_outputs(chat, length(turns) - 1),
+      "voice_model" => last["voice_model"] || chat.input["voice_model"] || "",
+      "voice" => last["voice"] || chat.input["voice"] || ""
+    })
+  end
 
   # The first message starts the chat with the models and system prompt set.
   defp ensure_chat(%{assigns: %{chat: %{} = chat}}), do: {:ok, chat}
@@ -506,187 +551,258 @@ defmodule PhoenixKitAI.Web.LabChat do
       current_uuid={@chat && @chat.uuid}
     >
       <Lab.conversation_modes live={false} />
-      <%!-- an open chat --%>
-      <div :if={@chat} class="card bg-base-100 border border-base-300" id="lab-chat">
-        <div class="card-body p-4 gap-3">
-          <div class="flex flex-wrap items-center gap-2">
-            <form phx-submit="save_title" phx-change="save_title" class="flex-1 min-w-48">
-              <input
-                type="text"
-                name="label"
-                value={@chat.label}
-                maxlength="200"
-                placeholder={gettext("Title (optional)")}
-                aria-label={gettext("Title")}
-                class="input input-ghost text-lg font-semibold w-full px-1"
-                phx-debounce="600"
-              />
-            </form>
-            <span class="text-xs opacity-60">
-              {gettext("Total")} {money(Enum.reduce(@chat.results, Decimal.new(0), &Decimal.add(&2, &1.cost || Decimal.new(0))))}
-            </span>
-            <button type="button" class="btn btn-ghost btn-xs" phx-click="star" phx-value-uuid={@chat.uuid} aria-label={gettext("Star")}>
-              <.icon name={if @chat.starred, do: "hero-star-solid", else: "hero-star"} class={if @chat.starred, do: "w-4 h-4 text-warning", else: "w-4 h-4"} />
-            </button>
-            <button type="button" class="btn btn-ghost btn-xs text-error" phx-click="delete" aria-label={gettext("Delete")}
-              data-confirm={gettext("Delete this chat? Its files stay in the library.")}>
-              <.icon name="hero-trash" class="w-4 h-4" />
-            </button>
-          </div>
-          <details :if={@chat.input["system"] not in [nil, ""]} class="text-xs">
-            <summary class="cursor-pointer opacity-70">{gettext("System prompt")}</summary>
-            <p class="whitespace-pre-wrap mt-1 opacity-80">{@chat.input["system"]}</p>
-          </details>
-
-          <div class={["grid gap-3", cols(length(@chat.results))]} id="lab-chat-columns">
-            <div :for={r <- @chat.results} class="rounded-box border border-base-300 flex flex-col min-w-0" id={"lab-chat-col-#{r.position}"}>
-              <div class="px-3 py-2 border-b border-base-300 bg-base-200/40">
-                <p class="font-mono text-xs font-semibold truncate" title={r.model}>{r.model}</p>
-                <p class="text-xs opacity-60 truncate">{r.endpoint_name} · {money(r.cost)}</p>
-              </div>
-              <div class="max-h-[60vh] overflow-y-auto flex-1 flex flex-col-reverse">
-              <div class="p-3 space-y-3">
-                <p :if={turns(@chat) == []} class="text-sm opacity-60">{gettext("Say something to start.")}</p>
-                <div :for={{turn, i} <- Enum.with_index(turns(@chat))} class="space-y-2">
-                  <div class="chat chat-end">
-                    <div class="chat-bubble chat-bubble-primary text-sm">
-                      <p class="whitespace-pre-wrap break-words">{turn["text"]}</p>
-                      <span :for={a <- turn["attachments"] || []} class="flex items-center gap-1 text-xs opacity-80 mt-1">
-                        <.icon name={kind_icon(a["kind"])} class="w-3.5 h-3.5" /> {a["name"]}
-                      </span>
-                    </div>
-                  </div>
-                  <% reply = Experiments.reply_to(r, i) %>
-                  <div class="chat chat-start">
-                    <div :if={reply && reply_shown?(reply)} class="chat-bubble text-sm">
-                      <div :if={(reply["images"] || []) != []} class="flex flex-wrap gap-2 mb-1">
-                        <Lab.picture :for={img <- reply["images"]} :if={image_url(img, "original")} img={img} src={image_url(img, "original")} />
-                      </div>
-                      <audio :if={clip_url(reply["audio"])} controls preload="none" src={clip_url(reply["audio"])} class="w-56 max-w-full mb-1 block"></audio>
-                      <p :if={reply["text"] not in [nil, ""]} class="whitespace-pre-wrap break-words">{String.trim(reply["text"])}</p>
-                    </div>
-                    <div :if={reply && reply["error"]} class={["chat-bubble text-sm", if(reply["skipped"], do: "chat-bubble-warning", else: "chat-bubble-error")]}>
-                      {reply["error"]}
-                    </div>
-                    <div :if={!reply && busy?(@chat)} class="chat-bubble bg-base-200"><Lab.answer_skeleton outputs={Experiments.chat_outputs(@chat.input)} /></div>
-                    <div :if={reply && reply_shown?(reply)} class="chat-footer text-xs opacity-50">
-                      {seconds(reply["latency_ms"])} · {money(reply["cost"])}
-                      <span :if={reply["audio_error"]} class="text-warning">· {gettext("not spoken: %{reason}", reason: reply["audio_error"])}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <%!-- the message box; before the first message also the models and system prompt --%>
-      <div class="card bg-base-100 border border-base-300">
-        <form id="lab-chat-form" class="card-body p-4 gap-3" phx-change="change" phx-submit="send">
-          <div :if={!@chat} class="space-y-3">
+      <div id="lab-chat">
+        <form
+          id="lab-chat-form"
+          class="card bg-base-100 border border-base-300 flex flex-col overflow-hidden h-[75vh] xl:h-[calc(100vh-14.75rem)] min-h-[28rem]"
+          phx-change="change"
+          phx-submit="send"
+        >
+          <%!-- header: the title, the model, the total --%>
+          <div class="shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 border-b border-base-300" id="lab-chat-head">
             <input
               type="text"
               name="s[label]"
               value={@setup["label"]}
               maxlength="200"
-              placeholder={gettext("Title (optional)")}
+              placeholder={if @chat, do: gettext("Untitled chat"), else: gettext("New chat: title (optional)")}
               aria-label={gettext("Title")}
-              class="input input-ghost text-lg font-semibold w-full px-1"
-              phx-debounce="400"
+              class="input input-ghost input-sm text-base font-semibold flex-1 min-w-48 px-1"
+              phx-debounce="600"
             />
-            <details class="collapse collapse-arrow bg-base-200/40 rounded-box" open={@setup["system"] != ""}>
-              <summary class="collapse-title text-sm py-2 min-h-0">{gettext("System prompt")}</summary>
-              <div class="collapse-content">
-                <textarea name="s[system]" rows="3" class="textarea textarea-bordered w-full text-sm" phx-debounce="400">{@setup["system"]}</textarea>
-              </div>
-            </details>
-            <div class="space-y-2" id="lab-chat-reply-as">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="text-sm font-medium">{gettext("Reply with")}</span>
-                <div class="flex flex-wrap gap-1" role="group" aria-label={gettext("Reply with")}>
-                  <button
-                    :for={{out, label, icon} <- reply_formats()}
-                    type="button"
-                    class={["btn btn-sm gap-1", if(out in @setup["outputs"], do: "btn-primary", else: "btn-outline")]}
-                    phx-click="toggle_output"
-                    phx-value-output={out}
-                    aria-pressed={to_string(out in @setup["outputs"])}
-                  >
-                    <.icon name={if(out in @setup["outputs"], do: "hero-check", else: icon)} class="w-4 h-4" /> {label}
-                  </button>
-                </div>
-                <span class="text-xs opacity-60">{gettext("Switch on any mix.")}</span>
-              </div>
-              <p :if={"image" in @setup["outputs"]} class="text-xs opacity-70">
-                {gettext("Pick an image model (e.g. google/gemini-2.5-flash-image). Pictures attached to a message are what it edits; the conversation so far goes with it as text.")}
-              </p>
-              <Lab.speech_fields
-                :if={"audio" in @setup["outputs"]}
-                prefix="s"
-                form={@setup}
-                endpoint={Enum.find(@endpoints, &(&1.uuid == (List.first(@targets) || %{})["endpoint_uuid"]))}
-                model_label={gettext("Speaking model (reads each answer aloud)")}
-              />
-            </div>
-            <div class="space-y-2" id="lab-chat-model">
-              <Lab.models_head title={gettext("Model")} />
-              <p :if={@endpoints == []} class="text-sm text-warning">{gettext("No endpoint is set up yet: add one with New endpoint.")}</p>
-              <Lab.model_lists endpoints={@endpoints} />
-              <Lab.model_row :for={t <- Enum.take(@targets, 1)} name="t[0]" target={t} endpoints={@endpoints} />
-              <p class="text-xs opacity-60">{gettext("One model per chat. To compare models on the same message, use One-shot.")}</p>
-            </div>
-          </div>
-
-          <div class="relative">
-            <textarea id="lab-chat-message" name="message" rows="3" class="textarea textarea-bordered w-full"
-              placeholder={gettext("Your message")} phx-debounce="300">{@message}</textarea>
-
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
-            <label class="btn btn-sm btn-outline focus-within:ring-2 focus-within:ring-primary">
-              <.icon name="hero-arrow-up-tray" class="w-4 h-4" /> {gettext("Add files")}
-              <.live_file_input upload={@uploads.media} class="sr-only" />
-            </label>
-            <PhoenixKitAI.Web.Components.Dictate.recorder
-              id={@recorder_id}
-              format={:wav_16k}
-              max_seconds={300}
-              label={gettext("Record a voice message")}
-              send_label={gettext("Attach")}
-              send_icon="hero-paper-clip"
-              sending_label={gettext("Attaching…")}
-              busy={false}
-              errors={:inline}
-              target={nil}
-            />
-            <span :if={@storing > 0} class="text-xs opacity-70 flex items-center gap-1">
-              <span class="loading loading-spinner loading-xs"></span> {gettext("Storing…")}
+            <span :for={r <- (@chat && @chat.results) || []} :if={@chat && length(@chat.results) == 1} class="flex items-center gap-1 min-w-0">
+              <span class="badge badge-ghost font-mono text-xs max-w-64 truncate" title={r.model}>{r.model}</span>
+              <span class="text-xs opacity-60 truncate">{r.endpoint_name}</span>
             </span>
-            <div class="flex-1"></div>
-            <button type="submit" class="btn btn-primary" disabled={(@chat == nil and @targets == []) or @storing > 0 or busy?(@chat)}>
-              <.icon name="hero-paper-airplane" class="w-4 h-4" /> {gettext("Send")}
+            <span :if={@chat} class="text-xs opacity-60 tabular-nums" title={gettext("Total")}>
+              {money(Enum.reduce(@chat.results, Decimal.new(0), &Decimal.add(&2, &1.cost || Decimal.new(0))))}
+            </span>
+            <div :if={@chat && @chat.input["system"] not in [nil, ""]} class="dropdown dropdown-end">
+              <button type="button" tabindex="0" class="btn btn-ghost btn-xs gap-1" aria-label={gettext("System prompt")}>
+                <.icon name="hero-cog-6-tooth" class="w-4 h-4" /> {gettext("System prompt")}
+              </button>
+              <div tabindex="0" class="dropdown-content z-10 card card-compact bg-base-100 border border-base-300 shadow w-96 max-w-[80vw] p-3 text-sm whitespace-pre-wrap">
+                {@chat.input["system"]}
+              </div>
+            </div>
+            <button :if={@chat} type="button" class="btn btn-ghost btn-xs btn-square" phx-click="star" phx-value-uuid={@chat.uuid} aria-label={if @chat.starred, do: gettext("Unstar"), else: gettext("Star")}>
+              <.icon name={if @chat.starred, do: "hero-star-solid", else: "hero-star"} class={if @chat.starred, do: "w-4 h-4 text-warning", else: "w-4 h-4"} />
+            </button>
+            <button :if={@chat} type="button" class="btn btn-ghost btn-xs btn-square text-error" phx-click="delete" aria-label={gettext("Delete")}
+              data-confirm={gettext("Delete this chat? Its files stay in the library.")}>
+              <.icon name="hero-trash" class="w-4 h-4" />
             </button>
           </div>
-          <div :for={entry <- @uploads.media.entries} class="flex items-center gap-2 text-xs">
-            <progress class="progress progress-primary w-32" value={entry.progress} max="100"></progress>
-            <span class="truncate">{entry.client_name}</span>
-            <button type="button" class="btn btn-ghost btn-xs" phx-click="cancel_upload" phx-value-ref={entry.ref}>×</button>
-          </div>
-          <div :if={@attachments != []} class="flex flex-wrap gap-2">
-            <div :for={{a, i} <- Enum.with_index(@attachments)} class="flex items-center gap-2 rounded-box border border-base-300 pl-1 pr-2 py-1 bg-base-200/40">
-              <img :if={thumb(a)} src={thumb(a)} class="w-10 h-10 rounded object-cover" alt="" />
-              <.icon :if={!thumb(a)} name={kind_icon(a["kind"])} class="w-6 h-6 opacity-70 m-2" />
-              <span class="text-xs truncate max-w-40">{a["name"]}</span>
-              <button type="button" class="btn btn-ghost btn-xs btn-square" phx-click="remove_attachment" phx-value-i={i} aria-label={gettext("Remove")}>×</button>
+
+          <%!-- the conversation; stays at its latest message as it grows --%>
+          <div class="flex-1 min-h-0 overflow-y-auto flex flex-col-reverse" id="lab-chat-scroll">
+            <div class="mb-auto px-4 py-4">
+              <%!-- before the first message: the model and the system prompt --%>
+              <div :if={!@chat} class="max-w-2xl mx-auto space-y-4" id="lab-chat-setup">
+                <div class="space-y-2" id="lab-chat-model">
+                  <Lab.models_head title={gettext("Model")} />
+                  <p :if={@endpoints == []} class="text-sm text-warning">{gettext("No endpoint is set up yet: add one with New endpoint.")}</p>
+                  <Lab.model_lists endpoints={@endpoints} />
+                  <Lab.model_row :for={t <- Enum.take(@targets, 1)} name="t[0]" target={t} endpoints={@endpoints} />
+                  <p class="text-xs opacity-60">{gettext("One model per chat. To compare models on the same message, use One-shot.")}</p>
+                </div>
+                <details class="collapse collapse-arrow bg-base-200/40 rounded-box" open={@setup["system"] != ""}>
+                  <summary class="collapse-title text-sm py-2 min-h-0">{gettext("System prompt")}</summary>
+                  <div class="collapse-content">
+                    <textarea name="s[system]" rows="3" class="textarea textarea-bordered w-full text-sm" phx-debounce="400">{@setup["system"]}</textarea>
+                  </div>
+                </details>
+                <p class="text-sm opacity-60 text-center pt-2">{gettext("Write the first message below. The switches beside it say what each reply is made of.")}</p>
+              </div>
+
+              <div :if={@chat} class={["grid gap-4", cols(length(@chat.results))]} id="lab-chat-columns">
+                <div :for={r <- @chat.results} class="min-w-0 space-y-4" id={"lab-chat-col-#{r.position}"}>
+                  <div :if={length(@chat.results) > 1} class="sticky top-0 z-[1] bg-base-100/90 border-b border-base-300 pb-1">
+                    <p class="font-mono text-xs font-semibold truncate" title={r.model}>{r.model}</p>
+                    <p class="text-xs opacity-60 truncate">{r.endpoint_name} · {money(r.cost)}</p>
+                  </div>
+                  <p :if={turns(@chat) == []} class="text-sm opacity-60">{gettext("Say something to start.")}</p>
+                  <div :for={{turn, i} <- Enum.with_index(turns(@chat))} class="space-y-1">
+                    <div class="chat chat-end">
+                      <div class="chat-bubble chat-bubble-primary text-sm max-w-[80%]">
+                        <div :if={turn_images(turn) != []} class="flex flex-wrap gap-1.5 mb-1.5">
+                          <Lab.picture :for={a <- turn_images(turn)} img={a} src={image_url(a, "medium")} href={image_url(a, "large")} max={112} />
+                        </div>
+                        <audio :for={a <- turn["attachments"] || []} :if={a["kind"] == "audio" and clip_url(a)} controls preload="metadata" src={clip_url(a)} class="w-64 max-w-full block mb-1.5"></audio>
+                        <span :for={a <- turn["attachments"] || []} :if={a["kind"] not in ["image", "audio"]} class="inline-flex items-center gap-1 text-xs rounded bg-primary-content/15 px-2 py-0.5 mb-1.5 mr-1">
+                          <.icon name={kind_icon(a["kind"])} class="w-3.5 h-3.5" /> {a["name"]}
+                        </span>
+                        <p :if={turn["text"] not in [nil, ""]} class="whitespace-pre-wrap break-words">{turn["text"]}</p>
+                      </div>
+                    </div>
+                    <% reply = Experiments.reply_to(r, i) %>
+                    <% asked = Experiments.turn_outputs(@chat, i) %>
+                    <div class="chat chat-start">
+                      <div :if={reply && reply_shown?(reply)} class="chat-bubble bg-base-200 text-base-content text-sm max-w-[85%]">
+                        <div :if={(reply["images"] || []) != []} class="flex flex-wrap gap-2 mb-1.5">
+                          <Lab.picture :for={img <- reply["images"]} :if={image_url(img, "original")} img={img} src={image_url(img, "original")} max={320} />
+                        </div>
+                        <audio :if={clip_url(reply["audio"])} controls preload="metadata" src={clip_url(reply["audio"])} class="w-72 max-w-full mb-1.5 block"></audio>
+                        <p :if={reply["text"] not in [nil, ""]} class="whitespace-pre-wrap break-words">{String.trim(reply["text"])}</p>
+                      </div>
+                      <div
+                        :if={reply && reply["error"]}
+                        class={[
+                          "chat-bubble text-sm border flex items-start gap-2 max-w-[85%]",
+                          if(reply["skipped"],
+                            do: "bg-warning/10 border-warning/40 text-base-content",
+                            else: "bg-error/10 border-error/30 text-error"
+                          )
+                        ]}
+                        role="status"
+                      >
+                        <.icon name={if reply["skipped"], do: "hero-forward", else: "hero-exclamation-triangle"} class="w-4 h-4 shrink-0 mt-0.5" />
+                        <span>
+                          <span :if={reply["skipped"]} class="font-medium">{gettext("Skipped:")}</span>
+                          {reply["error"]}
+                        </span>
+                      </div>
+                      <div :if={!reply && busy?(@chat)} class="chat-bubble bg-base-200"><Lab.answer_skeleton outputs={asked} /></div>
+                      <div :if={reply || busy?(@chat)} class="chat-footer text-xs opacity-60 tabular-nums flex flex-wrap items-center gap-1 mt-0.5">
+                        <span class="inline-flex items-center gap-0.5" title={gettext("What the reply was asked to be")}>
+                          <.icon :for={o <- asked} name={output_icon(o)} class="w-3.5 h-3.5" />
+                          {Enum.map_join(asked, " + ", &output_label/1)}
+                        </span>
+                        <span :if={reply && reply["latency_ms"]}>· {seconds(reply["latency_ms"])}</span>
+                        <span :if={reply && reply_shown?(reply)}>· {money(reply["cost"])}</span>
+                        <span :if={reply && reply["audio_error"]} class="text-warning">· {gettext("not spoken: %{reason}", reason: reply["audio_error"])}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
-          <p :if={@error} class="text-error text-sm" role="alert">{@error}</p>
+
+          <%!-- the message box: what the reply is made of, the message, files --%>
+          <div class="shrink-0 border-t border-base-300 bg-base-100 px-4 py-3 space-y-2" id="lab-chat-composer">
+            <div class="flex flex-wrap items-center gap-2" id="lab-chat-reply-as">
+              <span class="text-xs font-medium opacity-70">{gettext("Reply with")}</span>
+              <div class="join" role="group" aria-label={gettext("Reply with")}>
+                <button
+                  :for={{out, label, icon} <- reply_formats()}
+                  type="button"
+                  class={["btn btn-xs join-item gap-1", if(out in @setup["outputs"], do: "btn-primary", else: "btn-outline")]}
+                  phx-click="toggle_output"
+                  phx-value-output={out}
+                  aria-pressed={to_string(out in @setup["outputs"])}
+                >
+                  <.icon name={if(out in @setup["outputs"], do: "hero-check", else: icon)} class="w-3.5 h-3.5" /> {label}
+                </button>
+              </div>
+              <span class="text-xs opacity-70" id="lab-chat-reply-hint">{reply_hint(@setup["outputs"], @chat)}</span>
+            </div>
+            <Lab.speech_fields
+              :if={"audio" in @setup["outputs"]}
+              prefix="s"
+              form={@setup}
+              endpoint={speech_endpoint(@chat, @targets, @endpoints)}
+              model_label={gettext("Speaking model (reads each answer aloud)")}
+            />
+
+            <div :if={@attachments != [] or @uploads.media.entries != []} class="flex flex-wrap gap-2">
+              <div :for={entry <- @uploads.media.entries} class="flex items-center gap-2 text-xs rounded-box border border-base-300 px-2 py-1">
+                <progress class="progress progress-primary w-24" value={entry.progress} max="100"></progress>
+                <span class="truncate max-w-40">{entry.client_name}</span>
+                <button type="button" class="btn btn-ghost btn-xs btn-square" phx-click="cancel_upload" phx-value-ref={entry.ref} aria-label={gettext("Remove")}>×</button>
+              </div>
+              <div :for={{a, i} <- Enum.with_index(@attachments)} class="flex items-center gap-2 rounded-box border border-base-300 pl-1 pr-1 py-1 bg-base-200/40">
+                <img :if={thumb(a)} src={thumb(a)} class="w-10 h-10 rounded object-cover" alt="" />
+                <.icon :if={!thumb(a)} name={kind_icon(a["kind"])} class="w-6 h-6 opacity-70 m-2" />
+                <span class="text-xs truncate max-w-40">{a["name"]}</span>
+                <button type="button" class="btn btn-ghost btn-xs btn-square" phx-click="remove_attachment" phx-value-i={i} aria-label={gettext("Remove")}>×</button>
+              </div>
+            </div>
+
+            <textarea id="lab-chat-message" name="message" rows="2" class="textarea textarea-bordered w-full"
+              placeholder={gettext("Your message")} phx-debounce="300">{@message}</textarea>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="btn btn-sm btn-ghost gap-1 focus-within:ring-2 focus-within:ring-primary">
+                <.icon name="hero-paper-clip" class="w-4 h-4" /> {gettext("Add files")}
+                <.live_file_input upload={@uploads.media} class="sr-only" />
+              </label>
+              <PhoenixKitAI.Web.Components.Dictate.recorder
+                id={@recorder_id}
+                format={:wav_16k}
+                max_seconds={300}
+                label={gettext("Record a voice message")}
+                send_label={gettext("Attach")}
+                send_icon="hero-paper-clip"
+                sending_label={gettext("Attaching…")}
+                busy={false}
+                errors={:inline}
+                target={nil}
+              />
+              <span :if={@storing > 0} class="text-xs opacity-70 flex items-center gap-1">
+                <span class="loading loading-spinner loading-xs"></span> {gettext("Storing…")}
+              </span>
+              <p :if={@error} class="text-error text-sm" role="alert">{@error}</p>
+              <div class="flex-1"></div>
+              <button type="submit" class="btn btn-primary btn-sm" disabled={(@chat == nil and @targets == []) or @storing > 0 or busy?(@chat)}>
+                <.icon name="hero-paper-airplane" class="w-4 h-4" /> {gettext("Send")}
+              </button>
+            </div>
+          </div>
         </form>
       </div>
+      <Lab.lightbox lightbox={@lightbox} />
     </Lab.lab>
     """
+  end
+
+  defp turn_images(turn),
+    do: for(a <- turn["attachments"] || [], a["kind"] == "image", image_url(a, "medium"), do: a)
+
+  defp output_icon("image"), do: "hero-photo"
+  defp output_icon("audio"), do: "hero-speaker-wave"
+  defp output_icon(_), do: "hero-chat-bubble-bottom-center-text"
+
+  defp output_label("image"), do: gettext("Image")
+  defp output_label("audio"), do: gettext("Audio")
+  defp output_label(_), do: gettext("Text")
+
+  # What the switches mean for the next reply, in words.
+  defp reply_hint(outs, chat) do
+    picture =
+      cond do
+        "image" not in outs ->
+          nil
+
+        chat && made_picture?(chat) ->
+          gettext("Every reply is a picture: it edits a picture you attach, else its last one.")
+
+        true ->
+          gettext(
+            "Every reply is a picture: it edits a picture you attach, else draws a new one."
+          )
+      end
+
+    spoken = if "audio" in outs, do: gettext("Every reply is also spoken."), else: nil
+    words = if outs == ["text"], do: gettext("Replies in words only."), else: nil
+
+    [picture, spoken, words] |> Enum.reject(&is_nil/1) |> Enum.join(" ")
+  end
+
+  defp made_picture?(chat) do
+    Enum.any?(chat.results, fn r ->
+      Enum.any?(r.output_json["replies"] || [], &((&1["images"] || []) != []))
+    end)
+  end
+
+  # Whose speaking models are offered: the chat's endpoint, else the one picked.
+  defp speech_endpoint(chat, targets, endpoints) do
+    uuid =
+      case chat do
+        %{results: [r | _]} -> r.endpoint_uuid
+        _ -> (List.first(targets) || %{})["endpoint_uuid"]
+      end
+
+    Enum.find(endpoints, &(&1.uuid == uuid))
   end
 end
