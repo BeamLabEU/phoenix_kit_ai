@@ -54,6 +54,7 @@ defmodule PhoenixKitAI.Web.Experiments do
         page_crumbs: [],
         current_path: path(),
         endpoints: endpoints,
+        connections: Lab.connections(),
         prompts: AI.list_prompts(enabled: true),
         vars: %{},
         form: blank_form(),
@@ -118,6 +119,7 @@ defmodule PhoenixKitAI.Web.Experiments do
       "mode" => "text",
       "outputs" => ["text"],
       "voice_model" => "",
+      "voice_source" => "",
       "schema" => "",
       "criteria" => "",
       "format" => "",
@@ -211,7 +213,12 @@ defmodule PhoenixKitAI.Web.Experiments do
       "max_tokens" => to_string(input["max_tokens"] || ""),
       "label" => exp.label || ""
     })
-    |> Map.merge(Map.new(~w(format voice voice_model language transport), &{&1, input[&1] || ""}))
+    |> Map.merge(
+      Map.new(
+        ~w(format voice voice_source voice_model language transport),
+        &{&1, input[&1] || ""}
+      )
+    )
   end
 
   # The template's own text when there is one, else what was sent.
@@ -389,7 +396,7 @@ defmodule PhoenixKitAI.Web.Experiments do
 
     with {:ok, input} <- build_input(a.form, a.vars),
          targets when targets != [] <-
-           Enum.filter(a.targets, &(&1["endpoint_uuid"] not in [nil, ""])) do
+           Enum.filter(a.targets, &Lab.target_set?/1) do
       attrs = %{
         input: input,
         attachments: a.attachments,
@@ -544,7 +551,9 @@ defmodule PhoenixKitAI.Web.Experiments do
   # An endpoint saved (in another tab, say): the lists follow.
   def handle_info({event, _uuid}, socket)
       when event in [:endpoint_created, :endpoint_updated, :endpoint_deleted],
-      do: {:noreply, assign(socket, endpoints: Lab.enabled_endpoints())}
+      do:
+        {:noreply,
+         assign(socket, endpoints: Lab.enabled_endpoints(), connections: Lab.connections())}
 
   def handle_info(msg, socket) do
     Logger.debug(
@@ -728,7 +737,10 @@ defmodule PhoenixKitAI.Web.Experiments do
   defp speech_input(base, outputs, f) do
     if "audio" in outputs,
       do:
-        base |> put_present("voice", f["voice"]) |> put_present("voice_model", f["voice_model"]),
+        base
+        |> put_present("voice", f["voice"])
+        |> put_present("voice_source", f["voice_source"])
+        |> put_present("voice_model", f["voice_model"]),
       else: base
   end
 
@@ -916,12 +928,9 @@ defmodule PhoenixKitAI.Web.Experiments do
     |> Enum.filter(fn {i, row} -> is_map(row) and match?({_, ""}, Integer.parse(i)) end)
     |> Enum.sort_by(fn {i, _} -> i |> Integer.parse() |> elem(0) end)
     |> Enum.map(fn {_, row} ->
-      %{"endpoint_uuid" => text(row["endpoint_uuid"]), "model" => String.trim(text(row["model"]))}
+      Lab.target_from(row)
     end)
   end
-
-  defp text(v) when is_binary(v), do: v
-  defp text(_), do: ""
 
   # ── view helpers ─────────────────────────────────────────────────────
 
@@ -1226,6 +1235,8 @@ defmodule PhoenixKitAI.Web.Experiments do
                     prefix="f"
                     form={@form}
                     endpoint={first_endpoint(@endpoints, @targets)}
+                    endpoints={@endpoints}
+                    connections={@connections}
                     model_label={gettext("Speaking model (reads written answers aloud)")}
                   />
                 </div>
@@ -1242,9 +1253,9 @@ defmodule PhoenixKitAI.Web.Experiments do
                 </:actions>
               </Lab.models_head>
               <p :if={@endpoints == []} class="text-sm text-warning">{gettext("No endpoint is set up yet: add one with New endpoint.")}</p>
-              <Lab.model_lists endpoints={@endpoints} />
+              <Lab.model_lists endpoints={@endpoints} connections={@connections} />
               <div :for={{t, i} <- Enum.with_index(@targets)} class="flex gap-2 items-center">
-                <Lab.model_row name={"t[#{i}]"} target={t} endpoints={@endpoints} />
+                <Lab.model_row name={"t[#{i}]"} target={t} endpoints={@endpoints} connections={@connections} />
                 <button type="button" class="btn btn-ghost btn-xs btn-square" phx-click="remove_target" phx-value-i={i} aria-label={gettext("Remove")}>×</button>
               </div>
               <p class="text-xs opacity-60">{gettext("Pick the endpoint (the connection) on the left. Leave the model empty for the endpoint's own, or pick another from the list to try it through the same connection.")}</p>

@@ -69,14 +69,14 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     assert html =~ "New chat"
     assert has_element?(view, "#ai-lab-tabs a[aria-selected=true]", "Conversation")
     refute has_element?(view, "button", "Add a model")
-    assert has_element?(view, "#lab-chat-model select[name='t[0][endpoint_uuid]']")
+    assert has_element?(view, "#lab-chat-model select[name='t[0][source]']")
     assert has_element?(view, "#lab-chat-model input[name='t[0][model]'][list]")
 
     # A second row in the form is not a second model.
     view
     |> form("#lab-chat-form", %{
       "s" => %{"label" => "One talker", "system" => "Be brief."},
-      "t" => %{"0" => %{"endpoint_uuid" => e.uuid, "model" => "y/model-b"}},
+      "t" => %{"0" => %{"source" => e.uuid, "model" => "y/model-b"}},
       "message" => "Hello"
     })
     |> render_submit()
@@ -244,6 +244,62 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     assert has_element?(view, "#lab-reply-0-0", "Hello there")
   end
 
+  test "any model straight from a connection, no endpoint: picked, asked, and switched to", %{
+    conn: conn,
+    endpoint: e
+  } do
+    c = seed_openrouter_connection("Lab key", data: %{"api_key" => "sk-or-v1-test"})
+    test_pid = self()
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      {:ok, raw, conn} = Plug.Conn.read_body(conn)
+      body = Jason.decode!(raw)
+      send(test_pid, {:asked_model, body["model"]})
+
+      Req.Test.json(conn, %{
+        "model" => body["model"],
+        "choices" => [
+          %{"message" => %{"role" => "assistant", "content" => "Hi from " <> body["model"]}}
+        ],
+        "usage" => %{"prompt_tokens" => 3, "completion_tokens" => 2}
+      })
+    end)
+
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat")
+
+    assert has_element?(
+             view,
+             "#lab-chat-model select[name='t[0][source]'] option[value='c:#{c.uuid}']",
+             "Any model on Lab key"
+           )
+
+    view
+    |> form("#lab-chat-form", %{
+      "t" => %{"0" => %{"source" => "c:" <> c.uuid, "model" => "z/free-pick"}},
+      "message" => "Hi"
+    })
+    |> render_change()
+
+    view |> form("#lab-chat-form") |> render_submit()
+    assert_receive {:asked_model, "z/free-pick"}, 2_000
+
+    [chat] = Experiments.list(kind: "chat")
+    chat = wait_done(chat.uuid)
+    assert [%{"connection_uuid" => cu, "model" => "z/free-pick"}] = chat.targets
+    assert cu == c.uuid
+
+    assert [%{endpoint_uuid: nil, endpoint_name: "Lab key", model: "z/free-pick"} = r] =
+             chat.results
+
+    assert %{"text" => "Hi from z/free-pick"} = Experiments.reply_to(r, 0)
+
+    # A connection without a model is not a choice yet; then back to an endpoint.
+    assert {:error, :model_required} = Experiments.switch_model(chat, {:connection, c.uuid}, "")
+    assert {:ok, chat} = Experiments.switch_model(chat, e.uuid, "")
+    assert [%{endpoint_uuid: eu, model: "x/model-a"}] = chat.results
+    assert eu == e.uuid
+  end
+
   test "the header's model picker moves the chat to another model from the next message", %{
     conn: conn,
     endpoint: e
@@ -260,7 +316,7 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     assert has_element?(view, "#lab-chat-switch input[name='switch[model]'][value='x/model-a']")
 
     view
-    |> form("#lab-chat-form", %{"switch" => %{"endpoint_uuid" => e.uuid, "model" => "y/model-b"}})
+    |> form("#lab-chat-form", %{"switch" => %{"source" => e.uuid, "model" => "y/model-b"}})
     |> render_change()
 
     chat = Experiments.get(chat.uuid)
@@ -435,7 +491,7 @@ defmodule PhoenixKitAI.Web.LabChatTest do
 
     view
     |> form("#lab-chat-form", %{
-      "t" => %{"0" => %{"endpoint_uuid" => e.uuid, "model" => "g/image-model"}},
+      "t" => %{"0" => %{"source" => e.uuid, "model" => "g/image-model"}},
       "message" => "Paint a boat"
     })
     |> render_change()

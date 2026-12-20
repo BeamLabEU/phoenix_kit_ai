@@ -40,6 +40,7 @@ defmodule PhoenixKitAI.Web.LabChat do
        page_crumbs: [],
        current_path: Lab.path(:chat),
        endpoints: endpoints,
+       connections: Lab.connections(),
        chat: nil,
        watching: nil,
        targets: default_targets(endpoints),
@@ -286,15 +287,24 @@ defmodule PhoenixKitAI.Web.LabChat do
 
   # The header's model picker: the next message goes to the model picked.
   defp maybe_switch(%{assigns: %{chat: %{results: [r]} = chat}} = socket, %{} = sw) do
-    endpoint = sw["endpoint_uuid"]
+    current = Lab.source_value(chat_target(chat))
+    picked = if is_binary(sw["source"]), do: sw["source"], else: current
     model = if is_binary(sw["model"]), do: String.trim(sw["model"]), else: r.model
-    # A new endpoint starts on its own model, unless one was typed with it.
-    model = if endpoint != r.endpoint_uuid and model == r.model, do: "", else: model
+    # A new endpoint starts on its own model, unless one was typed with it;
+    # a connection keeps the model: it has none of its own.
+    endpoint_changed? = picked != current and not String.starts_with?(picked, "c:")
+    model = if endpoint_changed? and model == r.model, do: "", else: model
 
-    with true <- is_binary(endpoint),
-         true <- endpoint != r.endpoint_uuid or model != r.model,
+    source =
+      case picked do
+        "c:" <> uuid -> {:connection, uuid}
+        uuid -> uuid
+      end
+
+    with true <- picked != "",
+         true <- picked != current or model != r.model,
          true <- Lab.may_see?(socket, chat),
-         {:ok, chat} <- Experiments.switch_model(chat, endpoint, model) do
+         {:ok, chat} <- Experiments.switch_model(chat, source, model) do
       socket |> assign(chat: chat) |> Lab.load_history()
     else
       {:error, :busy} ->
@@ -306,6 +316,18 @@ defmodule PhoenixKitAI.Web.LabChat do
   end
 
   defp maybe_switch(socket, _sw), do: socket
+
+  # What the chat's one model is asked through, as a picker's target.
+  defp chat_target(%{targets: [t | _]}) when is_map(t), do: t
+
+  defp chat_target(%{results: [r | _]}),
+    do: %{"endpoint_uuid" => r.endpoint_uuid, "model" => r.model}
+
+  defp chat_target(_chat), do: %{}
+
+  defp model_list(%{"connection_uuid" => uuid}) when is_binary(uuid), do: "lab-models-c-" <> uuid
+  defp model_list(%{"endpoint_uuid" => uuid}) when is_binary(uuid), do: "lab-models-" <> uuid
+  defp model_list(_target), do: nil
 
   defp same_model?(a, b), do: String.trim_leading(a, "~") == b or String.ends_with?(a, "/" <> b)
 
@@ -341,7 +363,7 @@ defmodule PhoenixKitAI.Web.LabChat do
   defp ensure_chat(socket) do
     a = socket.assigns
     # One model per chat (older chats may hold up to four).
-    targets = a.targets |> Enum.filter(&(&1["endpoint_uuid"] not in [nil, ""])) |> Enum.take(1)
+    targets = a.targets |> Enum.filter(&Lab.target_set?/1) |> Enum.take(1)
 
     if String.trim(a.message) == "" and a.attachments == [] do
       {:error, :empty_input}
@@ -404,7 +426,9 @@ defmodule PhoenixKitAI.Web.LabChat do
   # An endpoint saved (in another tab, say): the list follows.
   def handle_info({event, _uuid}, socket)
       when event in [:endpoint_created, :endpoint_updated, :endpoint_deleted],
-      do: {:noreply, assign(socket, endpoints: Lab.enabled_endpoints())}
+      do:
+        {:noreply,
+         assign(socket, endpoints: Lab.enabled_endpoints(), connections: Lab.connections())}
 
   def handle_info(msg, socket) do
     Logger.debug("[PhoenixKitAI.Web.LabChat] unexpected message: #{MessageShape.describe(msg)}")
@@ -490,15 +514,12 @@ defmodule PhoenixKitAI.Web.LabChat do
     |> Enum.filter(fn {i, row} -> is_map(row) and match?({_, ""}, Integer.parse(i)) end)
     |> Enum.sort_by(fn {i, _} -> i |> Integer.parse() |> elem(0) end)
     |> Enum.map(fn {_, row} ->
-      %{"endpoint_uuid" => text(row["endpoint_uuid"]), "model" => String.trim(text(row["model"]))}
+      Lab.target_from(row)
     end)
     |> Enum.take(1)
   end
 
   defp parse_targets(_rows, current), do: current
-
-  defp text(v) when is_binary(v), do: v
-  defp text(_), do: ""
 
   defp kind_icon("image"), do: "hero-photo"
   defp kind_icon("audio"), do: "hero-musical-note"
@@ -610,7 +631,7 @@ defmodule PhoenixKitAI.Web.LabChat do
           phx-change="change"
           phx-submit="send"
         >
-          <Lab.model_lists endpoints={@endpoints} />
+          <Lab.model_lists endpoints={@endpoints} connections={@connections} />
           <%!-- header: the title, the model, the total --%>
           <div class="shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 border-b border-base-300" id="lab-chat-head">
             <input
@@ -624,20 +645,19 @@ defmodule PhoenixKitAI.Web.LabChat do
               phx-debounce="600"
             />
             <div :for={r <- (@chat && @chat.results) || []} :if={@chat && length(@chat.results) == 1} class="flex items-center gap-1 min-w-0" id="lab-chat-switch">
-              <select
-                name="switch[endpoint_uuid]"
-                class="select select-xs select-bordered max-w-36"
-                aria-label={gettext("Endpoint")}
+              <Lab.source_select
+                name="switch[source]"
+                value={Lab.source_value(chat_target(@chat))}
+                endpoints={@endpoints}
+                connections={@connections}
                 disabled={busy?(@chat)}
-              >
-                <option :for={e <- @endpoints} value={e.uuid} selected={e.uuid == r.endpoint_uuid}>{e.name}</option>
-                <option :if={!Enum.any?(@endpoints, &(&1.uuid == r.endpoint_uuid))} value={r.endpoint_uuid} selected>{r.endpoint_name}</option>
-              </select>
+                class="select select-xs select-bordered max-w-44"
+              />
               <input
                 type="text"
                 name="switch[model]"
                 value={r.model}
-                list={r.endpoint_uuid && "lab-models-" <> r.endpoint_uuid}
+                list={model_list(chat_target(@chat))}
                 class="input input-xs input-bordered font-mono w-64"
                 aria-label={gettext("Model: switch it for the next message")}
                 title={gettext("Switch the model for the next message")}
@@ -674,7 +694,7 @@ defmodule PhoenixKitAI.Web.LabChat do
                 <div class="space-y-2" id="lab-chat-model">
                   <Lab.models_head title={gettext("Model")} />
                   <p :if={@endpoints == []} class="text-sm text-warning">{gettext("No endpoint is set up yet: add one with New endpoint.")}</p>
-                  <Lab.model_row :for={t <- Enum.take(@targets, 1)} name="t[0]" target={t} endpoints={@endpoints} />
+                  <Lab.model_row :for={t <- Enum.take(@targets, 1)} name="t[0]" target={t} endpoints={@endpoints} connections={@connections} />
                   <p class="text-xs opacity-60">{gettext("One model per chat. To compare models on the same message, use One-shot.")}</p>
                 </div>
                 <details class="collapse collapse-arrow bg-base-200/40 rounded-box" open={@setup["system"] != ""}>

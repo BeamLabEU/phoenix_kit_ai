@@ -404,19 +404,58 @@ defmodule PhoenixKitAI.Web.Lab do
     do: ~w(alloy ash ballad coral echo fable nova onyx sage shimmer verse marin cedar)
 
   attr(:endpoints, :list, required: true)
+  attr(:connections, :list, default: [])
 
-  @doc "One list of models per endpoint, for the pickers' `list=`."
+  @doc "One list of models per endpoint and per connection, for the pickers' `list=`."
   def model_lists(assigns) do
     ~H"""
     <datalist :for={e <- @endpoints} id={"lab-models-" <> e.uuid}>
       <option :for={{id, label} <- model_choices(e)} value={id}>{label}</option>
     </datalist>
+    <datalist :for={c <- @connections} id={"lab-models-c-" <> c.uuid}>
+      <option :for={{id, label} <- model_choices(Experiments.connection_endpoint(c.uuid, nil))} value={id}>{label}</option>
+    </datalist>
     """
   end
+
+  @doc """
+  A picker's value for a target: `"c:<uuid>"` for a model straight from a
+  connection, else the endpoint's uuid.
+  """
+  def source_value(%{"connection_uuid" => uuid}) when is_binary(uuid) and uuid != "",
+    do: "c:" <> uuid
+
+  def source_value(%{"endpoint_uuid" => uuid}) when is_binary(uuid), do: uuid
+  def source_value(_target), do: ""
+
+  @doc "A target from a picker row (`source` and `model`; `endpoint_uuid` still read)."
+  def target_from(row) when is_map(row) do
+    model = String.trim(text(row["model"]))
+
+    case text(row["source"] || row["endpoint_uuid"]) do
+      "c:" <> uuid -> %{"connection_uuid" => uuid, "model" => model}
+      "e:" <> uuid -> %{"endpoint_uuid" => uuid, "model" => model}
+      uuid -> %{"endpoint_uuid" => uuid, "model" => model}
+    end
+  end
+
+  @doc "Whether a target names something to ask (a connection needs a model too)."
+  def target_set?(%{"connection_uuid" => uuid, "model" => m}),
+    do: uuid not in [nil, ""] and m not in [nil, ""]
+
+  def target_set?(%{"endpoint_uuid" => uuid}), do: uuid not in [nil, ""]
+  def target_set?(_target), do: false
+
+  @doc "The AI connections a model can be picked from directly."
+  def connections, do: Experiments.connections()
+
+  defp text(v) when is_binary(v), do: v
+  defp text(_v), do: ""
 
   attr(:name, :string, required: true, doc: "The field's name prefix, e.g. t[0].")
   attr(:target, :map, required: true)
   attr(:endpoints, :list, required: true)
+  attr(:connections, :list, default: [])
   attr(:disabled, :boolean, default: false)
 
   @doc """
@@ -425,35 +464,77 @@ defmodule PhoenixKitAI.Web.Lab do
   from its catalogue or typed.
   """
   def model_row(assigns) do
+    conn_uuid = assigns.target["connection_uuid"]
+
     assigns =
-      assign(
-        assigns,
-        :own,
-        Enum.find_value(
-          assigns.endpoints,
-          &(&1.uuid == assigns.target["endpoint_uuid"] && &1.model)
-        )
+      assign(assigns,
+        value: source_value(assigns.target),
+        connection?: conn_uuid not in [nil, ""],
+        list:
+          if(conn_uuid not in [nil, ""],
+            do: "lab-models-c-" <> conn_uuid,
+            else:
+              assigns.target["endpoint_uuid"] && "lab-models-" <> assigns.target["endpoint_uuid"]
+          ),
+        own:
+          Enum.find_value(
+            assigns.endpoints,
+            &(&1.uuid == assigns.target["endpoint_uuid"] && &1.model)
+          )
       )
 
     ~H"""
     <div class="flex flex-wrap gap-2 items-center flex-1 min-w-0">
-      <select name={@name <> "[endpoint_uuid]"} class="select select-sm select-bordered w-48" disabled={@disabled}
-        aria-label={gettext("Endpoint")}>
-        <option :for={e <- @endpoints} value={e.uuid} selected={e.uuid == @target["endpoint_uuid"]}>{e.name}</option>
-      </select>
+      <.source_select name={@name <> "[source]"} value={@value} endpoints={@endpoints} connections={@connections}
+        disabled={@disabled} class="select select-sm select-bordered w-56" />
       <input
         type="text"
         name={@name <> "[model]"}
         value={@target["model"]}
-        list={@target["endpoint_uuid"] && "lab-models-" <> @target["endpoint_uuid"]}
-        class="input input-sm input-bordered flex-1 min-w-48 font-mono text-xs"
-        placeholder={if @own, do: gettext("Its own model: %{model}", model: @own), else: gettext("Pick a model")}
-        aria-label={gettext("Model (optional)")}
+        list={@list}
+        class={["input input-sm input-bordered flex-1 min-w-48 font-mono text-xs", @connection? and @target["model"] in [nil, ""] && "input-warning"]}
+        placeholder={
+          cond do
+            @connection? -> gettext("Pick or type a model")
+            @own -> gettext("Its own model: %{model}", model: @own)
+            true -> gettext("Pick a model")
+          end
+        }
+        aria-label={if @connection?, do: gettext("Model"), else: gettext("Model (optional)")}
         autocomplete="off"
         disabled={@disabled}
         phx-debounce="400"
       />
     </div>
+    """
+  end
+
+  attr(:name, :string, required: true)
+  attr(:value, :string, required: true)
+  attr(:endpoints, :list, required: true)
+  attr(:connections, :list, default: [])
+  attr(:disabled, :boolean, default: false)
+  attr(:class, :string, default: "select select-sm select-bordered")
+  attr(:blank, :string, default: nil, doc: "A first choice with no value, when given.")
+  attr(:rest, :global)
+
+  @doc """
+  Where a model is asked: one of the endpoints, or any model straight from
+  an AI connection (`"c:<uuid>"`), for trying one before making an endpoint.
+  """
+  def source_select(assigns) do
+    ~H"""
+    <select name={@name} class={@class} disabled={@disabled} aria-label={gettext("Endpoint or connection")} {@rest}>
+      <option :if={@blank} value="" selected={@value == ""}>{@blank}</option>
+      <optgroup :if={@endpoints != []} label={gettext("Endpoints")}>
+        <option :for={e <- @endpoints} value={e.uuid} selected={e.uuid == @value}>{e.name}</option>
+      </optgroup>
+      <optgroup :if={@connections != []} label={gettext("Any model, no endpoint needed")}>
+        <option :for={c <- @connections} value={"c:" <> c.uuid} selected={"c:" <> c.uuid == @value}>
+          {gettext("Any model on %{connection}", connection: c.name)}
+        </option>
+      </optgroup>
+    </select>
     """
   end
 
@@ -615,23 +696,45 @@ defmodule PhoenixKitAI.Web.Lab do
 
   attr(:prefix, :string, required: true, doc: "The form's name prefix: f or s.")
   attr(:form, :map, required: true)
-  attr(:endpoint, :any, required: true, doc: "Whose speaking models are listed.")
+
+  attr(:endpoint, :any,
+    required: true,
+    doc: "The answering model's endpoint (the default reader's)."
+  )
+
+  attr(:endpoints, :list, default: [], doc: "Endpoints that may read instead.")
+  attr(:connections, :list, default: [], doc: "Connections whose speaking models may read.")
   attr(:model_label, :string, required: true)
+
+  defp voice_picked(%{form: form}) do
+    case form["voice_source"] do
+      source when is_binary(source) and source != "" -> Experiments.source_endpoint(source, nil)
+      _ -> nil
+    end
+  end
 
   @doc "The speaking model and voice of spoken answers, as lists to pick from."
   def speech_fields(assigns) do
     assigns =
       assign(assigns,
-        speakers: speaking_choices(assigns.endpoint),
+        speakers: speaking_choices(voice_picked(assigns) || assigns.endpoint),
+        picked: voice_picked(assigns),
         voices: openai_voices()
       )
 
     ~H"""
-    <div class="grid gap-2 sm:grid-cols-2">
+    <div class="grid gap-2 sm:grid-cols-3">
+      <label :if={@endpoints != [] or @connections != []} class="flex flex-col gap-1">
+        <span class="text-xs">{gettext("Read by")}</span>
+        <.source_select name={@prefix <> "[voice_source]"} value={@form["voice_source"] || ""} endpoints={@endpoints}
+          connections={@connections} blank={gettext("The answering model's endpoint")} class="select select-sm select-bordered w-full" />
+      </label>
       <label class="flex flex-col gap-1">
         <span class="text-xs">{@model_label}</span>
         <select name={@prefix <> "[voice_model]"} class="select select-sm select-bordered w-full font-mono text-xs">
-          <option value="" selected={@form["voice_model"] in [nil, ""]}>openai/gpt-audio-mini ({gettext("default")})</option>
+          <option value="" selected={@form["voice_model"] in [nil, ""]}>
+            {if @picked && @picked.model, do: gettext("Its own model: %{model}", model: @picked.model), else: "openai/gpt-audio-mini (" <> gettext("default") <> ")"}
+          </option>
           <option
             :for={{id, label} <- @speakers}
             :if={id != "openai/gpt-audio-mini"}

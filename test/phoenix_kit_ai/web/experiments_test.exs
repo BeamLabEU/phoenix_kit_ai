@@ -47,7 +47,7 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
     assert html =~ "Nothing kept yet."
     assert has_element?(view, "#ai-lab-tabs a[aria-selected=true]", "One-shot")
     assert has_element?(view, "#experiment-title")
-    assert has_element?(view, "select[name='t[0][endpoint_uuid]'] option", "Rater")
+    assert has_element?(view, "select[name='t[0][source]'] option", "Rater")
   end
 
   test "running without a message or a file says so", %{conn: conn} do
@@ -59,9 +59,9 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
   test "adding and removing models", %{conn: conn} do
     {:ok, view, _} = live(conn, "/en/admin/ai/lab")
     view |> element("button", "Add a model") |> render_click()
-    assert has_element?(view, "select[name='t[1][endpoint_uuid]']")
+    assert has_element?(view, "select[name='t[1][source]']")
     view |> element("button[phx-click=remove_target][phx-value-i='1']") |> render_click()
-    refute has_element?(view, "select[name='t[1][endpoint_uuid]']")
+    refute has_element?(view, "select[name='t[1][source]']")
   end
 
   test "an experiment opens with its answers, the table and its settings", %{
@@ -151,7 +151,7 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
     view
     |> form("#experiment-form", %{
       "f" => %{"message" => "hi"},
-      "t" => %{"0" => %{"endpoint_uuid" => e.uuid, "model" => "typed/at-the-last-moment"}}
+      "t" => %{"0" => %{"source" => e.uuid, "model" => "typed/at-the-last-moment"}}
     })
     |> render_submit()
 
@@ -192,7 +192,7 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
     |> form("#experiment-form", %{
       "f" => %{"prompt_uuid" => prompt.uuid},
       "v" => %{"Subject" => "this photo", "Use" => "a magazine"},
-      "t" => %{"0" => %{"endpoint_uuid" => e.uuid, "model" => ""}}
+      "t" => %{"0" => %{"source" => e.uuid, "model" => ""}}
     })
     |> render_submit()
 
@@ -274,7 +274,7 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
     view
     |> form("#experiment-form", %{
       "f" => %{"message" => "Hello there", "voice" => "alloy"},
-      "t" => %{"0" => %{"endpoint_uuid" => e.uuid, "model" => "openai/gpt-audio-mini"}}
+      "t" => %{"0" => %{"source" => e.uuid, "model" => "openai/gpt-audio-mini"}}
     })
     |> render_submit()
 
@@ -375,7 +375,7 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
     view
     |> form("#experiment-form", %{
       "f" => %{"message" => "Hi", "format" => "Answer only in Morse code", "label" => "Morse"},
-      "t" => %{"0" => %{"endpoint_uuid" => e.uuid, "model" => ""}}
+      "t" => %{"0" => %{"source" => e.uuid, "model" => ""}}
     })
     |> render_submit()
 

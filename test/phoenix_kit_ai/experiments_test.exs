@@ -520,6 +520,46 @@ defmodule PhoenixKitAI.ExperimentsTest do
       assert hd(spoken["messages"])["content"] =~ "Read the user's text aloud"
     end
 
+    test "a speaking endpoint of its own reads the answer, with its own model" do
+      test_pid = self()
+      use_files(test_pid)
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        body = Jason.decode!(raw)
+        send(test_pid, {:post, body})
+
+        if body["stream"] do
+          Plug.Conn.send_resp(conn, 200, spoken_sse("Hello"))
+        else
+          Req.Test.json(conn, %{
+            "choices" => [%{"message" => %{"role" => "assistant", "content" => "Hello"}}],
+            "usage" => %{"prompt_tokens" => 3, "completion_tokens" => 1}
+          })
+        end
+      end)
+
+      e = endpoint()
+      reader = endpoint(%{name: "Reader", model: "openai/gpt-audio"})
+
+      {:ok, exp} =
+        Experiments.run(
+          %{
+            input: %{
+              "message" => "Say hi",
+              "outputs" => ["text", "audio"],
+              "voice_source" => reader.uuid
+            },
+            targets: [%{endpoint_uuid: e.uuid, model: "x/writer"}]
+          },
+          sync: true
+        )
+
+      assert [%{status: "ok", output_json: %{"audio" => [_]}}] = exp.results
+      assert_received {:post, %{"model" => "x/writer"}}
+      assert_received {:post, %{"model" => "openai/gpt-audio", "stream" => true}}
+    end
+
     test "a speaking model answers in its own voice, in one call" do
       test_pid = self()
       use_files(test_pid)

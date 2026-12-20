@@ -188,15 +188,21 @@ defmodule PhoenixKitAI.Experiments do
       user_uuid: opts[:user_uuid],
       input: attrs["input"] || %{},
       attachments: attrs["attachments"] || [],
-      targets: Enum.map(targets, &Map.take(stringify(&1), ["endpoint_uuid", "model"])),
+      targets: Enum.map(targets, &target_map/1),
       status: "running"
     })
     |> repo().insert!()
   end
 
   defp insert_result!(exp, target, position) do
-    t = stringify(target)
-    endpoint = t["endpoint_uuid"] && PhoenixKitAI.get_endpoint(t["endpoint_uuid"])
+    t = target_map(target)
+
+    endpoint =
+      case t do
+        %{"connection_uuid" => uuid} -> connection_endpoint(uuid, t["model"])
+        %{"endpoint_uuid" => uuid} when is_binary(uuid) -> PhoenixKitAI.get_endpoint(uuid)
+        _ -> nil
+      end
 
     %Result{}
     |> Result.changeset(%{
@@ -209,6 +215,59 @@ defmodule PhoenixKitAI.Experiments do
     })
     |> repo().insert!()
   end
+
+  # A model to ask: an endpoint (`"endpoint_uuid"`, the model optional: its
+  # own), or any model straight from an AI connection (`"connection_uuid"`
+  # and `"model"`), no endpoint needed — for trying a model first.
+  defp target_map(target) do
+    t = stringify(target)
+
+    case blank_nil(t["connection_uuid"]) do
+      nil -> Map.take(t, ["endpoint_uuid", "model"])
+      uuid -> %{"connection_uuid" => uuid, "model" => t["model"]}
+    end
+  end
+
+  @doc """
+  The AI connections a model can be asked through without an endpoint
+  (core's Integrations, the providers endpoints can use), as
+  `%{uuid, name, provider}` by name.
+  """
+  def connections do
+    Endpoint.valid_providers()
+    |> Enum.flat_map(&PhoenixKit.Integrations.list_connections/1)
+    |> Enum.map(&%{uuid: &1.uuid, name: &1.name, provider: &1.data["provider"]})
+    |> Enum.uniq_by(& &1.uuid)
+    |> Enum.sort_by(&String.downcase(&1.name))
+  rescue
+    _ -> []
+  end
+
+  @doc """
+  An endpoint that is not saved, for asking `model` through a connection
+  directly: its provider and default address, no generation settings. Its
+  usage rows name no endpoint, only the connection's name. `nil` when the
+  connection is gone.
+  """
+  def connection_endpoint(uuid, model) when is_binary(uuid) do
+    case Enum.find(connections(), &(&1.uuid == uuid)) do
+      nil ->
+        nil
+
+      c ->
+        %Endpoint{
+          name: c.name,
+          provider: c.provider,
+          integration_uuid: c.uuid,
+          base_url: Endpoint.default_base_url(c.provider),
+          model: blank_nil(model),
+          enabled: true,
+          provider_settings: %{}
+        }
+    end
+  end
+
+  def connection_endpoint(_uuid, _model), do: nil
 
   @doc """
   Runs an experiment again as a new one (a child), with `changes` over its
@@ -358,18 +417,26 @@ defmodule PhoenixKitAI.Experiments do
   Moves a one-model chat to another endpoint and model, from its next
   message on: the conversation so far goes to the new model, and each reply
   keeps the model that wrote it (`"model"`). An empty `model` is the
-  endpoint's own. `{:error, :busy}` while a message is being answered.
+  endpoint's own. `source` is an endpoint's uuid or `{:connection, uuid}`
+  (any model straight from a connection; then `model` is needed).
+  `{:error, :busy}` while a message is being answered.
   """
   def switch_model(
         %Experiment{kind: "chat", results: [%Result{} = r]} = exp,
-        endpoint_uuid,
+        source,
         model
       ) do
-    with %Endpoint{} = endpoint <-
-           (is_binary(endpoint_uuid) && PhoenixKitAI.get_endpoint(endpoint_uuid)) ||
-             {:error, :endpoint_not_found},
+    model = blank_nil(if is_binary(model), do: String.trim(model))
+
+    with %Endpoint{} = endpoint <- switch_source(source, model),
          %Experiment{status: "done"} <- get(exp.uuid) || {:error, :not_found} do
-      model = blank_nil(if is_binary(model), do: String.trim(model)) || endpoint.model
+      model = model || endpoint.model
+
+      target =
+        case source do
+          {:connection, uuid} -> %{"connection_uuid" => uuid, "model" => model}
+          _ -> %{"endpoint_uuid" => endpoint.uuid, "model" => model}
+        end
 
       repo().transaction(fn ->
         r
@@ -381,9 +448,7 @@ defmodule PhoenixKitAI.Experiments do
         |> repo().update!()
 
         from(e in Experiment, where: e.uuid == ^exp.uuid)
-        |> repo().update_all(
-          set: [targets: [%{"endpoint_uuid" => endpoint.uuid, "model" => model}]]
-        )
+        |> repo().update_all(set: [targets: [target]])
       end)
 
       broadcast(exp.uuid)
@@ -394,7 +459,17 @@ defmodule PhoenixKitAI.Experiments do
     end
   end
 
-  def switch_model(_exp, _endpoint_uuid, _model), do: {:error, :not_switchable}
+  def switch_model(_exp, _source, _model), do: {:error, :not_switchable}
+
+  defp switch_source({:connection, _uuid}, nil), do: {:error, :model_required}
+
+  defp switch_source({:connection, uuid}, model),
+    do: connection_endpoint(uuid, model) || {:error, :connection_not_found}
+
+  defp switch_source(uuid, _model) when is_binary(uuid),
+    do: PhoenixKitAI.get_endpoint(uuid) || {:error, :endpoint_not_found}
+
+  defp switch_source(_source, _model), do: {:error, :endpoint_not_found}
 
   @doc """
   Sends one message of a chat (`%{"text" => …, "attachments" => [...]}`) to
@@ -436,7 +511,11 @@ defmodule PhoenixKitAI.Experiments do
         do: Map.put(entry, "reply", turn["reply"]),
         else: entry
 
-    Enum.reduce(~w(picture_model voice_model voice), entry, &put_turn_text(&2, &1, turn[&1]))
+    Enum.reduce(
+      ~w(picture_model voice_source voice_model voice),
+      entry,
+      &put_turn_text(&2, &1, turn[&1])
+    )
   end
 
   defp put_turn_text(entry, key, v) when is_binary(v),
@@ -461,9 +540,13 @@ defmodule PhoenixKitAI.Experiments do
     last = List.last(turns) || %{}
 
     input =
-      Enum.reduce(~w(outputs reply picture_model voice_model voice), input, fn key, acc ->
-        if Map.has_key?(last, key), do: Map.put(acc, key, last[key]), else: acc
-      end)
+      Enum.reduce(
+        ~w(outputs reply picture_model voice_source voice_model voice),
+        input,
+        fn key, acc ->
+          if Map.has_key?(last, key), do: Map.put(acc, key, last[key]), else: acc
+        end
+      )
 
     %{exp | input: input}
   end
@@ -535,7 +618,7 @@ defmodule PhoenixKitAI.Experiments do
     started = System.monotonic_time(:millisecond)
 
     outcome =
-      with {:ok, endpoint} <- endpoint_for(r),
+      with {:ok, endpoint} <- endpoint_for(r, exp),
            :ok <- media_ok(List.flatten(media)),
            :ok <- accepts(endpoint, r.model, List.last(media) || [], chat_check_key(exp)) do
         chat_call(exp, r, endpoint, turns, media, opts)
@@ -589,7 +672,7 @@ defmodule PhoenixKitAI.Experiments do
   defp chat_written(exp, r, endpoint, turns, media, call_opts) do
     messages = system_message(exp.input["system"]) ++ thread(r, turns, media)
 
-    with {:ok, response} <- PhoenixKitAI.complete(endpoint.uuid, messages, call_opts) do
+    with {:ok, response} <- PhoenixKitAI.complete(endpoint, messages, call_opts) do
       answer = %{
         output: content(response),
         request_uuid: response["request_uuid"],
@@ -674,8 +757,8 @@ defmodule PhoenixKitAI.Experiments do
 
     result =
       if images == [],
-        do: PhoenixKitAI.generate_image(endpoint.uuid, prompt, opts),
-        else: PhoenixKitAI.edit_image(endpoint.uuid, prompt, images, opts)
+        do: PhoenixKitAI.generate_image(endpoint, prompt, opts),
+        else: PhoenixKitAI.edit_image(endpoint, prompt, images, opts)
 
     case result do
       {:ok, made} ->
@@ -739,7 +822,7 @@ defmodule PhoenixKitAI.Experiments do
 
     with {:ok, response} <-
            PhoenixKitAI.complete(
-             endpoint.uuid,
+             endpoint,
              messages,
              Keyword.merge(call_opts, tools: [picture_tool()], tool_choice: "auto")
            ) do
@@ -801,8 +884,8 @@ defmodule PhoenixKitAI.Experiments do
 
     result =
       if images == [],
-        do: PhoenixKitAI.generate_image(endpoint.uuid, args["prompt"], opts),
-        else: PhoenixKitAI.edit_image(endpoint.uuid, args["prompt"], images, opts)
+        do: PhoenixKitAI.generate_image(endpoint, args["prompt"], opts),
+        else: PhoenixKitAI.edit_image(endpoint, args["prompt"], images, opts)
 
     with {:ok, made} <- result,
          {:ok, kept} <- keep_images(made[:images] || [], exp, call_opts[:user_uuid]) do
@@ -846,7 +929,7 @@ defmodule PhoenixKitAI.Experiments do
     system = [exp.input["system"], @auto_hint] |> Enum.reject(&blank?/1) |> Enum.join("\n\n")
     messages = system_message(system) ++ thread(r, turns, media)
 
-    with {:ok, response} <- PhoenixKitAI.complete(endpoint.uuid, messages, call_opts) do
+    with {:ok, response} <- PhoenixKitAI.complete(endpoint, messages, call_opts) do
       {:ok,
        %{
          output: content(response),
@@ -904,8 +987,8 @@ defmodule PhoenixKitAI.Experiments do
 
     result =
       if images == [],
-        do: PhoenixKitAI.generate_image(endpoint.uuid, prompt, opts),
-        else: PhoenixKitAI.edit_image(endpoint.uuid, prompt, images, opts)
+        do: PhoenixKitAI.generate_image(endpoint, prompt, opts),
+        else: PhoenixKitAI.edit_image(endpoint, prompt, images, opts)
 
     with {:ok, made} <- result,
          {:ok, kept} <- keep_images(made[:images] || [], exp, call_opts[:user_uuid]) do
@@ -1014,6 +1097,30 @@ defmodule PhoenixKitAI.Experiments do
   # A reply that could not be spoken keeps its text and says why.
   @default_voice_model "openai/gpt-audio-mini"
 
+  # Who reads an answer aloud: the endpoint picked for it
+  # (`input["voice_source"]`, its own model unless a speaking model is
+  # named), else the answering model's endpoint with the speaking model or
+  # the default one.
+  defp voice_endpoint(input, endpoint) do
+    named = blank_nil(input["voice_model"])
+
+    with source when is_binary(source) <- blank_nil(input["voice_source"]),
+         %Endpoint{} = picked <- source_endpoint(source, named) do
+      {picked, named || picked.model || @default_voice_model}
+    else
+      _ -> {endpoint, named || @default_voice_model}
+    end
+  end
+
+  @doc """
+  The endpoint a picker's value names: `"c:<uuid>"` is a connection (an
+  unsaved endpoint asking `model`), else an endpoint's uuid (`"e:"` optional).
+  """
+  def source_endpoint("c:" <> uuid, model), do: connection_endpoint(uuid, model)
+  def source_endpoint("e:" <> uuid, _model), do: PhoenixKitAI.get_endpoint(uuid)
+  def source_endpoint(uuid, _model) when is_binary(uuid), do: PhoenixKitAI.get_endpoint(uuid)
+  def source_endpoint(_source, _model), do: nil
+
   defp maybe_speak_reply(
          %{output: text} = answer,
          %{input: input} = exp,
@@ -1034,7 +1141,7 @@ defmodule PhoenixKitAI.Experiments do
 
   defp speak_reply(%{output: text} = answer, exp, endpoint, call_opts) do
     input = exp.input
-    model = blank_nil(input["voice_model"]) || @default_voice_model
+    {endpoint, model} = voice_endpoint(input, endpoint)
 
     opts =
       call_opts
@@ -1265,7 +1372,7 @@ defmodule PhoenixKitAI.Experiments do
     started = System.monotonic_time(:millisecond)
 
     outcome =
-      with {:ok, endpoint} <- endpoint_for(r),
+      with {:ok, endpoint} <- endpoint_for(r, exp),
            :ok <- media_ok(media),
            :ok <- accepts(endpoint, r.model, media, check_key(exp)),
            :ok <- speaks_here(exp, r, endpoint, media) do
@@ -1287,9 +1394,21 @@ defmodule PhoenixKitAI.Experiments do
       broadcast(exp.uuid)
   end
 
-  defp endpoint_for(%Result{endpoint_uuid: nil}), do: {:skip, "The endpoint was deleted"}
+  defp endpoint_for(%Result{endpoint_uuid: nil} = r, exp) do
+    case Enum.at(exp.targets || [], r.position) do
+      %{"connection_uuid" => uuid} ->
+        case connection_endpoint(uuid, r.model) do
+          nil -> {:skip, "The connection was deleted"}
+          %Endpoint{model: nil} -> {:skip, "Pick a model"}
+          e -> {:ok, e}
+        end
 
-  defp endpoint_for(%Result{endpoint_uuid: uuid}) do
+      _ ->
+        {:skip, "The endpoint was deleted"}
+    end
+  end
+
+  defp endpoint_for(%Result{endpoint_uuid: uuid}, _exp) do
     case PhoenixKitAI.get_endpoint(uuid) do
       %Endpoint{enabled: false} -> {:skip, "The endpoint is switched off"}
       %Endpoint{} = e -> {:ok, e}
@@ -1469,7 +1588,7 @@ defmodule PhoenixKitAI.Experiments do
     input = exp.input || %{}
 
     if "audio" in outputs(input) do
-      model = blank_nil(input["voice_model"]) || @default_voice_model
+      {endpoint, model} = voice_endpoint(input, endpoint)
 
       opts =
         call_opts
@@ -1571,7 +1690,7 @@ defmodule PhoenixKitAI.Experiments do
     opts =
       call_opts |> Keyword.delete(:max_tokens) |> put_text(:instructions, exp.input["system"])
 
-    with {:ok, j} <- PhoenixKitAI.judge(endpoint.uuid, subject, criteria, opts) do
+    with {:ok, j} <- PhoenixKitAI.judge(endpoint, subject, criteria, opts) do
       {:ok,
        %{
          output: j[:summary],
@@ -1601,7 +1720,7 @@ defmodule PhoenixKitAI.Experiments do
     messages = system_message(system) ++ [%{"role" => "user", "content" => parts}]
     call_opts = json_options(mode, input["schema"], call_opts)
 
-    with {:ok, response} <- PhoenixKitAI.complete(endpoint.uuid, messages, call_opts) do
+    with {:ok, response} <- PhoenixKitAI.complete(endpoint, messages, call_opts) do
       usage = response["usage"] || %{}
       request_uuid = response["request_uuid"]
 
@@ -1633,8 +1752,8 @@ defmodule PhoenixKitAI.Experiments do
 
     result =
       if images == [],
-        do: PhoenixKitAI.generate_image(endpoint.uuid, prompt, opts),
-        else: PhoenixKitAI.edit_image(endpoint.uuid, prompt, images, opts)
+        do: PhoenixKitAI.generate_image(endpoint, prompt, opts),
+        else: PhoenixKitAI.edit_image(endpoint, prompt, images, opts)
 
     with {:ok, made} <- result,
          {:ok, kept} <- keep_images(made[:images] || [], exp, call_opts[:user_uuid]) do
@@ -1695,7 +1814,7 @@ defmodule PhoenixKitAI.Experiments do
       |> put_transport(input["transport"])
 
     with {:ok, t} <-
-           PhoenixKitAI.transcribe(endpoint.uuid, %{data: bytes, content_type: type}, opts) do
+           PhoenixKitAI.transcribe(endpoint, %{data: bytes, content_type: type}, opts) do
       {:ok,
        %{
          output: t.text,
