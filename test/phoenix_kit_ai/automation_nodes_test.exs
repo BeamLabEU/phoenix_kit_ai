@@ -78,6 +78,19 @@ defmodule PhoenixKitAI.AutomationNodesTest do
     assert row.metadata["step"] == "judge"
   end
 
+  test "a judge set to read an image fails when the item gave none, without a call", %{
+    ep: ep,
+    ctx: ctx
+  } do
+    settings = %{"endpoint" => ep.uuid, "image" => "", "text" => "Caption: "}
+    ctx = Map.put(ctx, :configured, %{"image" => "{{ file_uuid }}"})
+
+    assert {:error, {:fatal, :image_came_out_empty}} =
+             AutomationNodes.run_judge(%{}, settings, ctx)
+
+    assert TestRepo.all(from(r in Request, where: r.endpoint_uuid == ^ep.uuid)) == []
+  end
+
   test "tags are cleaned and capped", %{ep: ep, ctx: ctx} do
     stub(Jason.encode!(%{"tags" => ["Red Coat", "rain", "rain", " ", "street"]}))
 

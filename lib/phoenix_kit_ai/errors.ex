@@ -424,6 +424,19 @@ defmodule PhoenixKitAI.Errors do
 
   # Passthrough for strings so legacy callers returning {:error, "..."}
   # still render something. New code should return atoms/tuples.
+  # Automation nodes (`PhoenixKitAI.AutomationNodes`).
+  def message(:image_came_out_empty),
+    do: gettext("The image setting came out empty for this item, so there was nothing to look at")
+
+  def message(:no_media), do: gettext("The item has no picture or file for this step")
+  def message(:nothing_to_judge), do: gettext("Nothing to judge: no image and no text")
+
+  def message({:not_media, _value}),
+    do: gettext("The value given as media is not a file or an address")
+
+  def message({:storage, _reason}),
+    do: gettext("The file could not be read from the media library")
+
   def message(reason) when is_binary(reason), do: reason
 
   def message(reason) do

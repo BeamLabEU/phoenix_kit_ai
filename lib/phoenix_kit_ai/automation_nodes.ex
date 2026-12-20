@@ -298,7 +298,7 @@ defmodule PhoenixKitAI.AutomationNodes do
         _ -> :photography
       end
 
-    with {:ok, subject} <- subject(s),
+    with {:ok, subject} <- subject(s, ctx),
          {:ok, r} <-
            Judging.judge(
              s["endpoint"],
@@ -326,7 +326,7 @@ defmodule PhoenixKitAI.AutomationNodes do
   end
 
   def run_classify(_input, s, ctx) do
-    with {:ok, subject} <- subject(s),
+    with {:ok, subject} <- subject(s, ctx),
          {:ok, r} <-
            Judging.classify(
              s["endpoint"],
@@ -473,10 +473,16 @@ defmodule PhoenixKitAI.AutomationNodes do
 
   defp budget(_), do: []
 
-  defp subject(s) do
+  defp subject(s, ctx) do
     text = blank(s["text"])
+    # The node was set to read an image and the item gave none: judging the
+    # words alone would pass for a verdict on the picture.
+    image_expected? = blank(get_in(ctx, [Access.key(:configured, %{}), "image"])) != nil
 
     case blank(s["image"]) do
+      nil when image_expected? ->
+        {:error, {:fatal, :image_came_out_empty}}
+
       nil when is_binary(text) ->
         {:ok, {:text, text}}
 
