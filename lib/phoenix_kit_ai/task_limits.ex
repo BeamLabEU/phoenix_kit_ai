@@ -590,6 +590,7 @@ defmodule PhoenixKitAI.TaskLimits do
       for scope <- @scopes,
           used = usage[scope],
           used != nil,
+          flight = in_flight(scope, task_key, user_uuid),
           period <- [:month, :day],
           unit <- @units,
           limit = get_in(limits, [scope, unit, period]),
@@ -598,7 +599,7 @@ defmodule PhoenixKitAI.TaskLimits do
           scope: scope,
           unit: unit,
           period: period,
-          used: used[unit][period],
+          used: add_flight(used[unit][period], unit, flight),
           limit: limit,
           period_key: keys[period],
           ends_at: elem(windows[period], 1),
@@ -607,6 +608,26 @@ defmodule PhoenixKitAI.TaskLimits do
       end
     end
   end
+
+  # Calls let through and not yet in the journal count as used
+  # (`PhoenixKitAI.Reservations`): parallel calls cannot all pass on the
+  # same usage.
+  defp in_flight(:task, task_key, _user),
+    do: PhoenixKitAI.Reservations.in_flight({:task, task_key})
+
+  defp in_flight(:user, task_key, user) when is_binary(user),
+    do: PhoenixKitAI.Reservations.in_flight({:task_user, task_key, user})
+
+  defp in_flight(_scope, _task_key, _user), do: %{money: Decimal.new(0), requests: 0, tokens: 0}
+
+  defp add_flight(%Decimal{} = used, :money, flight), do: Decimal.add(used, flight.money)
+  defp add_flight(used, :requests, flight) when is_integer(used), do: used + flight.requests
+  defp add_flight(used, :tokens, flight) when is_integer(used), do: used + flight.tokens
+  defp add_flight(used, _unit, _flight), do: used
+
+  @doc "The user a call's per-user task limits count (a uuid), or nil."
+  @spec user_uuid_of(keyword()) :: String.t() | nil
+  def user_uuid_of(opts), do: user_uuid(opts[:user_uuid])
 
   @doc """
   Whether a call of `spec` (`opts[:user_uuid]` the user, when any) may go on

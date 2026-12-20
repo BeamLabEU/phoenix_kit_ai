@@ -177,4 +177,44 @@ defmodule PhoenixKitAI.CallPolicyTest do
     assert row.request_type == "realtime"
     assert row.metadata["refused"] == true
   end
+
+  test "calls at the same time cannot all pass a person's cap on the same spend", %{endpoint: e} do
+    # Each answer takes a while, so the calls overlap.
+    Req.Test.stub(__MODULE__, fn conn ->
+      Process.sleep(300)
+
+      conn
+      |> Plug.Conn.put_resp_content_type("application/json")
+      |> Plug.Conn.send_resp(
+        200,
+        Jason.encode!(%{
+          "model" => "x/model",
+          "choices" => [%{"message" => %{"role" => "assistant", "content" => "Hi"}}],
+          "usage" => %{"prompt_tokens" => 10, "completion_tokens" => 2, "cost" => 0.001}
+        })
+      )
+    end)
+
+    # One call first: the model's typical cost ($0.001) is then known.
+    {:ok, _} = ask(e, subject_key: "spender")
+    {:ok, _} = PhoenixKit.Settings.update_setting("ai_daily_cap_per_user", "0.0025")
+
+    results =
+      1..5
+      |> Enum.map(fn _ -> Task.async(fn -> ask(e, subject_key: "spender") end) end)
+      |> Task.await_many(10_000)
+
+    # $0.001 spent: two more fit under $0.0025 while the others are in flight.
+    assert Enum.count(results, &match?({:ok, _}, &1)) == 2
+    assert Enum.count(results, &match?({:error, {:budget_exceeded, :user}}, &1)) == 3
+
+    # Nothing is left in flight once the calls are written.
+    assert PhoenixKitAI.Reservations.in_flight({:who, {:subject, "spender"}}).requests == 0
+  end
+
+  test "the policy is told the call's expected cost and what is already running", %{endpoint: e} do
+    Application.put_env(:phoenix_kit_ai, :call_policy, Policy)
+    {:ok, _} = ask(e, subject_key: "paid")
+    assert_receive {:asked, %{estimated_cost: %Decimal{}, in_flight_cost: %Decimal{}}}
+  end
 end

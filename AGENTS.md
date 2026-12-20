@@ -438,6 +438,8 @@ lib/phoenix_kit_ai/
   transcription.ex               PhoenixKitAI.Transcription — speech to text: audio read and named, the path (chat `input_audio` or /audio/transcriptions), prompt, schema
   message_parts.ex               PhoenixKitAI.MessageParts — chat messages as a usage row stores them: media bytes replaced by their size
   limiter.ex                     PhoenixKitAI.Limiter — per-key concurrency slots + FIFO waiting line around provider calls
+  reservations.ex                PhoenixKitAI.Reservations — what calls in flight are expected to cost, counted by the caps and task limits; the per-person admission lock
+  call_policy.ex                 PhoenixKitAI.CallPolicy — the host's own check before a call that spends (`:call_policy`)
   cache.ex                       PhoenixKitAI.Cache — short-lived endpoint + credential lookup cache, dropped on change broadcasts
   request_log.ex                 PhoenixKitAI.RequestLog — writes usage rows off the caller (request_log_mode: :async)
   provider.ex                    PhoenixKitAI.Provider behaviour + adapter resolution by provider key
@@ -1399,9 +1401,16 @@ Test database `phoenix_kit_ai_test`.
   `step`. `get_usage_stats/1` filters by any of them (`task:` too). Limits a
   host can lean on: the per-user caps (`Budget`), the task limits per user
   per day or month (`TaskLimits`), its own `:call_policy` for anything else
-  (credit, plan), and `:usage_sinks` to book each cost. The checks read the
-  spend so far: calls running at the same time are counted when they end,
-  so a limit can be passed by what runs in parallel (no reservation yet).
+  (credit, plan), and `:usage_sinks` to book each cost. Calls let through
+  and not yet in the journal are counted at their expected cost
+  (`PhoenixKitAI.Reservations`: the typical cost of the model's recent calls
+  of that kind, else its price for a typical call; released when the row is
+  written, when the caller ends, or after 15 minutes), and one person's
+  calls are checked and reserved one at a time on a node (`:global.trans`
+  on the user, else the subject, else the endpoint), so calls running at
+  the same time cannot all pass on the same spend. Per node, like the
+  limiter; a model with no history and no price reserves no money (its
+  request still counts); a call can still cost more than expected.
   The Lab's live call is the `ai.playground` task too: `check_spend/2`
   before it starts and every 15 s, its rows tagged with the task.
 - Every verb's result names its usage row: `"request_uuid"` in the chat and

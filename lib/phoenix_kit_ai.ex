@@ -148,6 +148,7 @@ defmodule PhoenixKitAI do
   alias PhoenixKitAI.Money
   alias PhoenixKitAI.ProviderError
   alias PhoenixKitAI.Request
+  alias PhoenixKitAI.Reservations
   alias PhoenixKitAI.Runs
   alias PhoenixKitAI.TaskLimits
   alias PhoenixKitAI.Tasks
@@ -1365,6 +1366,8 @@ defmodule PhoenixKitAI do
       PhoenixKitAI.GuardWatch,
       PhoenixKitAI.Cache,
       PhoenixKitAI.Limiter,
+      # Calls let through but not yet in the journal, for the caps and limits.
+      PhoenixKitAI.Reservations,
       PhoenixKitAI.RequestLog,
       # robots.txt cache and per-host pace of `PhoenixKitAI.Fetch`.
       PhoenixKitAI.Fetch.HostState
@@ -2818,6 +2821,13 @@ defmodule PhoenixKitAI do
     end
   end
 
+  defp refused_attrs?(attrs) do
+    case attrs[:metadata] || attrs["metadata"] do
+      %{} = m -> Map.get(m, :refused, Map.get(m, "refused")) == true
+      _ -> false
+    end
+  end
+
   defp refused_row?(%Request{metadata: %{} = metadata}),
     do: Map.get(metadata, :refused, Map.get(metadata, "refused")) == true
 
@@ -2857,6 +2867,10 @@ defmodule PhoenixKitAI do
   # public and returns the row.
   @spec log_usage(map()) :: {:ok, Request.t()} | {:error, term()}
   def log_usage(attrs) do
+    # The call this row is for is no longer in flight: its cost is in the
+    # journal now (a refusal reserved nothing).
+    unless refused_attrs?(attrs), do: Reservations.release_current()
+
     # A row that would not insert is written now instead, where
     # `create_request/1` logs why and the answer names no row.
     if PhoenixKitAI.RequestLog.async?() and Request.changeset(%Request{}, attrs).valid? do
@@ -6650,13 +6664,35 @@ defmodule PhoenixKitAI do
       # image verbs send a call's `model:` when it names one.
       opts = if verb in @model_override_verbs, do: opts, else: Keyword.delete(opts, :model)
 
-      with {:ok, admission} <- admit(endpoint, opts, implied, spends?),
-           :ok <- if(spends?, do: spend_rules(endpoint, opts, verb, implied), else: :ok) do
-        {:ok, admission}
+      if spends? do
+        # The checks and the reservation are one step per person: two calls
+        # of one person cannot both pass on the same spend.
+        Reservations.lock(Budget.lock_key(endpoint, opts), fn ->
+          with {:ok, admission} <- admit(endpoint, opts, implied, true),
+               :ok <- spend_rules(endpoint, opts, verb, implied) do
+            reserve(endpoint, opts, verb)
+            {:ok, admission}
+          end
+        end)
       else
+        admit(endpoint, opts, implied, false)
+      end
+      |> case do
+        {:ok, _admission} = admitted -> admitted
         {:error, reason} -> refuse(endpoint, opts, verb, reason)
       end
     end
+  end
+
+  # What the call is expected to cost, held until its row is written
+  # (`PhoenixKitAI.Reservations`), so the caps and limits count it meanwhile.
+  defp reserve(endpoint, opts, verb) do
+    {amount, tokens} = Reservations.estimate(endpoint, opts, @cached_row_type[verb])
+    task = Tasks.for_call(opts[:task])
+
+    endpoint
+    |> Reservations.keys(Budget.who(opts), task && task.key, TaskLimits.user_uuid_of(opts))
+    |> Reservations.reserve(amount, tokens)
   end
 
   # After the module's own checks: a call the site cannot price is refused

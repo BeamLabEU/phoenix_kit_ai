@@ -30,12 +30,18 @@ defmodule PhoenixKitAI.CallPolicy do
   `config :phoenix_kit_ai, call_policy_on_error: :allow`: a credit check
   that fails should not hand out free calls.
 
+  The call carries `estimated_cost` (what this call is expected to cost,
+  `PhoenixKitAI.Reservations.estimate/3`) and `in_flight_cost` (what the
+  same person's calls already running are expected to cost): a balance
+  check is `spent + in_flight_cost + estimated_cost <= credit`. A person's
+  calls are admitted one at a time on a node, so two of them cannot both
+  pass on the same balance.
+
   The other half — what a call cost, once known — is a usage sink
   (`config :phoenix_kit_ai, usage_sinks: [MyApp.AICredits]`,
   `handle_ai_usage/1` with the journal row: its `cost`, `user_uuid`,
-  `subject_key`, `metadata["task"]`). A policy decides on the spend so far:
-  calls already running are not counted until they end, so a balance can go
-  below zero by what runs at the same time.
+  `subject_key`, `metadata["task"]`). An estimate is an estimate: a call can
+  cost more than expected, so a balance can still go a little below zero.
   """
 
   require Logger
@@ -54,7 +60,9 @@ defmodule PhoenixKitAI.CallPolicy do
           task: String.t() | nil,
           run: String.t() | nil,
           step: String.t() | nil,
-          source: String.t() | nil
+          source: String.t() | nil,
+          estimated_cost: Decimal.t(),
+          in_flight_cost: Decimal.t()
         }
 
   @callback admit_ai_call(call()) :: :ok | {:error, term()}
@@ -72,7 +80,17 @@ defmodule PhoenixKitAI.CallPolicy do
   @doc "What a policy is told about a call (public for tests)."
   @spec describe(Endpoint.t(), keyword(), atom()) :: call()
   def describe(%Endpoint{} = endpoint, opts, verb) do
+    {estimate, _tokens} = PhoenixKitAI.Reservations.estimate(endpoint, opts, row_type(verb))
+
+    in_flight =
+      case PhoenixKitAI.Budget.who(opts) do
+        nil -> Decimal.new(0)
+        who -> PhoenixKitAI.Reservations.in_flight({:who, who}).money
+      end
+
     %{
+      estimated_cost: estimate,
+      in_flight_cost: in_flight,
       verb: verb,
       endpoint_uuid: endpoint.uuid,
       endpoint_name: endpoint.name,
@@ -106,6 +124,15 @@ defmodule PhoenixKitAI.CallPolicy do
       do: :ok,
       else: {:error, {:policy_refused, :policy_failed}}
   end
+
+  defp row_type(:complete), do: "chat"
+  defp row_type(:embed), do: "embedding"
+  defp row_type(:speak), do: "tts"
+  defp row_type(:generate_image), do: "image"
+  defp row_type(verb) when verb in [:edit_image, :process_image], do: "image_edit"
+  defp row_type(verb) when verb in [:describe_image, :extract_text, :compare_images], do: "vision"
+  defp row_type(:transcribe), do: "transcription"
+  defp row_type(verb), do: to_string(verb)
 
   defp task_key(key) when is_binary(key), do: key
   defp task_key(key) when is_atom(key) and not is_nil(key), do: Atom.to_string(key)
