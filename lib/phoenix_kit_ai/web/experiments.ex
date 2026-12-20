@@ -996,9 +996,13 @@ defmodule PhoenixKitAI.Web.Experiments do
   defp answer_pictures(assigns) do
     ~H"""
     <div :if={@images != []} class="flex flex-wrap gap-2">
-      <a :for={img <- @images} :if={image_url(img, "large")} href={image_url(img, "large")} target="_blank" rel="noopener" class="block">
-        <img src={image_url(img, "medium")} class="max-h-64 rounded-box border border-base-300" alt={img["name"] || ""} />
-      </a>
+      <Lab.picture
+        :for={img <- @images}
+        :if={image_url(img, "large")}
+        img={img}
+        src={image_url(img, "medium")}
+        href={image_url(img, "large")}
+      />
     </div>
     """
   end
@@ -1318,6 +1322,7 @@ defmodule PhoenixKitAI.Web.Experiments do
                     {if r.latency_ms, do: "#{Float.round(r.latency_ms / 1000, 1)} s"} · {money(r.cost)}
                   </span>
                 </div>
+                <Lab.answer_skeleton :if={r.status in ["pending", "running"]} outputs={Experiments.outputs(@experiment.input)} />
                 <div :if={r.status in ["error", "skipped"]} class={["text-sm rounded px-2 py-1", r.status == "error" && "bg-error/10 text-error", r.status == "skipped" && "bg-warning/10"]}>
                   {r.error["message"]}
                 </div>

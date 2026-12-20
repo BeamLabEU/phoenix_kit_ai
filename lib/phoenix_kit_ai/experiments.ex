@@ -1362,7 +1362,14 @@ defmodule PhoenixKitAI.Experiments do
     type = img[:content_type] || "image/png"
     ext = type |> String.split("/") |> List.last() |> String.replace("jpeg", "jpg")
     name = "answer-#{String.slice(exp.uuid, -6, 6)}-#{i}.#{ext}"
-    files().store_bytes(data, name, type, user_uuid)
+
+    # Its size, so a page can hold the picture's place before it loads.
+    with {:ok, kept} <- files().store_bytes(data, name, type, user_uuid) do
+      case PhoenixKitAI.Images.dimensions(data) do
+        {:ok, {w, h}} -> {:ok, Map.merge(kept, %{"width" => w, "height" => h})}
+        :error -> {:ok, kept}
+      end
+    end
   end
 
   defp keep_image(%{url: url}, _exp, _i, _user) when is_binary(url),

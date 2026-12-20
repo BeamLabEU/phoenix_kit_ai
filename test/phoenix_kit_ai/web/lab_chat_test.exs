@@ -223,7 +223,9 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     on_exit(fn -> Application.delete_env(:phoenix_kit_ai, :experiment_files) end)
     test_pid = self()
 
-    png = Base.encode64(<<137, 80, 78, 71, 13, 10, 26, 10, 0, 0>>)
+    # A PNG header of 640 × 480: enough for its size to be read.
+    png =
+      Base.encode64(<<137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, "IHDR", 640::32, 480::32>>)
 
     Req.Test.stub(__MODULE__, fn conn ->
       {:ok, raw, conn} = Plug.Conn.read_body(conn)
@@ -272,8 +274,12 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     chat = wait_done(chat.uuid)
     [r] = chat.results
 
-    assert %{"text" => "A red boat.", "images" => [%{"kind" => "image"}]} =
+    assert %{"text" => "A red boat.", "images" => [%{"kind" => "image"} = img]} =
              Experiments.reply_to(r, 0)
+
+    # Its size is kept, so the page holds its place before it loads.
+    assert %{"width" => 640, "height" => 480} = img
+    assert has_element?(view, "#lab-chat-columns img.skeleton[width='341'][height='256']")
 
     # The second message carries the conversation so far.
     view |> form("#lab-chat-form", %{"message" => "Now make it blue"}) |> render_submit()

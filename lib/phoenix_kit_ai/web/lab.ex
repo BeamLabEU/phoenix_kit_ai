@@ -443,6 +443,60 @@ defmodule PhoenixKitAI.Web.Lab do
     """
   end
 
+  attr(:img, :map, required: true, doc: "A kept picture: its name and, when known, size.")
+  attr(:src, :string, required: true)
+  attr(:href, :string, default: nil)
+  attr(:max, :integer, default: 256, doc: "The tallest it is shown, in pixels.")
+
+  @doc """
+  A picture of an answer, its place held at its own shape before it loads
+  (a skeleton until then): no jump when it arrives. A picture saved without
+  its size is held as a square.
+  """
+  def picture(assigns) do
+    {w, h} = fit(assigns.img, assigns.max)
+    assigns = assign(assigns, w: w, h: h)
+
+    ~H"""
+    <a href={@href || @src} target="_blank" rel="noopener" class="block max-w-full">
+      <img
+        src={@src}
+        width={@w}
+        height={@h}
+        alt={@img["name"] || ""}
+        class="skeleton block max-w-full h-auto rounded-box object-contain border border-base-300"
+      />
+    </a>
+    """
+  end
+
+  # Shown at most `max` tall and 1.5 × `max` wide, never larger than it is.
+  defp fit(%{"width" => w, "height" => h}, max)
+       when is_integer(w) and is_integer(h) and w > 0 and h > 0 do
+    scale = Enum.min([max / h, max * 1.5 / w, 1.0])
+    {round(w * scale), round(h * scale)}
+  end
+
+  defp fit(_img, max), do: {max, max}
+
+  attr(:outputs, :list, required: true, doc: "What is coming: text, image, audio.")
+
+  @doc "Where an answer will be, shaped like it, while the model works."
+  def answer_skeleton(assigns) do
+    ~H"""
+    <div class="space-y-2 w-64 max-w-full" role="status">
+      <span class="sr-only">{gettext("Answering…")}</span>
+      <div :if={"image" in @outputs} class="skeleton w-full aspect-square"></div>
+      <div :if={"audio" in @outputs} class="skeleton h-10 w-full"></div>
+      <div :if={"text" in @outputs or @outputs == []} class="space-y-1.5">
+        <div class="skeleton h-3 w-full"></div>
+        <div class="skeleton h-3 w-11/12"></div>
+        <div class="skeleton h-3 w-3/5"></div>
+      </div>
+    </div>
+    """
+  end
+
   attr(:title, :string, required: true)
   slot(:actions)
 

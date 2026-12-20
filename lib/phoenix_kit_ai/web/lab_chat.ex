@@ -560,9 +560,7 @@ defmodule PhoenixKitAI.Web.LabChat do
                   <div class="chat chat-start">
                     <div :if={reply && reply_shown?(reply)} class="chat-bubble text-sm">
                       <div :if={(reply["images"] || []) != []} class="flex flex-wrap gap-2 mb-1">
-                        <a :for={img <- reply["images"]} :if={image_url(img, "original")} href={image_url(img, "original")} target="_blank" rel="noopener">
-                          <img src={image_url(img, "original")} alt={img["name"]} class="max-h-64 max-w-full rounded" />
-                        </a>
+                        <Lab.picture :for={img <- reply["images"]} :if={image_url(img, "original")} img={img} src={image_url(img, "original")} />
                       </div>
                       <audio :if={clip_url(reply["audio"])} controls preload="none" src={clip_url(reply["audio"])} class="w-56 max-w-full mb-1 block"></audio>
                       <p :if={reply["text"] not in [nil, ""]} class="whitespace-pre-wrap break-words">{String.trim(reply["text"])}</p>
@@ -570,7 +568,7 @@ defmodule PhoenixKitAI.Web.LabChat do
                     <div :if={reply && reply["error"]} class={["chat-bubble text-sm", if(reply["skipped"], do: "chat-bubble-warning", else: "chat-bubble-error")]}>
                       {reply["error"]}
                     </div>
-                    <div :if={!reply && busy?(@chat)} class="chat-bubble"><span class="loading loading-dots loading-sm"></span></div>
+                    <div :if={!reply && busy?(@chat)} class="chat-bubble bg-base-200"><Lab.answer_skeleton outputs={Experiments.chat_outputs(@chat.input)} /></div>
                     <div :if={reply && reply_shown?(reply)} class="chat-footer text-xs opacity-50">
                       {seconds(reply["latency_ms"])} · {money(reply["cost"])}
                       <span :if={reply["audio_error"]} class="text-warning">· {gettext("not spoken: %{reason}", reason: reply["audio_error"])}</span>
