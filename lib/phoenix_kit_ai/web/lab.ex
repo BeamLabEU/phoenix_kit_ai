@@ -164,6 +164,7 @@ defmodule PhoenixKitAI.Web.Lab do
   attr(:history_starred, :boolean, required: true)
   attr(:history_all, :boolean, required: true)
   attr(:current_uuid, :string, default: nil)
+  attr(:viewer, :any, default: nil, doc: "The scope: whose time zone the history's times are in.")
   slot(:inner_block, required: true)
 
   def lab(assigns) do
@@ -235,7 +236,7 @@ defmodule PhoenixKitAI.Web.Lab do
                     <span class={["truncate", !e.label && "opacity-80"]}>{title(e)}</span>
                   </span>
                   <span class="block text-xs opacity-60 truncate" title={item_line(e)}>
-                    {item_line(e)} · {Calendar.strftime(e.inserted_at, "%d.%m %H:%M")}
+                    {item_line(e)} · {PhoenixKitAI.Web.Dates.short(e.inserted_at, @viewer)}
                     <span :if={e.parent_uuid}> · {gettext("rerun")}</span>
                   </span>
                 </.link>

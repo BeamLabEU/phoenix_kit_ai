@@ -494,7 +494,8 @@ defmodule PhoenixKitAI.Web.Experiments do
           "pk-ai-voice-#{System.unique_integer([:positive])}.#{format}"
         )
 
-      name = "Voice note #{Calendar.strftime(DateTime.utc_now(), "%H:%M:%S")}.#{format}"
+      name =
+        "Voice note #{PhoenixKitAI.Web.Dates.clock(DateTime.utc_now(), socket.assigns[:phoenix_kit_current_scope])}.#{format}"
 
       try do
         File.write!(path, data)
@@ -1035,6 +1036,7 @@ defmodule PhoenixKitAI.Web.Experiments do
   def render(assigns) do
     ~H"""
     <Lab.lab
+      viewer={@phoenix_kit_current_scope}
       tab={:compose}
       history={@history}
       history_q={@history_q}

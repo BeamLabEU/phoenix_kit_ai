@@ -664,7 +664,13 @@ defmodule PhoenixKitAI.Web.Endpoints do
       |> maybe_add_filter(:model, socket.assigns.usage_filter_model)
       |> maybe_add_filter(:status, socket.assigns.usage_filter_status)
       |> maybe_add_filter(:source, socket.assigns.usage_filter_source)
-      |> maybe_add_filter(:since, date_filter_to_datetime(socket.assigns.usage_filter_date))
+      |> maybe_add_filter(
+        :since,
+        date_filter_to_datetime(
+          socket.assigns.usage_filter_date,
+          socket.assigns[:phoenix_kit_current_scope]
+        )
+      )
 
     {requests, total} = AI.list_requests(opts)
 
@@ -688,10 +694,9 @@ defmodule PhoenixKitAI.Web.Endpoints do
   defp maybe_add_filter(opts, key, value), do: Keyword.put(opts, key, value)
 
   # Convert date filter string to DateTime for the :since filter
-  defp date_filter_to_datetime("today") do
-    Date.utc_today()
-    |> DateTime.new!(~T[00:00:00], "Etc/UTC")
-  end
+  # "Today" is the viewer's: from their midnight, in their time zone.
+  defp date_filter_to_datetime("today", viewer), do: PhoenixKitAI.Web.Dates.day_start(viewer)
+  defp date_filter_to_datetime(other, _viewer), do: date_filter_to_datetime(other)
 
   defp date_filter_to_datetime("7d") do
     UtilsDate.utc_now()
@@ -832,7 +837,13 @@ defmodule PhoenixKitAI.Web.Endpoints do
       |> maybe_add_filter(:model, socket.assigns.usage_filter_model)
       |> maybe_add_filter(:status, socket.assigns.usage_filter_status)
       |> maybe_add_filter(:source, socket.assigns.usage_filter_source)
-      |> maybe_add_filter(:since, date_filter_to_datetime(socket.assigns.usage_filter_date))
+      |> maybe_add_filter(
+        :since,
+        date_filter_to_datetime(
+          socket.assigns.usage_filter_date,
+          socket.assigns[:phoenix_kit_current_scope]
+        )
+      )
 
     {new_requests, _total} = AI.list_requests(opts)
 

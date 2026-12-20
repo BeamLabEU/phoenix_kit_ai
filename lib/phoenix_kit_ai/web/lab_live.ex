@@ -93,6 +93,7 @@ defmodule PhoenixKitAI.Web.LabLive do
   def render(assigns) do
     ~H"""
     <Lab.lab
+      viewer={@phoenix_kit_current_scope}
       tab={:chat}
       history={@history}
       history_q={@history_q}

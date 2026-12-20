@@ -900,7 +900,7 @@
         <div class="mb-4">
           <div class="text-xs text-base-content/70">{gettext("Timestamp")}</div>
           <div class="text-sm font-mono">
-            {Calendar.strftime(@selected_request.inserted_at, "%Y-%m-%d %H:%M:%S UTC")}
+            {PhoenixKitAI.Web.Dates.datetime(@selected_request.inserted_at, @phoenix_kit_current_scope)}
           </div>
         </div>
 

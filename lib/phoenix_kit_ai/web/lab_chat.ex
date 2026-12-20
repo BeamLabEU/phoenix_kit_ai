@@ -402,7 +402,10 @@ defmodule PhoenixKitAI.Web.LabChat do
     user = PhoenixKitWeb.Actor.uuid(socket)
     format = to_string(clip[:format] || "wav")
     data = clip[:data]
-    name = "Recording #{Calendar.strftime(DateTime.utc_now(), "%H:%M:%S")}.#{format}"
+
+    name =
+      "Recording #{PhoenixKitAI.Web.Dates.clock(DateTime.utc_now(), socket.assigns[:phoenix_kit_current_scope])}.#{format}"
+
     type = "audio/" <> if(format == "mp3", do: "mpeg", else: format)
     store_async(socket, fn -> Files.store_bytes(data, name, type, user) end)
     {:noreply, assign(socket, storing: socket.assigns.storing + 1)}
@@ -616,6 +619,7 @@ defmodule PhoenixKitAI.Web.LabChat do
   def render(assigns) do
     ~H"""
     <Lab.lab
+      viewer={@phoenix_kit_current_scope}
       tab={:chat}
       history={@history}
       history_q={@history_q}
