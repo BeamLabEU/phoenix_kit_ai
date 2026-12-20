@@ -369,6 +369,20 @@ defmodule PhoenixKitAI.Web.Lab do
   def speaking_choices(endpoint),
     do: Enum.filter(model_choices(endpoint), fn {id, _} -> Experiments.speaking_model?(id) end)
 
+  @doc "The models of an endpoint's connection that make pictures."
+  def picture_choices(%Endpoint{} = endpoint) do
+    drawing =
+      endpoint
+      |> Capabilities.resolved_base_url()
+      |> Capabilities.catalogue()
+      |> Enum.filter(fn {_id, caps} -> Map.get(caps, :image_output) == :yes end)
+      |> MapSet.new(fn {id, _} -> id end)
+
+    Enum.filter(model_choices(endpoint), fn {id, _} -> id in drawing end)
+  end
+
+  def picture_choices(_endpoint), do: []
+
   defp choice_label(id, %Capabilities{name: name} = caps) do
     base = if is_binary(name) and name != "", do: name, else: id
 

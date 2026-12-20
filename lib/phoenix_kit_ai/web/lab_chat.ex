@@ -147,7 +147,14 @@ defmodule PhoenixKitAI.Web.LabChat do
      |> push_patch(to: Lab.path(:chat))}
   end
 
-  # Each reply format switches on and off; one stays on.
+  # Auto (the model draws when asked) or Choose (the switches decide).
+  def handle_event("set_reply", %{"reply" => reply}, socket) when reply in ~w(auto fixed),
+    do: {:noreply, assign(socket, setup: Map.put(socket.assigns.setup, "reply", reply))}
+
+  def handle_event("set_reply", _params, socket), do: {:noreply, socket}
+
+  # Text and Image switch on and off (one of them stays on); Audio, "speak
+  # replies", on its own.
   def handle_event("toggle_output", %{"output" => out}, socket)
       when out in ~w(text image audio) do
     outs = socket.assigns.setup["outputs"]
@@ -155,7 +162,7 @@ defmodule PhoenixKitAI.Web.LabChat do
     outs =
       cond do
         out not in outs -> Enum.filter(~w(text image audio), &(&1 in [out | outs]))
-        length(outs) > 1 -> List.delete(outs, out)
+        out == "audio" or Enum.any?(outs -- [out, "audio"]) -> List.delete(outs, out)
         true -> outs
       end
 
@@ -172,7 +179,7 @@ defmodule PhoenixKitAI.Web.LabChat do
         %{} = s ->
           Map.merge(
             socket.assigns.setup,
-            Map.take(strings(s), ~w(label system voice_model voice))
+            Map.take(strings(s), ~w(label system voice_model voice picture_model))
           )
 
         _ ->
@@ -204,7 +211,9 @@ defmodule PhoenixKitAI.Web.LabChat do
     turn = %{
       "text" => String.trim(a.message),
       "attachments" => a.attachments,
-      "outputs" => a.setup["outputs"],
+      "outputs" => sent_outputs(a.setup),
+      "reply" => a.setup["reply"],
+      "picture_model" => String.trim(a.setup["picture_model"] || ""),
       "voice_model" => String.trim(a.setup["voice_model"] || ""),
       "voice" => String.trim(a.setup["voice"] || "")
     }
@@ -282,11 +291,19 @@ defmodule PhoenixKitAI.Web.LabChat do
     turns = turns(chat)
     last = List.last(turns) || %{}
 
+    setting = fn key -> last[key] || chat.input[key] end
+    reply = setting.("reply") || "fixed"
+    outs = Experiments.turn_outputs(chat, length(turns) - 1)
+    # Auto keeps the switches as they were for a change to Choose.
+    outs = if reply == "auto", do: Enum.uniq(["text" | outs]), else: outs
+
     Map.merge(blank_setup(), %{
       "label" => chat.label || "",
-      "outputs" => Experiments.turn_outputs(chat, length(turns) - 1),
-      "voice_model" => last["voice_model"] || chat.input["voice_model"] || "",
-      "voice" => last["voice"] || chat.input["voice"] || ""
+      "reply" => reply,
+      "outputs" => outs,
+      "picture_model" => setting.("picture_model") || "",
+      "voice_model" => setting.("voice_model") || "",
+      "voice" => setting.("voice") || ""
     })
   end
 
@@ -306,7 +323,9 @@ defmodule PhoenixKitAI.Web.LabChat do
           label: a.setup["label"],
           input: %{
             "system" => String.trim(a.setup["system"] || ""),
-            "outputs" => a.setup["outputs"],
+            "outputs" => sent_outputs(a.setup),
+            "reply" => a.setup["reply"],
+            "picture_model" => String.trim(a.setup["picture_model"] || ""),
             "voice_model" => String.trim(a.setup["voice_model"] || ""),
             "voice" => String.trim(a.setup["voice"] || "")
           },
@@ -472,6 +491,8 @@ defmodule PhoenixKitAI.Web.LabChat do
       "label" => "",
       "system" => "",
       "outputs" => ["text"],
+      "reply" => "auto",
+      "picture_model" => "",
       "voice_model" => "",
       "voice" => ""
     }
@@ -479,10 +500,16 @@ defmodule PhoenixKitAI.Web.LabChat do
   defp reply_formats do
     [
       {"text", gettext("Text"), "hero-document-text"},
-      {"image", gettext("Image"), "hero-photo"},
-      {"audio", gettext("Audio"), "hero-speaker-wave"}
+      {"image", gettext("Image"), "hero-photo"}
     ]
   end
+
+  # What a message asks for: in Auto, words (and speech when on); else
+  # the switches.
+  defp sent_outputs(%{"reply" => "auto", "outputs" => outs}),
+    do: if("audio" in outs, do: ["text", "audio"], else: ["text"])
+
+  defp sent_outputs(%{"outputs" => outs}), do: outs
 
   # A reply with something to show: words, pictures or a clip.
   defp reply_shown?(reply),
@@ -664,10 +691,13 @@ defmodule PhoenixKitAI.Web.LabChat do
                       </div>
                       <div :if={!reply && busy?(@chat)} class="chat-bubble bg-base-200"><Lab.answer_skeleton outputs={asked} /></div>
                       <div :if={reply || busy?(@chat)} class="chat-footer text-xs opacity-60 tabular-nums flex flex-wrap items-center gap-1 mt-0.5">
-                        <span class="inline-flex items-center gap-0.5" title={gettext("What the reply was asked to be")}>
-                          <.icon :for={o <- asked} name={output_icon(o)} class="w-3.5 h-3.5" />
-                          {Enum.map_join(asked, " + ", &output_label/1)}
+                        <% shown = if reply && reply_shown?(reply), do: came_back(reply), else: asked %>
+                        <span class="inline-flex items-center gap-0.5" title={gettext("What the reply is made of")}>
+                          <.icon :for={o <- shown} name={output_icon(o)} class="w-3.5 h-3.5" />
+                          {Enum.map_join(shown, " + ", &output_label/1)}
                         </span>
+                        <span :if={reply && reply["drawn_by"]}>· {gettext("drawn by %{model}", model: reply["drawn_by"])}</span>
+                        <span :if={reply && reply["picture_error"]} class="text-warning">· {gettext("no picture: %{reason}", reason: reply["picture_error"])}</span>
                         <span :if={reply && reply["latency_ms"]}>· {seconds(reply["latency_ms"])}</span>
                         <span :if={reply && reply_shown?(reply)}>· {money(reply["cost"])}</span>
                         <span :if={reply && reply["audio_error"]} class="text-warning">· {gettext("not spoken: %{reason}", reason: reply["audio_error"])}</span>
@@ -681,9 +711,21 @@ defmodule PhoenixKitAI.Web.LabChat do
 
           <%!-- the message box: what the reply is made of, the message, files --%>
           <div class="shrink-0 border-t border-base-300 bg-base-100 px-4 py-3 space-y-2" id="lab-chat-composer">
-            <div class="flex flex-wrap items-center gap-2" id="lab-chat-reply-as">
-              <span class="text-xs font-medium opacity-70">{gettext("Reply with")}</span>
-              <div class="join" role="group" aria-label={gettext("Reply with")}>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-2" id="lab-chat-reply-as">
+              <span class="text-xs font-medium opacity-70">{gettext("Reply")}</span>
+              <div class="join" role="group" aria-label={gettext("Reply")}>
+                <button
+                  :for={{mode, label} <- [{"auto", gettext("Auto")}, {"fixed", gettext("Choose")}]}
+                  type="button"
+                  class={["btn btn-xs join-item", if(@setup["reply"] == mode, do: "btn-primary", else: "btn-outline")]}
+                  phx-click="set_reply"
+                  phx-value-reply={mode}
+                  aria-pressed={to_string(@setup["reply"] == mode)}
+                >
+                  {label}
+                </button>
+              </div>
+              <div :if={@setup["reply"] == "fixed"} class="join" role="group" aria-label={gettext("Reply with")}>
                 <button
                   :for={{out, label, icon} <- reply_formats()}
                   type="button"
@@ -695,7 +737,30 @@ defmodule PhoenixKitAI.Web.LabChat do
                   <.icon name={if(out in @setup["outputs"], do: "hero-check", else: icon)} class="w-3.5 h-3.5" /> {label}
                 </button>
               </div>
-              <span class="text-xs opacity-70" id="lab-chat-reply-hint">{reply_hint(@setup["outputs"], @chat)}</span>
+              <label :if={@setup["reply"] == "auto"} class="flex items-center gap-1 text-xs">
+                <span class="opacity-70 whitespace-nowrap">{gettext("Pictures drawn by")}</span>
+                <select name="s[picture_model]" class="select select-xs select-bordered font-mono max-w-64" aria-label={gettext("Picture model")}>
+                  <option value="" selected={@setup["picture_model"] in [nil, ""]}>{Experiments.picture_model(%{})}</option>
+                  <option
+                    :for={{id, label} <- Lab.picture_choices(speech_endpoint(@chat, @targets, @endpoints))}
+                    :if={id != Experiments.picture_model(%{})}
+                    value={id}
+                    selected={@setup["picture_model"] == id}
+                  >
+                    {label}
+                  </option>
+                </select>
+              </label>
+              <button
+                type="button"
+                class={["btn btn-xs gap-1", if("audio" in @setup["outputs"], do: "btn-primary", else: "btn-outline")]}
+                phx-click="toggle_output"
+                phx-value-output="audio"
+                aria-pressed={to_string("audio" in @setup["outputs"])}
+              >
+                <.icon name="hero-speaker-wave" class="w-3.5 h-3.5" /> {gettext("Speak replies")}
+              </button>
+              <span class="text-xs opacity-70 basis-full" id="lab-chat-reply-hint">{reply_hint(@setup, @chat)}</span>
             </div>
             <Lab.speech_fields
               :if={"audio" in @setup["outputs"]}
@@ -767,8 +832,26 @@ defmodule PhoenixKitAI.Web.LabChat do
   defp output_label("audio"), do: gettext("Audio")
   defp output_label(_), do: gettext("Text")
 
+  defp came_back(reply) do
+    [
+      reply["text"] not in [nil, ""] && "text",
+      (reply["images"] || []) != [] && "image",
+      is_map(reply["audio"]) && "audio"
+    ]
+    |> Enum.filter(& &1)
+  end
+
   # What the switches mean for the next reply, in words.
-  defp reply_hint(outs, chat) do
+  defp reply_hint(%{"reply" => "auto", "outputs" => outs}, _chat) do
+    [
+      gettext("The model answers in words and makes or changes a picture when you ask for one."),
+      if("audio" in outs, do: gettext("Every reply is also spoken."))
+    ]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(" ")
+  end
+
+  defp reply_hint(%{"outputs" => outs}, chat) do
     picture =
       cond do
         "image" not in outs ->
@@ -784,7 +867,7 @@ defmodule PhoenixKitAI.Web.LabChat do
       end
 
     spoken = if "audio" in outs, do: gettext("Every reply is also spoken."), else: nil
-    words = if outs == ["text"], do: gettext("Replies in words only."), else: nil
+    words = if "image" in outs, do: nil, else: gettext("Replies in words only.")
 
     [picture, spoken, words] |> Enum.reject(&is_nil/1) |> Enum.join(" ")
   end

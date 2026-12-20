@@ -1633,6 +1633,22 @@ Test database `phoenix_kit_ai_test`.
   to a text model. Both tabs head their models with `Lab.models_head/1`:
   "New endpoint" (the form in a new tab) and the columns' names; the pages
   subscribe to the endpoints topic and reload the list on any change.
+  **Auto** (`input["reply"] == "auto"`, `Experiments.auto?/1`; the page's
+  default for a new chat, per message like the outputs): the model answers
+  in words and makes a picture only when the message asks for one. A model
+  whose catalogue says `image_output: :yes` is asked on the chat path for
+  words and maybe a picture (`{:no_image_in_response, text}` is a words-only
+  reply; its cost is not on the reply, the error names no row); any other
+  model gets a `make_picture` tool (`tools:` on `complete/3`; a model whose
+  catalogue says `tools: :no` just writes) and, when it calls it, the
+  picture model (`input["picture_model"]`, default
+  `google/gemini-2.5-flash-image`, on the same connection, step
+  `"<n>:<turn>:picture"`) draws it, or changes the attached / last picture
+  with `change_last`. The reply keeps `"drawn_by"` and `"picture_prompt"`,
+  its cost is both calls', and the model's side of the conversation sent
+  next time carries "(I made a picture: …)", so it knows what it drew. Audio
+  stays a switch ("Speak replies"). **Choose** (`"fixed"`) is the forced
+  Text / Image mix above. A reply's footer names what came back.
   The page is one card (`Web.LabChat`): header (title, saved as it is
   typed, the model, the total), the conversation, and the message box with
   the Text / Image / Audio switches always beside it. Each message stores

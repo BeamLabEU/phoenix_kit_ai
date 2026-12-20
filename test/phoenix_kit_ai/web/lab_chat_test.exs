@@ -135,7 +135,9 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat/#{chat.uuid}")
     # The switches start as the last message left them, beside the message box.
     assert has_element?(view, "#lab-chat-composer button[aria-pressed=true]", "Image")
-    assert has_element?(view, "#lab-chat-columns .chat-footer", "Text + Image")
+    # The footer names what came back: words only here.
+    assert has_element?(view, "#lab-chat-columns .chat-footer", "Text")
+    refute has_element?(view, "#lab-chat-columns .chat-footer", "Image")
   end
 
   test "nothing to send says so; the title is saved", %{conn: conn, endpoint: e} do
@@ -211,9 +213,10 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     assert has_element?(view, "#lab-conversation-modes a[aria-current=page]", "Turn by turn")
     assert has_element?(view, "button", "Record a voice message")
 
-    view |> element("#lab-chat-reply-as button", "Audio") |> render_click()
-    assert has_element?(view, "#lab-chat-reply-as button[aria-pressed=true]", "Text")
-    assert has_element?(view, "#lab-chat-reply-as button[aria-pressed=true]", "Audio")
+    # A new chat starts in Auto; speaking is its own switch.
+    assert has_element?(view, "#lab-chat-reply-as button[aria-pressed=true]", "Auto")
+    view |> element("#lab-chat-reply-as button", "Speak replies") |> render_click()
+    assert has_element?(view, "#lab-chat-reply-as button[aria-pressed=true]", "Speak replies")
     assert has_element?(view, "select[name='s[voice_model]']", "openai/gpt-audio-mini")
     assert has_element?(view, "select[name='s[voice]'] option[value=coral]")
 
@@ -237,6 +240,106 @@ defmodule PhoenixKitAI.Web.LabChatTest do
 
     assert %{"text" => "Hello there", "audio" => %{"kind" => "audio"}} =
              Experiments.reply_to(r, 0)
+  end
+
+  test "Auto: a text model asks for a picture with its tool and the picture model draws", %{
+    conn: conn,
+    endpoint: e
+  } do
+    Application.put_env(:phoenix_kit_ai, :experiment_files, MarkupFiles)
+    Application.put_env(:phoenix_kit_ai, :markup_test_pid, self())
+    on_exit(fn -> Application.delete_env(:phoenix_kit_ai, :experiment_files) end)
+    test_pid = self()
+    png = Base.encode64(<<137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, "IHDR", 64::32, 32::32>>)
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      {:ok, raw, conn} = Plug.Conn.read_body(conn)
+      body = Jason.decode!(raw)
+      send(test_pid, {:asked, body})
+      said = inspect(body["messages"])
+
+      message =
+        cond do
+          # The picture model, asked on the chat path.
+          body["modalities"] ->
+            %{
+              "role" => "assistant",
+              "content" => "",
+              "images" => [
+                %{
+                  "type" => "image_url",
+                  "image_url" => %{"url" => "data:image/png;base64," <> png}
+                }
+              ]
+            }
+
+          said =~ "draw" ->
+            %{
+              "role" => "assistant",
+              "content" => "Here you go.",
+              "tool_calls" => [
+                %{
+                  "id" => "call_1",
+                  "type" => "function",
+                  "function" => %{
+                    "name" => "make_picture",
+                    "arguments" => Jason.encode!(%{"prompt" => "A red apple"})
+                  }
+                }
+              ]
+            }
+
+          true ->
+            %{"role" => "assistant", "content" => "Four."}
+        end
+
+      Req.Test.json(conn, %{
+        "model" => body["model"],
+        "choices" => [%{"message" => message}],
+        "usage" => %{"prompt_tokens" => 3, "completion_tokens" => 2, "cost" => 0.01}
+      })
+    end)
+
+    {:ok, chat} =
+      Experiments.start_chat(%{
+        input: %{"reply" => "auto", "outputs" => ["text"]},
+        targets: [%{endpoint_uuid: e.uuid}]
+      })
+
+    {:ok, chat} = Experiments.send_turn(chat, %{"text" => "What is 2+2?"}, sync: true)
+    assert_receive {:asked, first}, 2_000
+    assert [%{"function" => %{"name" => "make_picture"}}] = first["tools"]
+
+    {:ok, chat} = Experiments.send_turn(chat, %{"text" => "Please draw an apple"}, sync: true)
+    assert_receive {:asked, _chat_call}, 2_000
+    assert_receive {:asked, %{"model" => "google/gemini-2.5-flash-image"} = drawing}, 2_000
+    assert drawing["modalities"] == ["image", "text"]
+
+    [r] = chat.results
+    assert %{"text" => "Four."} = Experiments.reply_to(r, 0)
+    refute Map.has_key?(Experiments.reply_to(r, 0), "images")
+
+    assert %{
+             "text" => "Here you go.",
+             "images" => [%{"kind" => "image"}],
+             "drawn_by" => "google/gemini-2.5-flash-image"
+           } = Experiments.reply_to(r, 1)
+
+    # The model's side of the conversation keeps a note of what it drew,
+    # and the picture's cost is the reply's too.
+    assert Decimal.equal?(Decimal.new(Experiments.reply_to(r, 1)["cost"]), Decimal.new("0.02"))
+    {:ok, _chat} = Experiments.send_turn(chat, %{"text" => "What colour was it?"}, sync: true)
+    assert_receive {:asked, third}, 2_000
+    assert inspect(third["messages"]) =~ "(I made a picture: A red apple)"
+
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat/#{chat.uuid}")
+    assert has_element?(view, "#lab-chat-columns .chat-footer", "Text + Image")
+
+    assert has_element?(
+             view,
+             "#lab-chat-columns .chat-footer",
+             "drawn by google/gemini-2.5-flash-image"
+           )
   end
 
   test "a reply can be a picture, with words, from the conversation so far", %{
@@ -278,6 +381,7 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     end)
 
     {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat")
+    view |> element("#lab-chat-reply-as button", "Choose") |> render_click()
     view |> element("#lab-chat-reply-as button", "Image") |> render_click()
     assert render(view) =~ "Every reply is a picture"
 

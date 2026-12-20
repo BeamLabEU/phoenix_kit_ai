@@ -389,7 +389,12 @@ defmodule PhoenixKitAI.Experiments do
         do: Map.put(entry, "outputs", outputs(%{"outputs" => turn["outputs"]})),
         else: entry
 
-    Enum.reduce(~w(voice_model voice), entry, &put_turn_text(&2, &1, turn[&1]))
+    entry =
+      if turn["reply"] in ["auto", "fixed"],
+        do: Map.put(entry, "reply", turn["reply"]),
+        else: entry
+
+    Enum.reduce(~w(picture_model voice_model voice), entry, &put_turn_text(&2, &1, turn[&1]))
   end
 
   defp put_turn_text(entry, key, v) when is_binary(v),
@@ -414,7 +419,7 @@ defmodule PhoenixKitAI.Experiments do
     last = List.last(turns) || %{}
 
     input =
-      Enum.reduce(~w(outputs voice_model voice), input, fn key, acc ->
+      Enum.reduce(~w(outputs reply picture_model voice_model voice), input, fn key, acc ->
         if Map.has_key?(last, key), do: Map.put(acc, key, last[key]), else: acc
       end)
 
@@ -522,6 +527,9 @@ defmodule PhoenixKitAI.Experiments do
   # own voice, or written words (read aloud afterwards with Audio on).
   defp chat_reply(outs, exp, r, endpoint, turns, media, call_opts) do
     cond do
+      auto?(exp.input) ->
+        chat_auto(exp, r, endpoint, turns, media, call_opts)
+
       "image" in outs ->
         with {:ok, answer} <- chat_picture(exp, r, endpoint, turns, media, call_opts) do
           {:ok, maybe_speak_reply(answer, exp, endpoint, call_opts)}
@@ -551,6 +559,262 @@ defmodule PhoenixKitAI.Experiments do
   end
 
   @doc """
+  Whether a chat (or a message of it) leaves pictures to the model: `"reply"
+  => "auto"`. The model answers in words and draws only when the message
+  asks for a picture; `"outputs"` then says only whether replies are also
+  spoken. A chat saved before Auto existed reads as fixed.
+  """
+  def auto?(%{"reply" => "auto"}), do: true
+  def auto?(_input), do: false
+
+  @default_picture_model "google/gemini-2.5-flash-image"
+
+  @doc "The model that draws for a text model in Auto (`input[\"picture_model\"]`)."
+  def picture_model(input) when is_map(input),
+    do: blank_nil(input["picture_model"]) || @default_picture_model
+
+  def picture_model(_input), do: @default_picture_model
+
+  @auto_hint "Answer in words. Make or change a picture only when the person asks for one."
+
+  # Auto: a model that draws itself is asked for words and, when fitting, a
+  # picture; any other model gets a make_picture tool and a picture model
+  # draws when it calls it; a model that takes no tools just writes.
+  defp chat_auto(exp, r, endpoint, turns, media, call_opts) do
+    model = call_opts[:model] || endpoint.model
+    caps = model_caps(endpoint, model)
+
+    result =
+      cond do
+        Map.get(caps, :image_output) == :yes ->
+          chat_auto_drawing(exp, r, endpoint, turns, media, call_opts)
+
+        Map.get(caps, :tools) != :no ->
+          chat_with_picture_tool(exp, r, endpoint, turns, media, call_opts)
+
+        true ->
+          chat_written_only(exp, r, turns, media, endpoint, call_opts)
+      end
+
+    with {:ok, answer} <- result, do: {:ok, maybe_speak_reply(answer, exp, endpoint, call_opts)}
+  end
+
+  defp model_caps(endpoint, model) do
+    caps =
+      endpoint
+      |> Capabilities.resolved_base_url()
+      |> Capabilities.lookup(model)
+      |> Capabilities.merge(
+        if(model == endpoint.model, do: Capabilities.declared(endpoint), else: %{})
+      )
+
+    if match?(%Capabilities{}, caps), do: Map.from_struct(caps), else: %{}
+  end
+
+  # A drawing model on its own: the conversation as one prompt, the pictures
+  # attached (else its last) as what it may change; words alone are a reply.
+  defp chat_auto_drawing(exp, r, endpoint, turns, media, call_opts) do
+    prompt =
+      [exp.input["system"], @auto_hint, conversation_prompt(r, turns)]
+      |> Enum.reject(&blank?/1)
+      |> Enum.join("\n\n")
+
+    images =
+      case attached_images(media) do
+        [] -> last_pictures(r, length(turns) - 2)
+        attached -> attached
+      end
+
+    opts =
+      call_opts
+      |> Keyword.drop([:temperature, :max_tokens])
+      |> words_with_pictures(%{"outputs" => ["text", "image"]}, endpoint)
+
+    result =
+      if images == [],
+        do: PhoenixKitAI.generate_image(endpoint.uuid, prompt, opts),
+        else: PhoenixKitAI.edit_image(endpoint.uuid, prompt, images, opts)
+
+    case result do
+      {:ok, made} ->
+        with {:ok, kept} <- keep_images(made[:images] || [], exp, call_opts[:user_uuid]) do
+          {:ok,
+           %{
+             output: blank_nil(made[:text]),
+             images: kept,
+             request_uuid: made[:request_uuid],
+             cost: made[:cost],
+             model: made[:model]
+           }}
+        end
+
+      # It chose to answer in words.
+      {:error, {:no_image_in_response, text}} when is_binary(text) and text != "" ->
+        {:ok, %{output: text}}
+
+      other ->
+        other
+    end
+  end
+
+  defp attached_images(media) do
+    for {:ok, _a, bytes, type} <- List.last(media) || [],
+        Parts.kind(type) == :image,
+        do: %{data: bytes, content_type: type}
+  end
+
+  defp picture_tool do
+    %{
+      "type" => "function",
+      "function" => %{
+        "name" => "make_picture",
+        "description" =>
+          "Make a picture when the person asks for one, or change the last picture of " <>
+            "this conversation (or the one they attached). Only when a picture is asked for.",
+        "parameters" => %{
+          "type" => "object",
+          "properties" => %{
+            "prompt" => %{
+              "type" => "string",
+              "description" => "The whole picture described, or the change to make."
+            },
+            "change_last" => %{
+              "type" => "boolean",
+              "description" => "true to change the last or attached picture, false for a new one"
+            }
+          },
+          "required" => ["prompt"]
+        }
+      }
+    }
+  end
+
+  # A text model with a make_picture tool: when it calls it, the picture
+  # model draws (or changes the last picture) and both costs are the reply's.
+  defp chat_with_picture_tool(exp, r, endpoint, turns, media, call_opts) do
+    system = [exp.input["system"], @auto_hint] |> Enum.reject(&blank?/1) |> Enum.join("\n\n")
+    messages = system_message(system) ++ thread(r, turns, media)
+
+    with {:ok, response} <-
+           PhoenixKitAI.complete(
+             endpoint.uuid,
+             messages,
+             Keyword.merge(call_opts, tools: [picture_tool()], tool_choice: "auto")
+           ) do
+      words = blank_nil(content(response))
+      row = response["request_uuid"]
+
+      case picture_call(response) do
+        nil ->
+          {:ok, %{output: words || "", request_uuid: row, model: response["model"]}}
+
+        args ->
+          base = %{output: words, request_uuid: row, model: response["model"]}
+          {:ok, with_picture(base, draw_for(exp, r, endpoint, turns, media, call_opts, args))}
+      end
+    end
+  end
+
+  defp with_picture(base, {:ok, drawn}),
+    do:
+      Map.merge(base, %{
+        images: drawn.images,
+        extra_cost: drawn.cost,
+        drawn_by: drawn.model,
+        picture_prompt: drawn.prompt
+      })
+
+  defp with_picture(base, {:error, reason}),
+    do: Map.merge(base, %{output: base.output || "", picture_error: picture_error(reason)})
+
+  defp picture_call(response) do
+    Enum.find_value(PhoenixKitAI.extract_tool_calls(response), fn
+      %{"function" => %{"name" => "make_picture", "arguments" => args}} -> picture_args(args)
+      _ -> nil
+    end)
+  end
+
+  defp picture_args(args) when is_binary(args) do
+    case Jason.decode(args) do
+      {:ok, map} -> picture_args(map)
+      _ -> nil
+    end
+  end
+
+  defp picture_args(%{"prompt" => p} = args) when is_binary(p) and p != "", do: args
+  defp picture_args(_args), do: nil
+
+  defp draw_for(exp, r, endpoint, turns, media, call_opts, args) do
+    model = picture_model(exp.input)
+
+    images = pictures_to_change(media, r, turns, args["change_last"] == true)
+
+    opts =
+      call_opts
+      |> Keyword.drop([:temperature, :max_tokens])
+      |> Keyword.put(:model, model)
+      |> Keyword.put(:step, to_string(call_opts[:step]) <> ":picture")
+      # OpenRouter reports a picture's cost on the chat path only.
+      |> words_with_pictures(%{"outputs" => ["text", "image"]}, endpoint)
+
+    result =
+      if images == [],
+        do: PhoenixKitAI.generate_image(endpoint.uuid, args["prompt"], opts),
+        else: PhoenixKitAI.edit_image(endpoint.uuid, args["prompt"], images, opts)
+
+    with {:ok, made} <- result,
+         {:ok, kept} <- keep_images(made[:images] || [], exp, call_opts[:user_uuid]) do
+      {:ok,
+       %{
+         images: kept,
+         cost: made_cost(made),
+         model: made[:model] || model,
+         prompt: args["prompt"]
+       }}
+    end
+  end
+
+  # The pictures attached to the message, else (asked to change it) the
+  # model's last picture, else none: a new one.
+  defp pictures_to_change(media, r, turns, change_last?) do
+    case attached_images(media) do
+      [] when change_last? -> last_pictures(r, length(turns) - 2)
+      [] -> []
+      attached -> attached
+    end
+  end
+
+  # A picture's cost: the call's, else its usage row's.
+  defp made_cost(made) do
+    case money(made[:cost]) do
+      nil ->
+        row = made[:request_uuid] && PhoenixKitAI.get_request(made[:request_uuid])
+        row && row.cost
+
+      cost ->
+        cost
+    end
+  end
+
+  defp picture_error(%{"message" => m}), do: m
+  defp picture_error(reason), do: Errors.message(reason)
+
+  # A model that takes no tools: words only, the Auto hint in its system prompt.
+  defp chat_written_only(exp, r, turns, media, endpoint, call_opts) do
+    system = [exp.input["system"], @auto_hint] |> Enum.reject(&blank?/1) |> Enum.join("\n\n")
+    messages = system_message(system) ++ thread(r, turns, media)
+
+    with {:ok, response} <- PhoenixKitAI.complete(endpoint.uuid, messages, call_opts) do
+      {:ok,
+       %{
+         output: content(response),
+         request_uuid: response["request_uuid"],
+         model: response["model"]
+       }}
+    end
+  end
+
+  @doc """
   What a chat's replies are made of: any of `"text"`, `"image"` and
   `"audio"` (`input["outputs"]`). A chat saved when a reply was text or
   voice (`input["reply_as"]`) reads as text, or text and audio.
@@ -565,8 +829,13 @@ defmodule PhoenixKitAI.Experiments do
 
   def chat_outputs(_input), do: ["text"]
 
-  defp chat_check_key(exp),
-    do: if("image" in chat_outputs(exp.input), do: "image", else: "text")
+  defp chat_check_key(exp) do
+    cond do
+      auto?(exp.input) -> "text"
+      "image" in chat_outputs(exp.input) -> "image"
+      true -> "text"
+    end
+  end
 
   # A picture in reply: the image models take one prompt, so the
   # conversation so far is written into it, and the pictures of the last
@@ -670,10 +939,33 @@ defmodule PhoenixKitAI.Experiments do
     end
   end
 
-  # This model's words to an earlier message; a failed or wordless reply
-  # (a picture alone) adds no line.
-  defp said_line(%{"text" => text}) when is_binary(text) and text != "", do: ["You: " <> text]
-  defp said_line(_reply), do: []
+  # This model's words to an earlier message (with a note of any picture it
+  # made); a failed reply adds no line.
+  defp said_line(reply) do
+    case said(reply) do
+      nil -> []
+      words -> ["You: " <> words]
+    end
+  end
+
+  # What a reply said, for the conversation sent next time: its words and,
+  # when it made pictures, a note of them, so the model knows it drew.
+  defp said(%{} = reply) do
+    words = if is_binary(reply["text"]), do: String.trim(reply["text"]), else: ""
+
+    note =
+      case reply["images"] do
+        [_ | _] -> "(I made a picture: " <> (reply["picture_prompt"] || "as asked") <> ")"
+        _ -> ""
+      end
+
+    case String.trim(words <> " " <> note) do
+      "" -> nil
+      text -> text
+    end
+  end
+
+  defp said(_reply), do: nil
 
   # "Reply as voice": the model's answer, read aloud by a speaking model
   # (`input["voice_model"]`, on the same connection) and kept with the reply.
@@ -739,19 +1031,20 @@ defmodule PhoenixKitAI.Experiments do
 
       user = %{"role" => "user", "content" => parts}
 
-      case reply_to(r, i) do
-        %{"text" => text} when is_binary(text) and text != "" ->
-          [user, %{"role" => "assistant", "content" => text}]
-
-        _ ->
-          [user]
+      case said(reply_to(r, i)) do
+        nil -> [user]
+        words -> [user, %{"role" => "assistant", "content" => words}]
       end
     end)
   end
 
   defp reply_entry({:ok, map}, elapsed) do
     row = map[:request_uuid] && PhoenixKitAI.get_request(map[:request_uuid])
-    cost = add_cost(money(map[:cost]) || (row && row.cost), money(map[:voice_cost]))
+
+    cost =
+      (money(map[:cost]) || (row && row.cost))
+      |> add_cost(money(map[:voice_cost]))
+      |> add_cost(money(map[:extra_cost]))
 
     %{
       "text" => map[:output] || "",
@@ -761,7 +1054,10 @@ defmodule PhoenixKitAI.Experiments do
       "request_uuid" => row && row.uuid,
       "audio" => map[:audio],
       "images" => map[:images],
-      "audio_error" => map[:audio_error]
+      "audio_error" => map[:audio_error],
+      "drawn_by" => map[:drawn_by],
+      "picture_prompt" => map[:picture_prompt],
+      "picture_error" => map[:picture_error]
     }
     |> Map.reject(fn {_k, v} -> is_nil(v) end)
   end
