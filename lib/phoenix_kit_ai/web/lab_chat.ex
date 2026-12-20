@@ -27,6 +27,7 @@ defmodule PhoenixKitAI.Web.LabChat do
       Experiments.subscribe()
       AI.subscribe_endpoints()
       Experiments.finish_abandoned()
+      Lab.watch_catalogue(Lab.connections())
     end
 
     {endpoints, _} = AI.list_endpoints(enabled: true, page: 1, page_size: 100)
@@ -41,6 +42,8 @@ defmodule PhoenixKitAI.Web.LabChat do
        current_path: Lab.path(:chat),
        endpoints: endpoints,
        connections: Lab.connections(),
+       catalogue_rev: 0,
+       switch_pending: nil,
        chat: nil,
        watching: nil,
        targets: default_targets(endpoints),
@@ -73,7 +76,7 @@ defmodule PhoenixKitAI.Web.LabChat do
         socket =
           if socket.assigns.watching == chat.uuid,
             do: socket,
-            else: assign(socket, setup: setup_from(chat))
+            else: assign(socket, setup: setup_from(chat), switch_pending: nil)
 
         {:noreply, socket |> watch(chat.uuid) |> assign(chat: chat, error: nil)}
 
@@ -290,10 +293,10 @@ defmodule PhoenixKitAI.Web.LabChat do
     current = Lab.source_value(chat_target(chat))
     picked = if is_binary(sw["source"]), do: sw["source"], else: current
     model = if is_binary(sw["model"]), do: String.trim(sw["model"]), else: r.model
-    # A new endpoint starts on its own model, unless one was typed with it;
-    # a connection keeps the model: it has none of its own.
-    endpoint_changed? = picked != current and not String.starts_with?(picked, "c:")
-    model = if endpoint_changed? and model == r.model, do: "", else: model
+    pending = socket.assigns[:switch_pending]
+    # A new choice starts with no model (the old one was the old choice's):
+    # an endpoint then answers with its own; a connection waits for one.
+    model = if picked != current and picked != pending, do: "", else: model
 
     source =
       case picked do
@@ -301,11 +304,27 @@ defmodule PhoenixKitAI.Web.LabChat do
         uuid -> uuid
       end
 
+    cond do
+      picked == current and pending != nil and picked != pending ->
+        # Back to the chat's own choice.
+        assign(socket, switch_pending: nil)
+
+      match?({:connection, _}, source) and model == "" ->
+        assign(socket, switch_pending: picked)
+
+      true ->
+        do_switch(socket, chat, r, picked, current, source, model)
+    end
+  end
+
+  defp maybe_switch(socket, _sw), do: socket
+
+  defp do_switch(socket, chat, r, picked, current, source, model) do
     with true <- picked != "",
          true <- picked != current or model != r.model,
          true <- Lab.may_see?(socket, chat),
          {:ok, chat} <- Experiments.switch_model(chat, source, model) do
-      socket |> assign(chat: chat) |> Lab.load_history()
+      socket |> assign(chat: chat, switch_pending: nil) |> Lab.load_history()
     else
       {:error, :busy} ->
         assign(socket, error: gettext("Wait for the answers to the last message."))
@@ -315,7 +334,8 @@ defmodule PhoenixKitAI.Web.LabChat do
     end
   end
 
-  defp maybe_switch(socket, _sw), do: socket
+  defp pending_target("c:" <> uuid), do: %{"connection_uuid" => uuid}
+  defp pending_target(_pending), do: nil
 
   # What the chat's one model is asked through, as a picker's target.
   defp chat_target(%{targets: [t | _]}) when is_map(t), do: t
@@ -397,6 +417,9 @@ defmodule PhoenixKitAI.Web.LabChat do
   end
 
   def handle_info(:reload_history, socket), do: {:noreply, Lab.reload(socket)}
+
+  def handle_info({:capabilities_refreshed, _base_urls}, socket),
+    do: {:noreply, update(socket, :catalogue_rev, &(&1 + 1))}
 
   def handle_info({:audio_recorded, @recorder, clip}, socket) do
     user = PhoenixKitWeb.Actor.uuid(socket)
@@ -512,13 +535,12 @@ defmodule PhoenixKitAI.Web.LabChat do
 
   defp delete_at(list, _i), do: list
 
-  defp parse_targets(rows, _current) when is_map(rows) do
+  defp parse_targets(rows, current) when is_map(rows) do
     rows
     |> Enum.filter(fn {i, row} -> is_map(row) and match?({_, ""}, Integer.parse(i)) end)
     |> Enum.sort_by(fn {i, _} -> i |> Integer.parse() |> elem(0) end)
-    |> Enum.map(fn {_, row} ->
-      Lab.target_from(row)
-    end)
+    |> Enum.with_index()
+    |> Enum.map(fn {{_, row}, i} -> Lab.target_from(row, Enum.at(current, i)) end)
     |> Enum.take(1)
   end
 
@@ -635,7 +657,7 @@ defmodule PhoenixKitAI.Web.LabChat do
           phx-change="change"
           phx-submit="send"
         >
-          <Lab.model_lists endpoints={@endpoints} connections={@connections} />
+          <Lab.model_lists endpoints={@endpoints} connections={@connections} rev={@catalogue_rev} />
           <%!-- header: the title, the model, the total --%>
           <div class="shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 border-b border-base-300" id="lab-chat-head">
             <input
@@ -651,23 +673,25 @@ defmodule PhoenixKitAI.Web.LabChat do
             <div :for={r <- (@chat && @chat.results) || []} :if={@chat && length(@chat.results) == 1} class="flex items-center gap-1 min-w-0" id="lab-chat-switch">
               <Lab.source_select
                 name="switch[source]"
-                value={Lab.source_value(chat_target(@chat))}
+                value={@switch_pending || Lab.source_value(chat_target(@chat))}
                 endpoints={@endpoints}
                 connections={@connections}
                 disabled={busy?(@chat)}
                 class="select select-xs select-bordered max-w-44"
               />
-              <input
-                type="text"
+              <Lab.model_input
+                id="lab-chat-switch-model"
                 name="switch[model]"
-                value={r.model}
-                list={model_list(chat_target(@chat))}
-                class="input input-xs input-bordered font-mono w-64"
-                aria-label={gettext("Model: switch it for the next message")}
+                value={if @switch_pending, do: "", else: r.model}
+                list={model_list(pending_target(@switch_pending) || chat_target(@chat))}
+                size="xs"
+                class="w-64"
+                warn={@switch_pending != nil}
+                placeholder={gettext("Pick or type a model")}
+                label={gettext("Model: switch it for the next message")}
                 title={gettext("Switch the model for the next message")}
-                autocomplete="off"
                 disabled={busy?(@chat)}
-                phx-debounce="blur"
+                debounce="blur"
               />
             </div>
             <span :if={@chat} class="text-xs opacity-60 tabular-nums" title={gettext("Total")}>

@@ -324,6 +324,159 @@ window.PhoenixKitAIHooks = (function () {
     },
   };
 
+  // A model box that is a dropdown and takes typed text: the wrapper names a
+  // <datalist> (`data-options-from`, read each time the list opens, so a
+  // change of endpoint or connection is seen), the input keeps any text,
+  // and the list under it (server-rendered empty, `phx-update="ignore"`)
+  // shows every model on open and narrows as one types. A pick writes the
+  // input and fires its `input` event, so the form's phx-change sees it;
+  // an input that sends on blur is blurred.
+  const PhoenixKitAIModelCombo = {
+    mounted() {
+      this.input = () => this.el.querySelector("input[type=text]");
+      this.list = () => this.el.querySelector("[data-combo-list]");
+      this.active = -1;
+      this.showAll = false;
+
+      this.options = () => {
+        const id = this.el.dataset.optionsFrom;
+        const source = id ? document.getElementById(id) : null;
+        if (!source) return [];
+        return Array.from(source.querySelectorAll("option")).map((o) => ({
+          id: o.value,
+          label: (o.textContent || "").trim() || o.value,
+        }));
+      };
+
+      this.render = () => {
+        const list = this.list();
+        if (!list) return;
+        const q = this.showAll ? "" : (this.input().value || "").trim().toLowerCase();
+        const all = this.options();
+        const shown = (q ? all.filter((o) => o.id.toLowerCase().includes(q) || o.label.toLowerCase().includes(q)) : all).slice(0, 2000);
+        list.replaceChildren();
+        if (shown.length === 0) {
+          const li = document.createElement("li");
+          li.className = "menu-disabled";
+          const span = document.createElement("span");
+          span.className = "text-xs opacity-60";
+          span.textContent = all.length === 0 ? (this.el.dataset.emptyText || "No list") : (this.el.dataset.noneText || "No match: the text is used as typed");
+          li.appendChild(span);
+          list.appendChild(li);
+        }
+        shown.forEach((o, i) => {
+          const li = document.createElement("li");
+          const a = document.createElement("a");
+          a.dataset.value = o.id;
+          if (i === this.active) a.className = "menu-active";
+          const name = document.createElement("span");
+          name.textContent = o.label;
+          const id = document.createElement("span");
+          id.className = "font-mono text-xs opacity-60";
+          id.textContent = o.label === o.id ? "" : o.id;
+          a.appendChild(name);
+          if (id.textContent) a.appendChild(id);
+          a.addEventListener("mousedown", (e) => {
+            e.preventDefault();
+            this.pick(o.id);
+          });
+          li.appendChild(a);
+          list.appendChild(li);
+        });
+        this.shown = shown;
+      };
+
+      this.open = (all) => {
+        const list = this.list();
+        if (!list || this.input().disabled) return;
+        this.showAll = !!all;
+        this.active = -1;
+        this.render();
+        list.classList.remove("hidden");
+      };
+      this.close = () => {
+        const list = this.list();
+        if (list) list.classList.add("hidden");
+      };
+      this.isOpen = () => {
+        const list = this.list();
+        return list && !list.classList.contains("hidden");
+      };
+      this.pick = (value) => {
+        const input = this.input();
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        this.close();
+        if (input.getAttribute("phx-debounce") === "blur") input.blur();
+      };
+
+      this.onFocus = () => this.open(true);
+      this.onInput = (e) => {
+        if (e.isTrusted) this.open(false);
+      };
+      this.onBlur = () => setTimeout(this.close, 120);
+      this.onKey = (e) => {
+        if (!this.isOpen()) {
+          if (e.key === "ArrowDown") this.open(true);
+          return;
+        }
+        const n = (this.shown || []).length;
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          this.active = Math.min(n - 1, this.active + 1);
+          this.render();
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          this.active = Math.max(0, this.active - 1);
+          this.render();
+        } else if (e.key === "Enter" && this.active >= 0 && this.shown[this.active]) {
+          e.preventDefault();
+          this.pick(this.shown[this.active].id);
+        } else if (e.key === "Escape") {
+          this.close();
+        }
+      };
+      this.onToggle = (e) => {
+        e.preventDefault();
+        if (this.isOpen()) {
+          this.close();
+        } else {
+          this.input().focus();
+          this.open(true);
+        }
+      };
+
+      const input = this.input();
+      input.addEventListener("focus", this.onFocus);
+      input.addEventListener("input", this.onInput);
+      input.addEventListener("blur", this.onBlur);
+      input.addEventListener("keydown", this.onKey);
+      this.toggle = this.el.querySelector("[data-combo-toggle]");
+      if (this.toggle) this.toggle.addEventListener("mousedown", this.onToggle);
+      this.boundInput = input;
+    },
+
+    updated() {
+      // A patch may replace the input: move the listeners to the new one.
+      const input = this.input();
+      if (input !== this.boundInput) {
+        this.destroyed();
+        this.mounted();
+      }
+    },
+
+    destroyed() {
+      const input = this.boundInput;
+      if (input) {
+        input.removeEventListener("focus", this.onFocus);
+        input.removeEventListener("input", this.onInput);
+        input.removeEventListener("blur", this.onBlur);
+        input.removeEventListener("keydown", this.onKey);
+      }
+      if (this.toggle) this.toggle.removeEventListener("mousedown", this.onToggle);
+    },
+  };
+
   // A reply read aloud by the browser's own voice (speechSynthesis): free,
   // nothing sent anywhere. The button names the element holding the words
   // (`data-speak-from`, an id); a second click, or another reply's button,
@@ -590,5 +743,6 @@ window.PhoenixKitAIHooks = (function () {
     PhoenixKitAIDictate,
     PhoenixKitAIImageMarkup,
     PhoenixKitAISpeak,
+    PhoenixKitAIModelCombo,
   };
 })();

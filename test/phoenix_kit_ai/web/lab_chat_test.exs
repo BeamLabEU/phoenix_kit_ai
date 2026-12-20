@@ -70,7 +70,11 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     assert has_element?(view, "#ai-lab-tabs a[aria-selected=true]", "Conversation")
     refute has_element?(view, "button", "Add a model")
     assert has_element?(view, "#lab-chat-model select[name='t[0][source]']")
-    assert has_element?(view, "#lab-chat-model input[name='t[0][model]'][list]")
+
+    assert has_element?(
+             view,
+             "#lab-chat-model [phx-hook=PhoenixKitAIModelCombo][data-options-from] input[name='t[0][model]']"
+           )
 
     # A second row in the form is not a second model.
     view
@@ -273,6 +277,15 @@ defmodule PhoenixKitAI.Web.LabChatTest do
              "Any model on Lab key"
            )
 
+    # The model box starts empty for a new choice; then a model is picked.
+    view
+    |> form("#lab-chat-form", %{
+      "t" => %{"0" => %{"source" => "c:" <> c.uuid, "model" => "x/model-a"}}
+    })
+    |> render_change()
+
+    assert has_element?(view, "#lab-chat-model input[name='t[0][model]'][value='']")
+
     view
     |> form("#lab-chat-form", %{
       "t" => %{"0" => %{"source" => "c:" <> c.uuid, "model" => "z/free-pick"}},
@@ -292,6 +305,32 @@ defmodule PhoenixKitAI.Web.LabChatTest do
              chat.results
 
     assert %{"text" => "Hi from z/free-pick"} = Experiments.reply_to(r, 0)
+    eu0 = e.uuid
+
+    # In the header: picking an endpoint switches at once (its own model);
+    # picking a connection waits, its model box empty, until a model is given.
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat/#{chat.uuid}")
+
+    view
+    |> form("#lab-chat-form", %{"switch" => %{"source" => e.uuid, "model" => "z/free-pick"}})
+    |> render_change()
+
+    assert [%{endpoint_uuid: ^eu0, model: "x/model-a"}] = Experiments.get(chat.uuid).results
+
+    view
+    |> form("#lab-chat-form", %{"switch" => %{"source" => "c:" <> c.uuid, "model" => "x/model-a"}})
+    |> render_change()
+
+    assert has_element?(view, "#lab-chat-switch select option[value='c:#{c.uuid}'][selected]")
+    assert has_element?(view, "#lab-chat-switch input[name='switch[model]'][value='']")
+    assert [%{endpoint_uuid: ^eu0}] = Experiments.get(chat.uuid).results
+
+    view
+    |> form("#lab-chat-form", %{"switch" => %{"source" => "c:" <> c.uuid, "model" => "z/other"}})
+    |> render_change()
+
+    assert [%{endpoint_uuid: nil, model: "z/other"}] = Experiments.get(chat.uuid).results
+    chat = Experiments.get(chat.uuid)
 
     # A connection without a model is not a choice yet; then back to an endpoint.
     assert {:error, :model_required} = Experiments.switch_model(chat, {:connection, c.uuid}, "")

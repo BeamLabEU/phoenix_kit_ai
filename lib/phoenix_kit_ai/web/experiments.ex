@@ -41,6 +41,7 @@ defmodule PhoenixKitAI.Web.Experiments do
       AI.subscribe_endpoints()
       # A node restarted mid-run leaves experiments "running"; finish them.
       Experiments.finish_abandoned()
+      Lab.watch_catalogue(Lab.connections())
     end
 
     {endpoints, _} = AI.list_endpoints(enabled: true, page: 1, page_size: 100)
@@ -55,6 +56,7 @@ defmodule PhoenixKitAI.Web.Experiments do
         current_path: path(),
         endpoints: endpoints,
         connections: Lab.connections(),
+        catalogue_rev: 0,
         prompts: AI.list_prompts(enabled: true),
         vars: %{},
         form: blank_form(),
@@ -468,6 +470,9 @@ defmodule PhoenixKitAI.Web.Experiments do
   end
 
   def handle_info(:reload_history, socket), do: {:noreply, Lab.reload(socket)}
+
+  def handle_info({:capabilities_refreshed, _base_urls}, socket),
+    do: {:noreply, update(socket, :catalogue_rev, &(&1 + 1))}
 
   def handle_info({:media_selected, uuids}, socket) do
     scope = socket.assigns.phoenix_kit_current_scope
@@ -924,13 +929,12 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   defp parse_targets(rows, current) when not is_map(rows), do: current
 
-  defp parse_targets(rows, _current) do
+  defp parse_targets(rows, current) do
     rows
     |> Enum.filter(fn {i, row} -> is_map(row) and match?({_, ""}, Integer.parse(i)) end)
     |> Enum.sort_by(fn {i, _} -> i |> Integer.parse() |> elem(0) end)
-    |> Enum.map(fn {_, row} ->
-      Lab.target_from(row)
-    end)
+    |> Enum.with_index()
+    |> Enum.map(fn {{_, row}, i} -> Lab.target_from(row, Enum.at(current, i)) end)
   end
 
   # ── view helpers ─────────────────────────────────────────────────────
@@ -1255,7 +1259,7 @@ defmodule PhoenixKitAI.Web.Experiments do
                 </:actions>
               </Lab.models_head>
               <p :if={@endpoints == []} class="text-sm text-warning">{gettext("No endpoint is set up yet: add one with New endpoint.")}</p>
-              <Lab.model_lists endpoints={@endpoints} connections={@connections} />
+              <Lab.model_lists endpoints={@endpoints} connections={@connections} rev={@catalogue_rev} />
               <div :for={{t, i} <- Enum.with_index(@targets)} class="flex gap-2 items-center">
                 <Lab.model_row name={"t[#{i}]"} target={t} endpoints={@endpoints} connections={@connections} />
                 <button type="button" class="btn btn-ghost btn-xs btn-square" phx-click="remove_target" phx-value-i={i} aria-label={gettext("Remove")}>×</button>

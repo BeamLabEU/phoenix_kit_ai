@@ -407,17 +407,26 @@ defmodule PhoenixKitAI.Web.Lab do
   attr(:endpoints, :list, required: true)
   attr(:connections, :list, default: [])
 
+  attr(:rev, :integer,
+    default: 0,
+    doc: "Bumped when the catalogue changed, to draw the lists again."
+  )
+
   @doc "One list of models per endpoint and per connection, for the pickers' `list=`."
   def model_lists(assigns) do
     ~H"""
-    <datalist :for={e <- @endpoints} id={"lab-models-" <> e.uuid}>
+    <datalist :for={e <- redraw(@endpoints, @rev)} id={"lab-models-" <> e.uuid} data-rev={@rev}>
       <option :for={{id, label} <- model_choices(e)} value={id}>{label}</option>
     </datalist>
-    <datalist :for={c <- @connections} id={"lab-models-c-" <> c.uuid}>
+    <datalist :for={c <- redraw(@connections, @rev)} id={"lab-models-c-" <> c.uuid} data-rev={@rev}>
       <option :for={{id, label} <- model_choices(Experiments.connection_endpoint(c.uuid, nil))} value={id}>{label}</option>
     </datalist>
     """
   end
+
+  # The lists depend on the catalogue too: naming `rev` makes a refresh
+  # redraw them (change tracking sees only the assigns an expression names).
+  defp redraw(list, _rev), do: list
 
   @doc """
   A picker's value for a target: `"c:<uuid>"` for a model straight from a
@@ -429,9 +438,20 @@ defmodule PhoenixKitAI.Web.Lab do
   def source_value(%{"endpoint_uuid" => uuid}) when is_binary(uuid), do: uuid
   def source_value(_target), do: ""
 
-  @doc "A target from a picker row (`source` and `model`; `endpoint_uuid` still read)."
-  def target_from(row) when is_map(row) do
+  @doc """
+  A target from a picker row (`source` and `model`; `endpoint_uuid` still
+  read). With the row's `previous` target, a changed endpoint or connection
+  starts with an empty model: the old model belongs to the old choice.
+  """
+  def target_from(row, previous \\ nil)
+
+  def target_from(row, previous) when is_map(row) do
     model = String.trim(text(row["model"]))
+
+    model =
+      if is_map(previous) and source_value(previous) not in ["", source_of(row)],
+        do: "",
+        else: model
 
     case text(row["source"] || row["endpoint_uuid"]) do
       "c:" <> uuid -> %{"connection_uuid" => uuid, "model" => model}
@@ -440,12 +460,35 @@ defmodule PhoenixKitAI.Web.Lab do
     end
   end
 
+  defp source_of(row), do: text(row["source"] || row["endpoint_uuid"])
+
   @doc "Whether a target names something to ask (a connection needs a model too)."
   def target_set?(%{"connection_uuid" => uuid, "model" => m}),
     do: uuid not in [nil, ""] and m not in [nil, ""]
 
   def target_set?(%{"endpoint_uuid" => uuid}), do: uuid not in [nil, ""]
   def target_set?(_target), do: false
+
+  @doc """
+  Keeps the model lists current: follows the capability cache's refreshes
+  (`{:capabilities_refreshed, _}`; the page bumps `catalogue_rev`), and asks
+  for one when a connection's catalogue is thin — after a restart the cache
+  holds only the endpoints' own models until the next refresh (6 hours).
+  """
+  def watch_catalogue(connections) do
+    PhoenixKitAI.Capabilities.subscribe()
+
+    thin? =
+      Enum.any?(connections, fn c ->
+        case Experiments.connection_endpoint(c.uuid, nil) do
+          nil -> false
+          e -> length(e |> Capabilities.resolved_base_url() |> Capabilities.catalogue()) < 10
+        end
+      end)
+
+    if thin?, do: PhoenixKitAI.Capabilities.refresh_after_change()
+    :ok
+  end
 
   @doc "The AI connections a model can be picked from directly."
   def connections, do: Experiments.connections()
@@ -488,12 +531,12 @@ defmodule PhoenixKitAI.Web.Lab do
     <div class="flex flex-wrap gap-2 items-center flex-1 min-w-0">
       <.source_select name={@name <> "[source]"} value={@value} endpoints={@endpoints} connections={@connections}
         disabled={@disabled} class="select select-sm select-bordered w-56" />
-      <input
-        type="text"
+      <.model_input
+        id={"lab-model-" <> String.replace(@name, ~r/[^a-z0-9]+/i, "-")}
         name={@name <> "[model]"}
         value={@target["model"]}
         list={@list}
-        class={["input input-sm input-bordered flex-1 min-w-48 font-mono text-xs", @connection? and @target["model"] in [nil, ""] && "input-warning"]}
+        warn={@connection? and @target["model"] in [nil, ""]}
         placeholder={
           cond do
             @connection? -> gettext("Pick or type a model")
@@ -501,11 +544,76 @@ defmodule PhoenixKitAI.Web.Lab do
             true -> gettext("Pick a model")
           end
         }
-        aria-label={if @connection?, do: gettext("Model"), else: gettext("Model (optional)")}
+        label={if @connection?, do: gettext("Model"), else: gettext("Model (optional)")}
+        disabled={@disabled}
+        class="flex-1 min-w-48"
+      />
+    </div>
+    """
+  end
+
+  attr(:id, :string, required: true)
+  attr(:name, :string, required: true)
+  attr(:value, :any, default: nil)
+  attr(:list, :string, default: nil, doc: "The id of the <datalist> of models.")
+  attr(:placeholder, :string, default: nil)
+  attr(:label, :string, required: true)
+  attr(:warn, :boolean, default: false)
+  attr(:disabled, :boolean, default: false)
+  attr(:size, :string, default: "sm", values: ~w(xs sm))
+  attr(:debounce, :string, default: "400")
+  attr(:class, :string, default: nil)
+  attr(:rest, :global)
+
+  @doc """
+  A model box: a dropdown of the endpoint's or connection's models
+  (`PhoenixKitAIModelCombo`, reading the `<datalist>` named by `list`) that
+  also takes any typed id.
+  """
+  def model_input(assigns) do
+    ~H"""
+    <div
+      id={@id}
+      phx-hook="PhoenixKitAIModelCombo"
+      data-options-from={@list}
+      data-empty-text={gettext("No model list for this choice yet: type a model")}
+      data-none-text={gettext("No match: the text is used as typed")}
+      class={["relative", @class]}
+    >
+      <input
+        type="text"
+        name={@name}
+        value={@value}
+        class={[
+          "input input-bordered w-full font-mono text-xs pr-7",
+          @size == "xs" && "input-xs",
+          @size == "sm" && "input-sm",
+          @warn && "input-warning"
+        ]}
+        placeholder={@placeholder}
+        aria-label={@label}
         autocomplete="off"
         disabled={@disabled}
-        phx-debounce="400"
+        phx-debounce={@debounce}
+        {@rest}
       />
+      <button
+        type="button"
+        data-combo-toggle
+        tabindex="-1"
+        class="absolute right-1 top-1/2 -translate-y-1/2 btn btn-ghost btn-xs btn-square min-h-0 h-5 w-5"
+        aria-label={gettext("Show the models")}
+        disabled={@disabled}
+      >
+        <.icon name="hero-chevron-down" class="w-3.5 h-3.5" />
+      </button>
+      <ul
+        id={@id <> "-list"}
+        data-combo-list
+        phx-update="ignore"
+        class="hidden absolute left-0 top-full mt-1 z-50 w-full min-w-72 max-h-72 overflow-y-auto flex-nowrap menu menu-sm bg-base-100 rounded-box shadow-lg border border-base-300"
+      >
+      </ul>
     </div>
     """
   end
@@ -683,8 +791,8 @@ defmodule PhoenixKitAI.Web.Lab do
       {render_slot(@actions)}
     </div>
     <div class="flex gap-2 text-xs opacity-60 px-1">
-      <span class="w-48">{gettext("Endpoint")}</span>
-      <span class="flex-1">{gettext("Model (empty: the endpoint's own)")}</span>
+      <span class="w-56">{gettext("Endpoint or connection")}</span>
+      <span class="flex-1">{gettext("Model")}</span>
     </div>
     """
   end
