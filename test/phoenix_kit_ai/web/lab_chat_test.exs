@@ -71,16 +71,17 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     refute has_element?(view, "button", "Add a model")
     assert has_element?(view, "#lab-chat-model select[name='t[0][source]']")
 
-    assert has_element?(
-             view,
-             "#lab-chat-model [phx-hook=PhoenixKitAIModelCombo][data-options-from] input[name='t[0][model]']"
-           )
+    # An endpoint's model is its own, shown, not typed.
+    assert has_element?(view, "#lab-chat-model", "x/model-a")
+    refute has_element?(view, "#lab-chat-model input[type=text][name='t[0][model]']")
+    b = fixture_endpoint(%{name: "Talker B", provider: "openrouter", model: "y/model-b"})
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat")
 
     # A second row in the form is not a second model.
     view
     |> form("#lab-chat-form", %{
       "s" => %{"label" => "One talker", "system" => "Be brief."},
-      "t" => %{"0" => %{"source" => e.uuid, "model" => "y/model-b"}},
+      "t" => %{"0" => %{"source" => b.uuid}},
       "message" => "Hello"
     })
     |> render_submit()
@@ -280,7 +281,7 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     # The model box starts empty for a new choice; then a model is picked.
     view
     |> form("#lab-chat-form", %{
-      "t" => %{"0" => %{"source" => "c:" <> c.uuid, "model" => "x/model-a"}}
+      "t" => %{"0" => %{"source" => "c:" <> c.uuid}}
     })
     |> render_change()
 
@@ -352,15 +353,18 @@ defmodule PhoenixKitAI.Web.LabChatTest do
       )
 
     {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat/#{chat.uuid}")
-    assert has_element?(view, "#lab-chat-switch input[name='switch[model]'][value='x/model-a']")
+    assert has_element?(view, "#lab-chat-switch", "x/model-a")
+    b = fixture_endpoint(%{name: "Talker B", provider: "openrouter", model: "y/model-b"})
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat/#{chat.uuid}")
 
     view
-    |> form("#lab-chat-form", %{"switch" => %{"source" => e.uuid, "model" => "y/model-b"}})
+    |> form("#lab-chat-form", %{"switch" => %{"source" => b.uuid}})
     |> render_change()
 
     chat = Experiments.get(chat.uuid)
     assert [%{model: "y/model-b"}] = chat.results
-    assert [%{"model" => "y/model-b"}] = chat.targets
+    assert [%{"model" => "y/model-b", "endpoint_uuid" => bu}] = chat.targets
+    assert bu == b.uuid
 
     {:ok, chat} =
       Experiments.send_turn(chat, %{"text" => "Two"},
@@ -485,10 +489,8 @@ defmodule PhoenixKitAI.Web.LabChatTest do
            )
   end
 
-  test "a reply can be a picture, with words, from the conversation so far", %{
-    conn: conn,
-    endpoint: e
-  } do
+  test "a reply can be a picture, with words, from the conversation so far", %{conn: conn} do
+    e = fixture_endpoint(%{name: "Painter", provider: "openrouter", model: "g/image-model"})
     Application.put_env(:phoenix_kit_ai, :experiment_files, MarkupFiles)
     Application.put_env(:phoenix_kit_ai, :markup_test_pid, self())
     on_exit(fn -> Application.delete_env(:phoenix_kit_ai, :experiment_files) end)
@@ -530,7 +532,7 @@ defmodule PhoenixKitAI.Web.LabChatTest do
 
     view
     |> form("#lab-chat-form", %{
-      "t" => %{"0" => %{"source" => e.uuid, "model" => "g/image-model"}},
+      "t" => %{"0" => %{"source" => e.uuid}},
       "message" => "Paint a boat"
     })
     |> render_change()

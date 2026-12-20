@@ -520,11 +520,13 @@ defmodule PhoenixKitAI.Web.Lab do
             else:
               assigns.target["endpoint_uuid"] && "lab-models-" <> assigns.target["endpoint_uuid"]
           ),
-        own:
-          Enum.find_value(
-            assigns.endpoints,
-            &(&1.uuid == assigns.target["endpoint_uuid"] && &1.model)
-          )
+        # An endpoint's model is its own (an older run may name another).
+        shown:
+          (assigns.target["model"] not in [nil, ""] && assigns.target["model"]) ||
+            Enum.find_value(
+              assigns.endpoints,
+              &(&1.uuid == assigns.target["endpoint_uuid"] && &1.model)
+            ) || ""
       )
 
     ~H"""
@@ -532,22 +534,22 @@ defmodule PhoenixKitAI.Web.Lab do
       <.source_select name={@name <> "[source]"} value={@value} endpoints={@endpoints} connections={@connections}
         disabled={@disabled} class="select select-sm select-bordered w-56" />
       <.model_input
+        :if={@connection?}
         id={"lab-model-" <> String.replace(@name, ~r/[^a-z0-9]+/i, "-")}
         name={@name <> "[model]"}
         value={@target["model"]}
         list={@list}
-        warn={@connection? and @target["model"] in [nil, ""]}
-        placeholder={
-          cond do
-            @connection? -> gettext("Pick or type a model")
-            @own -> gettext("Its own model: %{model}", model: @own)
-            true -> gettext("Pick a model")
-          end
-        }
-        label={if @connection?, do: gettext("Model"), else: gettext("Model (optional)")}
+        warn={@target["model"] in [nil, ""]}
+        placeholder={gettext("Pick or type a model")}
+        label={gettext("Model")}
         disabled={@disabled}
         class="flex-1 min-w-48"
       />
+      <%!-- an endpoint's model is its own; an older run's other model is kept --%>
+      <input :if={!@connection?} type="hidden" name={@name <> "[model]"} value={@target["model"]} />
+      <span :if={!@connection?} class="flex-1 min-w-48 font-mono text-xs opacity-70 truncate px-1" title={@shown}>
+        {@shown}
+      </span>
     </div>
     """
   end

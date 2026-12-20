@@ -141,17 +141,20 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
     assert render(view) =~ "New run"
   end
 
-  test "the submitted model is used even when the change event has not arrived", %{
-    conn: conn,
-    endpoint: e
-  } do
+  test "the submitted model is used even when the change event has not arrived", %{conn: conn} do
+    # A model is typed only for a connection: an endpoint's is its own.
+    c = seed_openrouter_connection("Lab key")
     {:ok, view, _} = live(conn, "/en/admin/ai/lab")
+
+    view
+    |> form("#experiment-form", %{"t" => %{"0" => %{"source" => "c:" <> c.uuid}}})
+    |> render_change()
 
     # The stand-in call is the page's own default; only check what is saved.
     view
     |> form("#experiment-form", %{
       "f" => %{"message" => "hi"},
-      "t" => %{"0" => %{"source" => e.uuid, "model" => "typed/at-the-last-moment"}}
+      "t" => %{"0" => %{"source" => "c:" <> c.uuid, "model" => "typed/at-the-last-moment"}}
     })
     |> render_submit()
 
@@ -230,7 +233,8 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
     end
   end
 
-  test "outputs switch on in any mix; JSON and scores are text alone", %{conn: conn, endpoint: e} do
+  test "outputs switch on in any mix; JSON and scores are text alone", %{conn: conn} do
+    e = fixture_endpoint(%{name: "Speaker", model: "openai/gpt-audio-mini"})
     {:ok, view, _} = live(conn, "/en/admin/ai/lab")
 
     for out <- ~w(text image audio),
@@ -274,7 +278,7 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
     view
     |> form("#experiment-form", %{
       "f" => %{"message" => "Hello there", "voice" => "alloy"},
-      "t" => %{"0" => %{"source" => e.uuid, "model" => "openai/gpt-audio-mini"}}
+      "t" => %{"0" => %{"source" => e.uuid}}
     })
     |> render_submit()
 

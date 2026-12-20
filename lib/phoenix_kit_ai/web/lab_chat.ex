@@ -334,6 +334,9 @@ defmodule PhoenixKitAI.Web.LabChat do
     end
   end
 
+  defp connection_target?(%{"connection_uuid" => uuid}), do: uuid not in [nil, ""]
+  defp connection_target?(_target), do: false
+
   defp pending_target("c:" <> uuid), do: %{"connection_uuid" => uuid}
   defp pending_target(_pending), do: nil
 
@@ -679,7 +682,21 @@ defmodule PhoenixKitAI.Web.LabChat do
                 disabled={busy?(@chat)}
                 class="select select-xs select-bordered max-w-44"
               />
+              <input
+                :if={!@switch_pending and not connection_target?(chat_target(@chat))}
+                type="hidden"
+                name="switch[model]"
+                value={r.model}
+              />
+              <span
+                :if={!@switch_pending and not connection_target?(chat_target(@chat))}
+                class="font-mono text-xs opacity-70 max-w-64 truncate"
+                title={r.model}
+              >
+                {r.model}
+              </span>
               <Lab.model_input
+                :if={@switch_pending || connection_target?(chat_target(@chat))}
                 id="lab-chat-switch-model"
                 name="switch[model]"
                 value={if @switch_pending, do: "", else: r.model}
