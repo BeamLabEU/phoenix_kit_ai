@@ -324,6 +324,53 @@ window.PhoenixKitAIHooks = (function () {
     },
   };
 
+  // A reply read aloud by the browser's own voice (speechSynthesis): free,
+  // nothing sent anywhere. The button names the element holding the words
+  // (`data-speak-from`, an id); a second click, or another reply's button,
+  // stops it. A browser without speech synthesis hides the button.
+  const PhoenixKitAISpeak = {
+    mounted() {
+      if (!("speechSynthesis" in window)) {
+        this.el.hidden = true;
+        return;
+      }
+      this.onClick = () => {
+        const synth = window.speechSynthesis;
+        const speaking = this.el.getAttribute("aria-pressed") === "true";
+        synth.cancel();
+        document
+          .querySelectorAll("[data-pk-ai-speaking]")
+          .forEach((b) => {
+            b.removeAttribute("data-pk-ai-speaking");
+            b.setAttribute("aria-pressed", "false");
+          });
+        if (speaking) return;
+        const from = document.getElementById(this.el.dataset.speakFrom);
+        const text = from ? from.innerText.trim() : "";
+        if (!text) return;
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = document.documentElement.lang || "en";
+        const done = () => {
+          this.el.removeAttribute("data-pk-ai-speaking");
+          this.el.setAttribute("aria-pressed", "false");
+        };
+        utterance.onend = done;
+        utterance.onerror = done;
+        this.el.setAttribute("data-pk-ai-speaking", "");
+        this.el.setAttribute("aria-pressed", "true");
+        synth.speak(utterance);
+      };
+      this.el.addEventListener("click", this.onClick);
+    },
+
+    destroyed() {
+      if (this.onClick) this.el.removeEventListener("click", this.onClick);
+      if (this.el.hasAttribute("data-pk-ai-speaking") && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    },
+  };
+
   // Where `Dictate`'s words go in the field named by its `into`. A plain
   // `<input>` strips a newline from its value, which would run the words
   // together, so it gets a space. A field with no selection (`type="email"`
@@ -542,5 +589,6 @@ window.PhoenixKitAIHooks = (function () {
     PhoenixKitAIScrollIntoView,
     PhoenixKitAIDictate,
     PhoenixKitAIImageMarkup,
+    PhoenixKitAISpeak,
   };
 })();

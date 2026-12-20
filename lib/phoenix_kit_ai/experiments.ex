@@ -355,6 +355,48 @@ defmodule PhoenixKitAI.Experiments do
   end
 
   @doc """
+  Moves a one-model chat to another endpoint and model, from its next
+  message on: the conversation so far goes to the new model, and each reply
+  keeps the model that wrote it (`"model"`). An empty `model` is the
+  endpoint's own. `{:error, :busy}` while a message is being answered.
+  """
+  def switch_model(
+        %Experiment{kind: "chat", results: [%Result{} = r]} = exp,
+        endpoint_uuid,
+        model
+      ) do
+    with %Endpoint{} = endpoint <-
+           (is_binary(endpoint_uuid) && PhoenixKitAI.get_endpoint(endpoint_uuid)) ||
+             {:error, :endpoint_not_found},
+         %Experiment{status: "done"} <- get(exp.uuid) || {:error, :not_found} do
+      model = blank_nil(if is_binary(model), do: String.trim(model)) || endpoint.model
+
+      repo().transaction(fn ->
+        r
+        |> Ecto.Changeset.change(
+          endpoint_uuid: endpoint.uuid,
+          endpoint_name: endpoint.name,
+          model: model
+        )
+        |> repo().update!()
+
+        from(e in Experiment, where: e.uuid == ^exp.uuid)
+        |> repo().update_all(
+          set: [targets: [%{"endpoint_uuid" => endpoint.uuid, "model" => model}]]
+        )
+      end)
+
+      broadcast(exp.uuid)
+      {:ok, get(exp.uuid)}
+    else
+      %Experiment{} -> {:error, :busy}
+      {:error, _} = error -> error
+    end
+  end
+
+  def switch_model(_exp, _endpoint_uuid, _model), do: {:error, :not_switchable}
+
+  @doc """
   Sends one message of a chat (`%{"text" => …, "attachments" => [...]}`) to
   every model in it; each answers with its own conversation so far. The
   message may name what its reply is made of (`"outputs"`, any of text,

@@ -175,7 +175,8 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     assert render(view) =~ "New chat"
   end
 
-  test "replies read aloud: each answer is spoken and kept with it", %{conn: conn, endpoint: e} do
+  test "an older chat's spoken replies keep their clip; any reply can be read aloud by the browser",
+       %{conn: conn, endpoint: e} do
     Application.put_env(:phoenix_kit_ai, :experiment_files, MarkupFiles)
     Application.put_env(:phoenix_kit_ai, :markup_test_pid, self())
     on_exit(fn -> Application.delete_env(:phoenix_kit_ai, :experiment_files) end)
@@ -212,34 +213,81 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat")
     assert has_element?(view, "#lab-conversation-modes a[aria-current=page]", "Turn by turn")
     assert has_element?(view, "button", "Record a voice message")
-
-    # A new chat starts in Auto; speaking is its own switch.
+    # A new chat starts in Auto; no AI voice switch on the page any more.
     assert has_element?(view, "#lab-chat-reply-as button[aria-pressed=true]", "Auto")
-    view |> element("#lab-chat-reply-as button", "Speak replies") |> render_click()
-    assert has_element?(view, "#lab-chat-reply-as button[aria-pressed=true]", "Speak replies")
-    assert has_element?(view, "select[name='s[voice_model]']", "openai/gpt-audio-mini")
-    assert has_element?(view, "select[name='s[voice]'] option[value=coral]")
+    refute has_element?(view, "#lab-chat-reply-as", "Speak replies")
 
-    view
-    |> form("#lab-chat-form", %{
-      "s" => %{"voice" => "coral"},
-      "t" => %{"0" => %{"endpoint_uuid" => e.uuid, "model" => ""}},
-      "message" => "Hi"
-    })
-    |> render_change()
+    # A chat saved with spoken replies still has them read by a speaking model.
+    {:ok, chat} =
+      Experiments.start_chat(%{
+        input: %{"outputs" => ["text", "audio"], "voice" => "coral"},
+        targets: [%{endpoint_uuid: e.uuid}]
+      })
 
-    view |> form("#lab-chat-form") |> render_submit()
+    {:ok, chat} = Experiments.send_turn(chat, %{"text" => "Hi"}, sync: true)
 
     assert_receive {:spoken, "openai/gpt-audio-mini", "coral", "Hello there"}, 2_000
     assert_receive {:stored, _name, "audio/wav", <<"RIFF", _::binary>>}, 2_000
-
-    [chat] = Experiments.list(kind: "chat")
-    chat = wait_done(chat.uuid)
-    assert chat.input["outputs"] == ["text", "audio"]
     [r] = chat.results
 
     assert %{"text" => "Hello there", "audio" => %{"kind" => "audio"}} =
              Experiments.reply_to(r, 0)
+
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat/#{chat.uuid}")
+    assert has_element?(view, "#lab-chat-columns audio")
+    # Each reply with words has the browser's own voice on a button.
+    assert has_element?(
+             view,
+             "#lab-speak-0-0[phx-hook=PhoenixKitAISpeak][data-speak-from=lab-reply-0-0]"
+           )
+
+    assert has_element?(view, "#lab-reply-0-0", "Hello there")
+  end
+
+  test "the header's model picker moves the chat to another model from the next message", %{
+    conn: conn,
+    endpoint: e
+  } do
+    {:ok, chat} = Experiments.start_chat(%{targets: [%{endpoint_uuid: e.uuid}]})
+
+    {:ok, chat} =
+      Experiments.send_turn(chat, %{"text" => "One"},
+        sync: true,
+        call: fn _e, r, _t, _m -> {:ok, %{output: "from " <> r.model, model: r.model}} end
+      )
+
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat/#{chat.uuid}")
+    assert has_element?(view, "#lab-chat-switch input[name='switch[model]'][value='x/model-a']")
+
+    view
+    |> form("#lab-chat-form", %{"switch" => %{"endpoint_uuid" => e.uuid, "model" => "y/model-b"}})
+    |> render_change()
+
+    chat = Experiments.get(chat.uuid)
+    assert [%{model: "y/model-b"}] = chat.results
+    assert [%{"model" => "y/model-b"}] = chat.targets
+
+    {:ok, chat} =
+      Experiments.send_turn(chat, %{"text" => "Two"},
+        sync: true,
+        call: fn _e, r, _t, _m -> {:ok, %{output: "from " <> r.model, model: r.model}} end
+      )
+
+    [r] = chat.results
+    assert %{"text" => "from x/model-a", "model" => "x/model-a"} = Experiments.reply_to(r, 0)
+    assert %{"text" => "from y/model-b"} = Experiments.reply_to(r, 1)
+
+    # The footer names the model of an earlier reply that differs.
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat/#{chat.uuid}")
+    assert has_element?(view, "#lab-chat-columns .chat-footer", "x/model-a")
+
+    # Not while a message is being answered.
+    Experiments.Experiment
+    |> PhoenixKit.RepoHelper.repo().get(chat.uuid)
+    |> Ecto.Changeset.change(status: "running")
+    |> PhoenixKit.RepoHelper.repo().update!()
+
+    assert {:error, :busy} = Experiments.switch_model(chat, e.uuid, "z/model-c")
   end
 
   test "Auto: a text model asks for a picture with its tool and the picture model draws", %{

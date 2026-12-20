@@ -272,7 +272,7 @@ Repo-local aliases:
   `priv/static/assets/phoenix_kit_ai.js` — `PhoenixKitAIManualModelInput` and
   `PhoenixKitAIModelGridSearch` for the endpoint form, `PhoenixKitAIScrollIntoView`
   (no page uses it since the chat card left the Playground; kept for its shape), `PhoenixKitAIDictate` on
-  `Dictate`'s root when it has an `into`, `PhoenixKitAIImageMarkup` (the Lab's "Mark up": boxes, arrows and a pen on an attached image, the image in as a data URL, the marked copy back as one in `markup_save`; stored beside the original by `Files.store_bytes/4`, named "… (marked)", `marked_from` the original's file uuid, and sent in its place), `PhoenixKitAILiveTalk` for the live call (`Web.LiveTalk`: Start and End clicks, the microphone at the context's own rate resampled to 24 kHz 16-bit PCM and pushed as `audio` pieces of ~100 ms, the agent's `talk-audio` pieces played back to back, `talk-interrupt` stopping them; `ScriptProcessorNode`, so no worklet file a strict CSP would have to allow). The scroll hook is the shape to copy for a page-level
+  `Dictate`'s root when it has an `into`, `PhoenixKitAISpeak` (a chat reply read by the browser's `speechSynthesis`: the button names the words' element in `data-speak-from`; one reply at a time; hidden where the browser has none), `PhoenixKitAIImageMarkup` (the Lab's "Mark up": boxes, arrows and a pen on an attached image, the image in as a data URL, the marked copy back as one in `markup_save`; stored beside the original by `Files.store_bytes/4`, named "… (marked)", `marked_from` the original's file uuid, and sent in its place), `PhoenixKitAILiveTalk` for the live call (`Web.LiveTalk`: Start and End clicks, the microphone at the context's own rate resampled to 24 kHz 16-bit PCM and pushed as `audio` pieces of ~100 ms, the agent's `talk-audio` pieces played back to back, `talk-interrupt` stopping them; `ScriptProcessorNode`, so no worklet file a strict CSP would have to allow). The scroll hook is the shape to copy for a page-level
   listener: the cards dispatch `phx:scroll-into-view` on themselves via
   `phx-mounted` and it bubbles to the container hook, which binds in
   `mounted()` and unbinds in `destroyed()`. A `document.addEventListener` in
@@ -1642,13 +1642,22 @@ Test database `phoenix_kit_ai_test`.
   model gets a `make_picture` tool (`tools:` on `complete/3`; a model whose
   catalogue says `tools: :no` just writes) and, when it calls it, the
   picture model (`input["picture_model"]`, default
-  `google/gemini-2.5-flash-image`, on the same connection, step
+  `google/gemini-2.5-flash-image`, not offered on the page: to draw with
+  another model, switch the chat to it; on the same connection, step
   `"<n>:<turn>:picture"`) draws it, or changes the attached / last picture
   with `change_last`. The reply keeps `"drawn_by"` and `"picture_prompt"`,
   its cost is both calls', and the model's side of the conversation sent
-  next time carries "(I made a picture: …)", so it knows what it drew. Audio
-  stays a switch ("Speak replies"). **Choose** (`"fixed"`) is the forced
-  Text / Image mix above. A reply's footer names what came back.
+  next time carries "(I made a picture: …)", so it knows what it drew.
+  **Choose** (`"fixed"`) is the forced Text / Image mix above. The page no
+  longer asks for spoken replies (a chat saved with Audio on still gets
+  them): each reply with words has a speaker button reading it with the
+  browser's own voice (`PhoenixKitAISpeak`, `speechSynthesis`; free, nothing
+  sent). The header's model is a picker in a one-model chat
+  (`Experiments.switch_model/3`: the result's endpoint and model and the
+  chat's targets, refused `:busy` while a message is answered; the
+  conversation so far goes to the new model); a reply by another model than
+  the current one names it in its footer. A reply's footer names what came
+  back.
   The page is one card (`Web.LabChat`): header (title, saved as it is
   typed, the model, the total), the conversation, and the message box with
   the Text / Image / Audio switches always beside it. Each message stores
