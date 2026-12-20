@@ -10,18 +10,39 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
   alias PhoenixKitAI.Experiments
   alias PhoenixKitAI.Test.RealtimeMock
 
+  defmodule ClipFiles do
+    @moduledoc false
+    def read(_attachment), do: {:error, :none}
+
+    def store_bytes(bytes, name, type, _user) do
+      send(Application.get_env(:phoenix_kit_ai, :clip_test_pid), {:stored, name, type, bytes})
+
+      {:ok,
+       %{
+         "file_uuid" => "clip-" <> name,
+         "name" => name,
+         "content_type" => type,
+         "kind" => "audio"
+       }}
+    end
+  end
+
   setup :set_mox_global
   setup :verify_on_exit!
 
   setup do
     PhoenixKitAI.enable_system()
     Application.put_env(:phoenix_kit_ai, :realtime_module, RealtimeMock)
+    Application.put_env(:phoenix_kit_ai, :experiment_files, ClipFiles)
+    Application.put_env(:phoenix_kit_ai, :clip_test_pid, self())
     Application.put_env(:phoenix_kit_ai, :req_options, plug: {Req.Test, __MODULE__}, retry: false)
     # The voice list: none, so the built-in voices stay.
     Req.Test.stub(__MODULE__, fn conn -> Plug.Conn.send_resp(conn, 500, "{}") end)
 
     on_exit(fn ->
       Application.delete_env(:phoenix_kit_ai, :realtime_module)
+      Application.delete_env(:phoenix_kit_ai, :experiment_files)
+      Application.delete_env(:phoenix_kit_ai, :clip_test_pid)
       Application.delete_env(:phoenix_kit_ai, :req_options)
     end)
 
@@ -42,6 +63,9 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
   end
 
   test "a call: start, microphone up, speech and words back, kept in the history", %{conn: conn} do
+    # A real person: the call and its clips are kept under them.
+    user = PhoenixKit.Test.Fixtures.user_fixture()
+    conn = put_test_scope(conn, PhoenixKit.Users.Auth.Scope.for_user(user))
     endpoint = fixture_endpoint(%{provider: "xai", model: "grok-4", api_key: "xai-key"})
     ws = spawn(fn -> Process.sleep(:infinity) end)
     test_pid = self()
@@ -65,7 +89,7 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
     assert has_element?(talk, "#live-talk-call [data-talk-start]")
 
     talk
-    |> form("#live-talk-setup", %{"s" => %{"voice" => "ara", "system" => "Be brief"}})
+    |> form("#live-talk", %{"s" => %{"voice" => "ara", "system" => "Be brief"}})
     |> render_change()
 
     render_hook(talk, "start", %{})
@@ -76,6 +100,8 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
 
     [item] = Experiments.list(kind: "chat")
     assert item.input["live"] == true
+    # The call belongs to the person on the page (its clips are stored under them).
+    assert item.user_uuid == user.uuid
     assert assert_patch(view) =~ "/admin/ai/lab/live/#{item.uuid}"
 
     on_event.(%{"type" => "session.updated"})
@@ -84,6 +110,13 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
 
     render_hook(talk, "audio", %{"data" => "bWlj"})
     assert_receive {:sent, %{"type" => "input_audio_buffer.append", "audio" => "bWlj"}}
+
+    # What the person says is recorded from speech start to stop.
+    on_event.(%{"type" => "input_audio_buffer.speech_started"})
+    assert_push_event(talk, "talk-interrupt", %{})
+    said = Base.encode64(:binary.copy(<<1, 0>>, 2400))
+    render_hook(talk, "audio", %{"data" => said})
+    on_event.(%{"type" => "input_audio_buffer.speech_stopped"})
 
     on_event.(%{
       "type" => "conversation.item.input_audio_transcription.completed",
@@ -101,8 +134,22 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
       "transcript" => "Mostly photos."
     })
 
-    on_event.(%{"type" => "input_audio_buffer.speech_started"})
-    assert_push_event(talk, "talk-interrupt", %{})
+    on_event.(%{"type" => "response.done"})
+
+    # Both sides' audio is kept, each clip on its line.
+    assert_receive {:stored, "live-" <> _, "audio/wav", <<"RIFF", _::binary>> = you_wav}, 2_000
+    assert_receive {:stored, "live-" <> _, "audio/wav", <<"RIFF", _::binary>>}, 2_000
+    assert byte_size(you_wav) >= 44 + 4800
+
+    assert eventually(fn ->
+             i = Experiments.get(item.uuid)
+             r = hd(i.results)
+
+             match?([%{"attachments" => [%{"kind" => "audio"}]}], i.input["turns"]) and
+               match?(%{"audio" => %{"kind" => "audio"}}, Experiments.reply_to(r, 0))
+           end)
+
+    assert eventually(fn -> render(talk) =~ "<audio" end)
 
     assert eventually(fn ->
              html = render(talk)
@@ -112,6 +159,7 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
     assert eventually(fn -> Experiments.get(item.uuid).input["turns"] != [] end)
     item = Experiments.get(item.uuid)
     assert [%{"text" => "What is in the library?", "spoken" => true}] = item.input["turns"]
+    # The conversation's total follows the call's minutes (checked after it ends).
     [r] = item.results
     assert %{"text" => "Mostly photos."} = Experiments.reply_to(r, 0)
 
@@ -131,6 +179,7 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
     assert row.request_type == "realtime"
     assert row.status == "success"
     assert row.metadata["price_per_minute"] == "0.08"
+    assert Decimal.equal?(hd(Experiments.get(item.uuid).results).cost, row.cost)
 
     # Reopened: the transcript, and the chat address sends it here.
     {:ok, again, _} = live(conn, "/en/admin/ai/lab/live/#{item.uuid}")

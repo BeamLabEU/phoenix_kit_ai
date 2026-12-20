@@ -2,9 +2,9 @@ defmodule PhoenixKitAI.Web.LabLive do
   @moduledoc """
   AI → Lab, Conversation tab, Live: a live voice call with xAI's voice agent
   (`PhoenixKitAI.Web.LiveTalk`, its own LiveView process) inside the Lab's
-  frame. Each call is kept as a conversation (`input["live"]`) with the
-  words of both sides; reopened from the history it shows its transcript,
-  and Start begins a new call.
+  frame, in the same chat card as turn by turn. Each call is kept as a
+  conversation (`input["live"]`) with the words and the audio of both sides;
+  reopened from the history it shows them, and Start begins a new call.
   """
   use PhoenixKitWeb, :live_view
   use Gettext, backend: PhoenixKitAI.Gettext
@@ -102,21 +102,15 @@ defmodule PhoenixKitAI.Web.LabLive do
       current_uuid={@item && @item.uuid}
     >
       <Lab.conversation_modes live={true} />
-      <div class="card bg-base-100 border border-base-300" id="live-call-panel">
-        <div class="card-body p-4 gap-2">
-          <h2 class="font-semibold">{gettext("Live call")}</h2>
-          <p class="text-xs opacity-60">
-            {gettext("Talk with xAI's voice agent: it listens, answers in speech, and you can interrupt it. One model at a time.")}
-          </p>
-          {live_render(@socket, PhoenixKitAI.Web.LiveTalk,
-            id: @panel_id,
-            session:
-              PhoenixKitWeb.CSP.nested_session(%{
-                "item_uuid" => @item && @item.uuid,
-                "user_uuid" => PhoenixKitWeb.Actor.uuid(@socket)
-              })
-          )}
-        </div>
+      <div id="live-call-panel">
+        {live_render(@socket, PhoenixKitAI.Web.LiveTalk,
+          id: @panel_id,
+          session:
+            PhoenixKitWeb.CSP.nested_session(%{
+              "item_uuid" => @item && @item.uuid,
+              "user_uuid" => PhoenixKitWeb.Actor.uuid(@phoenix_kit_current_scope)
+            })
+        )}
       </div>
     </Lab.lab>
     """

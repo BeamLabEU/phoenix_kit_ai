@@ -17,6 +17,7 @@ defmodule PhoenixKitAI.Realtime.Talk do
     * `{:talk, :reply_delta, text}` / `{:talk, :reply_done, text}` — what it says
     * `{:talk, :heard, text}` — what the person said, transcribed
     * `{:talk, :speech_started}` — the person started speaking (stop playback)
+    * `{:talk, :speech_stopped}` — the person stopped speaking
     * `{:talk, :response_done}`
     * `{:talk, :error, message}`
 
@@ -88,6 +89,7 @@ defmodule PhoenixKitAI.Realtime.Talk do
   @reply_done ["response.output_audio_transcript.done", "response.audio_transcript.done"]
   @plain %{
     "input_audio_buffer.speech_started" => :speech_started,
+    "input_audio_buffer.speech_stopped" => :speech_stopped,
     "session.updated" => :ready,
     "response.done" => :response_done
   }

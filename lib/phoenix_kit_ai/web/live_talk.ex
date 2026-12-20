@@ -15,9 +15,14 @@ defmodule PhoenixKitAI.Web.LiveTalk do
   The session is `PhoenixKitAI.Realtime.Talk` under the realtime supervisor.
   Each call is kept in the Lab's history, as `"user_uuid"`'s
   conversation (`Experiments.start_live/2`, `record_heard/2`,
-  `record_said/2`: the words, not the audio), and the parent page is told
-  of it (`{:live_item, uuid}`). `"item_uuid"` shows an earlier call's
-  transcript; Start then begins a new one.
+  `record_said/2`), with the audio of both sides: the microphone is kept
+  from a little before the agent heard speech start until it stopped, one
+  clip per message, and the agent's speech one clip per answer
+  (`Experiments.store_clip/3`, stored off this process; the clip is put on
+  the message or answer here, so every write to the conversation is made
+  by this one process). The parent page is told of the conversation
+  (`{:live_item, uuid}`). `"item_uuid"` shows an earlier call; Start then
+  begins a new one.
   """
 
   use PhoenixKitWeb, :live_view
@@ -25,6 +30,7 @@ defmodule PhoenixKitAI.Web.LiveTalk do
 
   require Logger
 
+  alias PhoenixKit.Modules.Storage.URLSigner
   alias PhoenixKitAI, as: AI
   alias PhoenixKitAI.Endpoint
   alias PhoenixKitAI.Errors
@@ -36,6 +42,10 @@ defmodule PhoenixKitAI.Web.LiveTalk do
   @default_voices [{"Eve", "eve"}, {"Ara", "ara"}, {"Leo", "leo"}, {"Rex", "rex"}, {"Sal", "sal"}]
   @default_model "grok-voice-latest"
   @bill_every_ms 60_000
+  # 24 kHz 16-bit mono: bytes a second.
+  @bytes_per_second 48_000
+  # Kept from before the agent heard speech start (its detection lags).
+  @pre_roll 14_400
 
   @impl true
   def mount(_params, session, socket) do
@@ -55,7 +65,8 @@ defmodule PhoenixKitAI.Web.LiveTalk do
        setup: %{
          "voice" => input["voice"] || "eve",
          "system" => input["system"] || "",
-         "model" => (item && first_model(item)) || @default_model
+         "model" => (item && first_model(item)) || @default_model,
+         "label" => (item && item.label) || ""
        },
        status: :idle,
        error: nil,
@@ -65,8 +76,13 @@ defmodule PhoenixKitAI.Web.LiveTalk do
        billed_ms: 0,
        user_uuid: user,
        item: item,
-       lines: lines_of(item),
-       partial: ""
+       partial: "",
+       mic: <<>>,
+       mic_start: nil,
+       mic_segments: [],
+       agent_pcm: [],
+       said_turn: nil,
+       storing: %{}
      )
      |> fetch_voices()}
   end
@@ -89,8 +105,8 @@ defmodule PhoenixKitAI.Web.LiveTalk do
           socket
       end
 
-    setup = Map.merge(socket.assigns.setup, Map.take(s, ~w(voice system model)))
-    {:noreply, assign(socket, setup: setup)}
+    setup = Map.merge(socket.assigns.setup, Map.take(s, ~w(voice system model label)))
+    {:noreply, socket |> assign(setup: setup) |> save_label(s["label"])}
   end
 
   def handle_event("start", _params, socket) do
@@ -118,7 +134,7 @@ defmodule PhoenixKitAI.Web.LiveTalk do
 
   def handle_event("audio", %{"data" => data}, socket) when is_binary(data) do
     if pid = socket.assigns.talk_pid, do: Talk.append_audio(pid, data)
-    {:noreply, socket}
+    {:noreply, keep_mic(socket, data)}
   end
 
   def handle_event("stop", _params, socket) do
@@ -171,26 +187,114 @@ defmodule PhoenixKitAI.Web.LiveTalk do
 
   def handle_info({:bill, _old_ref}, socket), do: {:noreply, socket}
 
-  def handle_info({:talk, {:audio, data}}, socket),
-    do: {:noreply, push_event(socket, "talk-audio", %{data: data})}
+  def handle_info({:talk, {:audio, data}}, socket) do
+    socket =
+      case Base.decode64(data) do
+        {:ok, pcm} -> assign(socket, agent_pcm: [socket.assigns.agent_pcm, pcm])
+        :error -> socket
+      end
+
+    {:noreply, push_event(socket, "talk-audio", %{data: data})}
+  end
 
   def handle_info({:talk, {:reply_delta, text}}, socket),
     do: {:noreply, assign(socket, partial: socket.assigns.partial <> text)}
 
   def handle_info({:talk, {:reply_done, text}}, socket) do
-    if item = socket.assigns.item, do: Experiments.record_said(item, text)
-    {:noreply, socket |> add_line(:agent, text) |> assign(partial: "")}
+    socket =
+      with %{} = item <- socket.assigns.item,
+           {:ok, item} <- Experiments.record_said(item, text) do
+        assign(socket, item: item, said_turn: last_turn(item))
+      else
+        _ -> socket
+      end
+
+    {:noreply, assign(socket, partial: "")}
   end
 
   def handle_info({:talk, {:heard, text}}, socket) do
-    if item = socket.assigns.item, do: Experiments.record_heard(item, text)
-    {:noreply, add_line(socket, :you, text)}
+    {clip, socket} = take_mic_segment(socket)
+
+    socket =
+      with %{} = item <- socket.assigns.item,
+           {:ok, item} <- Experiments.record_heard(item, text) do
+        socket
+        |> assign(item: item)
+        |> store(clip, {:turn, last_turn(item)}, "you")
+      else
+        _ -> socket
+      end
+
+    {:noreply, socket}
   end
 
-  def handle_info({:talk, :speech_started}, socket),
-    do: {:noreply, push_event(socket, "talk-interrupt", %{})}
+  # The person started speaking: their clip starts here (with a little
+  # before), and the agent's speech stops playing.
+  def handle_info({:talk, :speech_started}, socket) do
+    start = max(byte_size(socket.assigns.mic) - @pre_roll, 0)
 
-  def handle_info({:talk, :response_done}, socket), do: {:noreply, socket}
+    {:noreply,
+     socket
+     |> assign(mic_start: start - rem(start, 2))
+     |> push_event("talk-interrupt", %{})}
+  end
+
+  def handle_info({:talk, :speech_stopped}, socket) do
+    a = socket.assigns
+
+    case a.mic_start do
+      start when is_integer(start) ->
+        segment = binary_part(a.mic, start, byte_size(a.mic) - start)
+        {:noreply, assign(socket, mic_segments: a.mic_segments ++ [segment], mic_start: nil)}
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  # An answer is over (or was cut off): its speech is kept as one clip.
+  def handle_info({:talk, :response_done}, socket) do
+    a = socket.assigns
+    pcm = IO.iodata_to_binary(a.agent_pcm)
+    turn = a.said_turn || (a.item && last_turn(a.item))
+
+    socket =
+      socket
+      |> assign(agent_pcm: [], said_turn: nil)
+      |> store(if(pcm != "", do: pcm), {:reply, turn}, "agent")
+
+    {:noreply, socket}
+  end
+
+  # A clip was stored: it goes on its message or answer.
+  def handle_info({ref, result}, %{assigns: %{storing: storing}} = socket)
+      when is_reference(ref) and is_map_key(storing, ref) do
+    Process.demonitor(ref, [:flush])
+    {where, storing} = Map.pop(storing, ref)
+    socket = assign(socket, storing: storing)
+
+    socket =
+      with {:ok, clip} <- result,
+           %{} = item <- socket.assigns.item,
+           {:ok, item} <- put_clip(item, where, clip) do
+        assign(socket, item: item)
+      else
+        other ->
+          Logger.warning(
+            "[PhoenixKitAI.Web.LiveTalk] a clip was not kept: " <> MessageShape.describe(other)
+          )
+
+          socket
+      end
+
+    {:noreply, socket}
+  end
+
+  def handle_info({:DOWN, ref, :process, _pid, _reason}, %{assigns: %{storing: storing}} = socket)
+      when is_map_key(storing, ref) do
+    Logger.warning("[PhoenixKitAI.Web.LiveTalk] storing a clip crashed")
+    {:noreply, assign(socket, storing: Map.delete(storing, ref))}
+  end
 
   def handle_info({:talk, {:error, message}}, socket),
     do: {:noreply, assign(socket, error: message)}
@@ -244,8 +348,12 @@ defmodule PhoenixKitAI.Web.LiveTalk do
           talk_ref: Process.monitor(pid),
           status: :connecting,
           error: nil,
-          lines: [],
-          partial: ""
+          partial: "",
+          mic: <<>>,
+          mic_start: nil,
+          mic_segments: [],
+          agent_pcm: [],
+          said_turn: nil
         )
         |> new_item(model)
 
@@ -270,7 +378,8 @@ defmodule PhoenixKitAI.Web.LiveTalk do
              endpoint_uuid: a.endpoint.uuid,
              model: model,
              voice: a.setup["voice"],
-             system: a.setup["system"]
+             system: a.setup["system"],
+             label: blank_nil(a.setup["label"])
            },
            user_uuid: a.user_uuid
          ) do
@@ -321,9 +430,16 @@ defmodule PhoenixKitAI.Web.LiveTalk do
           "cost_source" => "rate"
         }
       })
+
+      if a.item, do: Experiments.add_live_cost(a.item, cost)
     end
 
-    assign(socket, billed_ms: total)
+    socket = assign(socket, billed_ms: total)
+
+    case a.item && Experiments.get(a.item.uuid) do
+      %{} = item -> assign(socket, item: item)
+      _ -> socket
+    end
   end
 
   defp bill(socket), do: socket
@@ -343,8 +459,70 @@ defmodule PhoenixKitAI.Web.LiveTalk do
     end
   end
 
-  defp add_line(socket, who, text),
-    do: assign(socket, lines: socket.assigns.lines ++ [%{who: who, text: text}])
+  # The microphone as it came, kept while it may become a message's clip:
+  # all of it from the start of speech, else the last second or so.
+  defp keep_mic(socket, data) do
+    case Base.decode64(data) do
+      {:ok, pcm} ->
+        mic = socket.assigns.mic <> pcm
+
+        if is_nil(socket.assigns.mic_start) and byte_size(mic) > 3 * @bytes_per_second do
+          keep = @bytes_per_second
+          assign(socket, mic: binary_part(mic, byte_size(mic) - keep, keep))
+        else
+          assign(socket, mic: mic)
+        end
+
+      :error ->
+        socket
+    end
+  end
+
+  # What the person said, for the message just heard: the oldest finished
+  # stretch of speech, else what has come since speech started.
+  defp take_mic_segment(%{assigns: %{mic_segments: [segment | rest]}} = socket),
+    do: {segment, assign(socket, mic_segments: rest)}
+
+  defp take_mic_segment(%{assigns: %{mic_start: start, mic: mic}} = socket)
+       when is_integer(start) do
+    {binary_part(mic, start, byte_size(mic) - start), assign(socket, mic_start: nil)}
+  end
+
+  defp take_mic_segment(socket), do: {nil, socket}
+
+  defp store(socket, nil, _where, _who), do: socket
+  defp store(socket, _pcm, {_, nil}, _who), do: socket
+
+  defp store(%{assigns: %{item: %{uuid: uuid}}} = socket, pcm, where, who) do
+    user = socket.assigns.user_uuid
+    name = "live-#{String.slice(uuid, -6, 6)}-#{who}-#{System.unique_integer([:positive])}.wav"
+
+    task =
+      Task.Supervisor.async_nolink(PhoenixKit.TaskSupervisor, fn ->
+        Experiments.store_clip(pcm, name, user)
+      end)
+
+    assign(socket, storing: Map.put(socket.assigns.storing, task.ref, where))
+  end
+
+  defp store(socket, _pcm, _where, _who), do: socket
+
+  defp put_clip(item, {:turn, i}, clip), do: Experiments.put_turn_audio(item, i, clip)
+  defp put_clip(item, {:reply, i}, clip), do: Experiments.put_reply_audio(item, i, clip)
+
+  defp last_turn(item), do: length(item.input["turns"] || []) - 1
+
+  defp save_label(%{assigns: %{item: %{} = item}} = socket, label) when is_binary(label) do
+    case Experiments.update_meta(item, %{"label" => String.trim(label)}) do
+      {:ok, item} -> assign(socket, item: item)
+      _ -> socket
+    end
+  end
+
+  defp save_label(socket, _label), do: socket
+
+  defp blank_nil(v) when is_binary(v), do: if(String.trim(v) == "", do: nil, else: String.trim(v))
+  defp blank_nil(_), do: nil
 
   defp fetch_voices(%{assigns: %{endpoint: %Endpoint{uuid: uuid}}} = socket) do
     if connected?(socket), do: send(self(), {:fetch_voices, uuid})
@@ -381,7 +559,8 @@ defmodule PhoenixKitAI.Web.LiveTalk do
   defp first_model(%{results: [%{model: m} | _]}) when is_binary(m) and m != "", do: m
   defp first_model(_item), do: nil
 
-  # An earlier call's transcript, in the order it was spoken.
+  # The call so far, in the order it was spoken: each line with its words
+  # and the clips kept of it.
   defp lines_of(nil), do: []
 
   defp lines_of(item) do
@@ -389,60 +568,148 @@ defmodule PhoenixKitAI.Web.LiveTalk do
     r = List.first(item.results)
     said = fn i -> r && Experiments.reply_to(r, i) end
 
-    greeting = for %{"text" => t} <- [said.(-1)], do: %{who: :agent, text: t}
+    agent = fn reply ->
+      %{
+        who: :agent,
+        text: reply["text"] || "",
+        clips: Enum.reject([reply["audio"] | reply["more_audio"] || []], &is_nil/1)
+      }
+    end
+
+    greeting = for %{} = reply <- [said.(-1)], do: agent.(reply)
 
     greeting ++
       Enum.flat_map(Enum.with_index(turns), fn {turn, i} ->
-        [%{who: :you, text: turn["text"] || ""}] ++
-          for(%{"text" => t} <- [said.(i)], do: %{who: :agent, text: t})
+        you = %{
+          who: :you,
+          text: turn["text"] || "",
+          clips: for(%{"kind" => "audio"} = a <- turn["attachments"] || [], do: a)
+        }
+
+        [you | for(%{} = reply <- [said.(i)], do: agent.(reply))]
       end)
+  end
+
+  defp clip_url(%{"file_uuid" => uuid}) when is_binary(uuid) do
+    URLSigner.signed_url(uuid, "original")
+  rescue
+    _ -> nil
+  end
+
+  defp clip_url(_clip), do: nil
+
+  defp total(%{results: [%{cost: %Decimal{} = c} | _]}), do: money(c)
+  defp total(_item), do: nil
+
+  defp money(%Decimal{} = d) do
+    rounded = Decimal.round(d, 5)
+
+    if Decimal.eq?(rounded, 0) and Decimal.gt?(d, 0),
+      do: "< $0.00001",
+      else: "$" <> (rounded |> Decimal.normalize() |> Decimal.to_string(:normal))
   end
 
   # ── render ───────────────────────────────────────────────────────────
 
   @impl true
   def render(assigns) do
+    assigns = assign(assigns, :lines, lines_of(assigns.item))
+
     ~H"""
-    <div class="space-y-3" id="live-talk">
-      <p :if={@endpoints == []} class="text-sm opacity-70" id="live-talk-no-endpoint">
-        {gettext("A live call needs an xAI endpoint (xAI's voice agent, Grok voice). Add one on the Endpoints tab.")}
-      </p>
+    <form
+      id="live-talk"
+      phx-change="change"
+      class="card bg-base-100 border border-base-300 flex flex-col overflow-hidden h-[75vh] xl:h-[calc(100vh-14.75rem)] min-h-[28rem]"
+    >
+      <%!-- header: the title, who answers, the total --%>
+      <div class="shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 border-b border-base-300" id="live-talk-head">
+        <input
+          type="text"
+          name="s[label]"
+          value={@setup["label"]}
+          maxlength="200"
+          placeholder={if @item, do: gettext("Untitled call"), else: gettext("New call: title (optional)")}
+          aria-label={gettext("Title")}
+          class="input input-ghost input-sm text-base font-semibold flex-1 min-w-48 px-1"
+          phx-debounce="600"
+        />
+        <select :if={@endpoints != []} name="s[endpoint_uuid]" class="select select-xs select-bordered max-w-40" disabled={@status != :idle} aria-label={gettext("Endpoint")}>
+          <option :for={e <- @endpoints} value={e.uuid} selected={@endpoint && @endpoint.uuid == e.uuid}>{e.name}</option>
+        </select>
+        <select :if={@endpoints != []} name="s[voice]" class="select select-xs select-bordered max-w-32" disabled={@status != :idle} aria-label={gettext("Voice")} title={gettext("Voice")}>
+          <option :for={{label, v} <- @voices} value={v} selected={@setup["voice"] == v}>{label}</option>
+        </select>
+        <input
+          :if={@endpoints != []}
+          type="text"
+          name="s[model]"
+          value={@setup["model"]}
+          class="input input-xs input-bordered font-mono w-40"
+          disabled={@status != :idle}
+          phx-debounce="400"
+          aria-label={gettext("Model")}
+          title={gettext("Model")}
+        />
+        <span :if={total(@item)} class="text-xs opacity-60 tabular-nums" title={gettext("Total")}>{total(@item)}</span>
+        <div :if={@item && @item.input["system"] not in [nil, ""]} class="dropdown dropdown-end">
+          <button type="button" tabindex="0" class="btn btn-ghost btn-xs gap-1" aria-label={gettext("System prompt")}>
+            <.icon name="hero-cog-6-tooth" class="w-4 h-4" /> {gettext("System prompt")}
+          </button>
+          <div tabindex="0" class="dropdown-content z-10 card card-compact bg-base-100 border border-base-300 shadow w-96 max-w-[80vw] p-3 text-sm whitespace-pre-wrap">
+            {@item.input["system"]}
+          </div>
+        </div>
+      </div>
 
-      <form :if={@endpoints != []} id="live-talk-setup" phx-change="change" class="grid gap-2 sm:grid-cols-3">
-        <label class="flex flex-col gap-1">
-          <span class="text-xs">{gettext("Endpoint")}</span>
-          <select name="s[endpoint_uuid]" class="select select-sm select-bordered w-full" disabled={@status != :idle}>
-            <option :for={e <- @endpoints} value={e.uuid} selected={@endpoint && @endpoint.uuid == e.uuid}>{e.name}</option>
-          </select>
-        </label>
-        <label class="flex flex-col gap-1">
-          <span class="text-xs">{gettext("Voice")}</span>
-          <select name="s[voice]" class="select select-sm select-bordered w-full" disabled={@status != :idle}>
-            <option :for={{label, v} <- @voices} value={v} selected={@setup["voice"] == v}>{label}</option>
-          </select>
-        </label>
-        <label class="flex flex-col gap-1">
-          <span class="text-xs">{gettext("Model")}</span>
-          <input type="text" name="s[model]" value={@setup["model"]} class="input input-sm input-bordered w-full font-mono" disabled={@status != :idle} phx-debounce="400" />
-        </label>
-        <label class="flex flex-col gap-1 sm:col-span-3">
-          <span class="text-xs">{gettext("System prompt (optional)")}</span>
-          <textarea name="s[system]" rows="2" class="textarea textarea-bordered textarea-sm w-full" disabled={@status != :idle} phx-debounce="400"
-            placeholder={gettext("Who the agent is and how it talks, e.g. A friendly guide to our photo library. Keep answers short.")}>{@setup["system"]}</textarea>
-        </label>
-      </form>
+      <%!-- the conversation; stays at its latest line as it grows --%>
+      <div class="flex-1 min-h-0 overflow-y-auto flex flex-col-reverse" id="live-talk-scroll">
+        <div class="mb-auto px-4 py-4">
+          <p :if={@endpoints == []} class="text-sm opacity-70 text-center" id="live-talk-no-endpoint">
+            {gettext("A live call needs an xAI endpoint (xAI's voice agent, Grok voice). Add one on the Endpoints tab.")}
+          </p>
 
+          <div :if={@endpoints != [] and @lines == [] and @partial == ""} class="max-w-2xl mx-auto space-y-4" id="live-talk-setup">
+            <details class="collapse collapse-arrow bg-base-200/40 rounded-box" open={@setup["system"] != ""}>
+              <summary class="collapse-title text-sm py-2 min-h-0">{gettext("System prompt")}</summary>
+              <div class="collapse-content">
+                <textarea name="s[system]" rows="3" class="textarea textarea-bordered w-full text-sm" disabled={@status != :idle} phx-debounce="400"
+                  placeholder={gettext("Who the agent is and how it talks, e.g. A friendly guide to our photo library. Keep answers short.")}>{@setup["system"]}</textarea>
+              </div>
+            </details>
+            <p class="text-sm opacity-60 text-center pt-2">
+              {gettext("Start the call below, allow the microphone, and talk. Speak over the agent to interrupt it.")}
+            </p>
+          </div>
+
+          <div :if={@lines != [] or @partial != ""} class="space-y-1" id="live-talk-transcript">
+            <div :for={line <- @lines} class={["chat", if(line.who == :you, do: "chat-end", else: "chat-start")]}>
+              <div class={[
+                "chat-bubble text-sm max-w-[85%]",
+                if(line.who == :you, do: "chat-bubble-primary", else: "bg-base-200 text-base-content")
+              ]}>
+                <audio :for={c <- line.clips} :if={clip_url(c)} controls preload="metadata" src={clip_url(c)} class="w-64 max-w-full block mb-1.5"></audio>
+                <p :if={line.text != ""} class="whitespace-pre-wrap break-words">{line.text}</p>
+              </div>
+            </div>
+            <div :if={@partial != ""} class="chat chat-start">
+              <div class="chat-bubble bg-base-200 text-base-content text-sm max-w-[85%] opacity-70 whitespace-pre-wrap break-words">{@partial}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <%!-- the call --%>
       <div
         :if={@endpoints != []}
         id="live-talk-call"
         phx-hook="PhoenixKitAILiveTalk"
         data-label-listening={gettext("Listening…")}
         data-label-speaking={gettext("Speaking…")}
-        class="rounded-box border border-base-300 p-3 space-y-3"
+        class="shrink-0 border-t border-base-300 px-4 py-3 space-y-1"
       >
         <div class="flex flex-wrap items-center gap-3">
           <button :if={@status == :idle} type="button" class="btn btn-primary btn-sm gap-1" data-talk-start>
-            <.icon name="hero-microphone" class="w-4 h-4" /> {gettext("Start the call")}
+            <.icon name="hero-phone" class="w-4 h-4" /> {if @item, do: gettext("Start a new call"), else: gettext("Start the call")}
           </button>
           <button :if={@status != :idle} type="button" class="btn btn-error btn-sm gap-1" data-talk-stop>
             <.icon name="hero-phone-x-mark" class="w-4 h-4" /> {gettext("End the call")}
@@ -450,7 +717,7 @@ defmodule PhoenixKitAI.Web.LiveTalk do
           <span class="text-sm opacity-70" id="live-talk-status">
             <%= case @status do %>
               <% :idle -> %>
-                {gettext("Not in a call. Start, allow the microphone, and talk; speak over the agent to interrupt it.")}
+                {if @item, do: gettext("Call ended."), else: gettext("Not in a call.")}
               <% :connecting -> %>
                 {gettext("Connecting…")}
               <% :live -> %>
@@ -460,22 +727,10 @@ defmodule PhoenixKitAI.Web.LiveTalk do
         </div>
         <p :if={@error} class="text-sm text-error" id="live-talk-error">{@error}</p>
         <p class="text-xs opacity-60">
-          {gettext("xAI bills a live call by the minute. The words of both sides are kept in the history; the audio is not.")}
+          {gettext("xAI bills a live call by the minute. Both sides are kept in the history: the words, and the audio of each message and answer.")}
         </p>
       </div>
-
-      <div :if={@lines != [] or @partial != ""} class="space-y-2" id="live-talk-transcript">
-        <div :for={line <- @lines} class={["flex", line.who == :you && "justify-end"]}>
-          <p class={[
-            "rounded-box px-3 py-2 text-sm max-w-[85%] whitespace-pre-wrap break-words",
-            if(line.who == :you, do: "bg-primary text-primary-content", else: "bg-base-200")
-          ]}>{line.text}</p>
-        </div>
-        <div :if={@partial != ""} class="flex">
-          <p class="rounded-box px-3 py-2 text-sm max-w-[85%] bg-base-200 opacity-70 whitespace-pre-wrap break-words">{@partial}</p>
-        </div>
-      </div>
-    </div>
+    </form>
     """
   end
 end

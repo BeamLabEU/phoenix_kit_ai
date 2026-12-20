@@ -295,8 +295,11 @@ defmodule PhoenixKitAI.Experiments do
   Starts the record of a live voice call (the Lab's Conversation, Live): a
   chat (`kind: "chat"`) with `input["live"]` true and one model, the
   voice agent. What the person said is added as messages
-  (`record_heard/2`), what the agent said as its replies (`record_said/2`);
-  the audio is not kept.
+  (`record_heard/2`), what the agent said as its replies (`record_said/2`),
+  and the audio of both is kept in the AI Playground library, one clip per
+  message and per answer (`store_clip/3`, `put_turn_audio/3`,
+  `put_reply_audio/3`): the Lab is for finding out why an answer came out
+  as it did.
   """
   def start_live(attrs, opts \\ []) do
     attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
@@ -367,6 +370,102 @@ defmodule PhoenixKitAI.Experiments do
       _ ->
         {:error, :no_models}
     end
+  end
+
+  @live_rate 24_000
+
+  @doc """
+  Keeps a piece of a live call — 24 kHz 16-bit mono PCM — as a WAV in the AI
+  Playground library: `{:ok, clip}` (an attachment map, `"kind" => "audio"`).
+  """
+  def store_clip(pcm, name, user_uuid) when is_binary(pcm) and pcm != "" do
+    case files().store_bytes(live_wav(pcm), name, "audio/wav", user_uuid) do
+      {:ok, kept} ->
+        {:ok,
+         Map.merge(kept, %{
+           "kind" => "audio",
+           "seconds" => Float.round(byte_size(pcm) / (@live_rate * 2), 1)
+         })}
+
+      other ->
+        other
+    end
+  end
+
+  def store_clip(_pcm, _name, _user), do: {:error, :empty}
+
+  defp live_wav(pcm) do
+    size = byte_size(pcm)
+
+    <<"RIFF", size + 36::little-32, "WAVE", "fmt ", 16::little-32, 1::little-16, 1::little-16,
+      @live_rate::little-32, @live_rate * 2::little-32, 2::little-16, 16::little-16, "data",
+      size::little-32, pcm::binary>>
+  end
+
+  @doc """
+  Puts the recording of what the person said on message `index` of a live
+  call (`turn["attachments"]`, so it plays like any recording sent).
+  """
+  def put_turn_audio(%Experiment{uuid: uuid}, index, clip) when is_integer(index) do
+    exp = get(uuid)
+    turns = exp.input["turns"] || []
+
+    case Enum.at(turns, index) do
+      %{} = turn ->
+        turn = Map.update(turn, "attachments", [clip], &(&1 ++ [clip]))
+        input = Map.put(exp.input, "turns", List.replace_at(turns, index, turn))
+        repo().update_all(from(e in Experiment, where: e.uuid == ^uuid), set: [input: input])
+        broadcast(uuid)
+        {:ok, get(uuid)}
+
+      _ ->
+        {:error, :no_message}
+    end
+  end
+
+  @doc """
+  Puts the agent's speech on its answer to message `turn` of a live call
+  (`reply["audio"]`; a second answer to the same message, after an
+  interruption, goes to `reply["more_audio"]`). An answer whose words never
+  came gets a reply of its own.
+  """
+  def put_reply_audio(%Experiment{uuid: uuid}, turn, clip) when is_integer(turn) do
+    case get(uuid) do
+      %{results: [r | _]} ->
+        replies = get_in(r.output_json || %{}, ["replies"]) || []
+
+        replies =
+          case Enum.split_with(replies, &(&1["turn"] == turn)) do
+            {[%{"audio" => %{}} = old], rest} ->
+              rest ++ [Map.update(old, "more_audio", [clip], &(&1 ++ [clip]))]
+
+            {[old], rest} ->
+              rest ++ [Map.put(old, "audio", clip)]
+
+            _ ->
+              replies ++ [%{"text" => "", "turn" => turn, "audio" => clip}]
+          end
+          |> Enum.sort_by(& &1["turn"])
+
+        update_result(r, %{output_json: Map.put(r.output_json || %{}, "replies", replies)})
+        broadcast(uuid)
+        {:ok, get(uuid)}
+
+      _ ->
+        {:error, :no_models}
+    end
+  end
+
+  @doc "Adds what a stretch of a live call cost to the conversation's total."
+  def add_live_cost(%Experiment{uuid: uuid}, %Decimal{} = cost) do
+    from(r in Result,
+      where: r.experiment_uuid == ^uuid and r.position == 0,
+      update: [set: [cost: fragment("coalesce(?, 0) + ?", r.cost, type(^cost, :decimal))]]
+    )
+    |> repo().update_all([])
+
+    broadcast(uuid)
+    :ok
   end
 
   # ── chats ────────────────────────────────────────────────────────────
