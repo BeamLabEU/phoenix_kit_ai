@@ -275,7 +275,18 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     assert has_element?(
              view,
              "#lab-chat-model select[name='t[0][source]'] option[value='c:#{c.uuid}']",
-             "Any model on Lab key"
+             "Any model, no endpoint (Lab key)"
+           )
+
+    # Grouped by key: the connection's own group; the test endpoint keeps its own key.
+    assert has_element?(
+             view,
+             "#lab-chat-model optgroup[label='Key: Lab key'] option[value='c:#{c.uuid}']"
+           )
+
+    assert has_element?(
+             view,
+             "#lab-chat-model optgroup[label='Other endpoints'] option[value='#{e.uuid}']"
            )
 
     # The model box starts empty for a new choice; then a model is picked.

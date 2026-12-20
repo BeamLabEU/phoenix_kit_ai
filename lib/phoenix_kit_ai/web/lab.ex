@@ -634,19 +634,40 @@ defmodule PhoenixKitAI.Web.Lab do
   an AI connection (`"c:<uuid>"`), for trying one before making an endpoint.
   """
   def source_select(assigns) do
+    assigns = assign(assigns, :groups, key_groups(assigns.endpoints, assigns.connections))
+
     ~H"""
     <select name={@name} class={@class} disabled={@disabled} aria-label={gettext("Endpoint or connection")} {@rest}>
       <option :if={@blank} value="" selected={@value == ""}>{@blank}</option>
-      <optgroup :if={@endpoints != []} label={gettext("Endpoints")}>
-        <option :for={e <- @endpoints} value={e.uuid} selected={e.uuid == @value}>{e.name}</option>
-      </optgroup>
-      <optgroup :if={@connections != []} label={gettext("Any model, no endpoint needed")}>
-        <option :for={c <- @connections} value={"c:" <> c.uuid} selected={"c:" <> c.uuid == @value}>
-          {gettext("Any model on %{connection}", connection: c.name)}
+      <optgroup :for={g <- @groups} label={g.label}>
+        <option :for={e <- g.endpoints} value={e.uuid} selected={e.uuid == @value}>{e.name}</option>
+        <option :if={g.connection} value={"c:" <> g.connection.uuid} selected={"c:" <> g.connection.uuid == @value}>
+          {gettext("Any model, no endpoint (%{key})", key: g.connection.name)}
         </option>
       </optgroup>
     </select>
     """
+  end
+
+  # The choices grouped by the key (connection) they call with: a key's
+  # endpoints, then "any model" on it; endpoints whose key is not a
+  # listed connection (an older endpoint keeping its own key) come last.
+  defp key_groups(endpoints, connections) do
+    by_key =
+      Enum.map(connections, fn c ->
+        %{
+          label: gettext("Key: %{key}", key: c.name),
+          connection: c,
+          endpoints: Enum.filter(endpoints, &(&1.integration_uuid == c.uuid))
+        }
+      end)
+
+    known = MapSet.new(connections, & &1.uuid)
+
+    case Enum.reject(endpoints, &MapSet.member?(known, &1.integration_uuid)) do
+      [] -> by_key
+      rest -> by_key ++ [%{label: gettext("Other endpoints"), connection: nil, endpoints: rest}]
+    end
   end
 
   attr(:img, :map, required: true, doc: "A kept picture: its name and, when known, size.")
