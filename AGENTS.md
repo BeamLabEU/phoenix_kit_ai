@@ -1704,12 +1704,9 @@ Test database `phoenix_kit_ai_test`.
   writing). The spend caps (`Budget.check/3`) are asked before the call
   starts and after each minute; a reached cap refuses the call or ends it
   with the cap's message. A call is not a task, so task limits do not
-  apply. Not yet
-  tried against xAI itself (no key on the dev box): xAI's guide names the
-  host `api.grok.com`, the `xai` package connects to `api.x.ai`; the
-  names of the audio and transcript fields (`"audio"`, `"delta"`,
-  `"transcript"`) follow OpenAI's Realtime API, which xAI's mirrors, but
-  its schema page was not reachable.
+  apply. Tried against xAI itself on 2026-12-20 (`api.x.ai`, `grok-voice-latest`):
+  `session.updated`, speech started, the person's words transcribed, the
+  agent's words and audio (the field names above) all as expected.
 - Located answers: `detect_regions/4`, `check_statements/4`,
   `describe_image/3` with `regions:` and `extract_text/3` with
   `boxes: true` return `PhoenixKitAI.Box` structs. Boxes are asked for as
