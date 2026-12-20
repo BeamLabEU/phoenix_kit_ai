@@ -6,7 +6,7 @@ defmodule PhoenixKitAI.Web.Lab do
 
   Tabs: One-shot (`PhoenixKitAI.Web.Experiments`: one message to several
   models, kept as a *run*) and Conversation, in two modes: turn by turn
-  (`PhoenixKitAI.Web.LabChat`: one to four models side by side, typed or
+  (`PhoenixKitAI.Web.LabChat`: one model per chat, typed or
   voice messages, text or spoken replies) and Live
   (`PhoenixKitAI.Web.LabLive`: a live voice call with xAI's voice agent).
   Both are kept as a *chat* (a live one with `input["live"]`). The history
@@ -25,7 +25,7 @@ defmodule PhoenixKitAI.Web.Lab do
   import PhoenixKitWeb.Components.Core.Icon, only: [icon: 1]
 
   alias PhoenixKit.Utils.Routes
-  alias PhoenixKitAI.Experiments
+  alias PhoenixKitAI.{Capabilities, Endpoint, Experiments}
   alias PhoenixKitAI.Web.Access
 
   # ── addresses ────────────────────────────────────────────────────────
@@ -306,7 +306,7 @@ defmodule PhoenixKitAI.Web.Lab do
       <span class="text-xs opacity-70">
         {if @live,
           do: gettext("Talk and hear the answer as it is spoken; interrupt any time. One model (xAI's voice agent)."),
-          else: gettext("Type or record a message; one to four models answer side by side, in text or aloud.")}
+          else: gettext("Type or record a message; the model answers in text or aloud.")}
       </span>
     </div>
     """
@@ -329,17 +329,164 @@ defmodule PhoenixKitAI.Web.Lab do
     end
   end
 
-  defp item_line(%{kind: "chat"} = e) do
-    turns = length(e.input["turns"] || [])
-
-    ngettext("%{count} message", "%{count} messages", turns) <>
-      " · " <> ngettext("%{count} model", "%{count} models", length(e.results))
-  end
-
   defp item_line(%{kind: "chat", input: %{"live" => true}} = e),
     do:
       gettext("Live call") <>
         " · " <> ngettext("%{count} message", "%{count} messages", length(e.input["turns"] || []))
 
+  defp item_line(%{kind: "chat"} = e) do
+    turns = length(e.input["turns"] || [])
+
+    models =
+      case e.results do
+        [one] -> one.model || ""
+        many -> ngettext("%{count} model", "%{count} models", length(many))
+      end
+
+    ngettext("%{count} message", "%{count} messages", turns) <> " · " <> models
+  end
+
   defp item_line(e), do: ngettext("%{count} model", "%{count} models", length(e.results))
+
+  # ── model pickers ────────────────────────────────────────────────────
+
+  @doc """
+  The models the capability cache knows for an endpoint's connection, as
+  `{id, label}` sorted by name; the label has the prices per 1M tokens
+  where the catalogue gives them. `[]` before the first catalogue read.
+  """
+  def model_choices(%Endpoint{} = endpoint) do
+    endpoint
+    |> Capabilities.resolved_base_url()
+    |> Capabilities.catalogue()
+    |> Enum.map(fn {id, caps} -> {id, choice_label(id, caps)} end)
+    |> Enum.sort_by(fn {id, label} -> {String.downcase(label), id} end)
+  end
+
+  def model_choices(_endpoint), do: []
+
+  @doc "The speaking models among an endpoint's (openai/gpt-audio, …)."
+  def speaking_choices(endpoint),
+    do: Enum.filter(model_choices(endpoint), fn {id, _} -> Experiments.speaking_model?(id) end)
+
+  defp choice_label(id, %Capabilities{name: name} = caps) do
+    base = if is_binary(name) and name != "", do: name, else: id
+
+    case {caps.prompt_price, caps.completion_price} do
+      {p, c} when is_number(p) and is_number(c) -> "#{base} · $#{per_m(p)} / $#{per_m(c)}"
+      _ -> base
+    end
+  end
+
+  defp choice_label(id, _caps), do: id
+
+  defp per_m(price), do: :erlang.float_to_binary(price * 1_000_000 * 1.0, [:compact, decimals: 2])
+
+  @doc """
+  The voices of OpenAI's speaking models (what OpenRouter's gpt-audio
+  takes). No provider lists them over an API, so they are named here.
+  """
+  def openai_voices,
+    do: ~w(alloy ash ballad coral echo fable nova onyx sage shimmer verse marin cedar)
+
+  attr(:endpoints, :list, required: true)
+
+  @doc "One list of models per endpoint, for the pickers' `list=`."
+  def model_lists(assigns) do
+    ~H"""
+    <datalist :for={e <- @endpoints} id={"lab-models-" <> e.uuid}>
+      <option :for={{id, label} <- model_choices(e)} value={id}>{label}</option>
+    </datalist>
+    """
+  end
+
+  attr(:name, :string, required: true, doc: "The field's name prefix, e.g. t[0].")
+  attr(:target, :map, required: true)
+  attr(:endpoints, :list, required: true)
+  attr(:disabled, :boolean, default: false)
+
+  @doc """
+  One model of a run or chat: the endpoint first (its own model is the
+  default), then optionally another model on the same connection, picked
+  from its catalogue or typed.
+  """
+  def model_row(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :own,
+        Enum.find_value(
+          assigns.endpoints,
+          &(&1.uuid == assigns.target["endpoint_uuid"] && &1.model)
+        )
+      )
+
+    ~H"""
+    <div class="flex flex-wrap gap-2 items-center flex-1 min-w-0">
+      <select name={@name <> "[endpoint_uuid]"} class="select select-sm select-bordered w-48" disabled={@disabled}
+        aria-label={gettext("Endpoint")}>
+        <option :for={e <- @endpoints} value={e.uuid} selected={e.uuid == @target["endpoint_uuid"]}>{e.name}</option>
+      </select>
+      <input
+        type="text"
+        name={@name <> "[model]"}
+        value={@target["model"]}
+        list={@target["endpoint_uuid"] && "lab-models-" <> @target["endpoint_uuid"]}
+        class="input input-sm input-bordered flex-1 min-w-48 font-mono text-xs"
+        placeholder={if @own, do: gettext("Its own model: %{model}", model: @own), else: gettext("Pick a model")}
+        aria-label={gettext("Model (optional)")}
+        autocomplete="off"
+        disabled={@disabled}
+        phx-debounce="400"
+      />
+    </div>
+    """
+  end
+
+  attr(:prefix, :string, required: true, doc: "The form's name prefix: f or s.")
+  attr(:form, :map, required: true)
+  attr(:endpoint, :any, required: true, doc: "Whose speaking models are listed.")
+  attr(:model_label, :string, required: true)
+
+  @doc "The speaking model and voice of spoken answers, as lists to pick from."
+  def speech_fields(assigns) do
+    assigns =
+      assign(assigns,
+        speakers: speaking_choices(assigns.endpoint),
+        voices: openai_voices()
+      )
+
+    ~H"""
+    <div class="grid gap-2 sm:grid-cols-2">
+      <label class="flex flex-col gap-1">
+        <span class="text-xs">{@model_label}</span>
+        <select name={@prefix <> "[voice_model]"} class="select select-sm select-bordered w-full font-mono text-xs">
+          <option value="" selected={@form["voice_model"] in [nil, ""]}>openai/gpt-audio-mini ({gettext("default")})</option>
+          <option
+            :for={{id, label} <- @speakers}
+            :if={id != "openai/gpt-audio-mini"}
+            value={id}
+            selected={@form["voice_model"] == id}
+          >
+            {label}
+          </option>
+          <option
+            :if={@form["voice_model"] not in [nil, ""] and not Enum.any?(@speakers, fn {id, _} -> id == @form["voice_model"] end)}
+            value={@form["voice_model"]}
+            selected
+          >
+            {@form["voice_model"]}
+          </option>
+        </select>
+      </label>
+      <label class="flex flex-col gap-1">
+        <span class="text-xs">{gettext("Voice")}</span>
+        <select name={@prefix <> "[voice]"} class="select select-sm select-bordered w-full">
+          <option value="" selected={@form["voice"] in [nil, ""]}>{gettext("Default (alloy)")}</option>
+          <option :for={v <- @voices} value={v} selected={@form["voice"] == v}>{String.capitalize(v)}</option>
+        </select>
+      </label>
+    </div>
+    """
+  end
 end

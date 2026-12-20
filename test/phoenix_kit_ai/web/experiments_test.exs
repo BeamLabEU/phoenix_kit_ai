@@ -239,18 +239,32 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
     assert has_element?(view, "button[phx-value-output=text][aria-pressed=true]")
     refute has_element?(view, "button[phx-value-mode=transcript]")
 
-    # JSON switches pictures and speech off; switching one on goes back to free text.
-    view |> element("button[phx-value-mode=json]") |> render_click()
+    # All three at once.
     view |> element("button[phx-value-output=image]") |> render_click()
-    assert has_element?(view, "button[phx-value-output=image][aria-pressed=true]")
-    assert has_element?(view, "button[phx-value-mode=text][aria-pressed=true]")
-    assert render(view) =~ "without, it makes a new one"
+    view |> element("button[phx-value-output=audio]") |> render_click()
 
-    view |> element("button[phx-value-mode=judge]") |> render_click()
-    assert has_element?(view, "button[phx-value-output=image][aria-pressed=false]")
+    for out <- ~w(text image audio),
+        do: assert(has_element?(view, "button[phx-value-output=#{out}][aria-pressed=true]"))
+
+    assert render(view) =~ "without, it makes a new one"
+    assert has_element?(view, "select[name='f[voice_model]']")
+
+    # JSON does not mix with them: it is greyed out, and choosing nothing changes.
+    assert has_element?(view, "button[phx-value-mode=json][disabled]")
+    render_click(view, "set_mode", %{"mode" => "json"})
+    assert has_element?(view, "button[phx-value-mode=text][aria-pressed=true]")
+    assert has_element?(view, "button[phx-value-output=image][aria-pressed=true]")
+
+    # With them off, JSON may be chosen, and then they are greyed out instead.
+    view |> element("button[phx-value-output=image]") |> render_click()
+    view |> element("button[phx-value-output=audio]") |> render_click()
+    view |> element("button[phx-value-mode=json]") |> render_click()
+    assert has_element?(view, "button[phx-value-output=image][disabled]")
+    render_click(view, "toggle_output", %{"output" => "image"})
+    assert has_element?(view, "button[phx-value-mode=json][aria-pressed=true]")
+    view |> element("button[phx-value-mode=text]") |> render_click()
 
     view |> element("button[phx-value-output=audio]") |> render_click()
-    assert has_element?(view, "input[name='f[voice_model]']")
 
     # The last one on stays on.
     view |> element("button[phx-value-output=text]") |> render_click()

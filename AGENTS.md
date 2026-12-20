@@ -1600,7 +1600,17 @@ Test database `phoenix_kit_ai_test`.
   keeps the prompt uuid, the unfilled text and the values, so a reopened
   experiment shows the template again; a run counts one use of the prompt.
 - Chats (`Experiments.start_chat/2`, `send_turn/3`, `kind: "chat"`, the
-  Lab's Conversation tab, turn by turn): one to four models, each keeping its own conversation.
+  Lab's Conversation tab, turn by turn): one model per chat on the page
+  (the engine still takes up to four, and older chats with several go on
+  with each keeping its own conversation; comparing is One-shot's job).
+  The model and speaking-model pickers are `Lab.model_row/1` /
+  `Lab.speech_fields/1`: the endpoint first, then optionally another model
+  from its connection's catalogue (`Capabilities.catalogue/1`, a
+  `<datalist>` per endpoint, typing still allowed); speaking models are the
+  catalogue's ids naming audio, the voices OpenAI's fixed list
+  (`Lab.openai_voices/0`, no provider lists them). The recorder's finish
+  button reads "Attach" (core's `send_label`, which an older core
+  ignores).
   A message can be typed or a recording ("Record a voice message", sent
   as audio to models that take it). With `input["reply_as"] == "voice"`
   each answer is also read aloud by a speaking model on the same

@@ -64,46 +64,51 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     end
   end
 
-  test "a chat with two models: each answers in its own column, and it goes on", %{
-    conn: conn,
-    endpoint: e
-  } do
+  test "a chat has one model; it answers, and the chat goes on", %{conn: conn, endpoint: e} do
     {:ok, view, html} = live(conn, "/en/admin/ai/lab/chat")
     assert html =~ "New chat"
     assert has_element?(view, "#ai-lab-tabs a[aria-selected=true]", "Conversation")
+    refute has_element?(view, "button", "Add a model")
+    assert has_element?(view, "#lab-chat-model select[name='t[0][endpoint_uuid]']")
+    assert has_element?(view, "#lab-chat-model input[name='t[0][model]'][list]")
 
-    view |> element("button", "Add a model") |> render_click()
-
+    # A second row in the form is not a second model.
     view
     |> form("#lab-chat-form", %{
-      "s" => %{"label" => "Two talkers", "system" => "Be brief."},
-      "t" => %{
-        "0" => %{"endpoint_uuid" => e.uuid, "model" => ""},
-        "1" => %{"endpoint_uuid" => e.uuid, "model" => "y/model-b"}
-      },
+      "s" => %{"label" => "One talker", "system" => "Be brief."},
+      "t" => %{"0" => %{"endpoint_uuid" => e.uuid, "model" => "y/model-b"}},
       "message" => "Hello"
     })
     |> render_submit()
 
     [chat] = Experiments.list(kind: "chat")
-    assert chat.label == "Two talkers"
+    assert chat.label == "One talker"
+    assert [%{model: "y/model-b"}] = chat.results
     assert_patch(view, PhoenixKit.Utils.Routes.path("/admin/ai/lab/chat/#{chat.uuid}"))
 
     settled(chat.uuid)
-    html = render(view)
-    assert html =~ "x/model-a: Hello"
-    assert html =~ "y/model-b: Hello"
-    assert has_element?(view, "#lab-chat-col-1")
+    assert render(view) =~ "y/model-b: Hello"
 
     view |> form("#lab-chat-form", %{"message" => "Again"}) |> render_submit()
     chat = settled(chat.uuid)
     assert length(chat.input["turns"]) == 2
     assert render(view) =~ "y/model-b: Again"
+    assert has_element?(view, "#lab-item-#{chat.uuid}", "y/model-b")
+  end
 
-    # Reopened from its address, it carries on.
-    {:ok, view2, _} = live(conn, "/en/admin/ai/lab/chat/#{chat.uuid}")
-    assert has_element?(view2, "#lab-item-#{chat.uuid}")
-    assert render(view2) =~ "x/model-a: Again"
+  test "an older chat with two models still shows both and goes on", %{conn: conn, endpoint: e} do
+    {:ok, chat} =
+      Experiments.start_chat(%{
+        targets: [%{endpoint_uuid: e.uuid}, %{endpoint_uuid: e.uuid, model: "y/model-b"}]
+      })
+
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat/#{chat.uuid}")
+    view |> form("#lab-chat-form", %{"message" => "Hello"}) |> render_submit()
+    settled(chat.uuid)
+    html = render(view)
+    assert html =~ "x/model-a: Hello"
+    assert html =~ "y/model-b: Hello"
+    assert has_element?(view, "#lab-chat-col-1")
   end
 
   test "nothing to send says so; the title is saved", %{conn: conn, endpoint: e} do
@@ -182,7 +187,8 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     assert has_element?(view, "button", "Record a voice message")
 
     view |> form("#lab-chat-form", %{"s" => %{"reply_as" => "voice"}}) |> render_change()
-    assert has_element?(view, "input[name='s[voice_model]']")
+    assert has_element?(view, "select[name='s[voice_model]']", "openai/gpt-audio-mini")
+    assert has_element?(view, "select[name='s[voice]'] option[value=coral]")
 
     view
     |> form("#lab-chat-form", %{

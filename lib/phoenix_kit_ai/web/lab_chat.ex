@@ -1,9 +1,10 @@
 defmodule PhoenixKitAI.Web.LabChat do
   @moduledoc """
-  AI → Lab, the Chat tab: a conversation with one to four models side by
-  side. Each message (text, files, a recording) goes to every model with
-  that model's own conversation so far; each column is one model's side of
-  it. Kept as a *chat* in the history (`PhoenixKitAI.Experiments`,
+  AI → Lab, Conversation turn by turn: a conversation with one model
+  (comparing models is One-shot's job). Each message (text, files, a
+  recording) goes to the model with the conversation so far. Chats made
+  when a chat could hold up to four models still show a column each and go
+  on with all of them. Kept as a *chat* in the history (`PhoenixKitAI.Experiments`,
   `kind: "chat"`): reopen it and go on, from any device.
   """
   use PhoenixKitWeb, :live_view
@@ -19,7 +20,6 @@ defmodule PhoenixKitAI.Web.LabChat do
   alias PhoenixKitAI.Web.{Lab, MessageShape}
 
   @recorder "lab-chat-recorder"
-  @max_models 4
 
   @impl true
   def mount(_params, _session, socket) do
@@ -157,20 +157,6 @@ defmodule PhoenixKitAI.Web.LabChat do
      )}
   end
 
-  def handle_event("add_target", _, socket) do
-    targets = socket.assigns.targets
-
-    if length(targets) >= @max_models do
-      {:noreply, socket}
-    else
-      last = List.last(targets) || List.first(default_targets(socket.assigns.endpoints)) || %{}
-      {:noreply, assign(socket, targets: targets ++ [Map.put(last, "model", "")])}
-    end
-  end
-
-  def handle_event("remove_target", %{"i" => i}, socket),
-    do: {:noreply, assign(socket, targets: delete_at(socket.assigns.targets, i))}
-
   def handle_event("remove_attachment", %{"i" => i}, socket),
     do: {:noreply, assign(socket, attachments: delete_at(socket.assigns.attachments, i))}
 
@@ -246,7 +232,8 @@ defmodule PhoenixKitAI.Web.LabChat do
 
   defp ensure_chat(socket) do
     a = socket.assigns
-    targets = Enum.filter(a.targets, &(&1["endpoint_uuid"] not in [nil, ""]))
+    # One model per chat (older chats may hold up to four).
+    targets = a.targets |> Enum.filter(&(&1["endpoint_uuid"] not in [nil, ""])) |> Enum.take(1)
 
     if String.trim(a.message) == "" and a.attachments == [] do
       {:error, :empty_input}
@@ -391,16 +378,13 @@ defmodule PhoenixKitAI.Web.LabChat do
     |> Enum.map(fn {_, row} ->
       %{"endpoint_uuid" => text(row["endpoint_uuid"]), "model" => String.trim(text(row["model"]))}
     end)
-    |> Enum.take(@max_models)
+    |> Enum.take(1)
   end
 
   defp parse_targets(_rows, current), do: current
 
   defp text(v) when is_binary(v), do: v
   defp text(_), do: ""
-
-  defp endpoint_model(endpoints, uuid),
-    do: Enum.find_value(endpoints, nil, &(&1.uuid == uuid && &1.model))
 
   defp kind_icon("image"), do: "hero-photo"
   defp kind_icon("audio"), do: "hero-musical-note"
@@ -575,34 +559,25 @@ defmodule PhoenixKitAI.Web.LabChat do
                   </label>
                 </div>
               </div>
-              <div :if={@setup["reply_as"] == "voice"} class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem] items-end">
-                <label class="flex flex-col gap-1">
-                  <span class="text-xs">{gettext("Speaking model (reads each answer aloud)")}</span>
-                  <input type="text" name="s[voice_model]" value={@setup["voice_model"]} placeholder="openai/gpt-audio-mini" class="input input-sm input-bordered w-full font-mono text-xs" phx-debounce="400" />
-                </label>
-                <label class="flex flex-col gap-1">
-                  <span class="text-xs">{gettext("Voice (optional)")}</span>
-                  <input type="text" name="s[voice]" value={@setup["voice"]} placeholder="alloy, coral…" class="input input-sm input-bordered w-full" phx-debounce="400" />
-                </label>
-              </div>
+              <Lab.speech_fields
+                :if={@setup["reply_as"] == "voice"}
+                prefix="s"
+                form={@setup}
+                endpoint={Enum.find(@endpoints, &(&1.uuid == (List.first(@targets) || %{})["endpoint_uuid"]))}
+                model_label={gettext("Speaking model (reads each answer aloud)")}
+              />
             </div>
-            <div class="space-y-2">
+            <div class="space-y-2" id="lab-chat-model">
               <div class="flex items-center gap-2">
-                <span class="text-sm font-medium flex-1">{gettext("Models")} ({length(@targets)})</span>
-                <button type="button" class="btn btn-xs btn-ghost" phx-click="add_target" disabled={length(@targets) >= 4}>
-                  <.icon name="hero-plus" class="w-3.5 h-3.5" /> {gettext("Add a model")}
-                </button>
+                <span class="text-sm font-medium flex-1">{gettext("Model")}</span>
+                <.link navigate={PhoenixKitAI.Routes.ai_path() <> "/endpoints"} class="btn btn-xs btn-ghost">
+                  <.icon name="hero-cog-6-tooth" class="w-3.5 h-3.5" /> {gettext("Endpoints")}
+                </.link>
               </div>
               <p :if={@endpoints == []} class="text-sm text-warning">{gettext("No endpoint is set up yet: add one on the Endpoints tab.")}</p>
-              <div :for={{t, i} <- Enum.with_index(@targets)} class="flex gap-2 items-center">
-                <select name={"t[#{i}][endpoint_uuid]"} class="select select-sm select-bordered w-56">
-                  <option :for={e <- @endpoints} value={e.uuid} selected={e.uuid == t["endpoint_uuid"]}>{e.name}</option>
-                </select>
-                <input type="text" name={"t[#{i}][model]"} value={t["model"]} class="input input-sm input-bordered flex-1 font-mono text-xs"
-                  placeholder={endpoint_model(@endpoints, t["endpoint_uuid"]) || gettext("model id")} phx-debounce="400" />
-                <button type="button" class="btn btn-ghost btn-xs btn-square" phx-click="remove_target" phx-value-i={i} aria-label={gettext("Remove")}>×</button>
-              </div>
-              <p class="text-xs opacity-60">{gettext("Up to four models; each keeps its own side of the conversation.")}</p>
+              <Lab.model_lists endpoints={@endpoints} />
+              <Lab.model_row :for={t <- Enum.take(@targets, 1)} name="t[0]" target={t} endpoints={@endpoints} />
+              <p class="text-xs opacity-60">{gettext("One model per chat. To compare models on the same message, use One-shot.")}</p>
             </div>
           </div>
 
@@ -622,6 +597,9 @@ defmodule PhoenixKitAI.Web.LabChat do
               format={:wav_16k}
               max_seconds={300}
               label={gettext("Record a voice message")}
+              send_label={gettext("Attach")}
+              send_icon="hero-paper-clip"
+              sending_label={gettext("Attaching…")}
               busy={false}
               errors={:inline}
               target={nil}

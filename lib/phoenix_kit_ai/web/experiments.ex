@@ -347,8 +347,13 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   def handle_event("markup_save", _params, socket), do: {:noreply, assign(socket, markup: nil)}
 
-  def handle_event("set_mode", %{"mode" => mode}, socket),
-    do: {:noreply, assign(socket, form: put_mode(socket.assigns.form, mode))}
+  def handle_event("set_mode", %{"mode" => mode}, socket) do
+    form = socket.assigns.form
+
+    if format_off_limits?(form, mode),
+      do: {:noreply, socket},
+      else: {:noreply, assign(socket, form: put_mode(form, mode))}
+  end
 
   def handle_event("toggle_output", %{"output" => out}, socket),
     do: {:noreply, assign(socket, form: toggle_output(socket.assigns.form, out))}
@@ -778,8 +783,8 @@ defmodule PhoenixKitAI.Web.Experiments do
       outs == [] ->
         form
 
-      outs != ["text"] and form["mode"] in ["json", "judge"] ->
-        %{form | "outputs" => outs, "mode" => "text"}
+      output_off_limits?(form, out) ->
+        form
 
       true ->
         Map.put(form, "outputs", outs)
@@ -789,6 +794,23 @@ defmodule PhoenixKitAI.Web.Experiments do
   defp toggle_output(form, _out), do: form
 
   defp output_on?(form, out), do: out in (form["outputs"] || ["text"])
+
+  # JSON and scores are text alone; pictures and speech do not mix with
+  # them, so whichever was chosen first greys the other out.
+  defp text_only?(mode), do: mode in ["json", "judge"]
+
+  defp output_off_limits?(form, out),
+    do:
+      out != "text" and output_on?(form, "text") and text_only?(form["mode"]) and
+        not output_on?(form, out)
+
+  defp format_off_limits?(form, mode),
+    do: text_only?(mode) and (output_on?(form, "image") or output_on?(form, "audio"))
+
+  defp first_endpoint(endpoints, [t | _]),
+    do: Enum.find(endpoints, &(&1.uuid == t["endpoint_uuid"])) || List.first(endpoints)
+
+  defp first_endpoint(endpoints, _targets), do: List.first(endpoints)
 
   # The formats of a text answer; an older run's transcript keeps its own.
   defp text_formats(mode) do
@@ -890,9 +912,6 @@ defmodule PhoenixKitAI.Web.Experiments do
   defp text(_), do: ""
 
   # ── view helpers ─────────────────────────────────────────────────────
-
-  defp endpoint_model(endpoints, uuid),
-    do: Enum.find_value(endpoints, nil, &(&1.uuid == uuid && &1.model))
 
   defp kind_icon("image"), do: "hero-photo"
   defp kind_icon("audio"), do: "hero-musical-note"
@@ -1059,6 +1078,9 @@ defmodule PhoenixKitAI.Web.Experiments do
                   format={:wav_16k}
                   max_seconds={300}
                   label={gettext("Attach a recording")}
+                  send_label={gettext("Attach")}
+                  send_icon="hero-paper-clip"
+                  sending_label={gettext("Attaching…")}
                   busy={false}
                   errors={:inline}
                   target={nil}
@@ -1102,6 +1124,8 @@ defmodule PhoenixKitAI.Web.Experiments do
                     class={["btn btn-sm gap-1", if(output_on?(@form, out), do: "btn-primary", else: "btn-outline")]}
                     phx-click="toggle_output"
                     phx-value-output={out}
+                    disabled={output_off_limits?(@form, out)}
+                    title={if output_off_limits?(@form, out), do: gettext("Not with JSON or scores: those are text alone.")}
                     aria-pressed={to_string(output_on?(@form, out))}
                   >
                     <.icon name={if(output_on?(@form, out), do: "hero-check", else: icon)} class="w-4 h-4" /> {label}
@@ -1121,6 +1145,8 @@ defmodule PhoenixKitAI.Web.Experiments do
                       class={["btn btn-xs", if(@form["mode"] == mode, do: "btn-neutral", else: "btn-ghost")]}
                       phx-click="set_mode"
                       phx-value-mode={mode}
+                      disabled={format_off_limits?(@form, mode)}
+                      title={if format_off_limits?(@form, mode), do: gettext("Text alone: switch Image and Audio off to use it.")}
                       aria-pressed={to_string(@form["mode"] == mode)}
                     >
                       {label}
@@ -1150,8 +1176,8 @@ defmodule PhoenixKitAI.Web.Experiments do
                     <p class="text-xs opacity-70">{gettext("One criterion per line, as Name: what it means. Each gets a score from 1 to 10 with a reason; the scores line up as a table.")}</p>
                   </div>
 
-                  <p :if={@form["mode"] in ["json", "judge"]} class="text-xs opacity-60">
-                    {gettext("JSON and scores come as text alone: switching on Image or Audio puts the format back to free text.")}
+                  <p class="text-xs opacity-60">
+                    {gettext("JSON and scores come as text alone, so they don't mix with Image or Audio.")}
                   </p>
 
                   <div :if={@form["mode"] == "transcript"} class="space-y-1">
@@ -1180,16 +1206,12 @@ defmodule PhoenixKitAI.Web.Experiments do
                   <p class="text-xs opacity-70">
                     {gettext("Each model's answer, spoken. A speaking model (openai/gpt-audio or gpt-audio-mini) answers in its own voice; any other model writes its answer and the speaking model below reads it aloud. The clips are kept in the AI Playground library.")}
                   </p>
-                  <div class="grid gap-2 sm:grid-cols-2">
-                    <label class="flex flex-col gap-1">
-                      <span class="text-xs">{gettext("Speaking model (reads written answers aloud)")}</span>
-                      <input type="text" name="f[voice_model]" value={@form["voice_model"]} placeholder="openai/gpt-audio-mini" class="input input-sm input-bordered w-full font-mono text-xs" phx-debounce="400" />
-                    </label>
-                    <label class="flex flex-col gap-1">
-                      <span class="text-xs">{gettext("Voice (optional)")}</span>
-                      <input type="text" name="f[voice]" value={@form["voice"]} placeholder="alloy, coral…" class="input input-sm input-bordered w-full" phx-debounce="400" />
-                    </label>
-                  </div>
+                  <Lab.speech_fields
+                    prefix="f"
+                    form={@form}
+                    endpoint={first_endpoint(@endpoints, @targets)}
+                    model_label={gettext("Speaking model (reads written answers aloud)")}
+                  />
                 </div>
               </div>
             </div>
@@ -1198,20 +1220,20 @@ defmodule PhoenixKitAI.Web.Experiments do
             <div class="space-y-2">
               <div class="flex items-center gap-2">
                 <span class="text-sm font-medium flex-1">{gettext("Models")} ({length(@targets)})</span>
+                <.link navigate={PhoenixKitAI.Routes.ai_path() <> "/endpoints"} class="btn btn-xs btn-ghost">
+                  <.icon name="hero-cog-6-tooth" class="w-3.5 h-3.5" /> {gettext("Endpoints")}
+                </.link>
                 <button type="button" class="btn btn-xs btn-ghost" phx-click="add_target" disabled={length(@targets) >= 12}>
                   <.icon name="hero-plus" class="w-3.5 h-3.5" /> {gettext("Add a model")}
                 </button>
               </div>
               <p :if={@endpoints == []} class="text-sm text-warning">{gettext("No endpoint is set up yet: add one on the Endpoints tab.")}</p>
+              <Lab.model_lists endpoints={@endpoints} />
               <div :for={{t, i} <- Enum.with_index(@targets)} class="flex gap-2 items-center">
-                <select name={"t[#{i}][endpoint_uuid]"} class="select select-sm select-bordered w-56">
-                  <option :for={e <- @endpoints} value={e.uuid} selected={e.uuid == t["endpoint_uuid"]}>{e.name}</option>
-                </select>
-                <input type="text" name={"t[#{i}][model]"} value={t["model"]} class="input input-sm input-bordered flex-1 font-mono text-xs"
-                  placeholder={endpoint_model(@endpoints, t["endpoint_uuid"]) || gettext("model id")} phx-debounce="400" />
+                <Lab.model_row name={"t[#{i}]"} target={t} endpoints={@endpoints} />
                 <button type="button" class="btn btn-ghost btn-xs btn-square" phx-click="remove_target" phx-value-i={i} aria-label={gettext("Remove")}>×</button>
               </div>
-              <p class="text-xs opacity-60">{gettext("Leave the model empty for the endpoint's own; type another model id (e.g. google/gemini-2.5-flash) to try it through the same connection.")}</p>
+              <p class="text-xs opacity-60">{gettext("Each endpoint answers with its own model; to try another through the same connection, pick it from the list or type its id.")}</p>
             </div>
 
             <details class="collapse collapse-arrow bg-base-200/40 rounded-box">
