@@ -137,6 +137,7 @@ defmodule PhoenixKitAI do
   alias PhoenixKit.Utils.UUID, as: UUIDUtils
   alias PhoenixKitAI.{Budget, Endpoint, Prompt, Provider, RequestCache, StructuredOutput}
   alias PhoenixKitAI.CallCost
+  alias PhoenixKitAI.CallPolicy
   alias PhoenixKitAI.Capabilities
   alias PhoenixKitAI.EmbeddingConventions
   alias PhoenixKitAI.Guard
@@ -2791,8 +2792,10 @@ defmodule PhoenixKitAI do
     do: Map.put(metadata, :unbound_placeholders, list)
 
   @doc """
-  Usage sinks: every discovered module exporting `handle_ai_usage/1`
-  receives each persisted `%Request{}` — the zero-coupling observer seam
+  Usage sinks: every discovered module exporting `handle_ai_usage/1`, and
+  every module a host lists in `config :phoenix_kit_ai, usage_sinks: [...]`
+  (a host app is no kit module, so discovery does not find it), receives
+  each persisted `%Request{}` — the zero-coupling observer seam
   (the Translatables discovery pattern), first consumer being the
   projects work ledger's AI attribution. Best-effort per sink: a raising
   sink is logged and never breaks request logging.
@@ -2806,13 +2809,23 @@ defmodule PhoenixKitAI do
     if refused_row?(request), do: :ok, else: dispatch_to_sinks(request)
   end
 
+  # A host app's own sinks (`config :phoenix_kit_ai, usage_sinks: [...]`):
+  # it is no kit module, so discovery does not find it.
+  defp host_sinks do
+    case Application.get_env(:phoenix_kit_ai, :usage_sinks, []) do
+      list when is_list(list) -> Enum.filter(list, &is_atom/1)
+      _ -> []
+    end
+  end
+
   defp refused_row?(%Request{metadata: %{} = metadata}),
     do: Map.get(metadata, :refused, Map.get(metadata, "refused")) == true
 
   defp refused_row?(_request), do: false
 
   defp dispatch_to_sinks(request) do
-    PhoenixKit.ModuleRegistry.all_modules()
+    (PhoenixKit.ModuleRegistry.all_modules() ++ host_sinks())
+    |> Enum.uniq()
     |> Enum.filter(fn module ->
       Code.ensure_loaded?(module) and function_exported?(module, :handle_ai_usage, 1)
     end)
@@ -3776,7 +3789,8 @@ defmodule PhoenixKitAI do
     describe_image: "vision",
     extract_text: "vision",
     compare_images: "vision",
-    transcribe: "transcription"
+    transcribe: "transcription",
+    realtime: "realtime"
   }
 
   # The cache wrapper every verb shares: the key over `material` (built
@@ -3950,6 +3964,7 @@ defmodule PhoenixKitAI do
     |> maybe_filter_by(:model, Keyword.get(opts, :model))
     |> maybe_filter_by(:source, Keyword.get(opts, :source))
     |> maybe_filter_by(:source_prefix, Keyword.get(opts, :source_prefix))
+    |> maybe_filter_by(:task, Keyword.get(opts, :task))
     |> maybe_filter_by(:run, Guard.run_tag(Keyword.get(opts, :run)))
     |> maybe_filter_by(:step, Guard.run_tag(Keyword.get(opts, :step)))
     |> maybe_filter_since(Keyword.get(opts, :since))
@@ -3970,6 +3985,9 @@ defmodule PhoenixKitAI do
   end
 
   defp maybe_filter_by(query, :subject_key, key), do: where(query, [r], r.subject_key == ^key)
+
+  defp maybe_filter_by(query, :task, task) when is_binary(task),
+    do: where(query, [r], fragment("?->>'task' = ?", r.metadata, ^task))
 
   # `"refused"` is not a stored status: the rows the guard refused (status
   # `"error"`, `metadata.refused`).
@@ -4089,10 +4107,14 @@ defmodule PhoenixKitAI do
 
   ## Options
   - `:since` / `:until` - rows with `inserted_at` in `[since, until)`
-  - `:endpoint_uuid`, `:user_uuid`, `:status`, `:model`, `:source`, `:source_prefix` - filters
+  - `:endpoint_uuid`, `:user_uuid`, `:subject_key` (a visitor's own id),
+    `:status`, `:model`, `:source`, `:source_prefix`, `:task` (the row's
+    `metadata.task`), `:run`, `:step` - filters
 
   ## Returns
-  Map with statistics including total_requests, total_tokens, success_rate, etc.
+  Map with statistics including total_requests, total_tokens, success_rate,
+  `total_cost` (dollars) and `uncounted_count`: calls that went through but
+  that no source priced (not in `total_cost`; see `reports_cost?/1`).
   """
   @spec get_usage_stats(keyword()) :: map()
   def get_usage_stats(opts \\ []) do
@@ -4108,6 +4130,8 @@ defmodule PhoenixKitAI do
 
     success_query = where(base_query, [r], r.status == "success")
     success_count = repo().aggregate(success_query, :count)
+    # Calls that went through but no source priced: not in total_cost.
+    uncounted_count = repo().aggregate(where(success_query, [r], is_nil(r.cost)), :count)
 
     success_rate =
       if total_requests > 0 do
@@ -4121,6 +4145,7 @@ defmodule PhoenixKitAI do
       total_tokens: total_tokens,
       total_cost: total_cost,
       success_count: success_count,
+      uncounted_count: uncounted_count,
       error_count: total_requests - success_count,
       success_rate: success_rate,
       avg_latency_ms: decimal_to_int(avg_latency)
@@ -6625,10 +6650,59 @@ defmodule PhoenixKitAI do
       # image verbs send a call's `model:` when it names one.
       opts = if verb in @model_override_verbs, do: opts, else: Keyword.delete(opts, :model)
 
-      case admit(endpoint, opts, implied, spends?) do
-        {:ok, _admission} = admitted -> admitted
+      with {:ok, admission} <- admit(endpoint, opts, implied, spends?),
+           :ok <- if(spends?, do: spend_rules(endpoint, opts, verb, implied), else: :ok) do
+        {:ok, admission}
+      else
         {:error, reason} -> refuse(endpoint, opts, verb, reason)
       end
+    end
+  end
+
+  # After the module's own checks: a call the site cannot price is refused
+  # when it says so (`unpriced_calls: :refuse`), then the host's policy
+  # (`PhoenixKitAI.CallPolicy`) has its say.
+  defp spend_rules(endpoint, opts, verb, implied) do
+    with :ok <- priced(endpoint, opts, verb, implied) do
+      CallPolicy.check(endpoint, opts, verb)
+    end
+  end
+
+  # Speech is priced by `TtsPricing` on every provider.
+  defp priced(_endpoint, _opts, :speak, _implied), do: :ok
+
+  defp priced(endpoint, opts, _verb, implied) do
+    if Application.get_env(:phoenix_kit_ai, :unpriced_calls, :allow) == :refuse and
+         not TaskLimits.money_counted?(endpoint, List.wrap(implied)),
+       do: {:error, {:unpriced_model, opts[:model] || endpoint.model}},
+       else: :ok
+  end
+
+  @doc """
+  Asks everything a call that spends is held to — the module switch, the
+  task's blocks and limits, the spend caps and the host's
+  `PhoenixKitAI.CallPolicy` — without making one, for spending that does
+  not go through a verb (the Lab's live voice call, billed by the minute).
+  `opts` as for a verb: `user_uuid:`, `subject_key:`, `task:`, `run:`. A
+  refusal writes its refusal row, as a verb's does (`request_type`
+  `"realtime"`).
+  """
+  @spec check_spend(Endpoint.t(), keyword()) :: :ok | {:error, term()}
+  def check_spend(%Endpoint{} = endpoint, opts) do
+    task = Tasks.for_call(opts[:task])
+
+    result =
+      with :ok <- money_ready(endpoint),
+           :ok <- Tasks.check_enabled(task),
+           :ok <- blocks(task, opts),
+           :ok <- task_limits(task, opts),
+           :ok <- budget(endpoint, opts) do
+        CallPolicy.check(endpoint, opts, :realtime)
+      end
+
+    case result do
+      :ok -> :ok
+      {:error, reason} -> refuse(endpoint, opts, :realtime, reason)
     end
   end
 

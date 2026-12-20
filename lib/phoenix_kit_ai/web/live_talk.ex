@@ -44,6 +44,8 @@ defmodule PhoenixKitAI.Web.LiveTalk do
   # The journal and the caps are checked this often during a call: a call
   # can run at most this long past a reached cap.
   @bill_every_ms 15_000
+  # A live call is the Lab's, like its other calls.
+  @task "ai.playground"
   # 24 kHz 16-bit mono: bytes a second.
   @bytes_per_second 48_000
   # Kept from before the agent heard speech start (its detection lags).
@@ -425,6 +427,7 @@ defmodule PhoenixKitAI.Web.LiveTalk do
         user_uuid: a.user_uuid,
         cost: cost,
         metadata: %{
+          "task" => @task,
           "run" => a.item && "experiment:" <> a.item.uuid,
           "step" => "live",
           "call_seconds" => Float.round(ms / 1000, 1),
@@ -446,8 +449,18 @@ defmodule PhoenixKitAI.Web.LiveTalk do
 
   defp bill(socket), do: socket
 
-  defp budget_check(%{assigns: %{endpoint: %Endpoint{} = endpoint, user_uuid: user}}),
-    do: PhoenixKitAI.Budget.check(endpoint, user_uuid: user)
+  # Everything a call that spends is held to: the Lab's task (its blocks and
+  # per-person limits, which the call's minutes count toward), the spend
+  # caps and the host's call policy.
+  defp budget_check(%{assigns: %{endpoint: %Endpoint{} = endpoint, user_uuid: user} = a}) do
+    AI.check_spend(endpoint,
+      user_uuid: user,
+      task: @task,
+      run: a.item && "experiment:" <> a.item.uuid,
+      step: "live",
+      model: a.setup["model"]
+    )
+  end
 
   defp budget_check(_socket), do: :ok
 

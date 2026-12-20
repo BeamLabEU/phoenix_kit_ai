@@ -102,6 +102,20 @@ defmodule PhoenixKitAI.Errors do
   def message({:item_exit, _tag}), do: gettext("The item failed with an internal error")
   def message({:invalid_budget, _reason}), do: gettext("The budget must be an amount in dollars")
 
+  def message({:policy_refused, reason}) when is_binary(reason) and reason != "", do: reason
+
+  def message({:policy_refused, :policy_failed}),
+    do: gettext("The site's check for AI calls failed, so the call was not made")
+
+  def message({:policy_refused, _reason}), do: gettext("The site does not allow this AI call")
+
+  def message({:unpriced_model, model}),
+    do:
+      gettext(
+        "The cost of %{model} cannot be counted on this endpoint, and this site refuses calls it cannot count. Set a price on the endpoint.",
+        model: to_string(model)
+      )
+
   def message({:run_budget_reached, _run}),
     do: gettext("This run has spent its budget; it stops here for now")
 
