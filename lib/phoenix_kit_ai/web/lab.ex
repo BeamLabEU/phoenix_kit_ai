@@ -515,10 +515,10 @@ defmodule PhoenixKitAI.Web.Lab do
         value: source_value(assigns.target),
         connection?: conn_uuid not in [nil, ""],
         list:
-          if(conn_uuid not in [nil, ""],
-            do: "lab-models-c-" <> conn_uuid,
-            else:
-              assigns.target["endpoint_uuid"] && "lab-models-" <> assigns.target["endpoint_uuid"]
+          if(conn_uuid in [nil, ""],
+            do:
+              assigns.target["endpoint_uuid"] && "lab-models-" <> assigns.target["endpoint_uuid"],
+            else: "lab-models-c-" <> conn_uuid
           ),
         # An endpoint's model is its own (an older run may name another).
         shown:

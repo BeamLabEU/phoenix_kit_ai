@@ -19,6 +19,7 @@ defmodule PhoenixKitAI.Web.Endpoints do
   appropriate admin permissions.
   """
 
+  alias PhoenixKitAI.Web.Dates
   use PhoenixKitWeb, :live_view
   use Gettext, backend: PhoenixKitAI.Gettext
 
@@ -695,7 +696,7 @@ defmodule PhoenixKitAI.Web.Endpoints do
 
   # Convert date filter string to DateTime for the :since filter
   # "Today" is the viewer's: from their midnight, in their time zone.
-  defp date_filter_to_datetime("today", viewer), do: PhoenixKitAI.Web.Dates.day_start(viewer)
+  defp date_filter_to_datetime("today", viewer), do: Dates.day_start(viewer)
   defp date_filter_to_datetime(other, _viewer), do: date_filter_to_datetime(other)
 
   defp date_filter_to_datetime("7d") do

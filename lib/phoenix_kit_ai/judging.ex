@@ -170,6 +170,7 @@ defmodule PhoenixKitAI.Judging do
   defp with_context(prompt, ""), do: prompt
   defp with_context(prompt, context), do: "Context:\n#{context}\n\n#{prompt}"
 
+  defp response_cost(%{"cost" => %Decimal{} = cost}), do: cost
   defp response_cost(%{"usage" => %{"cost" => cost}}) when is_number(cost), do: cost
   defp response_cost(_), do: nil
 

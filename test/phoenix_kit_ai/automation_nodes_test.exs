@@ -104,7 +104,8 @@ defmodule PhoenixKitAI.AutomationNodesTest do
                  "endpoint" => ep.uuid,
                  "image" => @png,
                  "prompt" => "Describe.",
-                 "format" => "json"
+                 "format" => "json",
+                 "schema" => AutomationNodes.schema_field().default
                },
                ctx
              )
@@ -162,5 +163,77 @@ defmodule PhoenixKitAI.AutomationNodesTest do
     assert {:error, {:fatal, {:not_media, "not a thing"}}} = AutomationNodes.media("not a thing")
     assert {:error, {:fatal, :no_media}} = AutomationNodes.media([nil, ""])
     assert {:ok, ["https://x.test/a.jpg"]} = AutomationNodes.media("https://x.test/a.jpg")
+  end
+
+  @schema %{
+    "type" => "object",
+    "properties" => %{"mood" => %{"type" => "string"}},
+    "required" => ["mood"]
+  }
+
+  test "a chat answer carries the usage row's cost to the run", %{ep: ep, ctx: ctx} do
+    stub("Fine.")
+
+    assert {:ok, %{"text" => "Fine."}, %{cost: cost}} =
+             AutomationNodes.run_chat(%{}, %{"endpoint" => ep.uuid, "prompt" => "Hi"}, ctx)
+
+    assert Decimal.equal?(cost, Decimal.new("0.002"))
+  end
+
+  test "JSON: a cleared schema fails without a call; a missing required field is retried", %{
+    ep: ep,
+    ctx: ctx
+  } do
+    settings = %{"endpoint" => ep.uuid, "image" => @png, "prompt" => "D", "format" => "json"}
+
+    assert {:error, {:fatal, :schema_required}} =
+             AutomationNodes.run_describe(%{}, Map.put(settings, "schema", ""), ctx)
+
+    stub(Jason.encode!(%{"summary" => "no mood here"}))
+
+    assert {:error, {:schema_mismatch, ["mood"]}} =
+             AutomationNodes.run_describe(%{}, Map.put(settings, "schema", @schema), ctx)
+  end
+
+  test "a node saved before Answer as, with a schema of its own, answers as JSON", %{
+    ep: ep,
+    ctx: ctx
+  } do
+    stub(Jason.encode!(%{"mood" => "calm"}))
+    stored = %{"endpoint" => ep.uuid, "image" => @png, "schema" => @schema}
+    # The engine has filled in the format's default by the time the node runs.
+    settings = Map.put(stored, "format", "text")
+
+    assert {:ok, %{"mood" => "calm"}, _} =
+             AutomationNodes.run_describe(%{}, settings, Map.put(ctx, :stored, stored))
+  end
+
+  test "tags that are not a list are an error, not an empty success", %{ep: ep, ctx: ctx} do
+    stub(Jason.encode!(%{"labels" => ["x"]}))
+
+    assert {:error, {:schema_mismatch, ["tags"]}} =
+             AutomationNodes.run_tags(%{}, %{"endpoint" => ep.uuid, "image" => @png}, ctx)
+  end
+
+  test "embedding: empty text fails without a call; a whole result is sent as JSON", %{
+    ep: ep,
+    ctx: ctx
+  } do
+    assert {:error, {:fatal, :empty_input}} =
+             AutomationNodes.run_embed(%{}, %{"endpoint" => ep.uuid, "text" => "  "}, ctx)
+
+    assert AutomationNodes.embed_texts("list", %{"text" => [%{"a" => 1}, "b"]}) ==
+             [~s({"a":1}), "b"]
+  end
+
+  test "input errors are final, a provider's trouble is not" do
+    assert {:error, {:fatal, {:not_media, _}}} = AutomationNodes.media(42)
+
+    assert {:error, {:fatal, :endpoint_not_found}} =
+             AutomationNodes.run_chat(
+               %{},
+               %{"endpoint" => Ecto.UUID.generate(), "prompt" => "x"},
+               %{cost_tag: "automation:r", node_id: "n", budget_left: nil}
+             )
   end
 end

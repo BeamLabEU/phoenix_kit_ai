@@ -429,6 +429,32 @@ defmodule PhoenixKitAI.Errors do
     do: gettext("The image setting came out empty for this item, so there was nothing to look at")
 
   def message(:no_media), do: gettext("The item has no picture or file for this step")
+
+  def message(:ffmpeg_missing),
+    do: gettext("ffmpeg is not installed on the server, so the video could not be split")
+
+  def message(:not_a_video), do: gettext("The file is not a video ffmpeg can read")
+  def message({:frame_failed, _i}), do: gettext("A frame could not be cut from the video")
+  def message({:audio_failed, _}), do: gettext("The video's sound could not be taken")
+
+  def message(:schema_required),
+    do: gettext("JSON is chosen, but the schema is empty or not an object")
+
+  def message({:schema_mismatch, missing}) when is_list(missing),
+    do:
+      gettext("The answer lacks fields the schema requires: %{fields}",
+        fields: Enum.join(missing, ", ")
+      )
+
+  def message({:schema_mismatch, _}), do: gettext("The answer is not a JSON object")
+
+  def message({:file_too_large, size, max}),
+    do:
+      gettext("The file is too large (%{size} MB; at most %{max} MB)",
+        size: div(size, 1_000_000),
+        max: div(max, 1_000_000)
+      )
+
   def message(:nothing_to_judge), do: gettext("Nothing to judge: no image and no text")
 
   def message({:not_media, _value}),

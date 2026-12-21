@@ -7,14 +7,14 @@ defmodule PhoenixKitAI.Reservations do
   any of them cost anything (One-shot's twelve models, an Automation run
   over many items) and a limit is passed by what they cost together.
 
-  The call gate (`PhoenixKitAI.authorize/5`) checks and reserves in one
+  The call gate (`authorize/5` in `PhoenixKitAI`) checks and reserves in one
   step, one at a time per person (`lock/2`: per user, per visitor's
   `subject_key`, else per endpoint), so two calls of one person cannot both
   pass on the same spend. A reservation is the call's expected cost
   (`estimate/3`: the typical cost of the model's recent calls of that kind,
   else its price for a typical call), one request, and its typical tokens,
   under the keys it counts toward (`keys/3`). It ends when the call's row is
-  written (`release_current/0`, from `PhoenixKitAI.log_usage/1`), when the
+  written (`release_current/0`, from the usage-row writer), when the
   calling process ends, or after `@ttl_ms` at the latest.
 
   Per node, like `PhoenixKitAI.Limiter`: in a cluster each node counts its
@@ -105,22 +105,20 @@ defmodule PhoenixKitAI.Reservations do
     if running?() do
       now = System.monotonic_time(:millisecond)
 
-      :ets.foldl(
-        fn {_ref, _pid, keys, amount, tokens, expires}, acc ->
-          if expires > now and key in keys,
-            do: %{
-              money: Decimal.add(acc.money, amount),
-              requests: acc.requests + 1,
-              tokens: acc.tokens + tokens
-            },
-            else: acc
-        end,
-        zero,
-        @table
-      )
+      :ets.foldl(&add_live(&1, &2, key, now), zero, @table)
     else
       zero
     end
+  end
+
+  defp add_live({_ref, _pid, keys, amount, tokens, expires}, acc, key, now) do
+    if expires > now and key in keys,
+      do: %{
+        money: Decimal.add(acc.money, amount),
+        requests: acc.requests + 1,
+        tokens: acc.tokens + tokens
+      },
+      else: acc
   end
 
   @doc """

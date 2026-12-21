@@ -1,6 +1,10 @@
 defmodule PhoenixKitAI.ExperimentsTest do
   use PhoenixKitAI.DataCase, async: false
 
+  alias PhoenixKitAI.Experiments.Files
+
+  alias PhoenixKit.Users.Auth.Scope
+
   alias PhoenixKitAI.{Experiments, MessageParts, Parts}
   alias PhoenixKitAI.Experiments.Experiment
 
@@ -876,8 +880,8 @@ defmodule PhoenixKitAI.ExperimentsTest do
   end
 
   test "copy_in takes junk ids as not found" do
-    scope = PhoenixKit.Users.Auth.Scope.for_user(nil)
-    assert {:error, :file_not_found} = PhoenixKitAI.Experiments.Files.copy_in("not-a-uuid", scope)
-    assert {:error, :file_not_found} = PhoenixKitAI.Experiments.Files.copy_in(nil, scope)
+    scope = Scope.for_user(nil)
+    assert {:error, :file_not_found} = Files.copy_in("not-a-uuid", scope)
+    assert {:error, :file_not_found} = Files.copy_in(nil, scope)
   end
 end

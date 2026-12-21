@@ -7,6 +7,7 @@ defmodule PhoenixKitAI.Web.LabChat do
   on with all of them. Kept as a *chat* in the history (`PhoenixKitAI.Experiments`,
   `kind: "chat"`): reopen it and go on, from any device.
   """
+  alias PhoenixKitAI.Web.Dates
   use PhoenixKitWeb, :live_view
   use Gettext, backend: PhoenixKitAI.Gettext
 
@@ -291,18 +292,9 @@ defmodule PhoenixKitAI.Web.LabChat do
   # The header's model picker: the next message goes to the model picked.
   defp maybe_switch(%{assigns: %{chat: %{results: [r]} = chat}} = socket, %{} = sw) do
     current = Lab.source_value(chat_target(chat))
-    picked = if is_binary(sw["source"]), do: sw["source"], else: current
-    model = if is_binary(sw["model"]), do: String.trim(sw["model"]), else: r.model
     pending = socket.assigns[:switch_pending]
-    # A new choice starts with no model (the old one was the old choice's):
-    # an endpoint then answers with its own; a connection waits for one.
-    model = if picked != current and picked != pending, do: "", else: model
-
-    source =
-      case picked do
-        "c:" <> uuid -> {:connection, uuid}
-        uuid -> uuid
-      end
+    {picked, model} = switch_choice(sw, current, pending, r.model)
+    source = switch_source(picked)
 
     cond do
       picked == current and pending != nil and picked != pending ->
@@ -318,6 +310,17 @@ defmodule PhoenixKitAI.Web.LabChat do
   end
 
   defp maybe_switch(socket, _sw), do: socket
+
+  # A new choice starts with no model (the old one was the old choice's):
+  # an endpoint then answers with its own; a connection waits for one.
+  defp switch_choice(sw, current, pending, old_model) do
+    picked = if is_binary(sw["source"]), do: sw["source"], else: current
+    model = if is_binary(sw["model"]), do: String.trim(sw["model"]), else: old_model
+    {picked, if(picked != current and picked != pending, do: "", else: model)}
+  end
+
+  defp switch_source("c:" <> uuid), do: {:connection, uuid}
+  defp switch_source(uuid), do: uuid
 
   defp do_switch(socket, chat, r, picked, current, source, model) do
     with true <- picked != "",
@@ -430,7 +433,7 @@ defmodule PhoenixKitAI.Web.LabChat do
     data = clip[:data]
 
     name =
-      "Recording #{PhoenixKitAI.Web.Dates.clock(DateTime.utc_now(), socket.assigns[:phoenix_kit_current_scope])}.#{format}"
+      "Recording #{Dates.clock(DateTime.utc_now(), socket.assigns[:phoenix_kit_current_scope])}.#{format}"
 
     type = "audio/" <> if(format == "mp3", do: "mpeg", else: format)
     store_async(socket, fn -> Files.store_bytes(data, name, type, user) end)

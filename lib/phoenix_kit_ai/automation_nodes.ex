@@ -18,6 +18,7 @@ defmodule PhoenixKitAI.AutomationNodes do
   """
 
   alias PhoenixKitAI.Judging
+  alias PhoenixKitAI.Providers.HTTP
 
   @endpoint %{
     key: "endpoint",
@@ -55,6 +56,14 @@ defmodule PhoenixKitAI.AutomationNodes do
     show_if: {"format", ["custom"]},
     placeholder: "One sentence, no adjectives.",
     help: "Added to the prompt as an instruction."
+  }
+  @fallbacks %{
+    key: "fallback_models",
+    label: "Fallback models",
+    type: :list,
+    advanced: true,
+    help:
+      "One model id per line, tried in order on the same connection when the endpoint's model fails (not found, overloaded, an answer that doesn't parse); never on a refusal or a spending limit."
   }
   @example_schema %{
     "type" => "object",
@@ -94,6 +103,13 @@ defmodule PhoenixKitAI.AutomationNodes do
       {"model", "the model that answered"}
     ]
 
+  defp result_fields("ai.video_frames"),
+    do: [
+      {"frames", "list of JPEG frames, for Describe's Image(s)"},
+      {"audio", "the soundtrack (MP3), for Transcribe; empty without sound"},
+      {"duration", "seconds"}
+    ]
+
   defp result_fields("ai.tags"),
     do: [{"tags", "list of tags"}, {"model", "the model that answered"}]
 
@@ -102,8 +118,10 @@ defmodule PhoenixKitAI.AutomationNodes do
 
   defp result_fields("ai.embed"),
     do: [
-      {"vector", "the numbers"},
-      {"dimensions", "how many"},
+      {"vector", "the numbers (one text)"},
+      {"vectors", "one per sentence or entry, each with its text"},
+      {"count", "how many vectors (sentences or entries)"},
+      {"dimensions", "how many numbers in each"},
       {"space", "model:dimensions, which vectors compare"},
       {"model", "the model"}
     ]
@@ -153,7 +171,8 @@ defmodule PhoenixKitAI.AutomationNodes do
           },
           @format,
           schema_field(),
-          @format_text
+          @format_text,
+          @fallbacks
         ],
         sample: %{
           "text" => "A woman in a red coat on a rainy street.",
@@ -268,7 +287,7 @@ defmodule PhoenixKitAI.AutomationNodes do
         run: {__MODULE__, :run_read_text},
         max_attempts: 2,
         timeout: 180_000,
-        settings: [@endpoint, @image],
+        settings: [@endpoint, @image, @fallbacks],
         sample: %{"text" => "CAFÉ", "language" => "fr"}
       },
       %{
@@ -312,8 +331,32 @@ defmodule PhoenixKitAI.AutomationNodes do
         max_attempts: 3,
         settings: [
           @endpoint,
+          %{
+            key: "input",
+            label: "Embed",
+            type: :select,
+            default: "one",
+            options: [
+              {"One text: one vector", "one"},
+              {"Each sentence of the text: a vector per sentence", "sentences"},
+              {"A list (the field is a list): a vector per entry", "list"}
+            ]
+          },
           %{key: "text", label: "Text", type: :template, required: true},
-          %{key: "dimensions", label: "Dimensions", type: :integer, advanced: true},
+          %{
+            key: "min_chars",
+            label: "Skip sentences shorter than (characters)",
+            type: :integer,
+            default: 25,
+            show_if: {"input", ["sentences"]}
+          },
+          %{
+            key: "dimensions",
+            label: "Dimensions",
+            type: :integer,
+            help:
+              "Shorter vectors, for models that offer them (e.g. 512 of text-embedding-3-small's 1536). Empty: the model's own."
+          },
           %{
             key: "role",
             label: "Role",
@@ -323,6 +366,32 @@ defmodule PhoenixKitAI.AutomationNodes do
           }
         ],
         sample: %{"dimensions" => 1536, "model" => "openai/text-embedding-3-small"}
+      },
+      %{
+        key: "ai.video_frames",
+        name: "Video frames and sound",
+        description:
+          "Evenly spaced frames of a video, and its soundtrack, for models that don't take video.",
+        details:
+          "Takes a video (a Media library file, a URL or a data URL), and with ffmpeg on the server cuts N evenly spaced frames (JPEG) and the soundtrack (MP3, empty when the video has none). Put frames into Describe's Image(s) to have a vision model look at the video, and audio into Transcribe for what is said. Nothing is stored and no AI is called; the frames travel with the item, so keep them few and small. Needs ffmpeg and ffprobe installed on the server.",
+        category: "AI",
+        icon: "hero-film",
+        run: {__MODULE__, :run_video_frames},
+        max_attempts: 2,
+        timeout: 300_000,
+        settings: [
+          %{
+            key: "video",
+            label: "Video",
+            type: :template,
+            required: true,
+            default: "{{ file_uuid }}"
+          },
+          %{key: "frames", label: "Frames", type: :integer, default: 8},
+          %{key: "width", label: "Frame width (pixels)", type: :integer, default: 640},
+          %{key: "audio", label: "Also the sound", type: :boolean, default: true}
+        ],
+        sample: %{"frames" => ["data:image/jpeg;base64,…"], "duration" => 12.4}
       },
       %{
         key: "ai.transcribe",
@@ -353,25 +422,34 @@ defmodule PhoenixKitAI.AutomationNodes do
 
   # ── runners ──
 
-  def run_describe(_input, s, ctx) do
-    {prompt, schema} = formatted(s, s["prompt"])
+  @max_image_bytes 25_000_000
+  @max_audio_bytes 25_000_000
+  @max_video_bytes 500_000_000
 
-    with {:ok, images} <- media(s["image"]),
+  def run_describe(_input, s, ctx) do
+    {prompt, schema} = formatted(s, s["prompt"], ctx)
+
+    with :ok <- schema_given(s, schema, ctx),
+         {:ok, images} <- media(s["image"]),
          {:ok, r} <-
            PhoenixKitAI.describe_image(
              s["endpoint"],
              images,
-             common(s, ctx) ++ opt(:prompt, blank(prompt)) ++ opt(:schema, schema)
+             common(s, ctx) ++
+               opt(:prompt, blank(prompt)) ++ opt(:schema, schema) ++ fallbacks(s)
            ) do
-      done(answer(r[:text], r[:json], r[:model], schema), r[:cost])
+      with :ok <- fits_schema(r[:json], schema) do
+        done(answer(r[:text], r[:json], r[:model], schema), r[:cost])
+      end
     end
+    |> settle()
   end
 
   # The format's part of the request: a schema for JSON, an instruction
   # added to the prompt for "custom". A node saved before the format
   # existed, with a schema, is JSON.
-  defp formatted(s, prompt) do
-    case format(s) do
+  defp formatted(s, prompt, ctx \\ %{}) do
+    case format(s, ctx) do
       "json" ->
         {prompt, json_map(s["schema"]) || @example_schema}
 
@@ -386,12 +464,45 @@ defmodule PhoenixKitAI.AutomationNodes do
     end
   end
 
-  defp format(s) do
-    case s["format"] do
-      f when f in ["text", "json", "custom"] -> f
-      _ -> if json_map(s["schema"]), do: "json", else: "text"
+  # The node's stored settings decide a node saved before "Answer as"
+  # existed (the engine fills in the field's default, "text", before the
+  # node runs): with a schema of its own it is JSON.
+  defp format(s, ctx) do
+    stored = ctx[:stored]
+
+    cond do
+      is_map(stored) and not Map.has_key?(stored, "format") ->
+        if json_map(stored["schema"]), do: "json", else: "text"
+
+      s["format"] in ["text", "json", "custom"] ->
+        s["format"]
+
+      true ->
+        if json_map(s["schema"]), do: "json", else: "text"
     end
   end
+
+  # JSON chosen and the schema cleared (or not an object): the step fails
+  # rather than answering the example's fields.
+  defp schema_given(s, _schema, ctx) do
+    if format(s, ctx) == "json" and json_map(s["schema"]) == nil and
+         not (is_map(ctx[:stored]) and not Map.has_key?(ctx[:stored], "format")),
+       do: {:error, {:fatal, :schema_required}},
+       else: :ok
+  end
+
+  # An answer must be an object with every field the schema requires;
+  # otherwise it is retried (a model can get it right the next time).
+  defp fits_schema(_json, nil), do: :ok
+
+  defp fits_schema(%{} = json, %{} = schema) do
+    case Enum.reject(List.wrap(schema["required"]), &Map.has_key?(json, &1)) do
+      [] -> :ok
+      missing -> {:error, {:schema_mismatch, missing}}
+    end
+  end
+
+  defp fits_schema(_json, _schema), do: {:error, {:schema_mismatch, :not_an_object}}
 
   # JSON: the schema's fields on the result itself, beside the raw text and
   # the model (a field of the schema named text or model wins).
@@ -449,6 +560,7 @@ defmodule PhoenixKitAI.AutomationNodes do
         r.cost
       )
     end
+    |> settle()
   end
 
   def run_classify(_input, s, ctx) do
@@ -472,6 +584,7 @@ defmodule PhoenixKitAI.AutomationNodes do
         r.cost
       )
     end
+    |> settle()
   end
 
   def run_tags(_input, s, ctx) do
@@ -494,9 +607,10 @@ defmodule PhoenixKitAI.AutomationNodes do
              s["endpoint"],
              images,
              common(s, ctx) ++ [prompt: prompt, schema: schema]
-           ) do
+           ),
+         {:ok, raw} <- tag_list(r[:json]) do
       tags =
-        (get_in(r, [:json, "tags"]) || [])
+        raw
         |> Enum.filter(&is_binary/1)
         |> Enum.map(&(&1 |> String.trim() |> String.downcase()))
         |> Enum.reject(&(&1 == ""))
@@ -505,17 +619,23 @@ defmodule PhoenixKitAI.AutomationNodes do
 
       done(%{"tags" => tags, "model" => r[:model]}, r[:cost])
     end
+    |> settle()
   end
+
+  defp tag_list(%{"tags" => tags}) when is_list(tags), do: {:ok, tags}
+  defp tag_list(_), do: {:error, {:schema_mismatch, ["tags"]}}
 
   def run_read_text(_input, s, ctx) do
     with {:ok, images} <- media(s["image"]),
-         {:ok, r} <- PhoenixKitAI.extract_text(s["endpoint"], images, common(s, ctx)) do
+         {:ok, r} <-
+           PhoenixKitAI.extract_text(s["endpoint"], images, common(s, ctx) ++ fallbacks(s)) do
       done(%{"text" => r[:text], "language" => r[:language], "model" => r[:model]}, r[:cost])
     end
+    |> settle()
   end
 
   def run_chat(_input, s, ctx) do
-    {prompt, schema} = formatted(s, to_string(s["prompt"]))
+    {prompt, schema} = formatted(s, text_of(s["prompt"]), ctx)
 
     messages =
       if(blank(s["system"]), do: [%{role: "system", content: s["system"]}], else: []) ++
@@ -530,52 +650,219 @@ defmodule PhoenixKitAI.AutomationNodes do
         ) ++
         if(s["reasoning_off"] == true, do: [reasoning_enabled: false], else: [])
 
-    with {:ok, response} <- PhoenixKitAI.complete(s["endpoint"], messages, opts) do
+    with :ok <- schema_given(s, schema, ctx),
+         {:ok, response} <- PhoenixKitAI.complete(s["endpoint"], messages, opts),
+         :ok <- fits_schema(response["json"], schema) do
       text =
         case PhoenixKitAI.Completion.extract_content(response) do
           {:ok, t} -> t
           _ -> nil
         end
 
-      cost = PhoenixKitAI.Completion.extract_usage(response).cost
-      done(answer(text, response["json"], response["model"], schema), cost)
+      done(answer(text, response["json"], response["model"], schema), response_cost(response))
     end
+    |> settle()
   end
+
+  # The usage row's cost (priced whatever the provider reported), else the
+  # provider's own figure.
+  defp response_cost(response),
+    do: response["cost"] || PhoenixKitAI.Completion.extract_usage(response).cost
 
   def run_embed(_input, s, ctx) do
     opts =
-      [run: ctx.cost_tag, step: ctx.node_id, source: "automation"] ++
+      common(s, ctx) ++
         opt(:dimensions, s["dimensions"]) ++
         [role: if(s["role"] == "query", do: :query, else: :document)]
 
-    with {:ok, response} <- PhoenixKitAI.embed(s["endpoint"], to_string(s["text"]), opts) do
-      vector = get_in(response, ["data", Access.at(0), "embedding"])
-      cost = PhoenixKitAI.Completion.extract_usage(response).cost
+    case s["input"] do
+      many when many in ["sentences", "list"] ->
+        texts = embed_texts(many, s)
+        embed_each(s["endpoint"], texts, opts)
+
+      _ ->
+        with {:ok, text} <- one_text(s["text"]),
+             {:ok, response} <- PhoenixKitAI.embed(s["endpoint"], text, opts) do
+          vector = get_in(response, ["data", Access.at(0), "embedding"])
+
+          done(
+            %{
+              "vector" => vector,
+              "dimensions" => if(is_list(vector), do: length(vector)),
+              "space" => response["space"],
+              "model" => response["model"]
+            },
+            response_cost(response)
+          )
+        end
+    end
+    |> settle()
+  end
+
+  defp one_text(v) do
+    case String.trim(text_of(v)) do
+      "" -> {:error, {:fatal, :empty_input}}
+      text -> {:ok, text}
+    end
+  end
+
+  # A setting's value as text: lists and maps (a whole result) as JSON.
+  defp text_of(nil), do: ""
+  defp text_of(v) when is_binary(v), do: v
+  defp text_of(v) when is_map(v) or is_list(v), do: Jason.encode!(v)
+  defp text_of(v), do: to_string(v)
+
+  # No texts is an empty result, not an error: an item without sentences
+  # long enough has nothing to embed.
+  defp embed_each(_endpoint, [], _opts),
+    do: done(%{"vectors" => [], "count" => 0}, nil)
+
+  defp embed_each(endpoint, texts, opts) do
+    with {:ok, response} <- PhoenixKitAI.embed_many(endpoint, texts, opts) do
+      # Paired by the index the provider gave, not by position: a missing
+      # vector leaves its text out instead of shifting the rest.
+      pairs =
+        (response["data"] || [])
+        |> Enum.with_index()
+        |> Enum.flat_map(&pair(&1, texts))
+
+      first = pairs |> List.first() |> then(&(&1 && &1["vector"]))
 
       done(
         %{
-          "vector" => vector,
-          "dimensions" => if(is_list(vector), do: length(vector)),
+          "vectors" => pairs,
+          "count" => length(pairs),
+          "dimensions" => if(is_list(first), do: length(first)),
           "space" => response["space"],
           "model" => response["model"]
         },
-        cost
+        response_cost(response)
       )
     end
   end
 
+  defp pair({d, i}, texts) do
+    case Enum.at(texts, d["index"] || i) do
+      nil -> []
+      t -> [%{"text" => t, "vector" => d["embedding"]}]
+    end
+  end
+
+  @doc false
+  # The texts of a many-vector embed: sentences of the text (at least
+  # `min_chars` long), or the entries of a list.
+  def embed_texts("sentences", s) do
+    min = if is_integer(s["min_chars"]), do: s["min_chars"], else: 25
+
+    s["text"]
+    |> text_of()
+    |> String.split(~r/(?<=[.!?…])\s+|\n+/u)
+    |> Enum.map(&String.trim/1)
+    |> Enum.filter(&(String.length(&1) >= min))
+    |> Enum.uniq()
+  end
+
+  def embed_texts("list", s) do
+    s["text"]
+    |> case do
+      l when is_list(l) -> l
+      t when is_binary(t) -> String.split(t, "\n")
+      _ -> []
+    end
+    |> Enum.map(&(&1 |> text_of() |> String.trim()))
+    |> Enum.reject(&(&1 == ""))
+  end
+
+  def run_video_frames(_input, s, _ctx) do
+    with {:ok, bytes} <- video_bytes(s["video"]),
+         {:ok, r} <-
+           PhoenixKitAI.Video.split(bytes,
+             frames: s["frames"],
+             width: s["width"],
+             audio: s["audio"] != false
+           ) do
+      {:ok, %{"frames" => r.frames, "audio" => r.audio, "duration" => Float.round(r.duration, 2)}}
+    end
+    |> settle()
+  end
+
+  defp video_bytes(value) do
+    case value |> List.wrap() |> List.flatten() |> Enum.reject(&(&1 in [nil, ""])) do
+      [] ->
+        {:error, {:fatal, :image_came_out_empty}}
+
+      ["http" <> _ = url | _] ->
+        fetch_video(url)
+
+      [%{"url" => "http" <> _ = url} | _] ->
+        fetch_video(url)
+
+      [one | _] ->
+        case one_media(one, @max_video_bytes) do
+          {:ok, %{data: bytes}} -> {:ok, bytes}
+          {:ok, "data:" <> rest} -> decode_data_url(rest)
+          error -> error
+        end
+    end
+  end
+
+  defp fetch_video(url) do
+    case HTTP.fetch_image(url, max_bytes: @max_video_bytes) do
+      {:ok, bytes, _type} -> {:ok, bytes}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp decode_data_url(rest) do
+    case String.split(rest, ",", parts: 2) do
+      [_meta, b64] ->
+        case Base.decode64(b64, ignore: :whitespace, padding: false) do
+          {:ok, bytes} -> {:ok, bytes}
+          :error -> {:error, {:fatal, :not_a_video}}
+        end
+
+      _ ->
+        {:error, {:fatal, :not_a_video}}
+    end
+  end
+
+  defp fallbacks(s) do
+    case s["fallback_models"]
+         |> then(fn
+           v when is_binary(v) -> String.split(v, ~r/[\s,]+/)
+           v -> List.wrap(v)
+         end)
+         |> Enum.map(&String.trim(to_string(&1)))
+         |> Enum.reject(&(&1 == "")) do
+      [] -> []
+      models -> [fallback_models: models]
+    end
+  end
+
   def run_transcribe(_input, s, ctx) do
-    with {:ok, [audio | _]} <- media(s["audio"]),
+    with {:ok, [audio | _]} <- media(s["audio"], @max_audio_bytes),
+         {:ok, audio} <- audio_bytes(audio),
          {:ok, r} <-
            PhoenixKitAI.transcribe(
              s["endpoint"],
              audio,
-             [run: ctx.cost_tag, step: ctx.node_id, source: "automation"] ++
-               opt(:language, blank(s["language"]))
+             common(s, ctx) ++ opt(:language, blank(s["language"]))
            ) do
       done(%{"text" => r[:text], "language" => r[:language], "model" => r[:model]}, r[:cost])
     end
+    |> settle()
   end
+
+  # The speech verb takes bytes or a data URL, not an address: a URL is
+  # fetched first (same host policy as images).
+  defp audio_bytes("http" <> _ = url) do
+    case HTTP.fetch_image(url, max_bytes: @max_audio_bytes) do
+      {:ok, bytes, type} -> {:ok, %{data: bytes, content_type: type}}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp audio_bytes(other), do: {:ok, other}
 
   # ── helpers ──
 
@@ -591,9 +878,17 @@ defmodule PhoenixKitAI.AutomationNodes do
     [run: ctx.cost_tag, step: ctx.node_id, source: "automation"] ++ budget(ctx)
   end
 
-  # The run's budget, as the AI module's own ceiling for its calls.
-  defp budget(%{budget_left: %Decimal{} = left}),
-    do: [run_budget: Decimal.max(left, Decimal.new(0))]
+  # The run's budget, as the AI module's own ceiling for its calls; with
+  # the run's start, so the check reads only the run's own rows.
+  defp budget(%{budget_left: %Decimal{} = left} = ctx) do
+    since =
+      case ctx[:run_started_at] do
+        %DateTime{} = at -> [run_since: at]
+        _ -> []
+      end
+
+    [run_budget: Decimal.max(left, Decimal.new(0))] ++ since
+  end
 
   defp budget(_), do: []
 
@@ -622,13 +917,13 @@ defmodule PhoenixKitAI.AutomationNodes do
 
   @doc false
   # Media values → what the verbs take: Storage files read into bytes, URLs as they are.
-  def media(value) do
+  def media(value, max \\ @max_image_bytes) do
     value
     |> List.wrap()
     |> List.flatten()
     |> Enum.reject(&(&1 in [nil, ""]))
     |> Enum.reduce_while({:ok, []}, fn v, {:ok, acc} ->
-      case one_media(v) do
+      case one_media(v, max) do
         {:ok, m} -> {:cont, {:ok, [m | acc]}}
         error -> {:halt, error}
       end
@@ -640,23 +935,38 @@ defmodule PhoenixKitAI.AutomationNodes do
     end
   end
 
-  defp one_media("http" <> _ = url), do: {:ok, url}
-  defp one_media("data:" <> _ = url), do: {:ok, url}
-  defp one_media(%{"file_uuid" => uuid}), do: one_media(uuid)
-  defp one_media(%{"url" => url}), do: one_media(url)
+  defp one_media("http" <> _ = url, _max), do: {:ok, url}
+  defp one_media("data:" <> _ = url, _max), do: {:ok, url}
+  defp one_media(%{"file_uuid" => uuid}, max), do: one_media(uuid, max)
+  defp one_media(%{"url" => url}, max), do: one_media(url, max)
 
-  defp one_media(value) when is_binary(value) do
+  defp one_media(value, max) when is_binary(value) do
     case Ecto.UUID.cast(value) do
-      {:ok, uuid} -> storage_file(uuid)
+      {:ok, uuid} -> storage_file(uuid, max)
       :error -> {:error, {:fatal, {:not_media, String.slice(value, 0, 60)}}}
     end
   end
 
-  defp one_media(other), do: {:error, {:fatal, {:not_media, inspect(other, limit: 3)}}}
+  defp one_media(other, _max), do: {:error, {:fatal, {:not_media, inspect(other, limit: 3)}}}
 
-  defp storage_file(uuid) do
+  # A workflow reads any library's files, hidden ones included (the
+  # Instagram library is): who may edit workflows decides what they send to
+  # a provider. A file over the node's limit is refused before it is read.
+  defp storage_file(uuid, max) do
     storage = PhoenixKit.Modules.Storage
 
+    case storage.get_file(uuid) do
+      %{size: size} when is_integer(size) and size > max ->
+        {:error, {:fatal, {:file_too_large, size, max}}}
+
+      _ ->
+        read_storage_file(storage, uuid)
+    end
+  rescue
+    e -> {:error, {:storage, Exception.message(e)}}
+  end
+
+  defp read_storage_file(storage, uuid) do
     case storage.retrieve_file(uuid) do
       {:ok, path, file} ->
         try do
@@ -669,9 +979,54 @@ defmodule PhoenixKitAI.AutomationNodes do
       {:error, reason} ->
         {:error, {:fatal, {:storage, to_string(reason)}}}
     end
-  rescue
-    e -> {:error, {:storage, Exception.message(e)}}
   end
+
+  # An error the same input will meet again is final (no retry, no second
+  # payment): bad input, configuration, size, refusals of the gate. A
+  # provider's or the network's trouble stays retryable.
+  @final [
+    :invalid_image_input,
+    :unknown_audio_format,
+    :empty_input,
+    :endpoint_not_found,
+    :invalid_endpoint_identifier,
+    :endpoint_disabled,
+    :ffmpeg_missing,
+    :not_a_video,
+    :model_not_found,
+    :invalid_api_key,
+    :insufficient_credits
+  ]
+  @final_tags [
+    :unsafe_url,
+    :fetch_failed,
+    :image_too_large,
+    :audio_too_large,
+    :model_unfit,
+    :model_unverified,
+    :run_budget_reached,
+    :budget_exceeded,
+    :task_limit_exceeded,
+    :task_disabled,
+    :task_blocked,
+    :policy_refused,
+    :unpriced_model,
+    :content_policy,
+    :frame_failed,
+    :audio_failed
+  ]
+
+  defp settle({:error, {:fatal, _}} = e), do: e
+
+  defp settle({:error, {:fetch_failed, _, status}} = e)
+       when status in [408, 429] or status >= 500, do: e
+
+  defp settle({:error, r}) when r in @final, do: {:error, {:fatal, r}}
+
+  defp settle({:error, r}) when is_tuple(r) and elem(r, 0) in @final_tags,
+    do: {:error, {:fatal, r}}
+
+  defp settle(other), do: other
 
   defp done(result, cost) do
     meta = if cost, do: %{cost: cost}, else: %{}

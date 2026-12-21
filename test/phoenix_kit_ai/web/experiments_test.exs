@@ -6,6 +6,10 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
   """
   use PhoenixKitAI.LiveCase
 
+  alias PhoenixKit.Users.Roles
+
+  alias PhoenixKit.Utils.Routes
+
   alias PhoenixKit.Test.Fixtures
   alias PhoenixKit.Users.Auth.Scope
   alias PhoenixKitAI.Experiments
@@ -115,7 +119,7 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
 
     view |> element("#experiment-results button[phx-click=delete]") |> render_click()
     assert Experiments.get(exp.uuid) == nil
-    assert_patch(view, PhoenixKit.Utils.Routes.path("/admin/ai/lab"))
+    assert_patch(view, Routes.path("/admin/ai/lab"))
   end
 
   test "an unknown experiment goes back to a new one", %{conn: conn} do
@@ -166,7 +170,7 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
     other = Fixtures.user_fixture()
     mine = kept(e, %{label: "Owner's"})
 
-    {:ok, _} = PhoenixKit.Users.Roles.assign_role(other, "Admin")
+    {:ok, _} = Roles.assign_role(other, "Admin")
     conn = build_conn() |> put_test_scope(Scope.for_user(other))
     {:ok, _view, html} = live(conn, "/en/admin/ai/lab")
     refute html =~ "Owner's"

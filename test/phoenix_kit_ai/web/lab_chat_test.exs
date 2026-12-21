@@ -6,6 +6,8 @@ defmodule PhoenixKitAI.Web.LabChatTest do
   """
   use PhoenixKitAI.LiveCase, async: false
 
+  alias PhoenixKit.Utils.Routes
+
   alias PhoenixKit.Test.Fixtures
   alias PhoenixKit.Users.Auth.Scope
   alias PhoenixKitAI.Experiments
@@ -89,7 +91,7 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     [chat] = Experiments.list(kind: "chat")
     assert chat.label == "One talker"
     assert [%{model: "y/model-b"}] = chat.results
-    assert_patch(view, PhoenixKit.Utils.Routes.path("/admin/ai/lab/chat/#{chat.uuid}"))
+    assert_patch(view, Routes.path("/admin/ai/lab/chat/#{chat.uuid}"))
 
     settled(chat.uuid)
     assert render(view) =~ "y/model-b: Hello"

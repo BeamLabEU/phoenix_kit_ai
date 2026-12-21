@@ -3134,7 +3134,10 @@ defmodule PhoenixKitAI do
 
       # Parsed here, before the cache sees the result, so a prose answer to
       # a JSON request is never stored as a success.
+      # The row's cost (priced by `CallCost`, whatever the provider
+      # reported), so a caller that books costs needs no second lookup.
       response
+      |> Map.put("cost", logged_cost(logged))
       |> put_request_uuid("request_uuid", logged)
       |> attach_json(format != nil)
     end
@@ -3934,7 +3937,7 @@ defmodule PhoenixKitAI do
   # first call's.
   defp hit_value(value, verb, uuid) when is_map(value) do
     value = Map.put(value, request_uuid_key(verb), uuid)
-    cost_key = if verb == :embed, do: "cost", else: :cost
+    cost_key = if verb in [:embed, :complete], do: "cost", else: :cost
     if Map.has_key?(value, cost_key), do: Map.put(value, cost_key, Decimal.new(0)), else: value
   end
 
@@ -6664,24 +6667,28 @@ defmodule PhoenixKitAI do
       # image verbs send a call's `model:` when it names one.
       opts = if verb in @model_override_verbs, do: opts, else: Keyword.delete(opts, :model)
 
-      if spends? do
-        # The checks and the reservation are one step per person: two calls
-        # of one person cannot both pass on the same spend.
-        Reservations.lock(Budget.lock_key(endpoint, opts), fn ->
-          with {:ok, admission} <- admit(endpoint, opts, implied, true),
-               :ok <- spend_rules(endpoint, opts, verb, implied) do
-            reserve(endpoint, opts, verb)
-            {:ok, admission}
-          end
-        end)
-      else
-        admit(endpoint, opts, implied, false)
-      end
+      spends?
+      |> admit_and_reserve(endpoint, opts, verb, implied)
       |> case do
         {:ok, _admission} = admitted -> admitted
         {:error, reason} -> refuse(endpoint, opts, verb, reason)
       end
     end
+  end
+
+  # The checks and the reservation are one step per person: two calls of
+  # one person cannot both pass on the same spend.
+  defp admit_and_reserve(false, endpoint, opts, _verb, implied),
+    do: admit(endpoint, opts, implied, false)
+
+  defp admit_and_reserve(true, endpoint, opts, verb, implied) do
+    Reservations.lock(Budget.lock_key(endpoint, opts), fn ->
+      with {:ok, admission} <- admit(endpoint, opts, implied, true),
+           :ok <- spend_rules(endpoint, opts, verb, implied) do
+        reserve(endpoint, opts, verb)
+        {:ok, admission}
+      end
+    end)
   end
 
   # What the call is expected to cost, held until its row is written

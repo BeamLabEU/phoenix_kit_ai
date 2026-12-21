@@ -377,23 +377,20 @@ defmodule PhoenixKitAI.Web.LiveTalk do
   defp new_item(socket, model) do
     a = socket.assigns
 
-    case Experiments.start_live(
-           %{
-             endpoint_uuid: a.endpoint.uuid,
-             model: model,
-             voice: a.setup["voice"],
-             system: a.setup["system"],
-             label: blank_nil(a.setup["label"])
-           },
-           user_uuid: a.user_uuid
-         ) do
-      {:ok, item} ->
-        if socket.parent_pid, do: send(socket.parent_pid, {:live_item, item.uuid})
-        assign(socket, item: item)
+    {:ok, item} =
+      Experiments.start_live(
+        %{
+          endpoint_uuid: a.endpoint.uuid,
+          model: model,
+          voice: a.setup["voice"],
+          system: a.setup["system"],
+          label: blank_nil(a.setup["label"])
+        },
+        user_uuid: a.user_uuid
+      )
 
-      _ ->
-        assign(socket, item: nil)
-    end
+    if socket.parent_pid, do: send(socket.parent_pid, {:live_item, item.uuid})
+    assign(socket, item: item)
   end
 
   defp stopped(socket) do
@@ -407,6 +404,11 @@ defmodule PhoenixKitAI.Web.LiveTalk do
   # in one journal row per 15-second stretch since the last one, so the spend caps see
   # a call while it lasts. The row has no task (a call is not a task) and is
   # tagged with the conversation's run.
+  defp live_run(nil), do: nil
+  defp live_run(item), do: "experiment:" <> item.uuid
+
+  defp live_model(a), do: (a.item && first_model(a.item)) || a.setup["model"] || @default_model
+
   defp bill(%{assigns: %{call_started: started, endpoint: %Endpoint{} = endpoint}} = socket)
        when is_integer(started) do
     a = socket.assigns
@@ -420,7 +422,7 @@ defmodule PhoenixKitAI.Web.LiveTalk do
       AI.log_usage(%{
         endpoint_uuid: endpoint.uuid,
         endpoint_name: endpoint.name,
-        model: (a.item && first_model(a.item)) || a.setup["model"] || @default_model,
+        model: live_model(a),
         request_type: "realtime",
         status: "success",
         latency_ms: ms,
@@ -428,7 +430,7 @@ defmodule PhoenixKitAI.Web.LiveTalk do
         cost: cost,
         metadata: %{
           "task" => @task,
-          "run" => a.item && "experiment:" <> a.item.uuid,
+          "run" => live_run(a.item),
           "step" => "live",
           "call_seconds" => Float.round(ms / 1000, 1),
           "price_per_minute" => Decimal.to_string(rate),
@@ -576,32 +578,33 @@ defmodule PhoenixKitAI.Web.LiveTalk do
 
   # The call so far, in the order it was spoken: each line with its words
   # and the clips kept of it.
+  defp agent_line(reply) do
+    %{
+      who: :agent,
+      text: reply["text"] || "",
+      clips: Enum.reject([reply["audio"] | reply["more_audio"] || []], &is_nil/1)
+    }
+  end
+
+  defp you_line(turn) do
+    %{
+      who: :you,
+      text: turn["text"] || "",
+      clips: for(%{"kind" => "audio"} = a <- turn["attachments"] || [], do: a)
+    }
+  end
+
   defp lines_of(nil), do: []
 
   defp lines_of(item) do
     turns = item.input["turns"] || []
     r = List.first(item.results)
     said = fn i -> r && Experiments.reply_to(r, i) end
-
-    agent = fn reply ->
-      %{
-        who: :agent,
-        text: reply["text"] || "",
-        clips: Enum.reject([reply["audio"] | reply["more_audio"] || []], &is_nil/1)
-      }
-    end
-
-    greeting = for %{} = reply <- [said.(-1)], do: agent.(reply)
+    greeting = for %{} = reply <- [said.(-1)], do: agent_line(reply)
 
     greeting ++
       Enum.flat_map(Enum.with_index(turns), fn {turn, i} ->
-        you = %{
-          who: :you,
-          text: turn["text"] || "",
-          clips: for(%{"kind" => "audio"} = a <- turn["attachments"] || [], do: a)
-        }
-
-        [you | for(%{} = reply <- [said.(i)], do: agent.(reply))]
+        [you_line(turn) | for(%{} = reply <- [said.(i)], do: agent_line(reply))]
       end)
   end
 

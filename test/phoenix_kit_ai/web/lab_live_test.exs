@@ -5,6 +5,10 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
   """
   use PhoenixKitAI.LiveCase, async: false
 
+  alias PhoenixKit.Users.Auth.Scope
+
+  alias PhoenixKit.Test.Fixtures
+
   import Mox
 
   alias PhoenixKitAI.Experiments
@@ -64,8 +68,8 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
 
   test "a call: start, microphone up, speech and words back, kept in the history", %{conn: conn} do
     # A real person: the call and its clips are kept under them.
-    user = PhoenixKit.Test.Fixtures.user_fixture()
-    conn = put_test_scope(conn, PhoenixKit.Users.Auth.Scope.for_user(user))
+    user = Fixtures.user_fixture()
+    conn = put_test_scope(conn, Scope.for_user(user))
     endpoint = fixture_endpoint(%{provider: "xai", model: "grok-4", api_key: "xai-key"})
     ws = spawn(fn -> Process.sleep(:infinity) end)
     test_pid = self()

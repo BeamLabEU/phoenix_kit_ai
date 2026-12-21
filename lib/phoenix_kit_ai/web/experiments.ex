@@ -17,6 +17,7 @@ defmodule PhoenixKitAI.Web.Experiments do
   marked up (boxes, arrows, a pen) before it is sent: the marked copy is
   stored beside the original.
   """
+  alias PhoenixKitAI.Web.Dates
   use PhoenixKitWeb, :live_view
   use Gettext, backend: PhoenixKitAI.Gettext
 
@@ -500,7 +501,7 @@ defmodule PhoenixKitAI.Web.Experiments do
         )
 
       name =
-        "Voice note #{PhoenixKitAI.Web.Dates.clock(DateTime.utc_now(), socket.assigns[:phoenix_kit_current_scope])}.#{format}"
+        "Voice note #{Dates.clock(DateTime.utc_now(), socket.assigns[:phoenix_kit_current_scope])}.#{format}"
 
       try do
         File.write!(path, data)
