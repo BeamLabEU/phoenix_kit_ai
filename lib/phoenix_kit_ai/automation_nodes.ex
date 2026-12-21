@@ -235,7 +235,7 @@ defmodule PhoenixKitAI.AutomationNodes do
       %{
         key: "ai.embed",
         name: "Embed text",
-        description: "A vector for search (the site stores and searches it).",
+        description: "A vector for similarity search, added to the item for you to save.",
         details: "Turns text into a vector (a list of numbers) for similarity search, and adds it as vector with its dimensions and the model that made it. The text usually joins earlier results, e.g. the description and the caption. The vector is only added to the item: save it with Save record, or have the site store it where it searches. One AI call per item.",
         category: "AI",
         icon: "hero-cube-transparent",
