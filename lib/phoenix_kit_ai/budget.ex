@@ -215,7 +215,9 @@ defmodule PhoenixKitAI.Budget do
     for scope <- @scopes,
         limit = limits[scope],
         positive?(limit),
-        scope not in @user_scopes or who != nil do
+        scope not in @user_scopes or who != nil,
+        # A model asked straight through a connection has no endpoint to cap.
+        scope != :endpoint or endpoint.uuid != nil do
       spent = add_in_flight(spent(scope, endpoint, who, limit, now), scope, endpoint, who)
       %{scope: scope, spent: spent, limit: limit, remaining: subtract(limit, spent)}
     end

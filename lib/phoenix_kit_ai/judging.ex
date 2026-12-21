@@ -309,7 +309,8 @@ defmodule PhoenixKitAI.Judging do
   end
 
   defp read_scores(json, criteria) when is_map(json) do
-    scores = json["scores"] || %{}
+    # A model outside strict mode can answer a list here: every score is missing.
+    scores = if is_map(json["scores"]), do: json["scores"], else: %{}
 
     {ok, problems} =
       Enum.reduce(criteria, {%{}, []}, fn %{key: key, scale: {low, high}}, {acc, problems} ->

@@ -108,7 +108,9 @@ defmodule PhoenixKitAI.Experiments do
 
   def update_meta(%Experiment{} = e, attrs) do
     attrs =
-      Map.take(Map.new(attrs, fn {k, v} -> {to_string(k), v} end), ["label", "note", "starred"])
+      attrs
+      |> Map.new(fn {k, v} -> {to_string(k), SafeJSON.safe(v)} end)
+      |> Map.take(["label", "note", "starred"])
 
     with {:ok, e} <- e |> Experiment.changeset(attrs) |> repo().update(stale_error_field: :uuid) do
       broadcast(e.uuid)
@@ -183,10 +185,10 @@ defmodule PhoenixKitAI.Experiments do
     %Experiment{}
     |> Experiment.changeset(%{
       kind: attrs["kind"] || "compose",
-      label: attrs["label"],
+      label: SafeJSON.safe(attrs["label"]),
       parent_uuid: attrs["parent_uuid"],
       user_uuid: opts[:user_uuid],
-      input: attrs["input"] || %{},
+      input: SafeJSON.safe(attrs["input"] || %{}),
       attachments: attrs["attachments"] || [],
       targets: Enum.map(targets, &target_map/1),
       status: "running"
@@ -319,7 +321,12 @@ defmodule PhoenixKitAI.Experiments do
 
   @doc "Adds what the person said in a live call as a message."
   def record_heard(%Experiment{uuid: uuid}, text) when is_binary(text) do
-    turn = %{"text" => String.slice(text, 0, 8000), "spoken" => true, "attachments" => []}
+    turn = %{
+      "text" => text |> SafeJSON.safe() |> String.slice(0, 8000),
+      "spoken" => true,
+      "attachments" => []
+    }
+
     now = NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
 
     from(e in Experiment,
@@ -355,7 +362,7 @@ defmodule PhoenixKitAI.Experiments do
     case exp.results do
       [r | _] ->
         replies = get_in(r.output_json || %{}, ["replies"]) || []
-        text = String.slice(text, 0, 8000)
+        text = text |> SafeJSON.safe() |> String.slice(0, 8000)
 
         replies =
           case Enum.split_with(replies, &(&1["turn"] == turn)) do
@@ -587,7 +594,7 @@ defmodule PhoenixKitAI.Experiments do
     attachments = turn["attachments"] || []
 
     with :ok <- not_empty(text, attachments),
-         {:ok, exp} <- claim_turn(exp, turn_entry(text, attachments, turn)) do
+         {:ok, exp} <- claim_turn(exp, SafeJSON.safe(turn_entry(text, attachments, turn))) do
       broadcast(exp.uuid)
       answer_turn(exp, opts)
     end
@@ -2089,6 +2096,8 @@ defmodule PhoenixKitAI.Experiments do
   defp json_map(_), do: nil
 
   defp update_result(r, attrs) do
+    attrs = Map.new(attrs, fn {k, v} -> {k, storable(v)} end)
+
     from(x in Result, where: x.uuid == ^r.uuid)
     |> repo().update_all(
       set:
@@ -2097,6 +2106,11 @@ defmodule PhoenixKitAI.Experiments do
         )
     )
   end
+
+  # A NUL in an answer must not lose the whole (paid) answer.
+  defp storable(%Decimal{} = v), do: v
+  defp storable(v) when is_binary(v) or is_map(v), do: SafeJSON.safe(v)
+  defp storable(v), do: v
 
   defp broadcast(uuid) do
     PubSubManager.broadcast(@topic, {:experiment_updated, uuid})
@@ -2175,6 +2189,8 @@ defmodule PhoenixKitAI.Experiments.JSON do
   def safe(%Decimal{} = d), do: Decimal.to_float(d)
   def safe(%_{} = s), do: s |> Map.from_struct() |> safe()
   def safe(%{} = m), do: Map.new(m, fn {k, v} -> {to_string(k), safe(v)} end)
+  # PostgreSQL refuses NUL in text and jsonb.
+  def safe(s) when is_binary(s), do: String.replace(s, "\0", "")
   def safe(l) when is_list(l), do: Enum.map(l, &safe/1)
   def safe(t) when is_tuple(t), do: t |> Tuple.to_list() |> safe()
   def safe(a) when is_atom(a) and a not in [nil, true, false], do: Atom.to_string(a)

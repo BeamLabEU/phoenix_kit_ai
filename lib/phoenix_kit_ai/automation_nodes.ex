@@ -667,7 +667,9 @@ defmodule PhoenixKitAI.AutomationNodes do
   # The usage row's cost (priced whatever the provider reported), else the
   # provider's own figure.
   defp response_cost(response),
-    do: response["cost"] || PhoenixKitAI.Completion.extract_usage(response).cost
+    do:
+      response["attempts_cost"] || response["cost"] ||
+        PhoenixKitAI.Completion.extract_usage(response).cost
 
   def run_embed(_input, s, ctx) do
     opts =

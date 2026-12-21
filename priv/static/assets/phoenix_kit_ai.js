@@ -50,6 +50,7 @@ window.PhoenixKitAIHooks = (function () {
     },
 
     destroyed() {
+      this.gone = true;
       this.el.removeEventListener("click", this._onClick);
       this.stop();
       if (this.context) this.context.close();
@@ -66,17 +67,31 @@ window.PhoenixKitAIHooks = (function () {
     },
 
     async start() {
+      // One microphone at a time: a second click while the browser is still
+      // asking would open another stream that nothing ever stops.
+      if (this.starting || this.stream) return;
+      this.starting = true;
       const context = this.ensureContext();
+      let stream;
 
       try {
-        this.stream = await navigator.mediaDevices.getUserMedia({
+        stream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
         });
       } catch (err) {
-        this.pushEvent("mic_error", { name: (err && err.name) || "Error" });
+        if (!this.gone) this.pushEvent("mic_error", { name: (err && err.name) || "Error" });
+        return;
+      } finally {
+        this.starting = false;
+      }
+
+      // Allowed after the page was left: the microphone must not stay on.
+      if (this.gone) {
+        stream.getTracks().forEach((t) => t.stop());
         return;
       }
 
+      this.stream = stream;
       this.source = context.createMediaStreamSource(this.stream);
       // ScriptProcessorNode is deprecated but works everywhere without a
       // separate worklet file (which a strict CSP would have to allow).

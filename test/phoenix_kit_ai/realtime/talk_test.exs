@@ -143,4 +143,29 @@ defmodule PhoenixKitAI.Realtime.TalkTest do
     assert {:error, :unauthorized} =
              Talk.start_link(live_view_pid: self(), api_key: "k", realtime_module: RealtimeMock)
   end
+
+  test "a page that goes away mid-call leaves the last stretch to the session to bill" do
+    test = self()
+    page = spawn(fn -> Process.sleep(:infinity) end)
+
+    expect(RealtimeMock, :connect_realtime, fn opts ->
+      send(test, {:on_event, opts[:on_event]})
+      {:ok, test}
+    end)
+
+    stub(RealtimeMock, :send_event, fn _ws, _event -> :ok end)
+    stub(RealtimeMock, :close, fn _ws -> :ok end)
+
+    {:ok, talk} =
+      GenServer.start(Talk, live_view_pid: page, api_key: "k", realtime_module: RealtimeMock)
+
+    assert_receive {:on_event, on_event}
+    Talk.on_orphan(talk, fn ms -> send(test, {:billed, ms}) end)
+    on_event.(%{"type" => "session.updated"})
+    Talk.billed(talk, System.monotonic_time(:millisecond) - 5_000)
+    _ = :sys.get_state(talk)
+
+    Process.exit(page, :kill)
+    assert_receive {:billed, ms} when ms >= 5_000 and ms < 10_000
+  end
 end

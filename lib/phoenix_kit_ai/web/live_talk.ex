@@ -97,7 +97,8 @@ defmodule PhoenixKitAI.Web.LiveTalk do
   def handle_event("change", %{"s" => s}, socket) when is_map(s) do
     socket =
       case s["endpoint_uuid"] do
-        uuid when is_binary(uuid) and uuid != "" ->
+        # A running call stays with the endpoint it is billed to.
+        uuid when is_binary(uuid) and uuid != "" and is_nil(socket.assigns.talk_pid) ->
           if socket.assigns.endpoint && socket.assigns.endpoint.uuid == uuid,
             do: socket,
             else:
@@ -390,7 +391,10 @@ defmodule PhoenixKitAI.Web.LiveTalk do
       )
 
     if socket.parent_pid, do: send(socket.parent_pid, {:live_item, item.uuid})
-    assign(socket, item: item)
+    socket = assign(socket, item: item)
+    billing = billing(socket.assigns)
+    Talk.on_orphan(a.talk_pid, fn ms -> bill_stretch(billing, ms) end)
+    socket
   end
 
   defp stopped(socket) do
@@ -409,37 +413,14 @@ defmodule PhoenixKitAI.Web.LiveTalk do
 
   defp live_model(a), do: (a.item && first_model(a.item)) || a.setup["model"] || @default_model
 
-  defp bill(%{assigns: %{call_started: started, endpoint: %Endpoint{} = endpoint}} = socket)
+  defp bill(%{assigns: %{call_started: started, endpoint: %Endpoint{}}} = socket)
        when is_integer(started) do
     a = socket.assigns
     total = System.monotonic_time(:millisecond) - started
     ms = total - a.billed_ms
 
-    if ms > 0 do
-      rate = price_per_minute()
-      cost = rate |> Decimal.mult(Decimal.new(ms)) |> Decimal.div(60_000) |> Decimal.round(6)
-
-      AI.log_usage(%{
-        endpoint_uuid: endpoint.uuid,
-        endpoint_name: endpoint.name,
-        model: live_model(a),
-        request_type: "realtime",
-        status: "success",
-        latency_ms: ms,
-        user_uuid: a.user_uuid,
-        cost: cost,
-        metadata: %{
-          "task" => @task,
-          "run" => live_run(a.item),
-          "step" => "live",
-          "call_seconds" => Float.round(ms / 1000, 1),
-          "price_per_minute" => Decimal.to_string(rate),
-          "cost_source" => "rate"
-        }
-      })
-
-      if a.item, do: Experiments.add_live_cost(a.item, cost)
-    end
+    bill_stretch(billing(a), ms)
+    if a.talk_pid, do: Talk.billed(a.talk_pid, started + total)
 
     socket = assign(socket, billed_ms: total)
 
@@ -450,6 +431,46 @@ defmodule PhoenixKitAI.Web.LiveTalk do
   end
 
   defp bill(socket), do: socket
+
+  # What a stretch's row says, apart from its length: also handed to the
+  # session, which bills the last stretch when the page is gone.
+  defp billing(a) do
+    %{
+      endpoint_uuid: a.endpoint.uuid,
+      endpoint_name: a.endpoint.name,
+      model: live_model(a),
+      user_uuid: a.user_uuid,
+      item: a.item
+    }
+  end
+
+  defp bill_stretch(_billing, ms) when ms <= 0, do: :ok
+
+  defp bill_stretch(%{item: item} = billing, ms) do
+    rate = price_per_minute()
+    cost = rate |> Decimal.mult(Decimal.new(ms)) |> Decimal.div(60_000) |> Decimal.round(6)
+
+    billing
+    |> Map.delete(:item)
+    |> Map.merge(%{
+      request_type: "realtime",
+      status: "success",
+      latency_ms: ms,
+      cost: cost,
+      metadata: %{
+        "task" => @task,
+        "run" => live_run(item),
+        "step" => "live",
+        "call_seconds" => Float.round(ms / 1000, 1),
+        "price_per_minute" => Decimal.to_string(rate),
+        "cost_source" => "rate"
+      }
+    })
+    |> AI.log_usage()
+
+    if item, do: Experiments.add_live_cost(item, cost)
+    :ok
+  end
 
   # Everything a call that spends is held to: the Lab's task (its blocks and
   # per-person limits, which the call's minutes count toward), the spend

@@ -189,7 +189,9 @@ defmodule PhoenixKitAI.Web.Experiments do
     |> assign(
       composer: socket.assigns.composer + 1,
       experiment: exp,
-      parent: exp.parent_uuid && Experiments.get(exp.parent_uuid),
+      # Shown only to who may open it: a rerun can outlive the right to see
+      # the run it was made from.
+      parent: exp.parent_uuid && Lab.visible(socket, exp.parent_uuid),
       form: form_of(exp),
       vars: vars_of(exp),
       attachments: exp.attachments || [],

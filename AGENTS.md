@@ -697,7 +697,7 @@ so the context function gets that same, current scope.
 | `:call_policy` | `nil` | A host module with `admit_ai_call/1` (`PhoenixKitAI.CallPolicy`): asked before every call that spends (after the task limits and caps, cache hits included) and by `check_spend/2` (live calls, every 15 s); `{:error, reason}` refuses with `{:policy_refused, reason}` and a refusal row. A host's prepaid credit or plan quota lives here |
 | `:call_policy_on_error` | `:refuse` | A policy that raises, throws or answers something else refuses the call (`{:policy_refused, :policy_failed}`, logged); `:allow` lets it through |
 | `:usage_sinks` | `[]` | Host modules with `handle_ai_usage/1`, given every journal row with its cost after the call (refusals left out), beside the kit modules that export it |
-| `:unpriced_calls` | `:allow` | `:refuse`: a call on an endpoint no source prices (`TaskLimits.money_counted?/2` for the call's needs; speech excepted, `TtsPricing` prices it) is refused with `{:unpriced_model, model}` instead of being logged at no cost. The Endpoints tab marks such endpoints "Cost not counted" |
+| `:unpriced_calls` | `:allow` | `:refuse`: a call on an endpoint no source prices (`TaskLimits.money_counted?/2` for the call's needs; for the call's own model, else the endpoint's; speech needs OpenRouter or a provider `TtsPricing` has a rate for) is refused with `{:unpriced_model, model}` instead of being logged at no cost. The Endpoints tab marks such endpoints "Cost not counted" |
 | `:review_handlers` | `%{}` | Review kind → module implementing `PhoenixKitAI.ReviewHandler` (`on_decide/1`, optional `summary/1`), run when a review of the kind is decided |
 | `:journal_prune` | `[]` | Options of the journal cleanup (`PhoenixKitAI.JournalPruneWorker` → `Retention.run/3`): `request_batch:` 1 000, `content_batch:` 500 (halved after a chunk's `statement_timeout`, down to `content_min_batch:` 50, which is capped at `content_batch`), `event_batch:` 1 000, `pause_ms:` 50 between chunks (at most 5 000; a longer one is 5 000, with a warning), `max_rows:` 1 000 000 per counter per run, `statement_timeout_ms:` 30 000 and `lock_timeout_ms:` 5 000 per chunk, `time_limits:` `%{requests: 600_000, content: 360_000, guard_reasons: 60_000, guard_events: 120_000}` (ms). An invalid value falls back to its default with a warning; time limits that would not fit in the job's 25-minute `timeout/1` — their sum plus, per counter, one `pause_ms` and one chunk and one probe at `statement_timeout_ms` + 5 s (a counter overruns its slice by at most that; the content step starts no later range once its slice is over), plus a minute — fall back to the defaults as a whole, and a `statement_timeout_ms` too long for even the default slices (32 500 − `pause_ms` / 2 or more; 32 475 at the default pause) is lowered, with a warning naming it, to the largest that fits (`Retention.run_options/1`; the run never budgets past `timeout/1`). `lock_timeout_ms` is not part of the budget: PostgreSQL's statement timeout bounds a lock wait too. `:now` and `:actor_uuid` are ignored (they are the job's own); a value that is not a keyword list is ignored with a warning. `preview_timeout_ms:` (60 000) is the statement and lock timeout of a preview's counts, read separately; past it the preview is `{:error, :preview_timeout}` |
 
@@ -1405,14 +1405,18 @@ Test database `phoenix_kit_ai_test`.
   and not yet in the journal are counted at their expected cost
   (`PhoenixKitAI.Reservations`: the typical cost of the model's recent calls
   of that kind, else its price for a typical call; released when the row is
-  written, when the caller ends, or after 15 minutes), and one person's
+  written — or at once where a call writes none: a cache hit with
+  `log_cache_hit: false`, an input refused after the gate — when the caller
+  ends, or after 15 minutes; a new path past `authorize/5` without a row calls
+  `Reservations.release_current/0`), and one person's
   calls are checked and reserved one at a time on a node (`:global.trans`
   on the user, else the subject, else the endpoint), so calls running at
   the same time cannot all pass on the same spend. Per node, like the
   limiter; a model with no history and no price reserves no money (its
   request still counts); a call can still cost more than expected.
   The Lab's live call is the `ai.playground` task too: `check_spend/2`
-  before it starts and every 15 s, its rows tagged with the task.
+  before it starts and every 15 s, its rows tagged with the task; a page
+  closed mid-call leaves the last stretch to `Realtime.Talk.on_orphan/2`.
 - Every verb's result names its usage row: `"request_uuid"` in the chat and
   embedding responses, `:request_uuid` in the other verbs' maps; a cache
   hit names the row it wrote, not the first one.

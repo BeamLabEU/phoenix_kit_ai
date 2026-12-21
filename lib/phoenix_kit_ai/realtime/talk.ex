@@ -57,6 +57,19 @@ defmodule PhoenixKitAI.Realtime.Talk do
   @spec interrupt(pid()) :: :ok
   def interrupt(pid), do: GenServer.cast(pid, :interrupt)
 
+  @doc """
+  Says what to do when the page goes away mid-call (a closed tab): `fun` is
+  given the milliseconds since `billed/2`, else since the session was ready.
+  The page bills a call in stretches and cannot bill the last one when it is
+  gone, so the session does.
+  """
+  @spec on_orphan(pid(), (non_neg_integer() -> any())) :: :ok
+  def on_orphan(pid, fun) when is_function(fun, 1), do: GenServer.cast(pid, {:on_orphan, fun})
+
+  @doc "The page billed the call up to `at` (`System.monotonic_time(:millisecond)`)."
+  @spec billed(pid(), integer()) :: :ok
+  def billed(pid, at) when is_integer(at), do: GenServer.cast(pid, {:billed, at})
+
   @doc "Ends the call."
   @spec close(pid()) :: :ok
   def close(pid), do: GenServer.cast(pid, :close)
@@ -131,6 +144,8 @@ defmodule PhoenixKitAI.Realtime.Talk do
          live_view_pid: live_view_pid,
          realtime_module: realtime_module,
          ws_pid: ws_pid,
+         on_orphan: nil,
+         billed_at: nil,
          enabled?: Keyword.get(opts, :enabled?, &PhoenixKitAI.enabled?/0)
        }}
     else
@@ -158,6 +173,8 @@ defmodule PhoenixKitAI.Realtime.Talk do
     {:noreply, state}
   end
 
+  def handle_cast({:on_orphan, fun}, state), do: {:noreply, %{state | on_orphan: fun}}
+  def handle_cast({:billed, at}, state), do: {:noreply, %{state | billed_at: at}}
   def handle_cast(:close, state), do: stop(state)
 
   @impl true
@@ -170,11 +187,15 @@ defmodule PhoenixKitAI.Realtime.Talk do
         send(state.live_view_pid, {:talk, message})
     end
 
-    {:noreply, state}
+    # The call's minutes count from here.
+    ready? = event["type"] == "session.updated" and is_nil(state.billed_at)
+    {:noreply, if(ready?, do: %{state | billed_at: now()}, else: state)}
   end
 
-  def handle_info({:DOWN, _ref, :process, pid, _reason}, %{live_view_pid: pid} = state),
-    do: stop(state)
+  def handle_info({:DOWN, _ref, :process, pid, _reason}, %{live_view_pid: pid} = state) do
+    if state.on_orphan && state.billed_at, do: orphaned(state)
+    stop(state)
+  end
 
   def handle_info(msg, state) do
     Logger.debug(fn ->
@@ -183,6 +204,16 @@ defmodule PhoenixKitAI.Realtime.Talk do
 
     {:noreply, state}
   end
+
+  # A failed write must not keep the connection open.
+  defp orphaned(state) do
+    state.on_orphan.(max(now() - state.billed_at, 0))
+  catch
+    kind, _reason ->
+      Logger.error("[PhoenixKitAI.Realtime.Talk] billing a call left open failed: #{kind}")
+  end
+
+  defp now, do: System.monotonic_time(:millisecond)
 
   defp stop(state) do
     state.realtime_module.close(state.ws_pid)

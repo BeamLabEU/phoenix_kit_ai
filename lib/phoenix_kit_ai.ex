@@ -2867,10 +2867,15 @@ defmodule PhoenixKitAI do
   # public and returns the row.
   @spec log_usage(map()) :: {:ok, Request.t()} | {:error, term()}
   def log_usage(attrs) do
-    # The call this row is for is no longer in flight: its cost is in the
-    # journal now (a refusal reserved nothing).
+    write_or_queue(attrs)
+  after
+    # The call this row is for is no longer in flight. Released only once the
+    # row is written: between the two, a parallel call would count neither (a
+    # refusal reserved nothing).
     unless refused_attrs?(attrs), do: Reservations.release_current()
+  end
 
+  defp write_or_queue(attrs) do
     # A row that would not insert is written now instead, where
     # `create_request/1` logs why and the answer names no row.
     if PhoenixKitAI.RequestLog.async?() and Request.changeset(%Request{}, attrs).valid? do
@@ -3888,6 +3893,8 @@ defmodule PhoenixKitAI do
   # row either.
   defp cached_row(_endpoint, verb, _model, _row, false) do
     fn value ->
+      # No row will end this call's reservation.
+      Reservations.release_current()
       {:replace, hit_value(value, verb, nil)}
     end
   end
@@ -4302,7 +4309,9 @@ defmodule PhoenixKitAI do
     `reasoning_enabled: false` was sent, is asked again with the upstream
     provider that gave it added to `provider.ignore` (OpenRouter), up to
     `:retry_on_attempts` more times (default 2). Every attempt writes its own
-    usage row; retries skip the request cache. The last answer is returned.
+    usage row; retries skip the request cache. The last answer is returned,
+    with `"attempts_cost"` (what the attempts cost together) when it was
+    asked more than once.
   - `:require_content` - `true` turns an empty answer into
     `{:error, :empty_response}` (after any `retry_on` retries).
   - `:provider` - OpenRouter only: provider preferences sent as the request's
@@ -4397,8 +4406,11 @@ defmodule PhoenixKitAI do
   # with the upstream provider that gave it added to `provider.ignore`, so
   # OpenRouter routes the retry to another host. Each attempt is its own
   # usage row (and cost); retries skip the request cache.
-  defp complete_rotating(endpoint_uuid, messages, opts, conditions, attempts_left) do
-    result = do_complete(endpoint_uuid, messages, opts)
+  #
+  # `"cost"` stays the answering row's; `"attempts_cost"` is what all the
+  # attempts cost together, on an answer that took more than one.
+  defp complete_rotating(endpoint_uuid, messages, opts, conditions, attempts_left, spent \\ nil) do
+    result = endpoint_uuid |> do_complete(messages, opts) |> put_attempts_cost(spent)
 
     with {:ok, response} <- result,
          reason when reason != nil <- bad_answer(response, conditions, opts),
@@ -4408,11 +4420,19 @@ defmodule PhoenixKitAI do
         |> Keyword.put(:cache, false)
         |> ignore_provider(Completion.answered_provider(response))
 
-      complete_rotating(endpoint_uuid, messages, next_opts, conditions, attempts_left - 1)
+      spent = response["attempts_cost"] || response["cost"] || Decimal.new(0)
+      complete_rotating(endpoint_uuid, messages, next_opts, conditions, attempts_left - 1, spent)
     else
       _ -> result
     end
   end
+
+  defp put_attempts_cost({:ok, response}, %Decimal{} = spent) do
+    total = Decimal.add(spent, response["cost"] || Decimal.new(0))
+    {:ok, Map.put(response, "attempts_cost", total)}
+  end
+
+  defp put_attempts_cost(result, _spent), do: result
 
   defp bad_answer(response, conditions, opts) do
     cond do
@@ -4782,7 +4802,11 @@ defmodule PhoenixKitAI do
          # The role's convention is the model's: the call's `model:` decides.
          {:ok, convention} <- EmbeddingConventions.resolve(with_call_model(endpoint, opts), opts),
          {:ok, admission} <- authorize(endpoint, opts, :embed, []),
-         {:ok, input} <- input |> apply_embedding_role(convention) |> prepare_embed_input(opts) do
+         {:ok, input} <-
+           input
+           |> apply_embedding_role(convention)
+           |> prepare_embed_input(opts)
+           |> release_on_error() do
       # A call's `model:` is the model sent, checked, cached and logged.
       endpoint = with_call_model(endpoint, opts)
       # The role as resolved, so `role: "query"` and `role: :query` share
@@ -5595,17 +5619,19 @@ defmodule PhoenixKitAI do
           {:ok, maybe_verify(result, endpoint, verify, images, opts)}
 
         {:error, reason} ->
-          log_failed_unless_input_error(
-            endpoint,
-            "image_edit",
-            inspect(operations),
-            images,
-            reason,
-            trace
-          )
-
+          log_failed_process(endpoint, operations, images, reason, opts[:dry_run], trace)
           {:error, reason}
       end
+    end
+  end
+
+  # A dry run reserved nothing, so its input error has no reservation to end.
+  defp log_failed_process(endpoint, operations, images, reason, dry_run, trace) do
+    if dry_run && input_error?(reason) do
+      :ok
+    else
+      prompt = inspect(operations)
+      log_failed_unless_input_error(endpoint, "image_edit", prompt, images, reason, trace)
     end
   end
 
@@ -5632,10 +5658,21 @@ defmodule PhoenixKitAI do
   # An answer the call was billed for (a prose answer to a JSON request, say) is
   # already logged, with its usage, by `log_unparsed_answer/5`.
   defp log_failed_unless_input_error(endpoint, type, prompt, images, reason, trace) do
-    if input_error?(reason) or PhoenixKitAI.Images.billed_answer?(reason),
-      do: :ok,
-      else: log_failed_image_op_request(endpoint, type, prompt, images, reason, trace)
+    cond do
+      input_error?(reason) -> Reservations.release_current()
+      PhoenixKitAI.Images.billed_answer?(reason) -> :ok
+      true -> log_failed_image_op_request(endpoint, type, prompt, images, reason, trace)
+    end
   end
+
+  # An input refused after the gate writes no row, which is what ends a
+  # reservation otherwise.
+  defp release_on_error({:error, _} = error) do
+    Reservations.release_current()
+    error
+  end
+
+  defp release_on_error(ok), do: ok
 
   defp maybe_verify(result, _endpoint, false, _images, _opts), do: result
 
@@ -6711,14 +6748,23 @@ defmodule PhoenixKitAI do
     end
   end
 
-  # Speech is priced by `TtsPricing` on every provider.
-  defp priced(_endpoint, _opts, :speak, _implied), do: :ok
-
-  defp priced(endpoint, opts, _verb, implied) do
+  defp priced(endpoint, opts, verb, implied) do
     if Application.get_env(:phoenix_kit_ai, :unpriced_calls, :allow) == :refuse and
-         not TaskLimits.money_counted?(endpoint, List.wrap(implied)),
+         not price_known?(endpoint, opts, verb, implied),
        do: {:error, {:unpriced_model, opts[:model] || endpoint.model}},
        else: :ok
+  end
+
+  # Speech: OpenRouter reports its cost, `TtsPricing` knows some of the others.
+  defp price_known?(endpoint, _opts, :speak, _implied),
+    do: Endpoint.openrouter?(endpoint) or TtsPricing.priced?(endpoint.provider)
+
+  # As the row will be priced (`CallCost`): by the call's own model, else by
+  # the endpoint's.
+  defp price_known?(endpoint, opts, _verb, implied) do
+    [opts[:model] || endpoint.model, endpoint.model]
+    |> Enum.uniq()
+    |> Enum.any?(&TaskLimits.money_counted?(%{endpoint | model: &1}, List.wrap(implied)))
   end
 
   @doc """

@@ -75,6 +75,10 @@ defmodule PhoenixKitAI.TtsPricing do
 
   def cost(_provider, _input_chars, _audio_bytes), do: nil
 
+  @doc "Whether `cost/3` has a rate for the provider."
+  @spec priced?(String.t() | nil) :: boolean()
+  def priced?(provider), do: cost(provider, 1_000, 1_000) != nil
+
   # minutes = bytes × 8 / bits per second / 60
   defp openai_cost(provider, audio_bytes) do
     if Endpoint.base_provider(provider) == "openai" do
