@@ -4,8 +4,9 @@ defmodule PhoenixKitAI.AutomationNodes do
   does not depend on Automation; `PhoenixKitAI.automation_nodes/0` hands
   these over and Automation discovers them).
 
-  Every node takes an endpoint, an optional `model` override and optional
-  OpenRouter `provider` preferences, and records its call under the run
+  Every node takes an endpoint, whose model and settings it uses (no
+  per-node model: to try another model, make another endpoint), and records
+  its call under the run
   (`run:` the run's tag, `step:` the node id), so a run's AI spend is in the
   usage journal by step and model; the cost goes back to Automation for the
   run's own total and budget.
@@ -25,20 +26,6 @@ defmodule PhoenixKitAI.AutomationNodes do
     required: true,
     options: {__MODULE__, :endpoint_options, []}
   }
-  @model %{
-    key: "model",
-    label: "Model",
-    type: :string,
-    advanced: true,
-    help: "Leave empty for the endpoint's model."
-  }
-  @provider %{
-    key: "provider",
-    label: "Provider preferences (JSON)",
-    type: :json,
-    advanced: true,
-    help: ~s(OpenRouter routing, e.g. {"sort": "price", "quantizations": ["fp8", "bf16"]}.)
-  }
   @image %{
     key: "image",
     label: "Image(s)",
@@ -47,16 +34,109 @@ defmodule PhoenixKitAI.AutomationNodes do
     default: "{{ file_uuid }}",
     help: "A Storage file uuid, a URL, or a list of them."
   }
-  @output_key %{key: "output_key", label: "Put the result in", type: :string, advanced: true}
+  # How the answer comes back: free text, JSON by a schema, or an
+  # instruction of one's own. JSON puts the schema's fields straight on the
+  # result (`describe.mood`), beside `text` (the raw answer) and `model`.
+  @format %{
+    key: "format",
+    label: "Answer as",
+    type: :select,
+    default: "text",
+    options: [
+      {"Text", "text"},
+      {"JSON (fields by a schema)", "json"},
+      {"Text in a format I describe", "custom"}
+    ]
+  }
+  @format_text %{
+    key: "format_text",
+    label: "Answer format",
+    type: :text,
+    show_if: {"format", ["custom"]},
+    placeholder: "One sentence, no adjectives.",
+    help: "Added to the prompt as an instruction."
+  }
+  @example_schema %{
+    "type" => "object",
+    "properties" => %{
+      "summary" => %{"type" => "string", "description" => "One or two sentences"},
+      "subjects" => %{"type" => "array", "items" => %{"type" => "string"}},
+      "mood" => %{"type" => "string"}
+    },
+    "required" => ["summary", "subjects", "mood"]
+  }
 
   @doc false
   def nodes do
+    Enum.map(node_list(), fn n -> Map.put(n, :result_fields, result_fields(n.key)) end)
+  end
+
+  # What each node adds to the item, for the editor's Output section.
+  defp result_fields(key) when key in ["ai.describe", "ai.chat"],
+    do: {__MODULE__, :answer_fields, []}
+
+  defp result_fields("ai.judge"),
+    do: [
+      {"total", "sum of the scores"},
+      {"max", "highest possible total"},
+      {"normalized", "total from 0 to 1, for an If"},
+      {"weighted", "total with the criteria's weights"},
+      {"scores", "each criterion's score and reason"},
+      {"summary", "one line"},
+      {"model", "the model that answered"}
+    ]
+
+  defp result_fields("ai.classify"),
+    do: [
+      {"label", "the best label"},
+      {"labels", "every label that fits, with its confidence"},
+      {"reason", "why"},
+      {"model", "the model that answered"}
+    ]
+
+  defp result_fields("ai.tags"),
+    do: [{"tags", "list of tags"}, {"model", "the model that answered"}]
+
+  defp result_fields(key) when key in ["ai.read_text", "ai.transcribe"],
+    do: [{"text", "the words"}, {"language", "their language"}, {"model", "the model"}]
+
+  defp result_fields("ai.embed"),
+    do: [
+      {"vector", "the numbers"},
+      {"dimensions", "how many"},
+      {"space", "model:dimensions, which vectors compare"},
+      {"model", "the model"}
+    ]
+
+  defp result_fields(_), do: nil
+
+  @doc false
+  def answer_fields(settings) do
+    fields =
+      case formatted(settings, "") do
+        {_, %{"properties" => %{} = props}} ->
+          Enum.map(props, fn {k, v} -> {k, (is_map(v) && v["description"]) || type_name(v)} end)
+
+        _ ->
+          []
+      end
+
+    fields ++ [{"text", "the answer as written"}, {"model", "the model that answered"}]
+  end
+
+  defp type_name(%{"type" => "array"}), do: "list"
+  defp type_name(%{"type" => t}) when is_binary(t), do: t
+  defp type_name(_), do: nil
+
+  defp node_list do
     [
       %{
         key: "ai.describe",
         name: "Describe image",
-        description: "A vision model describes the image(s), as text or as JSON by a schema.",
-        details: "Sends the picture(s) to the AI endpoint you choose, with your prompt, and adds the model's description to the item: text, and json when you give a JSON schema (each field you asked for). The picture is usually {{ file_uuid }} from the trigger: a file in the Media library, read and sent as bytes. Costs one AI call per item, counted in the run's cost.",
+        description:
+          "A vision model describes the image(s): as text, as JSON fields, or in your format.",
+        details:
+          "Sends the picture(s) to the AI endpoint you choose, with your prompt; the endpoint decides the model. Answer as: Text (the description, as text), JSON (each field of your schema becomes a field of the result, e.g. describe.mood) or a format you describe in words. The result's text is always the answer as written. The picture is usually {{ file_uuid }} from the trigger: a file in the Media library, read and sent as bytes. Costs one AI call per item, counted in the run's cost.",
         category: "AI",
         icon: "hero-eye",
         run: {__MODULE__, :run_describe},
@@ -71,16 +151,9 @@ defmodule PhoenixKitAI.AutomationNodes do
             type: :template,
             default: "Describe this image in detail."
           },
-          %{
-            key: "schema",
-            label: "JSON schema",
-            type: :json,
-            advanced: true,
-            help: "Ask for JSON of this shape instead of text."
-          },
-          @model,
-          @provider,
-          @output_key
+          @format,
+          schema_field(),
+          @format_text
         ],
         sample: %{
           "text" => "A woman in a red coat on a rainy street.",
@@ -92,7 +165,8 @@ defmodule PhoenixKitAI.AutomationNodes do
         name: "Judge",
         description:
           "Scores the item against criteria; totals are computed, not trusted to the model.",
-        details: "Asks a vision model to score the picture (and any text you add) on each criterion, with a reason (1 to 10 unless your criteria set another scale). The total, the weighted total and normalized (0 to 1) are worked out here, not trusted to the model, so an If after it can route by them. Criteria: a ready set (photography) or your own. One AI call per item.",
+        details:
+          "Asks a vision model to score the picture (and any text you add) on each criterion, with a reason (1 to 10 unless your criteria set another scale). The total, the weighted total and normalized (0 to 1) are worked out here, not trusted to the model, so an If after it can route by them. Criteria: a ready set (photography) or your own. One AI call per item.",
         category: "AI",
         icon: "hero-scale",
         run: {__MODULE__, :run_judge},
@@ -125,10 +199,7 @@ defmodule PhoenixKitAI.AutomationNodes do
             help: ~s([{"key": "beauty", "description": "…", "scale": [1, 10], "weight": 2}])
           },
           %{key: "instructions", label: "What to look for", type: :text},
-          %{key: "reasons", label: "Ask for a reason per score", type: :boolean, default: true},
-          @model,
-          @provider,
-          @output_key
+          %{key: "reasons", label: "Ask for a reason per score", type: :boolean, default: true}
         ],
         sample: %{
           "total" => 52,
@@ -141,7 +212,8 @@ defmodule PhoenixKitAI.AutomationNodes do
         key: "ai.classify",
         name: "Classify",
         description: "Picks labels from a fixed list, each with a confidence.",
-        details: "Asks the model which of your labels fit the picture and/or text, each with a confidence from 0 to 1, and adds them as labels. Only labels from your list come back; set Several labels may apply for more than one, and a minimum confidence to drop weak ones. One AI call per item.",
+        details:
+          "Asks the model which of your labels fit the picture and/or text, each with a confidence from 0 to 1, and adds them as labels. Only labels from your list come back; set Several labels may apply for more than one, and a minimum confidence to drop weak ones. One AI call per item.",
         category: "AI",
         icon: "hero-tag",
         run: {__MODULE__, :run_classify},
@@ -154,10 +226,7 @@ defmodule PhoenixKitAI.AutomationNodes do
           %{key: "labels", label: "Labels", type: :list, required: true},
           %{key: "multi", label: "Several labels may apply", type: :boolean, default: false},
           %{key: "min_confidence", label: "Drop labels below", type: :number, default: 0},
-          %{key: "instructions", label: "Instructions", type: :text},
-          @model,
-          @provider,
-          @output_key
+          %{key: "instructions", label: "Instructions", type: :text}
         ],
         sample: %{
           "label" => "portrait",
@@ -168,7 +237,8 @@ defmodule PhoenixKitAI.AutomationNodes do
         key: "ai.tags",
         name: "Tag image",
         description: "Short lowercase tags for search, in one call.",
-        details: "Asks a vision model for short lowercase search tags for the picture (subjects, setting, colours, mood\u2026) and adds them as tags, a list. One AI call per item.",
+        details:
+          "Asks a vision model for short lowercase search tags for the picture (subjects, setting, colours, mood\u2026) and adds them as tags, a list. One AI call per item.",
         category: "AI",
         icon: "hero-hashtag",
         run: {__MODULE__, :run_tags},
@@ -183,10 +253,7 @@ defmodule PhoenixKitAI.AutomationNodes do
             label: "Instructions",
             type: :text,
             default: "Subjects, setting, clothing, colours, mood, style. One to three words each."
-          },
-          @model,
-          @provider,
-          @output_key
+          }
         ],
         sample: %{"tags" => ["red coat", "rain", "street", "night"]}
       },
@@ -194,13 +261,14 @@ defmodule PhoenixKitAI.AutomationNodes do
         key: "ai.read_text",
         name: "Read text in image",
         description: "Text in the picture (signs, labels, captions), with its language.",
-        details: "Asks a vision model to read any text visible in the picture (signs, labels, captions, watermarks) and adds it as text, with the language it is in. An image with no text gives empty text. One AI call per item.",
+        details:
+          "Asks a vision model to read any text visible in the picture (signs, labels, captions, watermarks) and adds it as text, with the language it is in. An image with no text gives empty text. One AI call per item.",
         category: "AI",
         icon: "hero-document-text",
         run: {__MODULE__, :run_read_text},
         max_attempts: 2,
         timeout: 180_000,
-        settings: [@endpoint, @image, @model, @provider, @output_key],
+        settings: [@endpoint, @image],
         sample: %{"text" => "CAFÉ", "language" => "fr"}
       },
       %{
@@ -208,7 +276,8 @@ defmodule PhoenixKitAI.AutomationNodes do
         name: "Ask a model",
         description:
           "A prompt (with the item's fields), answered as text or as JSON by a schema.",
-        details: "Sends your prompt to the AI endpoint and adds the answer as text, or as json when you give a JSON schema. Put fields of the item into the prompt with {{ field }}, for example {{ caption }} or an earlier node's result. Works with text only; use Describe image for pictures. One AI call per item.",
+        details:
+          "Sends your prompt to the AI endpoint (its model) and adds the answer: as text, as JSON (each field of your schema becomes a field of the result) or in a format you describe. Put fields of the item into the prompt with {{ field }}, for example {{ caption }} or an earlier node's result. Works with text only; use Describe image for pictures. One AI call per item.",
         category: "AI",
         icon: "hero-chat-bubble-left-right",
         run: {__MODULE__, :run_chat},
@@ -218,17 +287,16 @@ defmodule PhoenixKitAI.AutomationNodes do
           @endpoint,
           %{key: "system", label: "System prompt", type: :text},
           %{key: "prompt", label: "Prompt", type: :template, required: true},
-          %{key: "schema", label: "JSON schema", type: :json, advanced: true},
+          @format,
+          schema_field(),
+          @format_text,
           %{
             key: "retry_empty",
             label: "Ask again on an empty answer",
             type: :boolean,
             default: true
           },
-          %{key: "reasoning_off", label: "Reasoning off", type: :boolean, default: false},
-          @model,
-          @provider,
-          @output_key
+          %{key: "reasoning_off", label: "Reasoning off", type: :boolean, default: false}
         ],
         sample: %{"text" => "…"}
       },
@@ -236,7 +304,8 @@ defmodule PhoenixKitAI.AutomationNodes do
         key: "ai.embed",
         name: "Embed text",
         description: "A vector for similarity search, added to the item for you to save.",
-        details: "Turns text into a vector (a list of numbers) for similarity search, and adds it as vector with its dimensions and the model that made it. The text usually joins earlier results, e.g. the description and the caption. The vector is only added to the item: save it with Save record, or have the site store it where it searches. One AI call per item.",
+        details:
+          "Turns text into a vector (a list of numbers) for similarity search, and adds it as vector with its dimensions and the model that made it. The text usually joins earlier results, e.g. the description and the caption. The vector is only added to the item: save it with Save record, or have the site store it where it searches. One AI call per item.",
         category: "AI",
         icon: "hero-cube-transparent",
         run: {__MODULE__, :run_embed},
@@ -251,9 +320,7 @@ defmodule PhoenixKitAI.AutomationNodes do
             type: :select,
             default: "document",
             options: [{"Document", "document"}, {"Query", "query"}]
-          },
-          @model,
-          @output_key
+          }
         ],
         sample: %{"dimensions" => 1536, "model" => "openai/text-embedding-3-small"}
       },
@@ -261,7 +328,8 @@ defmodule PhoenixKitAI.AutomationNodes do
         key: "ai.transcribe",
         name: "Transcribe audio",
         description: "Speech to text from an audio (or video sound) file.",
-        details: "Turns speech in an audio file, or a video's sound, into text, and adds text and the language it was in. The audio is usually {{ file_uuid }} from the trigger. One AI call per item.",
+        details:
+          "Turns speech in an audio file, or a video's sound, into text, and adds text and the language it was in. The audio is usually {{ file_uuid }} from the trigger. One AI call per item.",
         category: "AI",
         icon: "hero-microphone",
         run: {__MODULE__, :run_transcribe},
@@ -276,9 +344,7 @@ defmodule PhoenixKitAI.AutomationNodes do
             required: true,
             default: "{{ file_uuid }}"
           },
-          %{key: "language", label: "Language", type: :string, advanced: true},
-          @model,
-          @output_key
+          %{key: "language", label: "Language", type: :string, advanced: true}
         ],
         sample: %{"text" => "Hello and welcome.", "language" => "en"}
       }
@@ -288,15 +354,67 @@ defmodule PhoenixKitAI.AutomationNodes do
   # ── runners ──
 
   def run_describe(_input, s, ctx) do
+    {prompt, schema} = formatted(s, s["prompt"])
+
     with {:ok, images} <- media(s["image"]),
          {:ok, r} <-
            PhoenixKitAI.describe_image(
              s["endpoint"],
              images,
-             common(s, ctx) ++ opt(:prompt, s["prompt"]) ++ opt(:schema, json_map(s["schema"]))
+             common(s, ctx) ++ opt(:prompt, blank(prompt)) ++ opt(:schema, schema)
            ) do
-      done(%{"text" => r[:text], "json" => r[:json], "model" => r[:model]}, r[:cost])
+      done(answer(r[:text], r[:json], r[:model], schema), r[:cost])
     end
+  end
+
+  # The format's part of the request: a schema for JSON, an instruction
+  # added to the prompt for "custom". A node saved before the format
+  # existed, with a schema, is JSON.
+  defp formatted(s, prompt) do
+    case format(s) do
+      "json" ->
+        {prompt, json_map(s["schema"]) || @example_schema}
+
+      "custom" ->
+        case blank(s["format_text"]) do
+          nil -> {prompt, nil}
+          f -> {"#{prompt}\n\nAnswer format: #{f}", nil}
+        end
+
+      _ ->
+        {prompt, nil}
+    end
+  end
+
+  defp format(s) do
+    case s["format"] do
+      f when f in ["text", "json", "custom"] -> f
+      _ -> if json_map(s["schema"]), do: "json", else: "text"
+    end
+  end
+
+  # JSON: the schema's fields on the result itself, beside the raw text and
+  # the model (a field of the schema named text or model wins).
+  defp answer(text, json, model, schema) do
+    base = %{"text" => text, "model" => model}
+
+    case {schema, json} do
+      {%{}, %{} = fields} -> Map.merge(base, fields)
+      _ -> base
+    end
+  end
+
+  @doc false
+  def schema_field do
+    %{
+      key: "schema",
+      label: "JSON schema",
+      type: :json,
+      default: @example_schema,
+      show_if: {"format", ["json"]},
+      help:
+        "The fields to answer with. Each property becomes a field of the result, e.g. summary, subjects, mood; an answer that doesn't fit fails the step."
+    }
   end
 
   def run_judge(_input, s, ctx) do
@@ -397,13 +515,15 @@ defmodule PhoenixKitAI.AutomationNodes do
   end
 
   def run_chat(_input, s, ctx) do
+    {prompt, schema} = formatted(s, to_string(s["prompt"]))
+
     messages =
       if(blank(s["system"]), do: [%{role: "system", content: s["system"]}], else: []) ++
-        [%{role: "user", content: to_string(s["prompt"])}]
+        [%{role: "user", content: prompt}]
 
     opts =
       common(s, ctx) ++
-        opt(:schema, json_map(s["schema"])) ++
+        opt(:schema, schema) ++
         if(s["retry_empty"] != false,
           do: [retry_on: [:empty, :unexpected_reasoning], require_content: true],
           else: []
@@ -418,14 +538,13 @@ defmodule PhoenixKitAI.AutomationNodes do
         end
 
       cost = PhoenixKitAI.Completion.extract_usage(response).cost
-      done(%{"text" => text, "json" => response["json"], "model" => response["model"]}, cost)
+      done(answer(text, response["json"], response["model"], schema), cost)
     end
   end
 
   def run_embed(_input, s, ctx) do
     opts =
       [run: ctx.cost_tag, step: ctx.node_id, source: "automation"] ++
-        opt(:model, blank(s["model"])) ++
         opt(:dimensions, s["dimensions"]) ++
         [role: if(s["role"] == "query", do: :query, else: :document)]
 
@@ -452,7 +571,7 @@ defmodule PhoenixKitAI.AutomationNodes do
              s["endpoint"],
              audio,
              [run: ctx.cost_tag, step: ctx.node_id, source: "automation"] ++
-               opt(:model, blank(s["model"])) ++ opt(:language, blank(s["language"]))
+               opt(:language, blank(s["language"]))
            ) do
       done(%{"text" => r[:text], "language" => r[:language], "model" => r[:model]}, r[:cost])
     end
@@ -468,11 +587,8 @@ defmodule PhoenixKitAI.AutomationNodes do
     _ -> []
   end
 
-  defp common(s, ctx) do
-    [run: ctx.cost_tag, step: ctx.node_id, source: "automation"] ++
-      opt(:model, blank(s["model"])) ++
-      opt(:provider, json_map(s["provider"])) ++
-      budget(ctx)
+  defp common(_s, ctx) do
+    [run: ctx.cost_tag, step: ctx.node_id, source: "automation"] ++ budget(ctx)
   end
 
   # The run's budget, as the AI module's own ceiling for its calls.

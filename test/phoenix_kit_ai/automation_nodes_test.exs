@@ -91,6 +91,62 @@ defmodule PhoenixKitAI.AutomationNodesTest do
     assert TestRepo.all(from(r in Request, where: r.endpoint_uuid == ^ep.uuid)) == []
   end
 
+  test "describe as JSON puts the schema's fields on the result, beside text and model", %{
+    ep: ep,
+    ctx: ctx
+  } do
+    stub(Jason.encode!(%{"summary" => "A red coat.", "subjects" => ["woman"], "mood" => "calm"}))
+
+    assert {:ok, %{"summary" => "A red coat.", "mood" => "calm", "model" => _, "text" => _}, _} =
+             AutomationNodes.run_describe(
+               %{},
+               %{
+                 "endpoint" => ep.uuid,
+                 "image" => @png,
+                 "prompt" => "Describe.",
+                 "format" => "json"
+               },
+               ctx
+             )
+
+    names = AutomationNodes.answer_fields(%{"format" => "json"}) |> Enum.map(&elem(&1, 0))
+    assert "summary" in names and "text" in names
+
+    assert AutomationNodes.answer_fields(%{"format" => "text"}) |> Enum.map(&elem(&1, 0)) == [
+             "text",
+             "model"
+           ]
+  end
+
+  test "describe in a format of one's own adds the instruction to the prompt", %{
+    ep: ep,
+    ctx: ctx
+  } do
+    Req.Test.stub(__MODULE__, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      assert body =~ "Answer format: Morse code"
+
+      Req.Test.json(conn, %{
+        "model" => "m",
+        "choices" => [%{"message" => %{"role" => "assistant", "content" => ".- -..."}}],
+        "usage" => %{"prompt_tokens" => 1, "completion_tokens" => 1, "total_tokens" => 2}
+      })
+    end)
+
+    assert {:ok, %{"text" => ".- -..."}} =
+             AutomationNodes.run_describe(
+               %{},
+               %{
+                 "endpoint" => ep.uuid,
+                 "image" => @png,
+                 "prompt" => "Describe.",
+                 "format" => "custom",
+                 "format_text" => "Morse code"
+               },
+               ctx
+             )
+  end
+
   test "tags are cleaned and capped", %{ep: ep, ctx: ctx} do
     stub(Jason.encode!(%{"tags" => ["Red Coat", "rain", "rain", " ", "street"]}))
 
