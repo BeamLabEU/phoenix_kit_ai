@@ -207,13 +207,51 @@ defmodule PhoenixKitAI.Budget do
   # the usage table's column is a uuid, so its sum could only fail — and was
   # logged as the database failing. A `subject_key:` is the per-user scopes'
   # subject when there is no user.
+  #
+  # What calls already let through are expected to cost is counted as spent
+  # (`PhoenixKitAI.Reservations`), so calls running at the same time cannot
+  # all pass on the same spend.
   defp status(endpoint, who, limits, now) do
     for scope <- @scopes,
         limit = limits[scope],
         positive?(limit),
         scope not in @user_scopes or who != nil do
-      spent = spent(scope, endpoint, who, limit, now)
+      spent = add_in_flight(spent(scope, endpoint, who, limit, now), scope, endpoint, who)
       %{scope: scope, spent: spent, limit: limit, remaining: subtract(limit, spent)}
+    end
+  end
+
+  defp add_in_flight(spent, scope, endpoint, who) do
+    flight = PhoenixKitAI.Reservations.in_flight(flight_key(scope, endpoint, who))
+
+    case {scope, spent} do
+      {:user_calls, n} when is_integer(n) -> n + flight.requests
+      {_, %Decimal{} = d} -> Decimal.add(d, flight.money)
+      {_, other} -> other
+    end
+  end
+
+  defp flight_key(scope, _endpoint, _who) when scope in [:global, :global_month], do: :all
+  defp flight_key(:endpoint, %Endpoint{uuid: uuid}, _who), do: {:endpoint, uuid}
+  defp flight_key(_user_scope, _endpoint, who), do: {:who, who}
+
+  @doc """
+  Whom a call's per-person caps count (`{:user, uuid}`, `{:subject, key}` or
+  nil), as `check/3` decides it.
+  """
+  @spec who(keyword()) :: {:user, String.t()} | {:subject, String.t()} | nil
+  def who(opts), do: who(opts, limits())
+
+  @doc """
+  The key one person's calls are admitted under one at a time
+  (`PhoenixKitAI.Reservations.lock/2`): the user, else the visitor's
+  subject, else the endpoint.
+  """
+  @spec lock_key(Endpoint.t(), keyword()) :: term()
+  def lock_key(%Endpoint{uuid: uuid}, opts) do
+    case user_uuid(opts[:user_uuid]) || PhoenixKitAI.Request.subject_key(opts[:subject_key]) do
+      nil -> {:endpoint, uuid}
+      who -> {:who, who}
     end
   end
 

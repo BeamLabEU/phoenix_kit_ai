@@ -720,10 +720,15 @@ defmodule PhoenixKitAI.GuardTest do
           "/api/v1/embeddings" ->
             Req.Test.json(conn, %{"data" => [%{"embedding" => [0.1]}], "usage" => %{}})
 
-          "/api/v1/audio/speech" ->
-            conn
-            |> Plug.Conn.put_resp_content_type("audio/mpeg")
-            |> Plug.Conn.send_resp(200, "ID3audio")
+          # OpenRouter speaks through a streamed chat answer.
+          "/api/v1/chat/completions" ->
+            body =
+              "data: " <>
+                Jason.encode!(%{
+                  "choices" => [%{"delta" => %{"audio" => %{"data" => Base.encode64("pcm!")}}}]
+                }) <> "\n\ndata: [DONE]\n\n"
+
+            Plug.Conn.send_resp(conn, 200, body)
         end
       end)
 

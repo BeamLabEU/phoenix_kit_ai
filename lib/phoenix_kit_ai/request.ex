@@ -24,7 +24,7 @@ defmodule PhoenixKitAI.Request do
 
   ### Request Details
   - `model`: Model identifier (e.g., "anthropic/claude-3-haiku")
-  - `request_type`: Type of request (e.g., "text_completion", "chat", "embedding", "tts", "image", "image_edit", "vision", "transcription")
+  - `request_type`: Type of request (e.g., "text_completion", "chat", "embedding", "tts", "image", "image_edit", "vision", "transcription", "realtime" — a live voice call, by the minute)
 
   ### Token Usage
   - `input_tokens`: Number of tokens in the prompt
@@ -97,7 +97,7 @@ defmodule PhoenixKitAI.Request do
 
   @primary_key {:uuid, UUIDv7, autogenerate: true}
   @valid_statuses ~w(success error timeout)
-  @valid_request_types ~w(text_completion chat embedding tts image image_edit vision transcription)
+  @valid_request_types ~w(text_completion chat embedding tts image image_edit vision transcription realtime)
 
   @derive {Jason.Encoder,
            only: [

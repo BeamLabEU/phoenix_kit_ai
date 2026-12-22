@@ -22,7 +22,7 @@ defmodule PhoenixKitAI.ExpectedSchema do
   @schema_token "__SCHEMA__"
   @name_marker_exempt "__PK_NAME_EXEMPT__"
   @name_marker_always "__PK_NAME_ALWAYS__"
-  @chain_hash "a29b1d21f42985fcf3f723b6e62984f83541af8930f44d0881e5e6452b17e968"
+  @chain_hash "510f61d283dfd46844affbf35941ba740a1c0eb8e9f048e2b435a1468a1d8ca6"
 
   def objects(prefix) do
     prefix = normalize_prefix!(prefix)
@@ -104,9 +104,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
         create: "CREATE TABLE IF NOT EXISTS __SCHEMA__.phoenix_kit_ai_content_hashes ()",
         since: 1,
         class: :table,
-        revisions: [{1, %{}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{}}]
       },
       %{
         id: "table:phoenix_kit_ai_endpoints",
@@ -115,9 +115,31 @@ defmodule PhoenixKitAI.ExpectedSchema do
         create: "CREATE TABLE IF NOT EXISTS __SCHEMA__.phoenix_kit_ai_endpoints ()",
         since: 1,
         class: :table,
-        revisions: [{1, %{}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{}}]
+      },
+      %{
+        id: "table:phoenix_kit_ai_experiment_results",
+        owner: :phoenix_kit_ai,
+        check: {:catalog, %{name: "phoenix_kit_ai_experiment_results", kind: :table}},
+        create: "CREATE TABLE IF NOT EXISTS __SCHEMA__.phoenix_kit_ai_experiment_results ()",
+        since: 1,
+        class: :table,
+        backfill: nil,
+        presence: :required,
+        revisions: [{1, %{}}]
+      },
+      %{
+        id: "table:phoenix_kit_ai_experiments",
+        owner: :phoenix_kit_ai,
+        check: {:catalog, %{name: "phoenix_kit_ai_experiments", kind: :table}},
+        create: "CREATE TABLE IF NOT EXISTS __SCHEMA__.phoenix_kit_ai_experiments ()",
+        since: 1,
+        class: :table,
+        backfill: nil,
+        presence: :required,
+        revisions: [{1, %{}}]
       },
       %{
         id: "table:phoenix_kit_ai_guard_blocks",
@@ -126,9 +148,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
         create: "CREATE TABLE IF NOT EXISTS __SCHEMA__.phoenix_kit_ai_guard_blocks ()",
         since: 1,
         class: :table,
-        revisions: [{1, %{}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{}}]
       },
       %{
         id: "table:phoenix_kit_ai_guard_events",
@@ -137,9 +159,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
         create: "CREATE TABLE IF NOT EXISTS __SCHEMA__.phoenix_kit_ai_guard_events ()",
         since: 1,
         class: :table,
-        revisions: [{1, %{}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{}}]
       },
       %{
         id: "table:phoenix_kit_ai_model_capabilities",
@@ -148,9 +170,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
         create: "CREATE TABLE IF NOT EXISTS __SCHEMA__.phoenix_kit_ai_model_capabilities ()",
         since: 1,
         class: :table,
-        revisions: [{1, %{}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{}}]
       },
       %{
         id: "table:phoenix_kit_ai_prompts",
@@ -159,9 +181,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
         create: "CREATE TABLE IF NOT EXISTS __SCHEMA__.phoenix_kit_ai_prompts ()",
         since: 1,
         class: :table,
-        revisions: [{1, %{}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{}}]
       },
       %{
         id: "table:phoenix_kit_ai_requests",
@@ -170,9 +192,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
         create: "CREATE TABLE IF NOT EXISTS __SCHEMA__.phoenix_kit_ai_requests ()",
         since: 1,
         class: :table,
-        revisions: [{1, %{}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{}}]
       },
       %{
         id: "table:phoenix_kit_ai_reviews",
@@ -181,9 +203,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
         create: "CREATE TABLE IF NOT EXISTS __SCHEMA__.phoenix_kit_ai_reviews ()",
         since: 1,
         class: :table,
-        revisions: [{1, %{}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{}}]
       },
       %{
         id: "table:phoenix_kit_ai_task_settings",
@@ -192,9 +214,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
         create: "CREATE TABLE IF NOT EXISTS __SCHEMA__.phoenix_kit_ai_task_settings ()",
         since: 1,
         class: :table,
-        revisions: [{1, %{}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{}}]
       },
       %{
         id: "table:phoenix_kit_ai_task_user_limits",
@@ -203,9 +225,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
         create: "CREATE TABLE IF NOT EXISTS __SCHEMA__.phoenix_kit_ai_task_user_limits ()",
         since: 1,
         class: :table,
-        revisions: [{1, %{}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{}}]
       },
       %{
         id: "column:phoenix_kit_ai_content_hashes.changed_at",
@@ -217,11 +239,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_content_hashes ADD COLUMN IF NOT EXISTS \"changed_at\" timestamp without time zone",
         since: 1,
         class: :column,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1, %{default: nil, type: "timestamp without time zone", pos: 7, not_null: true}}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_content_hashes.checked_at",
@@ -233,11 +255,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_content_hashes ADD COLUMN IF NOT EXISTS \"checked_at\" timestamp without time zone",
         since: 1,
         class: :column,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1, %{default: nil, type: "timestamp without time zone", pos: 8, not_null: true}}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_content_hashes.content_bytes",
@@ -249,9 +271,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_content_hashes ADD COLUMN IF NOT EXISTS \"content_bytes\" integer",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "integer", pos: 5, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "integer", pos: 5, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_content_hashes.content_hash",
@@ -263,9 +285,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_content_hashes ADD COLUMN IF NOT EXISTS \"content_hash\" character varying(100)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(100)", pos: 4, not_null: true}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(100)", pos: 4, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_content_hashes.inserted_at",
@@ -277,11 +299,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_content_hashes ADD COLUMN IF NOT EXISTS \"inserted_at\" timestamp without time zone",
         since: 1,
         class: :column,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1, %{default: nil, type: "timestamp without time zone", pos: 9, not_null: true}}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_content_hashes.metadata",
@@ -292,9 +314,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_content_hashes ADD COLUMN IF NOT EXISTS \"metadata\" jsonb DEFAULT '{}'::jsonb NOT NULL",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: "'{}'::jsonb", type: "jsonb", pos: 6, not_null: true}}],
+        backfill: :default,
         presence: :required,
-        backfill: :default
+        revisions: [{1, %{default: "'{}'::jsonb", type: "jsonb", pos: 6, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_content_hashes.namespace",
@@ -306,9 +328,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_content_hashes ADD COLUMN IF NOT EXISTS \"namespace\" character varying(255)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 2, not_null: true}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 2, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_content_hashes.source_key",
@@ -320,9 +342,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_content_hashes ADD COLUMN IF NOT EXISTS \"source_key\" text",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "text", pos: 3, not_null: true}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "text", pos: 3, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_content_hashes.updated_at",
@@ -334,11 +356,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_content_hashes ADD COLUMN IF NOT EXISTS \"updated_at\" timestamp without time zone",
         since: 1,
         class: :column,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1, %{default: nil, type: "timestamp without time zone", pos: 10, not_null: true}}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_content_hashes.uuid",
@@ -349,11 +371,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_content_hashes ADD COLUMN IF NOT EXISTS \"uuid\" uuid DEFAULT __SCHEMA__.uuid_generate_v7() NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1, %{default: "__SCHEMA__.uuid_generate_v7()", type: "uuid", pos: 1, not_null: true}}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.api_key",
@@ -363,9 +385,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"api_key\" text",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "text", pos: 4, not_null: true}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "text", pos: 4, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.base_url",
@@ -376,9 +398,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"base_url\" character varying(255)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 5, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 5, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.description",
@@ -389,9 +411,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"description\" character varying(500)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(500)", pos: 2, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(500)", pos: 2, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.dimensions",
@@ -402,9 +424,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"dimensions\" integer",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "integer", pos: 19, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "integer", pos: 19, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.enabled",
@@ -414,9 +436,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"enabled\" boolean DEFAULT true NOT NULL",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: "true", type: "boolean", pos: 20, not_null: true}}],
+        backfill: :default,
         presence: :required,
-        backfill: :default
+        revisions: [{1, %{default: "true", type: "boolean", pos: 20, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.frequency_penalty",
@@ -428,9 +450,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"frequency_penalty\" double precision",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "double precision", pos: 12, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "double precision", pos: 12, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.image_quality",
@@ -441,9 +463,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"image_quality\" character varying(20)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(20)", pos: 18, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(20)", pos: 18, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.image_size",
@@ -454,9 +476,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"image_size\" character varying(20)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(20)", pos: 17, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(20)", pos: 17, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.inserted_at",
@@ -467,11 +489,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"inserted_at\" timestamp with time zone",
         since: 1,
         class: :column,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1, %{default: nil, type: "timestamp with time zone", pos: 23, not_null: true}}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.integration_uuid",
@@ -483,9 +505,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"integration_uuid\" uuid",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "uuid", pos: 30, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "uuid", pos: 30, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.last_validated_at",
@@ -497,11 +519,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"last_validated_at\" timestamp with time zone",
         since: 1,
         class: :column,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1, %{default: nil, type: "timestamp with time zone", pos: 22, not_null: false}}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.max_tokens",
@@ -512,9 +534,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"max_tokens\" integer",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "integer", pos: 9, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "integer", pos: 9, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.model",
@@ -524,9 +546,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"model\" character varying(150)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(150)", pos: 7, not_null: true}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(150)", pos: 7, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.name",
@@ -536,9 +558,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"name\" character varying(100)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(100)", pos: 1, not_null: true}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(100)", pos: 1, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.presence_penalty",
@@ -550,9 +572,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"presence_penalty\" double precision",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "double precision", pos: 13, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "double precision", pos: 13, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.provider",
@@ -563,6 +585,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"provider\" character varying(50) DEFAULT 'openrouter'::character varying NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -571,9 +595,7 @@ defmodule PhoenixKitAI.ExpectedSchema do
              pos: 3,
              not_null: true
            }}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.provider_settings",
@@ -585,9 +607,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"provider_settings\" jsonb DEFAULT '{}'::jsonb",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: "'{}'::jsonb", type: "jsonb", pos: 6, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: "'{}'::jsonb", type: "jsonb", pos: 6, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.reasoning_effort",
@@ -599,9 +621,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"reasoning_effort\" character varying(20)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(20)", pos: 27, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(20)", pos: 27, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.reasoning_enabled",
@@ -613,9 +635,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"reasoning_enabled\" boolean",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "boolean", pos: 26, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "boolean", pos: 26, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.reasoning_exclude",
@@ -627,9 +649,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"reasoning_exclude\" boolean",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "boolean", pos: 29, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "boolean", pos: 29, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.reasoning_max_tokens",
@@ -641,9 +663,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"reasoning_max_tokens\" integer",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "integer", pos: 28, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "integer", pos: 28, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.repetition_penalty",
@@ -655,9 +677,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"repetition_penalty\" double precision",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "double precision", pos: 14, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "double precision", pos: 14, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.seed",
@@ -667,9 +689,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"seed\" integer",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "integer", pos: 16, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "integer", pos: 16, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.sort_order",
@@ -680,9 +702,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"sort_order\" integer DEFAULT 0 NOT NULL",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: "0", type: "integer", pos: 21, not_null: true}}],
+        backfill: :default,
         presence: :required,
-        backfill: :default
+        revisions: [{1, %{default: "0", type: "integer", pos: 21, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.stop",
@@ -692,11 +714,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"stop\" character varying(255)[]",
         since: 1,
         class: :column,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1, %{default: nil, type: "character varying(255)[]", pos: 15, not_null: false}}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.temperature",
@@ -707,9 +729,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"temperature\" double precision DEFAULT 0.7",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: "0.7", type: "double precision", pos: 8, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: "0.7", type: "double precision", pos: 8, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.top_k",
@@ -719,9 +741,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"top_k\" integer",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "integer", pos: 11, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "integer", pos: 11, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.top_p",
@@ -731,9 +753,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"top_p\" double precision",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "double precision", pos: 10, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "double precision", pos: 10, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.updated_at",
@@ -744,11 +766,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"updated_at\" timestamp with time zone",
         since: 1,
         class: :column,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1, %{default: nil, type: "timestamp with time zone", pos: 24, not_null: true}}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_endpoints.uuid",
@@ -758,11 +780,460 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD COLUMN IF NOT EXISTS \"uuid\" uuid DEFAULT __SCHEMA__.uuid_generate_v7() NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1, %{default: "__SCHEMA__.uuid_generate_v7()", type: "uuid", pos: 25, not_null: true}}
-        ],
+        ]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiment_results.cost",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog, %{table: "phoenix_kit_ai_experiment_results", column: "cost", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD COLUMN IF NOT EXISTS \"cost\" numeric",
+        since: 1,
+        class: :column,
+        backfill: nil,
         presence: :required,
-        backfill: :default
+        revisions: [{1, %{default: nil, type: "numeric", pos: 12, not_null: false}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiment_results.endpoint_name",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{table: "phoenix_kit_ai_experiment_results", column: "endpoint_name", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD COLUMN IF NOT EXISTS \"endpoint_name\" character varying(255)",
+        since: 1,
+        class: :column,
+        backfill: nil,
+        presence: :required,
+        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 5, not_null: false}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiment_results.endpoint_uuid",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{table: "phoenix_kit_ai_experiment_results", column: "endpoint_uuid", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD COLUMN IF NOT EXISTS \"endpoint_uuid\" uuid",
+        since: 1,
+        class: :column,
+        backfill: nil,
+        presence: :required,
+        revisions: [{1, %{default: nil, type: "uuid", pos: 4, not_null: false}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiment_results.error",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{table: "phoenix_kit_ai_experiment_results", column: "error", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD COLUMN IF NOT EXISTS \"error\" jsonb",
+        since: 1,
+        class: :column,
+        backfill: nil,
+        presence: :required,
+        revisions: [{1, %{default: nil, type: "jsonb", pos: 10, not_null: false}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiment_results.experiment_uuid",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{table: "phoenix_kit_ai_experiment_results", column: "experiment_uuid", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD COLUMN IF NOT EXISTS \"experiment_uuid\" uuid",
+        since: 1,
+        class: :column,
+        backfill: nil,
+        presence: :required,
+        revisions: [{1, %{default: nil, type: "uuid", pos: 2, not_null: true}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiment_results.input_tokens",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{table: "phoenix_kit_ai_experiment_results", column: "input_tokens", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD COLUMN IF NOT EXISTS \"input_tokens\" integer",
+        since: 1,
+        class: :column,
+        backfill: nil,
+        presence: :required,
+        revisions: [{1, %{default: nil, type: "integer", pos: 14, not_null: false}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiment_results.inserted_at",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{table: "phoenix_kit_ai_experiment_results", column: "inserted_at", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD COLUMN IF NOT EXISTS \"inserted_at\" timestamp without time zone",
+        since: 1,
+        class: :column,
+        backfill: nil,
+        presence: :required,
+        revisions: [
+          {1, %{default: nil, type: "timestamp without time zone", pos: 16, not_null: true}}
+        ]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiment_results.latency_ms",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{table: "phoenix_kit_ai_experiment_results", column: "latency_ms", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD COLUMN IF NOT EXISTS \"latency_ms\" integer",
+        since: 1,
+        class: :column,
+        backfill: nil,
+        presence: :required,
+        revisions: [{1, %{default: nil, type: "integer", pos: 13, not_null: false}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiment_results.model",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{table: "phoenix_kit_ai_experiment_results", column: "model", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD COLUMN IF NOT EXISTS \"model\" character varying(255)",
+        since: 1,
+        class: :column,
+        backfill: nil,
+        presence: :required,
+        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 6, not_null: false}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiment_results.output",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{table: "phoenix_kit_ai_experiment_results", column: "output", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD COLUMN IF NOT EXISTS \"output\" text",
+        since: 1,
+        class: :column,
+        backfill: nil,
+        presence: :required,
+        revisions: [{1, %{default: nil, type: "text", pos: 8, not_null: false}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiment_results.output_json",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{table: "phoenix_kit_ai_experiment_results", column: "output_json", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD COLUMN IF NOT EXISTS \"output_json\" jsonb",
+        since: 1,
+        class: :column,
+        backfill: nil,
+        presence: :required,
+        revisions: [{1, %{default: nil, type: "jsonb", pos: 9, not_null: false}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiment_results.output_tokens",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{table: "phoenix_kit_ai_experiment_results", column: "output_tokens", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD COLUMN IF NOT EXISTS \"output_tokens\" integer",
+        since: 1,
+        class: :column,
+        backfill: nil,
+        presence: :required,
+        revisions: [{1, %{default: nil, type: "integer", pos: 15, not_null: false}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiment_results.position",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{table: "phoenix_kit_ai_experiment_results", column: "position", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD COLUMN IF NOT EXISTS \"position\" integer DEFAULT 0 NOT NULL",
+        since: 1,
+        class: :column,
+        backfill: :default,
+        presence: :required,
+        revisions: [{1, %{default: "0", type: "integer", pos: 3, not_null: true}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiment_results.request_uuid",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{table: "phoenix_kit_ai_experiment_results", column: "request_uuid", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD COLUMN IF NOT EXISTS \"request_uuid\" uuid",
+        since: 1,
+        class: :column,
+        backfill: nil,
+        presence: :required,
+        revisions: [{1, %{default: nil, type: "uuid", pos: 11, not_null: false}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiment_results.status",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{table: "phoenix_kit_ai_experiment_results", column: "status", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD COLUMN IF NOT EXISTS \"status\" character varying(16) DEFAULT 'pending'::character varying NOT NULL",
+        since: 1,
+        class: :column,
+        backfill: :default,
+        presence: :required,
+        revisions: [
+          {1,
+           %{
+             default: "'pending'::character varying",
+             type: "character varying(16)",
+             pos: 7,
+             not_null: true
+           }}
+        ]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiment_results.updated_at",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{table: "phoenix_kit_ai_experiment_results", column: "updated_at", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD COLUMN IF NOT EXISTS \"updated_at\" timestamp without time zone",
+        since: 1,
+        class: :column,
+        backfill: nil,
+        presence: :required,
+        revisions: [
+          {1, %{default: nil, type: "timestamp without time zone", pos: 17, not_null: true}}
+        ]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiment_results.uuid",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog, %{table: "phoenix_kit_ai_experiment_results", column: "uuid", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD COLUMN IF NOT EXISTS \"uuid\" uuid DEFAULT __SCHEMA__.uuid_generate_v7() NOT NULL",
+        since: 1,
+        class: :column,
+        backfill: :default,
+        presence: :required,
+        revisions: [
+          {1, %{default: "__SCHEMA__.uuid_generate_v7()", type: "uuid", pos: 1, not_null: true}}
+        ]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiments.attachments",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog, %{table: "phoenix_kit_ai_experiments", column: "attachments", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiments ADD COLUMN IF NOT EXISTS \"attachments\" jsonb DEFAULT '[]'::jsonb NOT NULL",
+        since: 1,
+        class: :column,
+        backfill: :default,
+        presence: :required,
+        revisions: [{1, %{default: "'[]'::jsonb", type: "jsonb", pos: 9, not_null: true}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiments.input",
+        owner: :phoenix_kit_ai,
+        check: {:catalog, %{table: "phoenix_kit_ai_experiments", column: "input", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiments ADD COLUMN IF NOT EXISTS \"input\" jsonb DEFAULT '{}'::jsonb NOT NULL",
+        since: 1,
+        class: :column,
+        backfill: :default,
+        presence: :required,
+        revisions: [{1, %{default: "'{}'::jsonb", type: "jsonb", pos: 8, not_null: true}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiments.inserted_at",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog, %{table: "phoenix_kit_ai_experiments", column: "inserted_at", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiments ADD COLUMN IF NOT EXISTS \"inserted_at\" timestamp without time zone",
+        since: 1,
+        class: :column,
+        backfill: nil,
+        presence: :required,
+        revisions: [
+          {1, %{default: nil, type: "timestamp without time zone", pos: 13, not_null: true}}
+        ]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiments.kind",
+        owner: :phoenix_kit_ai,
+        check: {:catalog, %{table: "phoenix_kit_ai_experiments", column: "kind", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiments ADD COLUMN IF NOT EXISTS \"kind\" character varying(32) DEFAULT 'compose'::character varying NOT NULL",
+        since: 1,
+        class: :column,
+        backfill: :default,
+        presence: :required,
+        revisions: [
+          {1,
+           %{
+             default: "'compose'::character varying",
+             type: "character varying(32)",
+             pos: 2,
+             not_null: true
+           }}
+        ]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiments.label",
+        owner: :phoenix_kit_ai,
+        check: {:catalog, %{table: "phoenix_kit_ai_experiments", column: "label", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiments ADD COLUMN IF NOT EXISTS \"label\" character varying(200)",
+        since: 1,
+        class: :column,
+        backfill: nil,
+        presence: :required,
+        revisions: [{1, %{default: nil, type: "character varying(200)", pos: 3, not_null: false}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiments.note",
+        owner: :phoenix_kit_ai,
+        check: {:catalog, %{table: "phoenix_kit_ai_experiments", column: "note", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiments ADD COLUMN IF NOT EXISTS \"note\" text",
+        since: 1,
+        class: :column,
+        backfill: nil,
+        presence: :required,
+        revisions: [{1, %{default: nil, type: "text", pos: 4, not_null: false}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiments.parent_uuid",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog, %{table: "phoenix_kit_ai_experiments", column: "parent_uuid", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiments ADD COLUMN IF NOT EXISTS \"parent_uuid\" uuid",
+        since: 1,
+        class: :column,
+        backfill: nil,
+        presence: :required,
+        revisions: [{1, %{default: nil, type: "uuid", pos: 6, not_null: false}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiments.starred",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog, %{table: "phoenix_kit_ai_experiments", column: "starred", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiments ADD COLUMN IF NOT EXISTS \"starred\" boolean DEFAULT false NOT NULL",
+        since: 1,
+        class: :column,
+        backfill: :default,
+        presence: :required,
+        revisions: [{1, %{default: "false", type: "boolean", pos: 5, not_null: true}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiments.status",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog, %{table: "phoenix_kit_ai_experiments", column: "status", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiments ADD COLUMN IF NOT EXISTS \"status\" character varying(16) DEFAULT 'running'::character varying NOT NULL",
+        since: 1,
+        class: :column,
+        backfill: :default,
+        presence: :required,
+        revisions: [
+          {1,
+           %{
+             default: "'running'::character varying",
+             type: "character varying(16)",
+             pos: 11,
+             not_null: true
+           }}
+        ]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiments.targets",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog, %{table: "phoenix_kit_ai_experiments", column: "targets", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiments ADD COLUMN IF NOT EXISTS \"targets\" jsonb DEFAULT '[]'::jsonb NOT NULL",
+        since: 1,
+        class: :column,
+        backfill: :default,
+        presence: :required,
+        revisions: [{1, %{default: "'[]'::jsonb", type: "jsonb", pos: 10, not_null: true}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiments.total_cost",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog, %{table: "phoenix_kit_ai_experiments", column: "total_cost", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiments ADD COLUMN IF NOT EXISTS \"total_cost\" numeric",
+        since: 1,
+        class: :column,
+        backfill: nil,
+        presence: :required,
+        revisions: [{1, %{default: nil, type: "numeric", pos: 12, not_null: false}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiments.updated_at",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog, %{table: "phoenix_kit_ai_experiments", column: "updated_at", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiments ADD COLUMN IF NOT EXISTS \"updated_at\" timestamp without time zone",
+        since: 1,
+        class: :column,
+        backfill: nil,
+        presence: :required,
+        revisions: [
+          {1, %{default: nil, type: "timestamp without time zone", pos: 14, not_null: true}}
+        ]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiments.user_uuid",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog, %{table: "phoenix_kit_ai_experiments", column: "user_uuid", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiments ADD COLUMN IF NOT EXISTS \"user_uuid\" uuid",
+        since: 1,
+        class: :column,
+        backfill: nil,
+        presence: :required,
+        revisions: [{1, %{default: nil, type: "uuid", pos: 7, not_null: false}}]
+      },
+      %{
+        id: "column:phoenix_kit_ai_experiments.uuid",
+        owner: :phoenix_kit_ai,
+        check: {:catalog, %{table: "phoenix_kit_ai_experiments", column: "uuid", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiments ADD COLUMN IF NOT EXISTS \"uuid\" uuid DEFAULT __SCHEMA__.uuid_generate_v7() NOT NULL",
+        since: 1,
+        class: :column,
+        backfill: :default,
+        presence: :required,
+        revisions: [
+          {1, %{default: "__SCHEMA__.uuid_generate_v7()", type: "uuid", pos: 1, not_null: true}}
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_guard_blocks.block_group",
@@ -774,9 +1245,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_blocks ADD COLUMN IF NOT EXISTS \"block_group\" character varying(255)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 2, not_null: true}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 2, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_guard_blocks.blocked_at",
@@ -787,11 +1258,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_blocks ADD COLUMN IF NOT EXISTS \"blocked_at\" timestamp without time zone DEFAULT now() NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1, %{default: "now()", type: "timestamp without time zone", pos: 9, not_null: true}}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_guard_blocks.blocked_by_uuid",
@@ -803,9 +1274,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_blocks ADD COLUMN IF NOT EXISTS \"blocked_by_uuid\" uuid",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "uuid", pos: 8, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "uuid", pos: 8, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_guard_blocks.lift_note",
@@ -816,9 +1287,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_blocks ADD COLUMN IF NOT EXISTS \"lift_note\" text",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "text", pos: 12, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "text", pos: 12, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_guard_blocks.lifted_at",
@@ -829,11 +1300,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_blocks ADD COLUMN IF NOT EXISTS \"lifted_at\" timestamp without time zone",
         since: 1,
         class: :column,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1, %{default: nil, type: "timestamp without time zone", pos: 10, not_null: false}}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_guard_blocks.lifted_by_uuid",
@@ -845,9 +1316,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_blocks ADD COLUMN IF NOT EXISTS \"lifted_by_uuid\" uuid",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "uuid", pos: 11, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "uuid", pos: 11, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_guard_blocks.origin_event_uuid",
@@ -859,9 +1330,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_blocks ADD COLUMN IF NOT EXISTS \"origin_event_uuid\" uuid",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "uuid", pos: 5, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "uuid", pos: 5, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_guard_blocks.origin_task_key",
@@ -873,9 +1344,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_blocks ADD COLUMN IF NOT EXISTS \"origin_task_key\" character varying(255)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 4, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 4, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_guard_blocks.private",
@@ -886,9 +1357,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_blocks ADD COLUMN IF NOT EXISTS \"private\" boolean DEFAULT false NOT NULL",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: "false", type: "boolean", pos: 6, not_null: true}}],
+        backfill: :default,
         presence: :required,
-        backfill: :default
+        revisions: [{1, %{default: "false", type: "boolean", pos: 6, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_guard_blocks.reason",
@@ -899,9 +1370,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_blocks ADD COLUMN IF NOT EXISTS \"reason\" text",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "text", pos: 7, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "text", pos: 7, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_guard_blocks.user_uuid",
@@ -912,9 +1383,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_blocks ADD COLUMN IF NOT EXISTS \"user_uuid\" uuid",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "uuid", pos: 3, not_null: true}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "uuid", pos: 3, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_guard_blocks.uuid",
@@ -924,11 +1395,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_blocks ADD COLUMN IF NOT EXISTS \"uuid\" uuid DEFAULT __SCHEMA__.uuid_generate_v7() NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1, %{default: "__SCHEMA__.uuid_generate_v7()", type: "uuid", pos: 1, not_null: true}}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_guard_events.actor_uuid",
@@ -939,9 +1410,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_events ADD COLUMN IF NOT EXISTS \"actor_uuid\" uuid",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "uuid", pos: 10, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "uuid", pos: 10, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_guard_events.dedupe_key",
@@ -952,9 +1423,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_events ADD COLUMN IF NOT EXISTS \"dedupe_key\" text",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "text", pos: 9, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "text", pos: 9, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_guard_events.endpoint_uuid",
@@ -966,9 +1437,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_events ADD COLUMN IF NOT EXISTS \"endpoint_uuid\" uuid",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "uuid", pos: 5, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "uuid", pos: 5, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_guard_events.inserted_at",
@@ -980,11 +1451,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_events ADD COLUMN IF NOT EXISTS \"inserted_at\" timestamp without time zone DEFAULT now() NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1, %{default: "now()", type: "timestamp without time zone", pos: 11, not_null: true}}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_guard_events.kind",
@@ -994,9 +1465,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_events ADD COLUMN IF NOT EXISTS \"kind\" character varying(32)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(32)", pos: 2, not_null: true}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(32)", pos: 2, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_guard_events.reason",
@@ -1007,9 +1478,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_events ADD COLUMN IF NOT EXISTS \"reason\" text",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "text", pos: 8, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "text", pos: 8, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_guard_events.ref",
@@ -1019,9 +1490,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_events ADD COLUMN IF NOT EXISTS \"ref\" jsonb",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "jsonb", pos: 7, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "jsonb", pos: 7, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_guard_events.request_uuid",
@@ -1033,9 +1504,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_events ADD COLUMN IF NOT EXISTS \"request_uuid\" uuid",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "uuid", pos: 6, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "uuid", pos: 6, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_guard_events.task_key",
@@ -1046,9 +1517,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_events ADD COLUMN IF NOT EXISTS \"task_key\" character varying(255)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 3, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 3, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_guard_events.user_uuid",
@@ -1059,9 +1530,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_events ADD COLUMN IF NOT EXISTS \"user_uuid\" uuid",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "uuid", pos: 4, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "uuid", pos: 4, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_guard_events.uuid",
@@ -1071,11 +1542,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_events ADD COLUMN IF NOT EXISTS \"uuid\" uuid DEFAULT __SCHEMA__.uuid_generate_v7() NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1, %{default: "__SCHEMA__.uuid_generate_v7()", type: "uuid", pos: 1, not_null: true}}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_model_capabilities.audio_input",
@@ -1087,6 +1558,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD COLUMN IF NOT EXISTS \"audio_input\" character varying(8) DEFAULT 'unknown'::character varying NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -1095,9 +1568,7 @@ defmodule PhoenixKitAI.ExpectedSchema do
              pos: 15,
              not_null: true
            }}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_model_capabilities.base_url",
@@ -1109,9 +1580,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD COLUMN IF NOT EXISTS \"base_url\" text",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "text", pos: 2, not_null: true}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "text", pos: 2, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_model_capabilities.context_length",
@@ -1123,9 +1594,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD COLUMN IF NOT EXISTS \"context_length\" integer",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "integer", pos: 8, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "integer", pos: 8, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_model_capabilities.fetched_at",
@@ -1137,11 +1608,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD COLUMN IF NOT EXISTS \"fetched_at\" timestamp without time zone",
         since: 1,
         class: :column,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1, %{default: nil, type: "timestamp without time zone", pos: 10, not_null: true}}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_model_capabilities.file_input",
@@ -1153,6 +1624,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD COLUMN IF NOT EXISTS \"file_input\" character varying(8) DEFAULT 'unknown'::character varying NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -1161,9 +1634,7 @@ defmodule PhoenixKitAI.ExpectedSchema do
              pos: 13,
              not_null: true
            }}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_model_capabilities.image_output",
@@ -1175,6 +1646,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD COLUMN IF NOT EXISTS \"image_output\" character varying(8) DEFAULT 'unknown'::character varying NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -1183,9 +1656,7 @@ defmodule PhoenixKitAI.ExpectedSchema do
              pos: 14,
              not_null: true
            }}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_model_capabilities.inserted_at",
@@ -1197,11 +1668,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD COLUMN IF NOT EXISTS \"inserted_at\" timestamp without time zone DEFAULT now() NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1, %{default: "now()", type: "timestamp without time zone", pos: 11, not_null: true}}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_model_capabilities.json",
@@ -1212,6 +1683,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD COLUMN IF NOT EXISTS \"json\" character varying(8) DEFAULT 'unknown'::character varying NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -1220,9 +1693,7 @@ defmodule PhoenixKitAI.ExpectedSchema do
              pos: 7,
              not_null: true
            }}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_model_capabilities.json_schema",
@@ -1234,6 +1705,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD COLUMN IF NOT EXISTS \"json_schema\" character varying(8) DEFAULT 'unknown'::character varying NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -1242,9 +1715,7 @@ defmodule PhoenixKitAI.ExpectedSchema do
              pos: 6,
              not_null: true
            }}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_model_capabilities.lifecycle",
@@ -1256,9 +1727,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD COLUMN IF NOT EXISTS \"lifecycle\" character varying(16)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(16)", pos: 9, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(16)", pos: 9, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_model_capabilities.model",
@@ -1270,9 +1741,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD COLUMN IF NOT EXISTS \"model\" text",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "text", pos: 3, not_null: true}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "text", pos: 3, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_model_capabilities.tools",
@@ -1284,6 +1755,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD COLUMN IF NOT EXISTS \"tools\" character varying(8) DEFAULT 'unknown'::character varying NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -1292,9 +1765,7 @@ defmodule PhoenixKitAI.ExpectedSchema do
              pos: 5,
              not_null: true
            }}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_model_capabilities.updated_at",
@@ -1306,11 +1777,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD COLUMN IF NOT EXISTS \"updated_at\" timestamp without time zone DEFAULT now() NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1, %{default: "now()", type: "timestamp without time zone", pos: 12, not_null: true}}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_model_capabilities.uuid",
@@ -1321,11 +1792,33 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD COLUMN IF NOT EXISTS \"uuid\" uuid DEFAULT __SCHEMA__.uuid_generate_v7() NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1, %{default: "__SCHEMA__.uuid_generate_v7()", type: "uuid", pos: 1, not_null: true}}
-        ],
+        ]
+      },
+      %{
+        id: "column:phoenix_kit_ai_model_capabilities.video_input",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{table: "phoenix_kit_ai_model_capabilities", column: "video_input", kind: :column}},
+        create:
+          "ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD COLUMN IF NOT EXISTS \"video_input\" character varying(8) DEFAULT 'unknown'::character varying NOT NULL",
+        since: 1,
+        class: :column,
+        backfill: :default,
         presence: :required,
-        backfill: :default
+        revisions: [
+          {1,
+           %{
+             default: "'unknown'::character varying",
+             type: "character varying(8)",
+             pos: 16,
+             not_null: true
+           }}
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_model_capabilities.vision",
@@ -1337,6 +1830,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD COLUMN IF NOT EXISTS \"vision\" character varying(8) DEFAULT 'unknown'::character varying NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -1345,9 +1840,7 @@ defmodule PhoenixKitAI.ExpectedSchema do
              pos: 4,
              not_null: true
            }}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_prompts.content",
@@ -1357,9 +1850,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_prompts ADD COLUMN IF NOT EXISTS \"content\" text",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "text", pos: 4, not_null: true}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "text", pos: 4, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_prompts.description",
@@ -1370,9 +1863,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_prompts ADD COLUMN IF NOT EXISTS \"description\" text",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "text", pos: 3, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "text", pos: 3, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_prompts.enabled",
@@ -1382,9 +1875,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_prompts ADD COLUMN IF NOT EXISTS \"enabled\" boolean DEFAULT true NOT NULL",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: "true", type: "boolean", pos: 6, not_null: true}}],
+        backfill: :default,
         presence: :required,
-        backfill: :default
+        revisions: [{1, %{default: "true", type: "boolean", pos: 6, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_prompts.inserted_at",
@@ -1395,11 +1888,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_prompts ADD COLUMN IF NOT EXISTS \"inserted_at\" timestamp with time zone",
         since: 1,
         class: :column,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1, %{default: nil, type: "timestamp with time zone", pos: 11, not_null: true}}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_prompts.last_used_at",
@@ -1410,11 +1903,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_prompts ADD COLUMN IF NOT EXISTS \"last_used_at\" timestamp with time zone",
         since: 1,
         class: :column,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1, %{default: nil, type: "timestamp with time zone", pos: 9, not_null: false}}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_prompts.metadata",
@@ -1424,9 +1917,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_prompts ADD COLUMN IF NOT EXISTS \"metadata\" jsonb DEFAULT '{}'::jsonb NOT NULL",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: "'{}'::jsonb", type: "jsonb", pos: 10, not_null: true}}],
+        backfill: :default,
         presence: :required,
-        backfill: :default
+        revisions: [{1, %{default: "'{}'::jsonb", type: "jsonb", pos: 10, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_prompts.name",
@@ -1436,9 +1929,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_prompts ADD COLUMN IF NOT EXISTS \"name\" character varying(255)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 1, not_null: true}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 1, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_prompts.slug",
@@ -1448,9 +1941,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_prompts ADD COLUMN IF NOT EXISTS \"slug\" character varying(255)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 2, not_null: true}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 2, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_prompts.sort_order",
@@ -1461,9 +1954,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_prompts ADD COLUMN IF NOT EXISTS \"sort_order\" integer DEFAULT 0 NOT NULL",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: "0", type: "integer", pos: 7, not_null: true}}],
+        backfill: :default,
         presence: :required,
-        backfill: :default
+        revisions: [{1, %{default: "0", type: "integer", pos: 7, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_prompts.system_prompt",
@@ -1474,9 +1967,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_prompts ADD COLUMN IF NOT EXISTS \"system_prompt\" text",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "text", pos: 14, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "text", pos: 14, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_prompts.updated_at",
@@ -1487,11 +1980,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_prompts ADD COLUMN IF NOT EXISTS \"updated_at\" timestamp with time zone",
         since: 1,
         class: :column,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1, %{default: nil, type: "timestamp with time zone", pos: 12, not_null: true}}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_prompts.usage_count",
@@ -1502,9 +1995,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_prompts ADD COLUMN IF NOT EXISTS \"usage_count\" integer DEFAULT 0 NOT NULL",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: "0", type: "integer", pos: 8, not_null: true}}],
+        backfill: :default,
         presence: :required,
-        backfill: :default
+        revisions: [{1, %{default: "0", type: "integer", pos: 8, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_prompts.uuid",
@@ -1514,11 +2007,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_prompts ADD COLUMN IF NOT EXISTS \"uuid\" uuid DEFAULT __SCHEMA__.uuid_generate_v7() NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1, %{default: "__SCHEMA__.uuid_generate_v7()", type: "uuid", pos: 13, not_null: true}}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_prompts.variables",
@@ -1528,6 +2021,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_prompts ADD COLUMN IF NOT EXISTS \"variables\" character varying(255)[] DEFAULT ARRAY[]::character varying[] NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -1536,9 +2031,7 @@ defmodule PhoenixKitAI.ExpectedSchema do
              pos: 5,
              not_null: true
            }}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_requests.cost",
@@ -1548,9 +2041,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD COLUMN IF NOT EXISTS \"cost\" numeric(28,18)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "numeric(28,18)", pos: 7, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "numeric(28,18)", pos: 7, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_requests.endpoint_name",
@@ -1561,11 +2054,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD COLUMN IF NOT EXISTS \"endpoint_name\" character varying(100)",
         since: 1,
         class: :column,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1, %{default: nil, type: "character varying(100)", pos: 14, not_null: false}}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_requests.endpoint_uuid",
@@ -1576,9 +2069,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD COLUMN IF NOT EXISTS \"endpoint_uuid\" uuid",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "uuid", pos: 18, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "uuid", pos: 18, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_requests.error_message",
@@ -1589,9 +2082,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD COLUMN IF NOT EXISTS \"error_message\" text",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "text", pos: 10, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "text", pos: 10, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_requests.input_tokens",
@@ -1602,9 +2095,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD COLUMN IF NOT EXISTS \"input_tokens\" integer DEFAULT 0 NOT NULL",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: "0", type: "integer", pos: 4, not_null: true}}],
+        backfill: :default,
         presence: :required,
-        backfill: :default
+        revisions: [{1, %{default: "0", type: "integer", pos: 4, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_requests.inserted_at",
@@ -1615,11 +2108,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD COLUMN IF NOT EXISTS \"inserted_at\" timestamp with time zone",
         since: 1,
         class: :column,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1, %{default: nil, type: "timestamp with time zone", pos: 12, not_null: true}}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_requests.latency_ms",
@@ -1630,9 +2123,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD COLUMN IF NOT EXISTS \"latency_ms\" integer",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "integer", pos: 8, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "integer", pos: 8, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_requests.metadata",
@@ -1642,9 +2135,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD COLUMN IF NOT EXISTS \"metadata\" jsonb DEFAULT '{}'::jsonb",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: "'{}'::jsonb", type: "jsonb", pos: 11, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: "'{}'::jsonb", type: "jsonb", pos: 11, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_requests.model",
@@ -1654,9 +2147,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD COLUMN IF NOT EXISTS \"model\" character varying(150)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(150)", pos: 2, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(150)", pos: 2, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_requests.output_tokens",
@@ -1667,9 +2160,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD COLUMN IF NOT EXISTS \"output_tokens\" integer DEFAULT 0 NOT NULL",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: "0", type: "integer", pos: 5, not_null: true}}],
+        backfill: :default,
         presence: :required,
-        backfill: :default
+        revisions: [{1, %{default: "0", type: "integer", pos: 5, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_requests.prompt_name",
@@ -1680,11 +2173,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD COLUMN IF NOT EXISTS \"prompt_name\" character varying(255)",
         since: 1,
         class: :column,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1, %{default: nil, type: "character varying(255)", pos: 16, not_null: false}}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_requests.prompt_uuid",
@@ -1695,9 +2188,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD COLUMN IF NOT EXISTS \"prompt_uuid\" uuid",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "uuid", pos: 19, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "uuid", pos: 19, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_requests.request_type",
@@ -1708,6 +2201,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD COLUMN IF NOT EXISTS \"request_type\" character varying(50) DEFAULT 'text_completion'::character varying NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -1716,9 +2211,7 @@ defmodule PhoenixKitAI.ExpectedSchema do
              pos: 3,
              not_null: true
            }}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_requests.slot_index",
@@ -1729,9 +2222,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD COLUMN IF NOT EXISTS \"slot_index\" integer",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "integer", pos: 1, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "integer", pos: 1, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_requests.status",
@@ -1741,6 +2234,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD COLUMN IF NOT EXISTS \"status\" character varying(20) DEFAULT 'success'::character varying NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -1749,9 +2244,7 @@ defmodule PhoenixKitAI.ExpectedSchema do
              pos: 9,
              not_null: true
            }}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_requests.subject_key",
@@ -1762,11 +2255,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD COLUMN IF NOT EXISTS \"subject_key\" character varying(255)",
         since: 1,
         class: :column,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1, %{default: nil, type: "character varying(255)", pos: 20, not_null: false}}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_requests.total_tokens",
@@ -1777,9 +2270,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD COLUMN IF NOT EXISTS \"total_tokens\" integer DEFAULT 0 NOT NULL",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: "0", type: "integer", pos: 6, not_null: true}}],
+        backfill: :default,
         presence: :required,
-        backfill: :default
+        revisions: [{1, %{default: "0", type: "integer", pos: 6, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_requests.updated_at",
@@ -1790,11 +2283,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD COLUMN IF NOT EXISTS \"updated_at\" timestamp with time zone",
         since: 1,
         class: :column,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1, %{default: nil, type: "timestamp with time zone", pos: 13, not_null: true}}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_requests.user_uuid",
@@ -1805,9 +2298,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD COLUMN IF NOT EXISTS \"user_uuid\" uuid",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "uuid", pos: 17, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "uuid", pos: 17, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_requests.uuid",
@@ -1817,11 +2310,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD COLUMN IF NOT EXISTS \"uuid\" uuid DEFAULT __SCHEMA__.uuid_generate_v7() NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1, %{default: "__SCHEMA__.uuid_generate_v7()", type: "uuid", pos: 15, not_null: true}}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_reviews.decided_at",
@@ -1832,11 +2325,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_reviews ADD COLUMN IF NOT EXISTS \"decided_at\" timestamp without time zone",
         since: 1,
         class: :column,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1, %{default: nil, type: "timestamp without time zone", pos: 9, not_null: false}}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_reviews.decided_by_uuid",
@@ -1847,9 +2340,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_reviews ADD COLUMN IF NOT EXISTS \"decided_by_uuid\" uuid",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "uuid", pos: 8, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "uuid", pos: 8, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_reviews.decision_note",
@@ -1860,9 +2353,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_reviews ADD COLUMN IF NOT EXISTS \"decision_note\" text",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "text", pos: 10, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "text", pos: 10, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_reviews.inserted_at",
@@ -1873,11 +2366,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_reviews ADD COLUMN IF NOT EXISTS \"inserted_at\" timestamp without time zone",
         since: 1,
         class: :column,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1, %{default: nil, type: "timestamp without time zone", pos: 12, not_null: true}}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_reviews.kind",
@@ -1887,9 +2380,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_reviews ADD COLUMN IF NOT EXISTS \"kind\" character varying(100)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(100)", pos: 2, not_null: true}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(100)", pos: 2, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_reviews.metadata",
@@ -1899,9 +2392,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_reviews ADD COLUMN IF NOT EXISTS \"metadata\" jsonb DEFAULT '{}'::jsonb NOT NULL",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: "'{}'::jsonb", type: "jsonb", pos: 11, not_null: true}}],
+        backfill: :default,
         presence: :required,
-        backfill: :default
+        revisions: [{1, %{default: "'{}'::jsonb", type: "jsonb", pos: 11, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_reviews.payload",
@@ -1911,9 +2404,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_reviews ADD COLUMN IF NOT EXISTS \"payload\" jsonb DEFAULT '{}'::jsonb NOT NULL",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: "'{}'::jsonb", type: "jsonb", pos: 6, not_null: true}}],
+        backfill: :default,
         presence: :required,
-        backfill: :default
+        revisions: [{1, %{default: "'{}'::jsonb", type: "jsonb", pos: 6, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_reviews.request_uuid",
@@ -1924,9 +2417,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_reviews ADD COLUMN IF NOT EXISTS \"request_uuid\" uuid",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "uuid", pos: 5, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "uuid", pos: 5, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_reviews.status",
@@ -1936,6 +2429,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_reviews ADD COLUMN IF NOT EXISTS \"status\" character varying(16) DEFAULT 'pending'::character varying NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -1944,9 +2439,7 @@ defmodule PhoenixKitAI.ExpectedSchema do
              pos: 7,
              not_null: true
            }}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_reviews.subject_id",
@@ -1957,9 +2450,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_reviews ADD COLUMN IF NOT EXISTS \"subject_id\" character varying(255)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 4, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 4, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_reviews.subject_type",
@@ -1970,9 +2463,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_reviews ADD COLUMN IF NOT EXISTS \"subject_type\" character varying(100)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(100)", pos: 3, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(100)", pos: 3, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_reviews.updated_at",
@@ -1983,11 +2476,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_reviews ADD COLUMN IF NOT EXISTS \"updated_at\" timestamp without time zone",
         since: 1,
         class: :column,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1, %{default: nil, type: "timestamp without time zone", pos: 13, not_null: true}}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_reviews.uuid",
@@ -1997,11 +2490,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_reviews ADD COLUMN IF NOT EXISTS \"uuid\" uuid DEFAULT __SCHEMA__.uuid_generate_v7() NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1, %{default: "__SCHEMA__.uuid_generate_v7()", type: "uuid", pos: 1, not_null: true}}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_task_settings.auto_block_threshold",
@@ -2013,9 +2506,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_settings ADD COLUMN IF NOT EXISTS \"auto_block_threshold\" integer",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "integer", pos: 7, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "integer", pos: 7, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_task_settings.classifier_endpoint_uuid",
@@ -2031,9 +2524,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_settings ADD COLUMN IF NOT EXISTS \"classifier_endpoint_uuid\" uuid",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "uuid", pos: 5, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "uuid", pos: 5, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_task_settings.classifier_sample_percent",
@@ -2049,9 +2542,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_settings ADD COLUMN IF NOT EXISTS \"classifier_sample_percent\" integer",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "integer", pos: 6, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "integer", pos: 6, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_task_settings.guard_mode",
@@ -2063,9 +2556,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_settings ADD COLUMN IF NOT EXISTS \"guard_mode\" character varying(32)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(32)", pos: 4, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(32)", pos: 4, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_task_settings.inserted_at",
@@ -2077,11 +2570,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_settings ADD COLUMN IF NOT EXISTS \"inserted_at\" timestamp without time zone DEFAULT now() NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1, %{default: "now()", type: "timestamp without time zone", pos: 11, not_null: true}}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_task_settings.limits",
@@ -2092,9 +2585,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_settings ADD COLUMN IF NOT EXISTS \"limits\" jsonb DEFAULT '{}'::jsonb NOT NULL",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: "'{}'::jsonb", type: "jsonb", pos: 8, not_null: true}}],
+        backfill: :default,
         presence: :required,
-        backfill: :default
+        revisions: [{1, %{default: "'{}'::jsonb", type: "jsonb", pos: 8, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_task_settings.purpose_override",
@@ -2106,9 +2599,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_settings ADD COLUMN IF NOT EXISTS \"purpose_override\" text",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "text", pos: 3, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "text", pos: 3, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_task_settings.task_key",
@@ -2119,9 +2612,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_settings ADD COLUMN IF NOT EXISTS \"task_key\" character varying(255)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 2, not_null: true}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 2, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_task_settings.updated_at",
@@ -2133,11 +2626,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_settings ADD COLUMN IF NOT EXISTS \"updated_at\" timestamp without time zone DEFAULT now() NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1, %{default: "now()", type: "timestamp without time zone", pos: 12, not_null: true}}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_task_settings.updated_by_uuid",
@@ -2149,9 +2642,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_settings ADD COLUMN IF NOT EXISTS \"updated_by_uuid\" uuid",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "uuid", pos: 10, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "uuid", pos: 10, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_task_settings.uuid",
@@ -2162,11 +2655,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_settings ADD COLUMN IF NOT EXISTS \"uuid\" uuid DEFAULT __SCHEMA__.uuid_generate_v7() NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1, %{default: "__SCHEMA__.uuid_generate_v7()", type: "uuid", pos: 1, not_null: true}}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_task_settings.warn_percent",
@@ -2178,9 +2671,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_settings ADD COLUMN IF NOT EXISTS \"warn_percent\" integer",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "integer", pos: 9, not_null: false}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "integer", pos: 9, not_null: false}}]
       },
       %{
         id: "column:phoenix_kit_ai_task_user_limits.inserted_at",
@@ -2192,11 +2685,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_user_limits ADD COLUMN IF NOT EXISTS \"inserted_at\" timestamp without time zone DEFAULT now() NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1, %{default: "now()", type: "timestamp without time zone", pos: 5, not_null: true}}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_task_user_limits.limits",
@@ -2207,9 +2700,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_user_limits ADD COLUMN IF NOT EXISTS \"limits\" jsonb DEFAULT '{}'::jsonb NOT NULL",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: "'{}'::jsonb", type: "jsonb", pos: 4, not_null: true}}],
+        backfill: :default,
         presence: :required,
-        backfill: :default
+        revisions: [{1, %{default: "'{}'::jsonb", type: "jsonb", pos: 4, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_task_user_limits.task_key",
@@ -2221,9 +2714,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_user_limits ADD COLUMN IF NOT EXISTS \"task_key\" character varying(255)",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 2, not_null: true}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "character varying(255)", pos: 2, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_task_user_limits.updated_at",
@@ -2235,11 +2728,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_user_limits ADD COLUMN IF NOT EXISTS \"updated_at\" timestamp without time zone DEFAULT now() NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1, %{default: "now()", type: "timestamp without time zone", pos: 6, not_null: true}}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "column:phoenix_kit_ai_task_user_limits.user_uuid",
@@ -2251,9 +2744,9 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_user_limits ADD COLUMN IF NOT EXISTS \"user_uuid\" uuid",
         since: 1,
         class: :column,
-        revisions: [{1, %{default: nil, type: "uuid", pos: 3, not_null: true}}],
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [{1, %{default: nil, type: "uuid", pos: 3, not_null: true}}]
       },
       %{
         id: "column:phoenix_kit_ai_task_user_limits.uuid",
@@ -2264,11 +2757,11 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_user_limits ADD COLUMN IF NOT EXISTS \"uuid\" uuid DEFAULT __SCHEMA__.uuid_generate_v7() NOT NULL",
         since: 1,
         class: :column,
+        backfill: :default,
+        presence: :required,
         revisions: [
           {1, %{default: "__SCHEMA__.uuid_generate_v7()", type: "uuid", pos: 1, not_null: true}}
-        ],
-        presence: :required,
-        backfill: :default
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_content_hashes_namespace_checked_at_index",
@@ -2284,6 +2777,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_content_hashes_namespace_checked_at_index ON __SCHEMA__.phoenix_kit_ai_content_hashes USING btree (namespace, checked_at)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2291,15 +2786,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["namespace", "checked_at"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_content_hashes_namespace_checked_at_index ON __SCHEMA__.phoenix_kit_ai_content_hashes USING btree (namespace, checked_at)",
              predicate: nil,
              opclasses: ["text_ops", "timestamp_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_content_hashes_namespace_checked_at_index ON __SCHEMA__.phoenix_kit_ai_content_hashes USING btree (namespace, checked_at)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_content_hashes_namespace_source_key_index",
@@ -2315,6 +2808,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE UNIQUE INDEX IF NOT EXISTS phoenix_kit_ai_content_hashes_namespace_source_key_index ON __SCHEMA__.phoenix_kit_ai_content_hashes USING btree (namespace, source_key)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2322,15 +2817,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["namespace", "source_key"],
              unique: true,
              method: "btree",
-             definition:
-               "CREATE UNIQUE INDEX phoenix_kit_ai_content_hashes_namespace_source_key_index ON __SCHEMA__.phoenix_kit_ai_content_hashes USING btree (namespace, source_key)",
              predicate: nil,
              opclasses: ["text_ops", "text_ops"],
+             definition:
+               "CREATE UNIQUE INDEX phoenix_kit_ai_content_hashes_namespace_source_key_index ON __SCHEMA__.phoenix_kit_ai_content_hashes USING btree (namespace, source_key)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_endpoints_enabled_idx",
@@ -2346,6 +2839,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_endpoints_enabled_idx ON __SCHEMA__.phoenix_kit_ai_endpoints USING btree (enabled)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2353,15 +2848,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["enabled"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_endpoints_enabled_idx ON __SCHEMA__.phoenix_kit_ai_endpoints USING btree (enabled)",
              predicate: nil,
              opclasses: ["bool_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_endpoints_enabled_idx ON __SCHEMA__.phoenix_kit_ai_endpoints USING btree (enabled)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_endpoints_integration_uuid_index",
@@ -2377,6 +2870,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_endpoints_integration_uuid_index ON __SCHEMA__.phoenix_kit_ai_endpoints USING btree (integration_uuid)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2384,15 +2879,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["integration_uuid"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_endpoints_integration_uuid_index ON __SCHEMA__.phoenix_kit_ai_endpoints USING btree (integration_uuid)",
              predicate: nil,
              opclasses: ["uuid_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_endpoints_integration_uuid_index ON __SCHEMA__.phoenix_kit_ai_endpoints USING btree (integration_uuid)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_endpoints_name_index",
@@ -2408,6 +2901,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE UNIQUE INDEX IF NOT EXISTS phoenix_kit_ai_endpoints_name_index ON __SCHEMA__.phoenix_kit_ai_endpoints USING btree (lower((name)::text))",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2415,15 +2910,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["lower(name::text)"],
              unique: true,
              method: "btree",
-             definition:
-               "CREATE UNIQUE INDEX phoenix_kit_ai_endpoints_name_index ON __SCHEMA__.phoenix_kit_ai_endpoints USING btree (lower((name)::text))",
              predicate: nil,
              opclasses: ["text_ops"],
+             definition:
+               "CREATE UNIQUE INDEX phoenix_kit_ai_endpoints_name_index ON __SCHEMA__.phoenix_kit_ai_endpoints USING btree (lower((name)::text))",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_endpoints_sort_order_idx",
@@ -2439,6 +2932,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_endpoints_sort_order_idx ON __SCHEMA__.phoenix_kit_ai_endpoints USING btree (sort_order)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2446,15 +2941,230 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["sort_order"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_endpoints_sort_order_idx ON __SCHEMA__.phoenix_kit_ai_endpoints USING btree (sort_order)",
              predicate: nil,
              opclasses: ["int4_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_endpoints_sort_order_idx ON __SCHEMA__.phoenix_kit_ai_endpoints USING btree (sort_order)",
              name_template: nil
            }}
-        ],
+        ]
+      },
+      %{
+        id: "index:phoenix_kit_ai_experiment_results_experiment_index",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{
+             name: "phoenix_kit_ai_experiment_results_experiment_index",
+             table: "phoenix_kit_ai_experiment_results",
+             kind: :index
+           }},
+        create:
+          "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_experiment_results_experiment_index ON __SCHEMA__.phoenix_kit_ai_experiment_results USING btree (experiment_uuid, \"position\")",
+        since: 1,
+        class: :index,
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [
+          {1,
+           %{
+             table: "phoenix_kit_ai_experiment_results",
+             keys: ["experiment_uuid", "\"position\""],
+             unique: false,
+             method: "btree",
+             predicate: nil,
+             opclasses: ["uuid_ops", "int4_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_experiment_results_experiment_index ON __SCHEMA__.phoenix_kit_ai_experiment_results USING btree (experiment_uuid, \"position\")",
+             name_template: nil
+           }}
+        ]
+      },
+      %{
+        id: "index:phoenix_kit_ai_experiment_results_model_index",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{
+             name: "phoenix_kit_ai_experiment_results_model_index",
+             table: "phoenix_kit_ai_experiment_results",
+             kind: :index
+           }},
+        create:
+          "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_experiment_results_model_index ON __SCHEMA__.phoenix_kit_ai_experiment_results USING btree (model)",
+        since: 1,
+        class: :index,
+        backfill: nil,
+        presence: :required,
+        revisions: [
+          {1,
+           %{
+             table: "phoenix_kit_ai_experiment_results",
+             keys: ["model"],
+             unique: false,
+             method: "btree",
+             predicate: nil,
+             opclasses: ["text_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_experiment_results_model_index ON __SCHEMA__.phoenix_kit_ai_experiment_results USING btree (model)",
+             name_template: nil
+           }}
+        ]
+      },
+      %{
+        id: "index:phoenix_kit_ai_experiment_results_request_uuid_index",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{
+             name: "phoenix_kit_ai_experiment_results_request_uuid_index",
+             table: "phoenix_kit_ai_experiment_results",
+             kind: :index
+           }},
+        create:
+          "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_experiment_results_request_uuid_index ON __SCHEMA__.phoenix_kit_ai_experiment_results USING btree (request_uuid) WHERE (request_uuid IS NOT NULL)",
+        since: 1,
+        class: :index,
+        backfill: nil,
+        presence: :required,
+        revisions: [
+          {1,
+           %{
+             table: "phoenix_kit_ai_experiment_results",
+             keys: ["request_uuid"],
+             unique: false,
+             method: "btree",
+             predicate: "(request_uuid IS NOT NULL)",
+             opclasses: ["uuid_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_experiment_results_request_uuid_index ON __SCHEMA__.phoenix_kit_ai_experiment_results USING btree (request_uuid) WHERE (request_uuid IS NOT NULL)",
+             name_template: nil
+           }}
+        ]
+      },
+      %{
+        id: "index:phoenix_kit_ai_experiments_inserted_at_index",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{
+             name: "phoenix_kit_ai_experiments_inserted_at_index",
+             table: "phoenix_kit_ai_experiments",
+             kind: :index
+           }},
+        create:
+          "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_experiments_inserted_at_index ON __SCHEMA__.phoenix_kit_ai_experiments USING btree (inserted_at DESC)",
+        since: 1,
+        class: :index,
+        backfill: nil,
+        presence: :required,
+        revisions: [
+          {1,
+           %{
+             table: "phoenix_kit_ai_experiments",
+             keys: ["inserted_at"],
+             unique: false,
+             method: "btree",
+             predicate: nil,
+             opclasses: ["timestamp_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_experiments_inserted_at_index ON __SCHEMA__.phoenix_kit_ai_experiments USING btree (inserted_at DESC)",
+             name_template: nil
+           }}
+        ]
+      },
+      %{
+        id: "index:phoenix_kit_ai_experiments_parent_uuid_index",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{
+             name: "phoenix_kit_ai_experiments_parent_uuid_index",
+             table: "phoenix_kit_ai_experiments",
+             kind: :index
+           }},
+        create:
+          "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_experiments_parent_uuid_index ON __SCHEMA__.phoenix_kit_ai_experiments USING btree (parent_uuid) WHERE (parent_uuid IS NOT NULL)",
+        since: 1,
+        class: :index,
+        backfill: nil,
+        presence: :required,
+        revisions: [
+          {1,
+           %{
+             table: "phoenix_kit_ai_experiments",
+             keys: ["parent_uuid"],
+             unique: false,
+             method: "btree",
+             predicate: "(parent_uuid IS NOT NULL)",
+             opclasses: ["uuid_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_experiments_parent_uuid_index ON __SCHEMA__.phoenix_kit_ai_experiments USING btree (parent_uuid) WHERE (parent_uuid IS NOT NULL)",
+             name_template: nil
+           }}
+        ]
+      },
+      %{
+        id: "index:phoenix_kit_ai_experiments_starred_index",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{
+             name: "phoenix_kit_ai_experiments_starred_index",
+             table: "phoenix_kit_ai_experiments",
+             kind: :index
+           }},
+        create:
+          "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_experiments_starred_index ON __SCHEMA__.phoenix_kit_ai_experiments USING btree (inserted_at DESC) WHERE starred",
+        since: 1,
+        class: :index,
+        backfill: nil,
+        presence: :required,
+        revisions: [
+          {1,
+           %{
+             table: "phoenix_kit_ai_experiments",
+             keys: ["inserted_at"],
+             unique: false,
+             method: "btree",
+             predicate: "starred",
+             opclasses: ["timestamp_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_experiments_starred_index ON __SCHEMA__.phoenix_kit_ai_experiments USING btree (inserted_at DESC) WHERE starred",
+             name_template: nil
+           }}
+        ]
+      },
+      %{
+        id: "index:phoenix_kit_ai_experiments_user_uuid_index",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{
+             name: "phoenix_kit_ai_experiments_user_uuid_index",
+             table: "phoenix_kit_ai_experiments",
+             kind: :index
+           }},
+        create:
+          "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_experiments_user_uuid_index ON __SCHEMA__.phoenix_kit_ai_experiments USING btree (user_uuid, inserted_at DESC)",
+        since: 1,
+        class: :index,
+        backfill: nil,
+        presence: :required,
+        revisions: [
+          {1,
+           %{
+             table: "phoenix_kit_ai_experiments",
+             keys: ["user_uuid", "inserted_at"],
+             unique: false,
+             method: "btree",
+             predicate: nil,
+             opclasses: ["uuid_ops", "timestamp_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_experiments_user_uuid_index ON __SCHEMA__.phoenix_kit_ai_experiments USING btree (user_uuid, inserted_at DESC)",
+             name_template: nil
+           }}
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_guard_blocks_active_index",
@@ -2470,6 +3180,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE UNIQUE INDEX IF NOT EXISTS phoenix_kit_ai_guard_blocks_active_index ON __SCHEMA__.phoenix_kit_ai_guard_blocks USING btree (block_group, user_uuid) WHERE (lifted_at IS NULL)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2477,15 +3189,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["block_group", "user_uuid"],
              unique: true,
              method: "btree",
-             definition:
-               "CREATE UNIQUE INDEX phoenix_kit_ai_guard_blocks_active_index ON __SCHEMA__.phoenix_kit_ai_guard_blocks USING btree (block_group, user_uuid) WHERE (lifted_at IS NULL)",
              predicate: "(lifted_at IS NULL)",
              opclasses: ["text_ops", "uuid_ops"],
+             definition:
+               "CREATE UNIQUE INDEX phoenix_kit_ai_guard_blocks_active_index ON __SCHEMA__.phoenix_kit_ai_guard_blocks USING btree (block_group, user_uuid) WHERE (lifted_at IS NULL)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_guard_blocks_blocked_by_uuid_index",
@@ -2501,6 +3211,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_guard_blocks_blocked_by_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_blocks USING btree (blocked_by_uuid) WHERE (blocked_by_uuid IS NOT NULL)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2508,15 +3220,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["blocked_by_uuid"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_guard_blocks_blocked_by_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_blocks USING btree (blocked_by_uuid) WHERE (blocked_by_uuid IS NOT NULL)",
              predicate: "(blocked_by_uuid IS NOT NULL)",
              opclasses: ["uuid_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_guard_blocks_blocked_by_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_blocks USING btree (blocked_by_uuid) WHERE (blocked_by_uuid IS NOT NULL)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_guard_blocks_lifted_by_uuid_index",
@@ -2532,6 +3242,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_guard_blocks_lifted_by_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_blocks USING btree (lifted_by_uuid) WHERE (lifted_by_uuid IS NOT NULL)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2539,15 +3251,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["lifted_by_uuid"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_guard_blocks_lifted_by_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_blocks USING btree (lifted_by_uuid) WHERE (lifted_by_uuid IS NOT NULL)",
              predicate: "(lifted_by_uuid IS NOT NULL)",
              opclasses: ["uuid_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_guard_blocks_lifted_by_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_blocks USING btree (lifted_by_uuid) WHERE (lifted_by_uuid IS NOT NULL)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_guard_blocks_origin_event_uuid_index",
@@ -2563,6 +3273,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_guard_blocks_origin_event_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_blocks USING btree (origin_event_uuid) WHERE (origin_event_uuid IS NOT NULL)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2570,15 +3282,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["origin_event_uuid"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_guard_blocks_origin_event_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_blocks USING btree (origin_event_uuid) WHERE (origin_event_uuid IS NOT NULL)",
              predicate: "(origin_event_uuid IS NOT NULL)",
              opclasses: ["uuid_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_guard_blocks_origin_event_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_blocks USING btree (origin_event_uuid) WHERE (origin_event_uuid IS NOT NULL)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_guard_blocks_user_uuid_index",
@@ -2594,6 +3304,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_guard_blocks_user_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_blocks USING btree (user_uuid)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2601,15 +3313,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["user_uuid"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_guard_blocks_user_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_blocks USING btree (user_uuid)",
              predicate: nil,
              opclasses: ["uuid_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_guard_blocks_user_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_blocks USING btree (user_uuid)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_guard_events_actor_uuid_index",
@@ -2625,6 +3335,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_guard_events_actor_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_events USING btree (actor_uuid) WHERE (actor_uuid IS NOT NULL)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2632,15 +3344,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["actor_uuid"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_guard_events_actor_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_events USING btree (actor_uuid) WHERE (actor_uuid IS NOT NULL)",
              predicate: "(actor_uuid IS NOT NULL)",
              opclasses: ["uuid_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_guard_events_actor_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_events USING btree (actor_uuid) WHERE (actor_uuid IS NOT NULL)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_guard_events_dedupe_key_index",
@@ -2656,6 +3366,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE UNIQUE INDEX IF NOT EXISTS phoenix_kit_ai_guard_events_dedupe_key_index ON __SCHEMA__.phoenix_kit_ai_guard_events USING btree (dedupe_key) WHERE (dedupe_key IS NOT NULL)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2663,15 +3375,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["dedupe_key"],
              unique: true,
              method: "btree",
-             definition:
-               "CREATE UNIQUE INDEX phoenix_kit_ai_guard_events_dedupe_key_index ON __SCHEMA__.phoenix_kit_ai_guard_events USING btree (dedupe_key) WHERE (dedupe_key IS NOT NULL)",
              predicate: "(dedupe_key IS NOT NULL)",
              opclasses: ["text_ops"],
+             definition:
+               "CREATE UNIQUE INDEX phoenix_kit_ai_guard_events_dedupe_key_index ON __SCHEMA__.phoenix_kit_ai_guard_events USING btree (dedupe_key) WHERE (dedupe_key IS NOT NULL)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_guard_events_endpoint_uuid_index",
@@ -2687,6 +3397,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_guard_events_endpoint_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_events USING btree (endpoint_uuid) WHERE (endpoint_uuid IS NOT NULL)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2694,15 +3406,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["endpoint_uuid"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_guard_events_endpoint_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_events USING btree (endpoint_uuid) WHERE (endpoint_uuid IS NOT NULL)",
              predicate: "(endpoint_uuid IS NOT NULL)",
              opclasses: ["uuid_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_guard_events_endpoint_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_events USING btree (endpoint_uuid) WHERE (endpoint_uuid IS NOT NULL)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_guard_events_request_uuid_index",
@@ -2718,6 +3428,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_guard_events_request_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_events USING btree (request_uuid) WHERE (request_uuid IS NOT NULL)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2725,15 +3437,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["request_uuid"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_guard_events_request_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_events USING btree (request_uuid) WHERE (request_uuid IS NOT NULL)",
              predicate: "(request_uuid IS NOT NULL)",
              opclasses: ["uuid_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_guard_events_request_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_events USING btree (request_uuid) WHERE (request_uuid IS NOT NULL)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_guard_events_task_kind_inserted_at_index",
@@ -2749,6 +3459,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_guard_events_task_kind_inserted_at_index ON __SCHEMA__.phoenix_kit_ai_guard_events USING btree (task_key, kind, inserted_at)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2756,15 +3468,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["task_key", "kind", "inserted_at"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_guard_events_task_kind_inserted_at_index ON __SCHEMA__.phoenix_kit_ai_guard_events USING btree (task_key, kind, inserted_at)",
              predicate: nil,
              opclasses: ["text_ops", "text_ops", "timestamp_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_guard_events_task_kind_inserted_at_index ON __SCHEMA__.phoenix_kit_ai_guard_events USING btree (task_key, kind, inserted_at)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_guard_events_user_uuid_index",
@@ -2780,6 +3490,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_guard_events_user_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_events USING btree (user_uuid) WHERE (user_uuid IS NOT NULL)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2787,15 +3499,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["user_uuid"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_guard_events_user_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_events USING btree (user_uuid) WHERE (user_uuid IS NOT NULL)",
              predicate: "(user_uuid IS NOT NULL)",
              opclasses: ["uuid_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_guard_events_user_uuid_index ON __SCHEMA__.phoenix_kit_ai_guard_events USING btree (user_uuid) WHERE (user_uuid IS NOT NULL)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_model_capabilities_base_url_model_index",
@@ -2811,6 +3521,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE UNIQUE INDEX IF NOT EXISTS phoenix_kit_ai_model_capabilities_base_url_model_index ON __SCHEMA__.phoenix_kit_ai_model_capabilities USING btree (base_url, model)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2818,15 +3530,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["base_url", "model"],
              unique: true,
              method: "btree",
-             definition:
-               "CREATE UNIQUE INDEX phoenix_kit_ai_model_capabilities_base_url_model_index ON __SCHEMA__.phoenix_kit_ai_model_capabilities USING btree (base_url, model)",
              predicate: nil,
              opclasses: ["text_ops", "text_ops"],
+             definition:
+               "CREATE UNIQUE INDEX phoenix_kit_ai_model_capabilities_base_url_model_index ON __SCHEMA__.phoenix_kit_ai_model_capabilities USING btree (base_url, model)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_prompts_enabled_idx",
@@ -2842,6 +3552,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_prompts_enabled_idx ON __SCHEMA__.phoenix_kit_ai_prompts USING btree (enabled)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2849,15 +3561,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["enabled"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_prompts_enabled_idx ON __SCHEMA__.phoenix_kit_ai_prompts USING btree (enabled)",
              predicate: nil,
              opclasses: ["bool_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_prompts_enabled_idx ON __SCHEMA__.phoenix_kit_ai_prompts USING btree (enabled)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_prompts_name_uidx",
@@ -2873,6 +3583,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE UNIQUE INDEX IF NOT EXISTS phoenix_kit_ai_prompts_name_uidx ON __SCHEMA__.phoenix_kit_ai_prompts USING btree (name)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2880,15 +3592,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["name"],
              unique: true,
              method: "btree",
-             definition:
-               "CREATE UNIQUE INDEX phoenix_kit_ai_prompts_name_uidx ON __SCHEMA__.phoenix_kit_ai_prompts USING btree (name)",
              predicate: nil,
              opclasses: ["text_ops"],
+             definition:
+               "CREATE UNIQUE INDEX phoenix_kit_ai_prompts_name_uidx ON __SCHEMA__.phoenix_kit_ai_prompts USING btree (name)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_prompts_slug_uidx",
@@ -2904,6 +3614,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE UNIQUE INDEX IF NOT EXISTS phoenix_kit_ai_prompts_slug_uidx ON __SCHEMA__.phoenix_kit_ai_prompts USING btree (slug)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2911,15 +3623,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["slug"],
              unique: true,
              method: "btree",
-             definition:
-               "CREATE UNIQUE INDEX phoenix_kit_ai_prompts_slug_uidx ON __SCHEMA__.phoenix_kit_ai_prompts USING btree (slug)",
              predicate: nil,
              opclasses: ["text_ops"],
+             definition:
+               "CREATE UNIQUE INDEX phoenix_kit_ai_prompts_slug_uidx ON __SCHEMA__.phoenix_kit_ai_prompts USING btree (slug)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_prompts_sort_order_idx",
@@ -2935,6 +3645,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_prompts_sort_order_idx ON __SCHEMA__.phoenix_kit_ai_prompts USING btree (sort_order)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2942,15 +3654,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["sort_order"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_prompts_sort_order_idx ON __SCHEMA__.phoenix_kit_ai_prompts USING btree (sort_order)",
              predicate: nil,
              opclasses: ["int4_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_prompts_sort_order_idx ON __SCHEMA__.phoenix_kit_ai_prompts USING btree (sort_order)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_prompts_usage_count_idx",
@@ -2966,6 +3676,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_prompts_usage_count_idx ON __SCHEMA__.phoenix_kit_ai_prompts USING btree (usage_count)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -2973,15 +3685,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["usage_count"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_prompts_usage_count_idx ON __SCHEMA__.phoenix_kit_ai_prompts USING btree (usage_count)",
              predicate: nil,
              opclasses: ["int4_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_prompts_usage_count_idx ON __SCHEMA__.phoenix_kit_ai_prompts USING btree (usage_count)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_requests_endpoint_spend_idx",
@@ -2997,6 +3707,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_requests_endpoint_spend_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (endpoint_uuid, inserted_at) INCLUDE (cost) WHERE ((status)::text = 'success'::text)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3004,15 +3716,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["endpoint_uuid", "inserted_at", "cost"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_requests_endpoint_spend_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (endpoint_uuid, inserted_at) INCLUDE (cost) WHERE ((status)::text = 'success'::text)",
              predicate: "((status)::text = 'success'::text)",
              opclasses: ["uuid_ops", "timestamptz_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_requests_endpoint_spend_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (endpoint_uuid, inserted_at) INCLUDE (cost) WHERE ((status)::text = 'success'::text)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_requests_endpoint_uuid_idx",
@@ -3028,6 +3738,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_requests_endpoint_uuid_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (endpoint_uuid)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3035,15 +3747,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["endpoint_uuid"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_requests_endpoint_uuid_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (endpoint_uuid)",
              predicate: nil,
              opclasses: ["uuid_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_requests_endpoint_uuid_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (endpoint_uuid)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_requests_inserted_at_idx",
@@ -3059,6 +3769,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_requests_inserted_at_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (inserted_at)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3066,15 +3778,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["inserted_at"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_requests_inserted_at_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (inserted_at)",
              predicate: nil,
              opclasses: ["timestamptz_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_requests_inserted_at_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (inserted_at)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_requests_model_idx",
@@ -3090,6 +3800,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_requests_model_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (model)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3097,15 +3809,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["model"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_requests_model_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (model)",
              predicate: nil,
              opclasses: ["text_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_requests_model_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (model)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_requests_prompt_uuid_idx",
@@ -3121,6 +3831,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_requests_prompt_uuid_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (prompt_uuid)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3128,15 +3840,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["prompt_uuid"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_requests_prompt_uuid_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (prompt_uuid)",
              predicate: nil,
              opclasses: ["uuid_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_requests_prompt_uuid_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (prompt_uuid)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_requests_status_idx",
@@ -3152,6 +3862,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_requests_status_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (status)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3159,15 +3871,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["status"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_requests_status_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (status)",
              predicate: nil,
              opclasses: ["text_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_requests_status_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (status)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_requests_subject_spend_idx",
@@ -3183,6 +3893,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_requests_subject_spend_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (subject_key, inserted_at) INCLUDE (cost) WHERE (((status)::text = 'success'::text) AND (subject_key IS NOT NULL))",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3190,15 +3902,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["subject_key", "inserted_at", "cost"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_requests_subject_spend_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (subject_key, inserted_at) INCLUDE (cost) WHERE (((status)::text = 'success'::text) AND (subject_key IS NOT NULL))",
              predicate: "(((status)::text = 'success'::text) AND (subject_key IS NOT NULL))",
              opclasses: ["text_ops", "timestamptz_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_requests_subject_spend_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (subject_key, inserted_at) INCLUDE (cost) WHERE (((status)::text = 'success'::text) AND (subject_key IS NOT NULL))",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_requests_task_inserted_at_index",
@@ -3214,6 +3924,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_requests_task_inserted_at_index ON __SCHEMA__.phoenix_kit_ai_requests USING btree (((metadata ->> 'task'::text)), inserted_at)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3221,15 +3933,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["(metadata ->> 'task'::text)", "inserted_at"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_requests_task_inserted_at_index ON __SCHEMA__.phoenix_kit_ai_requests USING btree (((metadata ->> 'task'::text)), inserted_at)",
              predicate: nil,
              opclasses: ["text_ops", "timestamptz_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_requests_task_inserted_at_index ON __SCHEMA__.phoenix_kit_ai_requests USING btree (((metadata ->> 'task'::text)), inserted_at)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_requests_user_spend_idx",
@@ -3245,6 +3955,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_requests_user_spend_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (user_uuid, inserted_at) INCLUDE (cost) WHERE ((status)::text = 'success'::text)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3252,15 +3964,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["user_uuid", "inserted_at", "cost"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_requests_user_spend_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (user_uuid, inserted_at) INCLUDE (cost) WHERE ((status)::text = 'success'::text)",
              predicate: "((status)::text = 'success'::text)",
              opclasses: ["uuid_ops", "timestamptz_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_requests_user_spend_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (user_uuid, inserted_at) INCLUDE (cost) WHERE ((status)::text = 'success'::text)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_requests_user_uuid_idx",
@@ -3276,6 +3986,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_requests_user_uuid_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (user_uuid)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3283,15 +3995,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["user_uuid"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_requests_user_uuid_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (user_uuid)",
              predicate: nil,
              opclasses: ["uuid_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_requests_user_uuid_idx ON __SCHEMA__.phoenix_kit_ai_requests USING btree (user_uuid)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_reviews_decided_by_uuid_index",
@@ -3307,6 +4017,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_reviews_decided_by_uuid_index ON __SCHEMA__.phoenix_kit_ai_reviews USING btree (decided_by_uuid) WHERE (decided_by_uuid IS NOT NULL)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3314,15 +4026,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["decided_by_uuid"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_reviews_decided_by_uuid_index ON __SCHEMA__.phoenix_kit_ai_reviews USING btree (decided_by_uuid) WHERE (decided_by_uuid IS NOT NULL)",
              predicate: "(decided_by_uuid IS NOT NULL)",
              opclasses: ["uuid_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_reviews_decided_by_uuid_index ON __SCHEMA__.phoenix_kit_ai_reviews USING btree (decided_by_uuid) WHERE (decided_by_uuid IS NOT NULL)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_reviews_kind_status_index",
@@ -3338,6 +4048,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_reviews_kind_status_index ON __SCHEMA__.phoenix_kit_ai_reviews USING btree (kind, status)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3345,15 +4057,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["kind", "status"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_reviews_kind_status_index ON __SCHEMA__.phoenix_kit_ai_reviews USING btree (kind, status)",
              predicate: nil,
              opclasses: ["text_ops", "text_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_reviews_kind_status_index ON __SCHEMA__.phoenix_kit_ai_reviews USING btree (kind, status)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_reviews_request_uuid_index",
@@ -3369,6 +4079,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_reviews_request_uuid_index ON __SCHEMA__.phoenix_kit_ai_reviews USING btree (request_uuid) WHERE (request_uuid IS NOT NULL)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3376,15 +4088,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["request_uuid"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_reviews_request_uuid_index ON __SCHEMA__.phoenix_kit_ai_reviews USING btree (request_uuid) WHERE (request_uuid IS NOT NULL)",
              predicate: "(request_uuid IS NOT NULL)",
              opclasses: ["uuid_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_reviews_request_uuid_index ON __SCHEMA__.phoenix_kit_ai_reviews USING btree (request_uuid) WHERE (request_uuid IS NOT NULL)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_reviews_status_inserted_at_index",
@@ -3400,6 +4110,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_reviews_status_inserted_at_index ON __SCHEMA__.phoenix_kit_ai_reviews USING btree (status, inserted_at)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3407,15 +4119,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["status", "inserted_at"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_reviews_status_inserted_at_index ON __SCHEMA__.phoenix_kit_ai_reviews USING btree (status, inserted_at)",
              predicate: nil,
              opclasses: ["text_ops", "timestamp_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_reviews_status_inserted_at_index ON __SCHEMA__.phoenix_kit_ai_reviews USING btree (status, inserted_at)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_reviews_subject_index",
@@ -3431,6 +4141,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_reviews_subject_index ON __SCHEMA__.phoenix_kit_ai_reviews USING btree (subject_type, subject_id)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3438,15 +4150,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["subject_type", "subject_id"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_reviews_subject_index ON __SCHEMA__.phoenix_kit_ai_reviews USING btree (subject_type, subject_id)",
              predicate: nil,
              opclasses: ["text_ops", "text_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_reviews_subject_index ON __SCHEMA__.phoenix_kit_ai_reviews USING btree (subject_type, subject_id)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_task_settings_classifier_endpoint_uuid_index",
@@ -3462,6 +4172,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_task_settings_classifier_endpoint_uuid_index ON __SCHEMA__.phoenix_kit_ai_task_settings USING btree (classifier_endpoint_uuid) WHERE (classifier_endpoint_uuid IS NOT NULL)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3469,15 +4181,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["classifier_endpoint_uuid"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_task_settings_classifier_endpoint_uuid_index ON __SCHEMA__.phoenix_kit_ai_task_settings USING btree (classifier_endpoint_uuid) WHERE (classifier_endpoint_uuid IS NOT NULL)",
              predicate: "(classifier_endpoint_uuid IS NOT NULL)",
              opclasses: ["uuid_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_task_settings_classifier_endpoint_uuid_index ON __SCHEMA__.phoenix_kit_ai_task_settings USING btree (classifier_endpoint_uuid) WHERE (classifier_endpoint_uuid IS NOT NULL)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_task_settings_task_key_index",
@@ -3493,6 +4203,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE UNIQUE INDEX IF NOT EXISTS phoenix_kit_ai_task_settings_task_key_index ON __SCHEMA__.phoenix_kit_ai_task_settings USING btree (task_key)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3500,15 +4212,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["task_key"],
              unique: true,
              method: "btree",
-             definition:
-               "CREATE UNIQUE INDEX phoenix_kit_ai_task_settings_task_key_index ON __SCHEMA__.phoenix_kit_ai_task_settings USING btree (task_key)",
              predicate: nil,
              opclasses: ["text_ops"],
+             definition:
+               "CREATE UNIQUE INDEX phoenix_kit_ai_task_settings_task_key_index ON __SCHEMA__.phoenix_kit_ai_task_settings USING btree (task_key)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_task_settings_updated_by_uuid_index",
@@ -3524,6 +4234,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_task_settings_updated_by_uuid_index ON __SCHEMA__.phoenix_kit_ai_task_settings USING btree (updated_by_uuid) WHERE (updated_by_uuid IS NOT NULL)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3531,15 +4243,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["updated_by_uuid"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_task_settings_updated_by_uuid_index ON __SCHEMA__.phoenix_kit_ai_task_settings USING btree (updated_by_uuid) WHERE (updated_by_uuid IS NOT NULL)",
              predicate: "(updated_by_uuid IS NOT NULL)",
              opclasses: ["uuid_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_task_settings_updated_by_uuid_index ON __SCHEMA__.phoenix_kit_ai_task_settings USING btree (updated_by_uuid) WHERE (updated_by_uuid IS NOT NULL)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_task_user_limits_task_key_user_uuid_index",
@@ -3555,6 +4265,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE UNIQUE INDEX IF NOT EXISTS phoenix_kit_ai_task_user_limits_task_key_user_uuid_index ON __SCHEMA__.phoenix_kit_ai_task_user_limits USING btree (task_key, user_uuid)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3562,15 +4274,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["task_key", "user_uuid"],
              unique: true,
              method: "btree",
-             definition:
-               "CREATE UNIQUE INDEX phoenix_kit_ai_task_user_limits_task_key_user_uuid_index ON __SCHEMA__.phoenix_kit_ai_task_user_limits USING btree (task_key, user_uuid)",
              predicate: nil,
              opclasses: ["text_ops", "uuid_ops"],
+             definition:
+               "CREATE UNIQUE INDEX phoenix_kit_ai_task_user_limits_task_key_user_uuid_index ON __SCHEMA__.phoenix_kit_ai_task_user_limits USING btree (task_key, user_uuid)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "index:phoenix_kit_ai_task_user_limits_user_uuid_index",
@@ -3586,6 +4296,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_task_user_limits_user_uuid_index ON __SCHEMA__.phoenix_kit_ai_task_user_limits USING btree (user_uuid)",
         since: 1,
         class: :index,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3593,15 +4305,13 @@ defmodule PhoenixKitAI.ExpectedSchema do
              keys: ["user_uuid"],
              unique: false,
              method: "btree",
-             definition:
-               "CREATE INDEX phoenix_kit_ai_task_user_limits_user_uuid_index ON __SCHEMA__.phoenix_kit_ai_task_user_limits USING btree (user_uuid)",
              predicate: nil,
              opclasses: ["uuid_ops"],
+             definition:
+               "CREATE INDEX phoenix_kit_ai_task_user_limits_user_uuid_index ON __SCHEMA__.phoenix_kit_ai_task_user_limits USING btree (user_uuid)",
              name_template: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_content_hashes.phoenix_kit_ai_content_hashes_pkey",
@@ -3617,6 +4327,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_content_hashes_pkey'\n      AND t.relname = 'phoenix_kit_ai_content_hashes'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_content_hashes ADD CONSTRAINT phoenix_kit_ai_content_hashes_pkey PRIMARY KEY (uuid);\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3624,14 +4336,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              columns: ["uuid"],
              definition: "PRIMARY KEY (uuid)",
              name_template: nil,
+             on_delete: nil,
              foreign_table: nil,
              foreign_columns: nil,
-             on_delete: nil,
              on_update: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id:
@@ -3648,6 +4358,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_content_hashes_source_key_check'\n      AND t.relname = 'phoenix_kit_ai_content_hashes'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_content_hashes ADD CONSTRAINT phoenix_kit_ai_content_hashes_source_key_check CHECK ((char_length(source_key) <= 2048));\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3655,14 +4367,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              columns: ["source_key"],
              definition: "CHECK ((char_length(source_key) <= 2048))",
              name_template: nil,
+             on_delete: nil,
              foreign_table: nil,
              foreign_columns: nil,
-             on_delete: nil,
              on_update: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_endpoints.phoenix_kit_ai_endpoints_pkey",
@@ -3678,6 +4388,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_endpoints_pkey'\n      AND t.relname = 'phoenix_kit_ai_endpoints'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_endpoints ADD CONSTRAINT phoenix_kit_ai_endpoints_pkey PRIMARY KEY (uuid);\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3685,14 +4397,135 @@ defmodule PhoenixKitAI.ExpectedSchema do
              columns: ["uuid"],
              definition: "PRIMARY KEY (uuid)",
              name_template: nil,
+             on_delete: nil,
              foreign_table: nil,
              foreign_columns: nil,
-             on_delete: nil,
              on_update: nil
            }}
-        ],
+        ]
+      },
+      %{
+        id: "constraint:phoenix_kit_ai_experiment_results.phoenix_kit_ai_experiment_results_pkey",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{
+             name: "phoenix_kit_ai_experiment_results_pkey",
+             table: "phoenix_kit_ai_experiment_results",
+             kind: :constraint
+           }},
+        create:
+          "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_experiment_results_pkey'\n      AND t.relname = 'phoenix_kit_ai_experiment_results'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD CONSTRAINT phoenix_kit_ai_experiment_results_pkey PRIMARY KEY (uuid);\n  END IF;\nEND\n$$",
+        since: 1,
+        class: :constraint,
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [
+          {1,
+           %{
+             type: "p",
+             columns: ["uuid"],
+             definition: "PRIMARY KEY (uuid)",
+             name_template: nil,
+             on_delete: nil,
+             foreign_table: nil,
+             foreign_columns: nil,
+             on_update: nil
+           }}
+        ]
+      },
+      %{
+        id:
+          "constraint:phoenix_kit_ai_experiment_results.phoenix_kit_ai_experiment_results_status_check",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{
+             name: "phoenix_kit_ai_experiment_results_status_check",
+             table: "phoenix_kit_ai_experiment_results",
+             kind: :constraint
+           }},
+        create:
+          "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_experiment_results_status_check'\n      AND t.relname = 'phoenix_kit_ai_experiment_results'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD CONSTRAINT phoenix_kit_ai_experiment_results_status_check CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'running'::character varying, 'ok'::character varying, 'error'::character varying, 'skipped'::character varying])::text[])));\n  END IF;\nEND\n$$",
+        since: 1,
+        class: :constraint,
+        backfill: nil,
+        presence: :required,
+        revisions: [
+          {1,
+           %{
+             type: "c",
+             columns: ["status"],
+             definition:
+               "CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'running'::character varying, 'ok'::character varying, 'error'::character varying, 'skipped'::character varying])::text[])))",
+             name_template: nil,
+             on_delete: nil,
+             foreign_table: nil,
+             foreign_columns: nil,
+             on_update: nil
+           }}
+        ]
+      },
+      %{
+        id: "constraint:phoenix_kit_ai_experiments.phoenix_kit_ai_experiments_pkey",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{
+             name: "phoenix_kit_ai_experiments_pkey",
+             table: "phoenix_kit_ai_experiments",
+             kind: :constraint
+           }},
+        create:
+          "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_experiments_pkey'\n      AND t.relname = 'phoenix_kit_ai_experiments'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiments ADD CONSTRAINT phoenix_kit_ai_experiments_pkey PRIMARY KEY (uuid);\n  END IF;\nEND\n$$",
+        since: 1,
+        class: :constraint,
+        backfill: nil,
+        presence: :required,
+        revisions: [
+          {1,
+           %{
+             type: "p",
+             columns: ["uuid"],
+             definition: "PRIMARY KEY (uuid)",
+             name_template: nil,
+             on_delete: nil,
+             foreign_table: nil,
+             foreign_columns: nil,
+             on_update: nil
+           }}
+        ]
+      },
+      %{
+        id: "constraint:phoenix_kit_ai_experiments.phoenix_kit_ai_experiments_values_check",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{
+             name: "phoenix_kit_ai_experiments_values_check",
+             table: "phoenix_kit_ai_experiments",
+             kind: :constraint
+           }},
+        create:
+          "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_experiments_values_check'\n      AND t.relname = 'phoenix_kit_ai_experiments'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiments ADD CONSTRAINT phoenix_kit_ai_experiments_values_check CHECK ((((status)::text = ANY ((ARRAY['running'::character varying, 'done'::character varying])::text[])) AND ((label IS NULL) OR (char_length((label)::text) <= 200)) AND ((note IS NULL) OR (char_length(note) <= 5000))));\n  END IF;\nEND\n$$",
+        since: 1,
+        class: :constraint,
+        backfill: nil,
+        presence: :required,
+        revisions: [
+          {1,
+           %{
+             type: "c",
+             columns: ["status", "label", "note"],
+             definition:
+               "CHECK ((((status)::text = ANY ((ARRAY['running'::character varying, 'done'::character varying])::text[])) AND ((label IS NULL) OR (char_length((label)::text) <= 200)) AND ((note IS NULL) OR (char_length(note) <= 5000))))",
+             name_template: nil,
+             on_delete: nil,
+             foreign_table: nil,
+             foreign_columns: nil,
+             on_update: nil
+           }}
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_guard_blocks.phoenix_kit_ai_guard_blocks_pkey",
@@ -3708,6 +4541,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_guard_blocks_pkey'\n      AND t.relname = 'phoenix_kit_ai_guard_blocks'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_blocks ADD CONSTRAINT phoenix_kit_ai_guard_blocks_pkey PRIMARY KEY (uuid);\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3715,14 +4550,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              columns: ["uuid"],
              definition: "PRIMARY KEY (uuid)",
              name_template: nil,
+             on_delete: nil,
              foreign_table: nil,
              foreign_columns: nil,
-             on_delete: nil,
              on_update: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_guard_blocks.phoenix_kit_ai_guard_blocks_text_check",
@@ -3738,6 +4571,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_guard_blocks_text_check'\n      AND t.relname = 'phoenix_kit_ai_guard_blocks'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_blocks ADD CONSTRAINT phoenix_kit_ai_guard_blocks_text_check CHECK ((((reason IS NULL) OR (char_length(reason) <= 500)) AND ((lift_note IS NULL) OR (char_length(lift_note) <= 500))));\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3746,14 +4581,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "CHECK ((((reason IS NULL) OR (char_length(reason) <= 500)) AND ((lift_note IS NULL) OR (char_length(lift_note) <= 500))))",
              name_template: nil,
+             on_delete: nil,
              foreign_table: nil,
              foreign_columns: nil,
-             on_delete: nil,
              on_update: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_guard_events.phoenix_kit_ai_guard_events_kind_check",
@@ -3769,6 +4602,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_guard_events_kind_check'\n      AND t.relname = 'phoenix_kit_ai_guard_events'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_events ADD CONSTRAINT phoenix_kit_ai_guard_events_kind_check CHECK (((kind)::text = ANY ((ARRAY['model_unfit'::character varying, 'limit_warning'::character varying, 'limit_reached'::character varying, 'limit_forgiven'::character varying, 'off_purpose'::character varying, 'off_purpose_signal'::character varying, 'anomaly'::character varying, 'blocked'::character varying, 'unblocked'::character varying])::text[])));\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3777,14 +4612,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "CHECK (((kind)::text = ANY ((ARRAY['model_unfit'::character varying, 'limit_warning'::character varying, 'limit_reached'::character varying, 'limit_forgiven'::character varying, 'off_purpose'::character varying, 'off_purpose_signal'::character varying, 'anomaly'::character varying, 'blocked'::character varying, 'unblocked'::character varying])::text[])))",
              name_template: nil,
+             on_delete: nil,
              foreign_table: nil,
              foreign_columns: nil,
-             on_delete: nil,
              on_update: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_guard_events.phoenix_kit_ai_guard_events_pkey",
@@ -3800,6 +4633,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_guard_events_pkey'\n      AND t.relname = 'phoenix_kit_ai_guard_events'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_events ADD CONSTRAINT phoenix_kit_ai_guard_events_pkey PRIMARY KEY (uuid);\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3807,14 +4642,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              columns: ["uuid"],
              definition: "PRIMARY KEY (uuid)",
              name_template: nil,
+             on_delete: nil,
              foreign_table: nil,
              foreign_columns: nil,
-             on_delete: nil,
              on_update: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_guard_events.phoenix_kit_ai_guard_events_reason_check",
@@ -3830,6 +4663,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_guard_events_reason_check'\n      AND t.relname = 'phoenix_kit_ai_guard_events'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_events ADD CONSTRAINT phoenix_kit_ai_guard_events_reason_check CHECK (((reason IS NULL) OR (char_length(reason) <= 500)));\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3837,14 +4672,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              columns: ["reason"],
              definition: "CHECK (((reason IS NULL) OR (char_length(reason) <= 500)))",
              name_template: nil,
+             on_delete: nil,
              foreign_table: nil,
              foreign_columns: nil,
-             on_delete: nil,
              on_update: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id:
@@ -3861,6 +4694,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_model_capabilities_audio_input_check'\n      AND t.relname = 'phoenix_kit_ai_model_capabilities'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD CONSTRAINT phoenix_kit_ai_model_capabilities_audio_input_check CHECK (((audio_input)::text = ANY ((ARRAY['yes'::character varying, 'no'::character varying, 'unknown'::character varying])::text[])));\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3869,14 +4704,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "CHECK (((audio_input)::text = ANY ((ARRAY['yes'::character varying, 'no'::character varying, 'unknown'::character varying])::text[])))",
              name_template: nil,
+             on_delete: nil,
              foreign_table: nil,
              foreign_columns: nil,
-             on_delete: nil,
              on_update: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id:
@@ -3893,6 +4726,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_model_capabilities_file_input_check'\n      AND t.relname = 'phoenix_kit_ai_model_capabilities'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD CONSTRAINT phoenix_kit_ai_model_capabilities_file_input_check CHECK (((file_input)::text = ANY ((ARRAY['yes'::character varying, 'no'::character varying, 'unknown'::character varying])::text[])));\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3901,14 +4736,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "CHECK (((file_input)::text = ANY ((ARRAY['yes'::character varying, 'no'::character varying, 'unknown'::character varying])::text[])))",
              name_template: nil,
+             on_delete: nil,
              foreign_table: nil,
              foreign_columns: nil,
-             on_delete: nil,
              on_update: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id:
@@ -3925,6 +4758,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_model_capabilities_flags_check'\n      AND t.relname = 'phoenix_kit_ai_model_capabilities'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD CONSTRAINT phoenix_kit_ai_model_capabilities_flags_check CHECK ((((vision)::text = ANY ((ARRAY['yes'::character varying, 'no'::character varying, 'unknown'::character varying])::text[])) AND ((tools)::text = ANY ((ARRAY['yes'::character varying, 'no'::character varying, 'unknown'::character varying])::text[])) AND ((json_schema)::text = ANY ((ARRAY['yes'::character varying, 'no'::character varying, 'unknown'::character varying])::text[])) AND ((\"json\")::text = ANY ((ARRAY['yes'::character varying, 'no'::character varying, 'unknown'::character varying])::text[]))));\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3933,14 +4768,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "CHECK ((((vision)::text = ANY ((ARRAY['yes'::character varying, 'no'::character varying, 'unknown'::character varying])::text[])) AND ((tools)::text = ANY ((ARRAY['yes'::character varying, 'no'::character varying, 'unknown'::character varying])::text[])) AND ((json_schema)::text = ANY ((ARRAY['yes'::character varying, 'no'::character varying, 'unknown'::character varying])::text[])) AND ((\"json\")::text = ANY ((ARRAY['yes'::character varying, 'no'::character varying, 'unknown'::character varying])::text[]))))",
              name_template: nil,
+             on_delete: nil,
              foreign_table: nil,
              foreign_columns: nil,
-             on_delete: nil,
              on_update: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id:
@@ -3957,6 +4790,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_model_capabilities_image_output_check'\n      AND t.relname = 'phoenix_kit_ai_model_capabilities'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD CONSTRAINT phoenix_kit_ai_model_capabilities_image_output_check CHECK (((image_output)::text = ANY ((ARRAY['yes'::character varying, 'no'::character varying, 'unknown'::character varying])::text[])));\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3965,14 +4800,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "CHECK (((image_output)::text = ANY ((ARRAY['yes'::character varying, 'no'::character varying, 'unknown'::character varying])::text[])))",
              name_template: nil,
+             on_delete: nil,
              foreign_table: nil,
              foreign_columns: nil,
-             on_delete: nil,
              on_update: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_model_capabilities.phoenix_kit_ai_model_capabilities_pkey",
@@ -3988,6 +4821,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_model_capabilities_pkey'\n      AND t.relname = 'phoenix_kit_ai_model_capabilities'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD CONSTRAINT phoenix_kit_ai_model_capabilities_pkey PRIMARY KEY (uuid);\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -3995,14 +4830,44 @@ defmodule PhoenixKitAI.ExpectedSchema do
              columns: ["uuid"],
              definition: "PRIMARY KEY (uuid)",
              name_template: nil,
+             on_delete: nil,
              foreign_table: nil,
              foreign_columns: nil,
-             on_delete: nil,
              on_update: nil
            }}
-        ],
+        ]
+      },
+      %{
+        id:
+          "constraint:phoenix_kit_ai_model_capabilities.phoenix_kit_ai_model_capabilities_video_input_check",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{
+             name: "phoenix_kit_ai_model_capabilities_video_input_check",
+             table: "phoenix_kit_ai_model_capabilities",
+             kind: :constraint
+           }},
+        create:
+          "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_model_capabilities_video_input_check'\n      AND t.relname = 'phoenix_kit_ai_model_capabilities'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_model_capabilities ADD CONSTRAINT phoenix_kit_ai_model_capabilities_video_input_check CHECK (((video_input)::text = ANY ((ARRAY['yes'::character varying, 'no'::character varying, 'unknown'::character varying])::text[])));\n  END IF;\nEND\n$$",
+        since: 1,
+        class: :constraint,
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [
+          {1,
+           %{
+             type: "c",
+             columns: ["video_input"],
+             definition:
+               "CHECK (((video_input)::text = ANY ((ARRAY['yes'::character varying, 'no'::character varying, 'unknown'::character varying])::text[])))",
+             name_template: nil,
+             on_delete: nil,
+             foreign_table: nil,
+             foreign_columns: nil,
+             on_update: nil
+           }}
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_prompts.phoenix_kit_ai_prompts_pkey",
@@ -4018,6 +4883,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_prompts_pkey'\n      AND t.relname = 'phoenix_kit_ai_prompts'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_prompts ADD CONSTRAINT phoenix_kit_ai_prompts_pkey PRIMARY KEY (uuid);\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4025,14 +4892,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              columns: ["uuid"],
              definition: "PRIMARY KEY (uuid)",
              name_template: nil,
+             on_delete: nil,
              foreign_table: nil,
              foreign_columns: nil,
-             on_delete: nil,
              on_update: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_requests.phoenix_kit_ai_requests_pkey",
@@ -4048,6 +4913,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_requests_pkey'\n      AND t.relname = 'phoenix_kit_ai_requests'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD CONSTRAINT phoenix_kit_ai_requests_pkey PRIMARY KEY (uuid);\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4055,14 +4922,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              columns: ["uuid"],
              definition: "PRIMARY KEY (uuid)",
              name_template: nil,
+             on_delete: nil,
              foreign_table: nil,
              foreign_columns: nil,
-             on_delete: nil,
              on_update: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_reviews.phoenix_kit_ai_reviews_pkey",
@@ -4078,6 +4943,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_reviews_pkey'\n      AND t.relname = 'phoenix_kit_ai_reviews'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_reviews ADD CONSTRAINT phoenix_kit_ai_reviews_pkey PRIMARY KEY (uuid);\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4085,14 +4952,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              columns: ["uuid"],
              definition: "PRIMARY KEY (uuid)",
              name_template: nil,
+             on_delete: nil,
              foreign_table: nil,
              foreign_columns: nil,
-             on_delete: nil,
              on_update: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_reviews.phoenix_kit_ai_reviews_values_check",
@@ -4108,6 +4973,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_reviews_values_check'\n      AND t.relname = 'phoenix_kit_ai_reviews'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_reviews ADD CONSTRAINT phoenix_kit_ai_reviews_values_check CHECK ((((status)::text = ANY ((ARRAY['pending'::character varying, 'confirmed'::character varying, 'rejected'::character varying])::text[])) AND ((decision_note IS NULL) OR (char_length(decision_note) <= 1000))));\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4116,14 +4983,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "CHECK ((((status)::text = ANY ((ARRAY['pending'::character varying, 'confirmed'::character varying, 'rejected'::character varying])::text[])) AND ((decision_note IS NULL) OR (char_length(decision_note) <= 1000))))",
              name_template: nil,
+             on_delete: nil,
              foreign_table: nil,
              foreign_columns: nil,
-             on_delete: nil,
              on_update: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_task_settings.phoenix_kit_ai_task_settings_pkey",
@@ -4139,6 +5004,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_task_settings_pkey'\n      AND t.relname = 'phoenix_kit_ai_task_settings'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_settings ADD CONSTRAINT phoenix_kit_ai_task_settings_pkey PRIMARY KEY (uuid);\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4146,14 +5013,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              columns: ["uuid"],
              definition: "PRIMARY KEY (uuid)",
              name_template: nil,
+             on_delete: nil,
              foreign_table: nil,
              foreign_columns: nil,
-             on_delete: nil,
              on_update: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_task_settings.phoenix_kit_ai_task_settings_values_check",
@@ -4169,6 +5034,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_task_settings_values_check'\n      AND t.relname = 'phoenix_kit_ai_task_settings'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_settings ADD CONSTRAINT phoenix_kit_ai_task_settings_values_check CHECK ((((guard_mode IS NULL) OR ((guard_mode)::text = ANY ((ARRAY['off'::character varying, 'self_flag'::character varying, 'classifier'::character varying, 'self_flag+classifier'::character varying])::text[]))) AND ((warn_percent IS NULL) OR ((warn_percent >= 1) AND (warn_percent <= 100))) AND ((classifier_sample_percent IS NULL) OR ((classifier_sample_percent >= 0) AND (classifier_sample_percent <= 100))) AND ((auto_block_threshold IS NULL) OR (auto_block_threshold > 0))));\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4182,14 +5049,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "CHECK ((((guard_mode IS NULL) OR ((guard_mode)::text = ANY ((ARRAY['off'::character varying, 'self_flag'::character varying, 'classifier'::character varying, 'self_flag+classifier'::character varying])::text[]))) AND ((warn_percent IS NULL) OR ((warn_percent >= 1) AND (warn_percent <= 100))) AND ((classifier_sample_percent IS NULL) OR ((classifier_sample_percent >= 0) AND (classifier_sample_percent <= 100))) AND ((auto_block_threshold IS NULL) OR (auto_block_threshold > 0))))",
              name_template: nil,
+             on_delete: nil,
              foreign_table: nil,
              foreign_columns: nil,
-             on_delete: nil,
              on_update: nil
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_task_user_limits.phoenix_kit_ai_task_user_limits_pkey",
@@ -4205,6 +5070,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_task_user_limits_pkey'\n      AND t.relname = 'phoenix_kit_ai_task_user_limits'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_user_limits ADD CONSTRAINT phoenix_kit_ai_task_user_limits_pkey PRIMARY KEY (uuid);\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4212,14 +5079,170 @@ defmodule PhoenixKitAI.ExpectedSchema do
              columns: ["uuid"],
              definition: "PRIMARY KEY (uuid)",
              name_template: nil,
+             on_delete: nil,
              foreign_table: nil,
              foreign_columns: nil,
-             on_delete: nil,
              on_update: nil
            }}
-        ],
+        ]
+      },
+      %{
+        id:
+          "constraint:phoenix_kit_ai_experiment_results.phoenix_kit_ai_experiment_results_endpoint_uuid_fkey",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{
+             name: "phoenix_kit_ai_experiment_results_endpoint_uuid_fkey",
+             table: "phoenix_kit_ai_experiment_results",
+             kind: :constraint
+           }},
+        create:
+          "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_experiment_results_endpoint_uuid_fkey'\n      AND t.relname = 'phoenix_kit_ai_experiment_results'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD CONSTRAINT phoenix_kit_ai_experiment_results_endpoint_uuid_fkey FOREIGN KEY (endpoint_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_endpoints(uuid) ON DELETE SET NULL;\n  END IF;\nEND\n$$",
+        since: 1,
+        class: :constraint,
+        backfill: nil,
         presence: :required,
-        backfill: nil
+        revisions: [
+          {1,
+           %{
+             type: "f",
+             columns: ["endpoint_uuid"],
+             definition:
+               "FOREIGN KEY (endpoint_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_endpoints(uuid) ON DELETE SET NULL",
+             name_template: nil,
+             on_delete: "n",
+             foreign_table: "phoenix_kit_ai_endpoints",
+             foreign_columns: ["uuid"],
+             on_update: "a"
+           }}
+        ]
+      },
+      %{
+        id:
+          "constraint:phoenix_kit_ai_experiment_results.phoenix_kit_ai_experiment_results_experiment_uuid_fkey",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{
+             name: "phoenix_kit_ai_experiment_results_experiment_uuid_fkey",
+             table: "phoenix_kit_ai_experiment_results",
+             kind: :constraint
+           }},
+        create:
+          "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_experiment_results_experiment_uuid_fkey'\n      AND t.relname = 'phoenix_kit_ai_experiment_results'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD CONSTRAINT phoenix_kit_ai_experiment_results_experiment_uuid_fkey FOREIGN KEY (experiment_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_experiments(uuid) ON DELETE CASCADE;\n  END IF;\nEND\n$$",
+        since: 1,
+        class: :constraint,
+        backfill: nil,
+        presence: :required,
+        revisions: [
+          {1,
+           %{
+             type: "f",
+             columns: ["experiment_uuid"],
+             definition:
+               "FOREIGN KEY (experiment_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_experiments(uuid) ON DELETE CASCADE",
+             name_template: nil,
+             on_delete: "c",
+             foreign_table: "phoenix_kit_ai_experiments",
+             foreign_columns: ["uuid"],
+             on_update: "a"
+           }}
+        ]
+      },
+      %{
+        id:
+          "constraint:phoenix_kit_ai_experiment_results.phoenix_kit_ai_experiment_results_request_uuid_fkey",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{
+             name: "phoenix_kit_ai_experiment_results_request_uuid_fkey",
+             table: "phoenix_kit_ai_experiment_results",
+             kind: :constraint
+           }},
+        create:
+          "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_experiment_results_request_uuid_fkey'\n      AND t.relname = 'phoenix_kit_ai_experiment_results'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiment_results ADD CONSTRAINT phoenix_kit_ai_experiment_results_request_uuid_fkey FOREIGN KEY (request_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_requests(uuid) ON DELETE SET NULL;\n  END IF;\nEND\n$$",
+        since: 1,
+        class: :constraint,
+        backfill: nil,
+        presence: :required,
+        revisions: [
+          {1,
+           %{
+             type: "f",
+             columns: ["request_uuid"],
+             definition:
+               "FOREIGN KEY (request_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_requests(uuid) ON DELETE SET NULL",
+             name_template: nil,
+             on_delete: "n",
+             foreign_table: "phoenix_kit_ai_requests",
+             foreign_columns: ["uuid"],
+             on_update: "a"
+           }}
+        ]
+      },
+      %{
+        id: "constraint:phoenix_kit_ai_experiments.phoenix_kit_ai_experiments_parent_uuid_fkey",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{
+             name: "phoenix_kit_ai_experiments_parent_uuid_fkey",
+             table: "phoenix_kit_ai_experiments",
+             kind: :constraint
+           }},
+        create:
+          "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_experiments_parent_uuid_fkey'\n      AND t.relname = 'phoenix_kit_ai_experiments'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiments ADD CONSTRAINT phoenix_kit_ai_experiments_parent_uuid_fkey FOREIGN KEY (parent_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_experiments(uuid) ON DELETE SET NULL;\n  END IF;\nEND\n$$",
+        since: 1,
+        class: :constraint,
+        backfill: nil,
+        presence: :required,
+        revisions: [
+          {1,
+           %{
+             type: "f",
+             columns: ["parent_uuid"],
+             definition:
+               "FOREIGN KEY (parent_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_experiments(uuid) ON DELETE SET NULL",
+             name_template: nil,
+             on_delete: "n",
+             foreign_table: "phoenix_kit_ai_experiments",
+             foreign_columns: ["uuid"],
+             on_update: "a"
+           }}
+        ]
+      },
+      %{
+        id: "constraint:phoenix_kit_ai_experiments.phoenix_kit_ai_experiments_user_uuid_fkey",
+        owner: :phoenix_kit_ai,
+        check:
+          {:catalog,
+           %{
+             name: "phoenix_kit_ai_experiments_user_uuid_fkey",
+             table: "phoenix_kit_ai_experiments",
+             kind: :constraint
+           }},
+        create:
+          "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_experiments_user_uuid_fkey'\n      AND t.relname = 'phoenix_kit_ai_experiments'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_experiments ADD CONSTRAINT phoenix_kit_ai_experiments_user_uuid_fkey FOREIGN KEY (user_uuid) REFERENCES __SCHEMA__.phoenix_kit_users(uuid) ON DELETE SET NULL;\n  END IF;\nEND\n$$",
+        since: 1,
+        class: :constraint,
+        backfill: nil,
+        presence: :required,
+        revisions: [
+          {1,
+           %{
+             type: "f",
+             columns: ["user_uuid"],
+             definition:
+               "FOREIGN KEY (user_uuid) REFERENCES __SCHEMA__.phoenix_kit_users(uuid) ON DELETE SET NULL",
+             name_template: nil,
+             on_delete: "n",
+             foreign_table: "phoenix_kit_users",
+             foreign_columns: ["uuid"],
+             on_update: "a"
+           }}
+        ]
       },
       %{
         id:
@@ -4236,6 +5259,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_guard_blocks_blocked_by_uuid_fkey'\n      AND t.relname = 'phoenix_kit_ai_guard_blocks'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_blocks ADD CONSTRAINT phoenix_kit_ai_guard_blocks_blocked_by_uuid_fkey FOREIGN KEY (blocked_by_uuid) REFERENCES __SCHEMA__.phoenix_kit_users(uuid) ON DELETE SET NULL;\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4244,14 +5269,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "FOREIGN KEY (blocked_by_uuid) REFERENCES __SCHEMA__.phoenix_kit_users(uuid) ON DELETE SET NULL",
              name_template: nil,
+             on_delete: "n",
              foreign_table: "phoenix_kit_users",
              foreign_columns: ["uuid"],
-             on_delete: "n",
              on_update: "a"
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id:
@@ -4268,6 +5291,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_guard_blocks_lifted_by_uuid_fkey'\n      AND t.relname = 'phoenix_kit_ai_guard_blocks'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_blocks ADD CONSTRAINT phoenix_kit_ai_guard_blocks_lifted_by_uuid_fkey FOREIGN KEY (lifted_by_uuid) REFERENCES __SCHEMA__.phoenix_kit_users(uuid) ON DELETE SET NULL;\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4276,14 +5301,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "FOREIGN KEY (lifted_by_uuid) REFERENCES __SCHEMA__.phoenix_kit_users(uuid) ON DELETE SET NULL",
              name_template: nil,
+             on_delete: "n",
              foreign_table: "phoenix_kit_users",
              foreign_columns: ["uuid"],
-             on_delete: "n",
              on_update: "a"
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id:
@@ -4300,6 +5323,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_guard_blocks_origin_event_uuid_fkey'\n      AND t.relname = 'phoenix_kit_ai_guard_blocks'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_blocks ADD CONSTRAINT phoenix_kit_ai_guard_blocks_origin_event_uuid_fkey FOREIGN KEY (origin_event_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_guard_events(uuid) ON DELETE SET NULL;\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4308,14 +5333,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "FOREIGN KEY (origin_event_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_guard_events(uuid) ON DELETE SET NULL",
              name_template: nil,
+             on_delete: "n",
              foreign_table: "phoenix_kit_ai_guard_events",
              foreign_columns: ["uuid"],
-             on_delete: "n",
              on_update: "a"
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_guard_blocks.phoenix_kit_ai_guard_blocks_user_uuid_fkey",
@@ -4331,6 +5354,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_guard_blocks_user_uuid_fkey'\n      AND t.relname = 'phoenix_kit_ai_guard_blocks'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_blocks ADD CONSTRAINT phoenix_kit_ai_guard_blocks_user_uuid_fkey FOREIGN KEY (user_uuid) REFERENCES __SCHEMA__.phoenix_kit_users(uuid) ON DELETE CASCADE;\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4339,14 +5364,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "FOREIGN KEY (user_uuid) REFERENCES __SCHEMA__.phoenix_kit_users(uuid) ON DELETE CASCADE",
              name_template: nil,
+             on_delete: "c",
              foreign_table: "phoenix_kit_users",
              foreign_columns: ["uuid"],
-             on_delete: "c",
              on_update: "a"
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_guard_events.phoenix_kit_ai_guard_events_actor_uuid_fkey",
@@ -4362,6 +5385,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_guard_events_actor_uuid_fkey'\n      AND t.relname = 'phoenix_kit_ai_guard_events'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_events ADD CONSTRAINT phoenix_kit_ai_guard_events_actor_uuid_fkey FOREIGN KEY (actor_uuid) REFERENCES __SCHEMA__.phoenix_kit_users(uuid) ON DELETE SET NULL;\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4370,14 +5395,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "FOREIGN KEY (actor_uuid) REFERENCES __SCHEMA__.phoenix_kit_users(uuid) ON DELETE SET NULL",
              name_template: nil,
+             on_delete: "n",
              foreign_table: "phoenix_kit_users",
              foreign_columns: ["uuid"],
-             on_delete: "n",
              on_update: "a"
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id:
@@ -4394,6 +5417,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_guard_events_endpoint_uuid_fkey'\n      AND t.relname = 'phoenix_kit_ai_guard_events'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_events ADD CONSTRAINT phoenix_kit_ai_guard_events_endpoint_uuid_fkey FOREIGN KEY (endpoint_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_endpoints(uuid) ON DELETE SET NULL;\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4402,14 +5427,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "FOREIGN KEY (endpoint_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_endpoints(uuid) ON DELETE SET NULL",
              name_template: nil,
+             on_delete: "n",
              foreign_table: "phoenix_kit_ai_endpoints",
              foreign_columns: ["uuid"],
-             on_delete: "n",
              on_update: "a"
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id:
@@ -4426,6 +5449,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_guard_events_request_uuid_fkey'\n      AND t.relname = 'phoenix_kit_ai_guard_events'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_events ADD CONSTRAINT phoenix_kit_ai_guard_events_request_uuid_fkey FOREIGN KEY (request_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_requests(uuid) ON DELETE SET NULL;\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4434,14 +5459,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "FOREIGN KEY (request_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_requests(uuid) ON DELETE SET NULL",
              name_template: nil,
+             on_delete: "n",
              foreign_table: "phoenix_kit_ai_requests",
              foreign_columns: ["uuid"],
-             on_delete: "n",
              on_update: "a"
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_guard_events.phoenix_kit_ai_guard_events_user_uuid_fkey",
@@ -4457,6 +5480,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_guard_events_user_uuid_fkey'\n      AND t.relname = 'phoenix_kit_ai_guard_events'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_guard_events ADD CONSTRAINT phoenix_kit_ai_guard_events_user_uuid_fkey FOREIGN KEY (user_uuid) REFERENCES __SCHEMA__.phoenix_kit_users(uuid) ON DELETE CASCADE;\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4465,14 +5490,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "FOREIGN KEY (user_uuid) REFERENCES __SCHEMA__.phoenix_kit_users(uuid) ON DELETE CASCADE",
              name_template: nil,
+             on_delete: "c",
              foreign_table: "phoenix_kit_users",
              foreign_columns: ["uuid"],
-             on_delete: "c",
              on_update: "a"
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_requests.fk_ai_requests_endpoint_uuid",
@@ -4488,6 +5511,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'fk_ai_requests_endpoint_uuid'\n      AND t.relname = 'phoenix_kit_ai_requests'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD CONSTRAINT fk_ai_requests_endpoint_uuid FOREIGN KEY (endpoint_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_endpoints(uuid) ON DELETE SET NULL;\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4496,14 +5521,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "FOREIGN KEY (endpoint_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_endpoints(uuid) ON DELETE SET NULL",
              name_template: nil,
+             on_delete: "n",
              foreign_table: "phoenix_kit_ai_endpoints",
              foreign_columns: ["uuid"],
-             on_delete: "n",
              on_update: "a"
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_requests.fk_ai_requests_user_uuid",
@@ -4519,6 +5542,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'fk_ai_requests_user_uuid'\n      AND t.relname = 'phoenix_kit_ai_requests'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD CONSTRAINT fk_ai_requests_user_uuid FOREIGN KEY (user_uuid) REFERENCES __SCHEMA__.phoenix_kit_users(uuid) ON DELETE SET NULL;\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4527,14 +5552,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "FOREIGN KEY (user_uuid) REFERENCES __SCHEMA__.phoenix_kit_users(uuid) ON DELETE SET NULL",
              name_template: nil,
+             on_delete: "n",
              foreign_table: "phoenix_kit_users",
              foreign_columns: ["uuid"],
-             on_delete: "n",
              on_update: "a"
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_requests.phoenix_kit_ai_requests_prompt_uuid_fkey",
@@ -4550,6 +5573,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_requests_prompt_uuid_fkey'\n      AND t.relname = 'phoenix_kit_ai_requests'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_requests ADD CONSTRAINT phoenix_kit_ai_requests_prompt_uuid_fkey FOREIGN KEY (prompt_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_prompts(uuid) ON DELETE SET NULL;\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4558,14 +5583,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "FOREIGN KEY (prompt_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_prompts(uuid) ON DELETE SET NULL",
              name_template: nil,
+             on_delete: "n",
              foreign_table: "phoenix_kit_ai_prompts",
              foreign_columns: ["uuid"],
-             on_delete: "n",
              on_update: "a"
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_reviews.phoenix_kit_ai_reviews_decided_by_uuid_fkey",
@@ -4581,6 +5604,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_reviews_decided_by_uuid_fkey'\n      AND t.relname = 'phoenix_kit_ai_reviews'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_reviews ADD CONSTRAINT phoenix_kit_ai_reviews_decided_by_uuid_fkey FOREIGN KEY (decided_by_uuid) REFERENCES __SCHEMA__.phoenix_kit_users(uuid) ON DELETE SET NULL;\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4589,14 +5614,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "FOREIGN KEY (decided_by_uuid) REFERENCES __SCHEMA__.phoenix_kit_users(uuid) ON DELETE SET NULL",
              name_template: nil,
+             on_delete: "n",
              foreign_table: "phoenix_kit_users",
              foreign_columns: ["uuid"],
-             on_delete: "n",
              on_update: "a"
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id: "constraint:phoenix_kit_ai_reviews.phoenix_kit_ai_reviews_request_uuid_fkey",
@@ -4612,6 +5635,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_reviews_request_uuid_fkey'\n      AND t.relname = 'phoenix_kit_ai_reviews'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_reviews ADD CONSTRAINT phoenix_kit_ai_reviews_request_uuid_fkey FOREIGN KEY (request_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_requests(uuid) ON DELETE SET NULL;\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4620,14 +5645,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "FOREIGN KEY (request_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_requests(uuid) ON DELETE SET NULL",
              name_template: nil,
+             on_delete: "n",
              foreign_table: "phoenix_kit_ai_requests",
              foreign_columns: ["uuid"],
-             on_delete: "n",
              on_update: "a"
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id:
@@ -4644,6 +5667,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_task_settings_classifier_endpoint_uuid_fkey'\n      AND t.relname = 'phoenix_kit_ai_task_settings'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_settings ADD CONSTRAINT phoenix_kit_ai_task_settings_classifier_endpoint_uuid_fkey FOREIGN KEY (classifier_endpoint_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_endpoints(uuid) ON DELETE SET NULL;\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4652,14 +5677,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "FOREIGN KEY (classifier_endpoint_uuid) REFERENCES __SCHEMA__.phoenix_kit_ai_endpoints(uuid) ON DELETE SET NULL",
              name_template: nil,
+             on_delete: "n",
              foreign_table: "phoenix_kit_ai_endpoints",
              foreign_columns: ["uuid"],
-             on_delete: "n",
              on_update: "a"
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id:
@@ -4676,6 +5699,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_task_settings_updated_by_uuid_fkey'\n      AND t.relname = 'phoenix_kit_ai_task_settings'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_settings ADD CONSTRAINT phoenix_kit_ai_task_settings_updated_by_uuid_fkey FOREIGN KEY (updated_by_uuid) REFERENCES __SCHEMA__.phoenix_kit_users(uuid) ON DELETE SET NULL;\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4684,14 +5709,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "FOREIGN KEY (updated_by_uuid) REFERENCES __SCHEMA__.phoenix_kit_users(uuid) ON DELETE SET NULL",
              name_template: nil,
+             on_delete: "n",
              foreign_table: "phoenix_kit_users",
              foreign_columns: ["uuid"],
-             on_delete: "n",
              on_update: "a"
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       },
       %{
         id:
@@ -4708,6 +5731,8 @@ defmodule PhoenixKitAI.ExpectedSchema do
           "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_constraint c\n    JOIN pg_class t ON t.oid = c.conrelid\n    JOIN pg_namespace n ON n.oid = t.relnamespace\n    WHERE c.conname = 'phoenix_kit_ai_task_user_limits_user_uuid_fkey'\n      AND t.relname = 'phoenix_kit_ai_task_user_limits'\n      AND n.nspname = '__SCHEMA__'\n  ) THEN\n    ALTER TABLE __SCHEMA__.phoenix_kit_ai_task_user_limits ADD CONSTRAINT phoenix_kit_ai_task_user_limits_user_uuid_fkey FOREIGN KEY (user_uuid) REFERENCES __SCHEMA__.phoenix_kit_users(uuid) ON DELETE CASCADE;\n  END IF;\nEND\n$$",
         since: 1,
         class: :constraint,
+        backfill: nil,
+        presence: :required,
         revisions: [
           {1,
            %{
@@ -4716,14 +5741,12 @@ defmodule PhoenixKitAI.ExpectedSchema do
              definition:
                "FOREIGN KEY (user_uuid) REFERENCES __SCHEMA__.phoenix_kit_users(uuid) ON DELETE CASCADE",
              name_template: nil,
+             on_delete: "c",
              foreign_table: "phoenix_kit_users",
              foreign_columns: ["uuid"],
-             on_delete: "c",
              on_update: "a"
            }}
-        ],
-        presence: :required,
-        backfill: nil
+        ]
       }
     ]
   end

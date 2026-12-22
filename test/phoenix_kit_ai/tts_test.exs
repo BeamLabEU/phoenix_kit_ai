@@ -71,6 +71,8 @@ defmodule PhoenixKitAI.TTSTest do
     end)
   end
 
+  @pcm :binary.copy(<<1, 2, 3, 4>>, 50)
+
   defp endpoint_fixture(attrs \\ %{}) do
     base = %{
       name: "TTS-EP-#{System.unique_integer([:positive])}",
@@ -134,7 +136,14 @@ defmodule PhoenixKitAI.TTSTest do
       # and is part of `speak/3`'s own @spec; it is nil for every other
       # provider, which is what this Mistral endpoint exercises. `latency_ms`
       # is still stripped before returning — it is logged, not exposed.
-      assert Map.keys(result) |> Enum.sort() == [:audio, :format, :request_uuid, :timestamps]
+      assert Map.keys(result) |> Enum.sort() == [
+               :audio,
+               :cost,
+               :format,
+               :request_uuid,
+               :timestamps
+             ]
+
       assert is_nil(result.timestamps)
       assert %{request_type: "tts"} = PhoenixKitAI.get_request(result.request_uuid)
     end
@@ -283,22 +292,20 @@ defmodule PhoenixKitAI.TTSTest do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
         body = Jason.decode!(raw)
-        # OpenRouter / OSS vLLM use `voice` (e.g. preset names), not voice_id.
-        assert body["voice"] == "casual_male"
+        # OpenRouter speaks through chat: the voice is in `audio`, not voice_id.
+        assert body["audio"]["voice"] == "casual_male"
         refute Map.has_key?(body, "voice_id")
-
-        conn
-        |> Plug.Conn.put_resp_content_type("application/json")
-        |> Plug.Conn.send_resp(200, Jason.encode!(%{"audio_data" => Base.encode64(@audio_bytes)}))
+        sse_audio(conn, @pcm)
       end)
 
       ep =
         endpoint_fixture(%{
           provider: "openrouter",
+          model: "openai/gpt-audio-mini",
           provider_settings: %{"voice" => "casual_male"}
         })
 
-      assert {:ok, %{audio: @audio_bytes}} = PhoenixKitAI.speak(ep.uuid, "Bonjour")
+      assert {:ok, %{format: "wav"}} = PhoenixKitAI.speak(ep.uuid, "Bonjour")
     end
 
     test "an explicit caller voice overrides the stored default" do
@@ -701,5 +708,94 @@ defmodule PhoenixKitAI.TTSTest do
       assert {:ok, %{timestamps: nil}} =
                Completion.text_to_speech(ep, "Bonjour", with_timestamps: true, voice_id: "v-123")
     end
+  end
+
+  describe "PhoenixKitAI.speak/3 — OpenRouter (streamed chat with audio)" do
+    test "asks a speaking model to read the text; the PCM comes back as WAV, with the cost" do
+      test_pid = self()
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        send(test_pid, {:post, conn.request_path, Jason.decode!(raw)})
+        sse_audio(conn, @pcm, 0.000115)
+      end)
+
+      ep = endpoint_fixture(%{provider: "openrouter", model: "openai/gpt-audio-mini"})
+
+      assert {:ok, result} =
+               PhoenixKitAI.speak(ep.uuid, "Tere tulemast",
+                 voice: "coral",
+                 instructions: "Slowly"
+               )
+
+      assert_received {:post, "/api/v1/chat/completions", body}
+      assert body["stream"] == true
+      assert body["modalities"] == ["text", "audio"]
+      assert body["audio"] == %{"voice" => "coral", "format" => "pcm16"}
+
+      assert [
+               %{"role" => "system", "content" => system},
+               %{"role" => "user", "content" => "Tere tulemast"}
+             ] =
+               body["messages"]
+
+      assert system =~ "exactly as written"
+      assert system =~ "Slowly"
+
+      assert result.format == "wav"
+      assert <<"RIFF", _::little-32, "WAVE", _::binary>> = result.audio
+      assert binary_part(result.audio, 44, byte_size(@pcm)) == @pcm
+      assert result.transcript == "Hello there"
+      assert Decimal.equal?(result.cost, Decimal.new("0.000115"))
+
+      row = PhoenixKitAI.get_request(result.request_uuid)
+      assert %{request_type: "tts", input_tokens: 15, output_tokens: 39} = row
+      assert Decimal.equal?(row.cost, Decimal.new("0.000115"))
+    end
+
+    test "an error in the stream is the call's error; no audio is :invalid_audio_response" do
+      Req.Test.stub(__MODULE__, fn conn ->
+        body =
+          "data: " <>
+            Jason.encode!(%{"error" => %{"code" => 400, "message" => "Audio not supported"}}) <>
+            "\n\n"
+
+        Plug.Conn.send_resp(conn, 200, body)
+      end)
+
+      ep = endpoint_fixture(%{provider: "openrouter", model: "openai/gpt-6-luna"})
+      assert {:error, _} = PhoenixKitAI.speak(ep.uuid, "Hi")
+
+      Req.Test.stub(__MODULE__, fn conn -> Plug.Conn.send_resp(conn, 200, "data: [DONE]\n\n") end)
+      assert {:error, :invalid_audio_response} = PhoenixKitAI.speak(ep.uuid, "Hi again")
+    end
+  end
+
+  # OpenRouter's speaking models answer as a streamed chat: audio pieces
+  # (base64 PCM), what was said, and the usage with its cost.
+  defp sse_audio(conn, pcm, cost \\ 0.0001) do
+    half = div(byte_size(pcm), 2)
+    <<a::binary-size(half), b::binary>> = pcm
+
+    events = [
+      %{"choices" => [%{"delta" => %{"audio" => %{"id" => "a1", "transcript" => "Hello "}}}]},
+      %{"choices" => [%{"delta" => %{"audio" => %{"data" => Base.encode64(a)}}}]},
+      %{
+        "choices" => [
+          %{"delta" => %{"audio" => %{"data" => Base.encode64(b), "transcript" => "there"}}}
+        ]
+      },
+      %{
+        "choices" => [],
+        "usage" => %{"prompt_tokens" => 15, "completion_tokens" => 39, "cost" => cost}
+      }
+    ]
+
+    body =
+      Enum.map_join(events, "", &("data: " <> Jason.encode!(&1) <> "\n\n")) <> "data: [DONE]\n\n"
+
+    conn
+    |> Plug.Conn.put_resp_content_type("text/event-stream")
+    |> Plug.Conn.send_resp(200, body)
   end
 end

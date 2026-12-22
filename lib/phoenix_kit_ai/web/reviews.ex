@@ -211,10 +211,6 @@ defmodule PhoenixKitAI.Web.Reviews do
     _ -> ""
   end
 
-  defp when_text(nil), do: ""
-  defp when_text(%DateTime{} = at), do: Calendar.strftime(at, "%Y-%m-%d %H:%M")
-  defp when_text(%NaiveDateTime{} = at), do: Calendar.strftime(at, "%Y-%m-%d %H:%M")
-
   @impl true
   def render(assigns) do
     assigns = assign(assigns, :statuses, @statuses)
@@ -265,13 +261,13 @@ defmodule PhoenixKitAI.Web.Reviews do
             <span :if={review.subject_type || review.subject_id} class="text-base-content/70">
               {review.subject_type} {review.subject_id}
             </span>
-            <span class="ml-auto text-base-content/60">{when_text(review.inserted_at)}</span>
+            <span class="ml-auto text-base-content/60">{PhoenixKitAI.Web.Dates.datetime(review.inserted_at, @phoenix_kit_current_scope)}</span>
           </div>
 
           <p class="text-sm break-words whitespace-pre-line" data-summary>{summary(review)}</p>
 
           <p :if={review.status != "pending"} class="text-xs text-base-content/60">
-            {gettext("Decided %{at}", at: when_text(review.decided_at))}
+            {gettext("Decided %{at}", at: PhoenixKitAI.Web.Dates.datetime(review.decided_at, @phoenix_kit_current_scope))}
             <span :if={review.decision_note}>— {review.decision_note}</span>
           </p>
 

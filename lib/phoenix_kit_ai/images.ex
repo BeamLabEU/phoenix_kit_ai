@@ -639,6 +639,9 @@ defmodule PhoenixKitAI.Images do
     :reasoning_max_tokens,
     :reasoning_exclude,
     :require_parameters,
+    # OpenRouter provider preferences for this call (`sort`, `quantizations`,
+    # `ignore`, `max_price`…), merged over the endpoint's, as on `complete/3`
+    :provider,
     :timeout,
     :retry,
     :concurrency

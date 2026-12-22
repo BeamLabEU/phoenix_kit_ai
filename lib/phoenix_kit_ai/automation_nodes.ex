@@ -1,0 +1,1054 @@
+defmodule PhoenixKitAI.AutomationNodes do
+  @moduledoc """
+  The AI module's nodes for `phoenix_kit_automation` (plain data: this module
+  does not depend on Automation; `PhoenixKitAI.automation_nodes/0` hands
+  these over and Automation discovers them).
+
+  Every node takes an endpoint, whose model and settings it uses (no
+  per-node model: to try another model, make another endpoint), and records
+  its call under the run
+  (`run:` the run's tag, `step:` the node id), so a run's AI spend is in the
+  usage journal by step and model; the cost goes back to Automation for the
+  run's own total and budget.
+
+  Media settings (`image`, `audio`) take, after their placeholders are
+  filled: a PhoenixKit Storage file uuid, an `http(s)` URL, or a list of
+  them. A Storage file is read and its bytes inlined (a provider never gets
+  a permanent Storage URL).
+  """
+
+  alias PhoenixKitAI.Judging
+  alias PhoenixKitAI.Providers.HTTP
+
+  @endpoint %{
+    key: "endpoint",
+    label: "Endpoint",
+    type: :select,
+    required: true,
+    options: {__MODULE__, :endpoint_options, []}
+  }
+  @image %{
+    key: "image",
+    label: "Image(s)",
+    type: :template,
+    required: true,
+    default: "{{ file_uuid }}",
+    help: "A Storage file uuid, a URL, or a list of them."
+  }
+  # How the answer comes back: free text, JSON by a schema, or an
+  # instruction of one's own. JSON puts the schema's fields straight on the
+  # result (`describe.mood`), beside `text` (the raw answer) and `model`.
+  @format %{
+    key: "format",
+    label: "Answer as",
+    type: :select,
+    default: "text",
+    options: [
+      {"Text", "text"},
+      {"JSON (fields by a schema)", "json"},
+      {"Text in a format I describe", "custom"}
+    ]
+  }
+  @format_text %{
+    key: "format_text",
+    label: "Answer format",
+    type: :text,
+    show_if: {"format", ["custom"]},
+    placeholder: "One sentence, no adjectives.",
+    help: "Added to the prompt as an instruction."
+  }
+  @fallbacks %{
+    key: "fallback_models",
+    label: "Fallback models",
+    type: :list,
+    advanced: true,
+    help:
+      "One model id per line, tried in order on the same connection when the endpoint's model fails (not found, overloaded, an answer that doesn't parse); never on a refusal or a spending limit."
+  }
+  @example_schema %{
+    "type" => "object",
+    "properties" => %{
+      "summary" => %{"type" => "string", "description" => "One or two sentences"},
+      "subjects" => %{"type" => "array", "items" => %{"type" => "string"}},
+      "mood" => %{"type" => "string"}
+    },
+    "required" => ["summary", "subjects", "mood"]
+  }
+
+  @doc false
+  def nodes do
+    Enum.map(node_list(), fn n -> Map.put(n, :result_fields, result_fields(n.key)) end)
+  end
+
+  # What each node adds to the item, for the editor's Output section.
+  defp result_fields(key) when key in ["ai.describe", "ai.chat"],
+    do: {__MODULE__, :answer_fields, []}
+
+  defp result_fields("ai.judge"),
+    do: [
+      {"total", "sum of the scores"},
+      {"max", "highest possible total"},
+      {"normalized", "total from 0 to 1, for an If"},
+      {"weighted", "total with the criteria's weights"},
+      {"scores", "each criterion's score and reason"},
+      {"summary", "one line"},
+      {"model", "the model that answered"}
+    ]
+
+  defp result_fields("ai.classify"),
+    do: [
+      {"label", "the best label"},
+      {"labels", "every label that fits, with its confidence"},
+      {"reason", "why"},
+      {"model", "the model that answered"}
+    ]
+
+  defp result_fields("ai.video_frames"),
+    do: [
+      {"frames", "list of JPEG frames, for Describe's Image(s)"},
+      {"audio", "the soundtrack (MP3), for Transcribe; empty without sound"},
+      {"duration", "seconds"}
+    ]
+
+  defp result_fields("ai.tags"),
+    do: [{"tags", "list of tags"}, {"model", "the model that answered"}]
+
+  defp result_fields(key) when key in ["ai.read_text", "ai.transcribe"],
+    do: [{"text", "the words"}, {"language", "their language"}, {"model", "the model"}]
+
+  defp result_fields("ai.embed"),
+    do: [
+      {"vector", "the numbers (one text)"},
+      {"vectors", "one per sentence or entry, each with its text"},
+      {"count", "how many vectors (sentences or entries)"},
+      {"dimensions", "how many numbers in each"},
+      {"space", "model:dimensions, which vectors compare"},
+      {"model", "the model"}
+    ]
+
+  defp result_fields(_), do: nil
+
+  @doc false
+  def answer_fields(settings) do
+    fields =
+      case formatted(settings, "") do
+        {_, %{"properties" => %{} = props}} ->
+          Enum.map(props, fn {k, v} -> {k, (is_map(v) && v["description"]) || type_name(v)} end)
+
+        _ ->
+          []
+      end
+
+    fields ++ [{"text", "the answer as written"}, {"model", "the model that answered"}]
+  end
+
+  defp type_name(%{"type" => "array"}), do: "list"
+  defp type_name(%{"type" => t}) when is_binary(t), do: t
+  defp type_name(_), do: nil
+
+  defp node_list do
+    [
+      %{
+        key: "ai.describe",
+        name: "Describe image",
+        description:
+          "A vision model describes the image(s): as text, as JSON fields, or in your format.",
+        details:
+          "Sends the picture(s) to the AI endpoint you choose, with your prompt; the endpoint decides the model. Answer as: Text (the description, as text), JSON (each field of your schema becomes a field of the result, e.g. describe.mood) or a format you describe in words. The result's text is always the answer as written. The picture is usually {{ file_uuid }} from the trigger: a file in the Media library, read and sent as bytes. Costs one AI call per item, counted in the run's cost.",
+        category: "AI",
+        icon: "hero-eye",
+        run: {__MODULE__, :run_describe},
+        max_attempts: 2,
+        timeout: 180_000,
+        settings: [
+          @endpoint,
+          @image,
+          %{
+            key: "prompt",
+            label: "Prompt",
+            type: :template,
+            default: "Describe this image in detail."
+          },
+          @format,
+          schema_field(),
+          @format_text,
+          @fallbacks
+        ],
+        sample: %{
+          "text" => "A woman in a red coat on a rainy street.",
+          "model" => "google/gemma-4-26b"
+        }
+      },
+      %{
+        key: "ai.judge",
+        name: "Judge",
+        description:
+          "Scores the item against criteria; totals are computed, not trusted to the model.",
+        details:
+          "Asks a vision model to score the picture (and any text you add) on each criterion, with a reason (1 to 10 unless your criteria set another scale). The total, the weighted total and normalized (0 to 1) are worked out here, not trusted to the model, so an If after it can route by them. Criteria: a ready set (photography) or your own. One AI call per item.",
+        category: "AI",
+        icon: "hero-scale",
+        run: {__MODULE__, :run_judge},
+        max_attempts: 2,
+        timeout: 180_000,
+        settings: [
+          @endpoint,
+          %{@image | required: false, help: "Leave empty to judge text only."},
+          %{
+            key: "text",
+            label: "Text / context",
+            type: :template,
+            help: "A caption or description the judge reads (or the subject, without an image)."
+          },
+          %{
+            key: "preset",
+            label: "Criteria",
+            type: :select,
+            default: "photography",
+            options: [
+              {"Photography (8 criteria, 1–10)", "photography"},
+              {"My own (below)", "custom"}
+            ]
+          },
+          %{
+            key: "criteria",
+            label: "Own criteria (JSON)",
+            type: :json,
+            default: [],
+            help: ~s([{"key": "beauty", "description": "…", "scale": [1, 10], "weight": 2}])
+          },
+          %{key: "instructions", label: "What to look for", type: :text},
+          %{key: "reasons", label: "Ask for a reason per score", type: :boolean, default: true}
+        ],
+        sample: %{
+          "total" => 52,
+          "max" => 80,
+          "normalized" => 0.61,
+          "summary" => "Strong light, busy frame."
+        }
+      },
+      %{
+        key: "ai.classify",
+        name: "Classify",
+        description: "Picks labels from a fixed list, each with a confidence.",
+        details:
+          "Asks the model which of your labels fit the picture and/or text, each with a confidence from 0 to 1, and adds them as labels. Only labels from your list come back; set Several labels may apply for more than one, and a minimum confidence to drop weak ones. One AI call per item.",
+        category: "AI",
+        icon: "hero-tag",
+        run: {__MODULE__, :run_classify},
+        max_attempts: 2,
+        timeout: 180_000,
+        settings: [
+          @endpoint,
+          %{@image | required: false},
+          %{key: "text", label: "Text", type: :template},
+          %{key: "labels", label: "Labels", type: :list, required: true},
+          %{key: "multi", label: "Several labels may apply", type: :boolean, default: false},
+          %{key: "min_confidence", label: "Drop labels below", type: :number, default: 0},
+          %{key: "instructions", label: "Instructions", type: :text}
+        ],
+        sample: %{
+          "label" => "portrait",
+          "labels" => [%{"label" => "portrait", "confidence" => 0.9}]
+        }
+      },
+      %{
+        key: "ai.tags",
+        name: "Tag image",
+        description: "Short lowercase tags for search, in one call.",
+        details:
+          "Asks a vision model for short lowercase search tags for the picture (subjects, setting, colours, mood\u2026) and adds them as tags, a list. One AI call per item.",
+        category: "AI",
+        icon: "hero-hashtag",
+        run: {__MODULE__, :run_tags},
+        max_attempts: 2,
+        timeout: 180_000,
+        settings: [
+          @endpoint,
+          @image,
+          %{key: "count", label: "How many", type: :integer, default: 25},
+          %{
+            key: "instructions",
+            label: "Instructions",
+            type: :text,
+            default: "Subjects, setting, clothing, colours, mood, style. One to three words each."
+          }
+        ],
+        sample: %{"tags" => ["red coat", "rain", "street", "night"]}
+      },
+      %{
+        key: "ai.read_text",
+        name: "Read text in image",
+        description: "Text in the picture (signs, labels, captions), with its language.",
+        details:
+          "Asks a vision model to read any text visible in the picture (signs, labels, captions, watermarks) and adds it as text, with the language it is in. An image with no text gives empty text. One AI call per item.",
+        category: "AI",
+        icon: "hero-document-text",
+        run: {__MODULE__, :run_read_text},
+        max_attempts: 2,
+        timeout: 180_000,
+        settings: [@endpoint, @image, @fallbacks],
+        sample: %{"text" => "CAFÉ", "language" => "fr"}
+      },
+      %{
+        key: "ai.chat",
+        name: "Ask a model",
+        description:
+          "A prompt (with the item's fields), answered as text or as JSON by a schema.",
+        details:
+          "Sends your prompt to the AI endpoint (its model) and adds the answer: as text, as JSON (each field of your schema becomes a field of the result) or in a format you describe. Put fields of the item into the prompt with {{ field }}, for example {{ caption }} or an earlier node's result. Works with text only; use Describe image for pictures. One AI call per item.",
+        category: "AI",
+        icon: "hero-chat-bubble-left-right",
+        run: {__MODULE__, :run_chat},
+        max_attempts: 2,
+        timeout: 180_000,
+        settings: [
+          @endpoint,
+          %{key: "system", label: "System prompt", type: :text},
+          %{key: "prompt", label: "Prompt", type: :template, required: true},
+          @format,
+          schema_field(),
+          @format_text,
+          %{
+            key: "retry_empty",
+            label: "Ask again on an empty answer",
+            type: :boolean,
+            default: true
+          },
+          %{key: "reasoning_off", label: "Reasoning off", type: :boolean, default: false}
+        ],
+        sample: %{"text" => "…"}
+      },
+      %{
+        key: "ai.embed",
+        name: "Embed text",
+        description: "A vector for similarity search, added to the item for you to save.",
+        details:
+          "Turns text into a vector (a list of numbers) for similarity search, and adds it as vector with its dimensions and the model that made it. The text usually joins earlier results, e.g. the description and the caption. The vector is only added to the item: save it with Save record, or have the site store it where it searches. One AI call per item.",
+        category: "AI",
+        icon: "hero-cube-transparent",
+        run: {__MODULE__, :run_embed},
+        max_attempts: 3,
+        settings: [
+          @endpoint,
+          %{
+            key: "input",
+            label: "Embed",
+            type: :select,
+            default: "one",
+            options: [
+              {"One text: one vector", "one"},
+              {"Each sentence of the text: a vector per sentence", "sentences"},
+              {"A list (the field is a list): a vector per entry", "list"}
+            ]
+          },
+          %{key: "text", label: "Text", type: :template, required: true},
+          %{
+            key: "min_chars",
+            label: "Skip sentences shorter than (characters)",
+            type: :integer,
+            default: 25,
+            show_if: {"input", ["sentences"]}
+          },
+          %{
+            key: "dimensions",
+            label: "Dimensions",
+            type: :integer,
+            help:
+              "Shorter vectors, for models that offer them (e.g. 512 of text-embedding-3-small's 1536). Empty: the model's own."
+          },
+          %{
+            key: "role",
+            label: "Role",
+            type: :select,
+            default: "document",
+            options: [{"Document", "document"}, {"Query", "query"}]
+          }
+        ],
+        sample: %{"dimensions" => 1536, "model" => "openai/text-embedding-3-small"}
+      },
+      %{
+        key: "ai.video_frames",
+        name: "Video frames and sound",
+        description:
+          "Evenly spaced frames of a video, and its soundtrack, for models that don't take video.",
+        details:
+          "Takes a video (a Media library file, a URL or a data URL), and with ffmpeg on the server cuts N evenly spaced frames (JPEG) and the soundtrack (MP3, empty when the video has none). Put frames into Describe's Image(s) to have a vision model look at the video, and audio into Transcribe for what is said. Nothing is stored and no AI is called; the frames travel with the item, so keep them few and small. Needs ffmpeg and ffprobe installed on the server.",
+        category: "AI",
+        icon: "hero-film",
+        run: {__MODULE__, :run_video_frames},
+        max_attempts: 2,
+        timeout: 300_000,
+        settings: [
+          %{
+            key: "video",
+            label: "Video",
+            type: :template,
+            required: true,
+            default: "{{ file_uuid }}"
+          },
+          %{key: "frames", label: "Frames", type: :integer, default: 8},
+          %{key: "width", label: "Frame width (pixels)", type: :integer, default: 640},
+          %{key: "audio", label: "Also the sound", type: :boolean, default: true}
+        ],
+        sample: %{"frames" => ["data:image/jpeg;base64,…"], "duration" => 12.4}
+      },
+      %{
+        key: "ai.transcribe",
+        name: "Transcribe audio",
+        description: "Speech to text from an audio (or video sound) file.",
+        details:
+          "Turns speech in an audio file, or a video's sound, into text, and adds text and the language it was in. The audio is usually {{ file_uuid }} from the trigger. One AI call per item.",
+        category: "AI",
+        icon: "hero-microphone",
+        run: {__MODULE__, :run_transcribe},
+        max_attempts: 2,
+        timeout: 300_000,
+        settings: [
+          @endpoint,
+          %{
+            key: "audio",
+            label: "Audio",
+            type: :template,
+            required: true,
+            default: "{{ file_uuid }}"
+          },
+          %{key: "language", label: "Language", type: :string, advanced: true}
+        ],
+        sample: %{"text" => "Hello and welcome.", "language" => "en"}
+      }
+    ]
+  end
+
+  # ── runners ──
+
+  @max_image_bytes 25_000_000
+  @max_audio_bytes 25_000_000
+  @max_video_bytes 500_000_000
+
+  def run_describe(_input, s, ctx) do
+    {prompt, schema} = formatted(s, s["prompt"], ctx)
+
+    with :ok <- schema_given(s, schema, ctx),
+         {:ok, images} <- media(s["image"]),
+         {:ok, r} <-
+           PhoenixKitAI.describe_image(
+             s["endpoint"],
+             images,
+             common(s, ctx) ++
+               opt(:prompt, blank(prompt)) ++ opt(:schema, schema) ++ fallbacks(s)
+           ) do
+      with :ok <- fits_schema(r[:json], schema) do
+        done(answer(r[:text], r[:json], r[:model], schema), r[:cost])
+      end
+    end
+    |> settle()
+  end
+
+  # The format's part of the request: a schema for JSON, an instruction
+  # added to the prompt for "custom". A node saved before the format
+  # existed, with a schema, is JSON.
+  defp formatted(s, prompt, ctx \\ %{}) do
+    case format(s, ctx) do
+      "json" ->
+        {prompt, json_map(s["schema"]) || @example_schema}
+
+      "custom" ->
+        case blank(s["format_text"]) do
+          nil -> {prompt, nil}
+          f -> {"#{prompt}\n\nAnswer format: #{f}", nil}
+        end
+
+      _ ->
+        {prompt, nil}
+    end
+  end
+
+  # The node's stored settings decide a node saved before "Answer as"
+  # existed (the engine fills in the field's default, "text", before the
+  # node runs): with a schema of its own it is JSON.
+  defp format(s, ctx) do
+    stored = ctx[:stored]
+
+    cond do
+      is_map(stored) and not Map.has_key?(stored, "format") ->
+        if json_map(stored["schema"]), do: "json", else: "text"
+
+      s["format"] in ["text", "json", "custom"] ->
+        s["format"]
+
+      true ->
+        if json_map(s["schema"]), do: "json", else: "text"
+    end
+  end
+
+  # JSON chosen and the schema cleared (or not an object): the step fails
+  # rather than answering the example's fields.
+  defp schema_given(s, _schema, ctx) do
+    if format(s, ctx) == "json" and json_map(s["schema"]) == nil and
+         not (is_map(ctx[:stored]) and not Map.has_key?(ctx[:stored], "format")),
+       do: {:error, {:fatal, :schema_required}},
+       else: :ok
+  end
+
+  # An answer must be an object with every field the schema requires;
+  # otherwise it is retried (a model can get it right the next time).
+  defp fits_schema(_json, nil), do: :ok
+
+  defp fits_schema(%{} = json, %{} = schema) do
+    case Enum.reject(List.wrap(schema["required"]), &Map.has_key?(json, &1)) do
+      [] -> :ok
+      missing -> {:error, {:schema_mismatch, missing}}
+    end
+  end
+
+  defp fits_schema(_json, _schema), do: {:error, {:schema_mismatch, :not_an_object}}
+
+  # JSON: the schema's fields on the result itself, beside the raw text and
+  # the model (a field of the schema named text or model wins).
+  defp answer(text, json, model, schema) do
+    base = %{"text" => text, "model" => model}
+
+    case {schema, json} do
+      {%{}, %{} = fields} -> Map.merge(base, fields)
+      _ -> base
+    end
+  end
+
+  @doc false
+  def schema_field do
+    %{
+      key: "schema",
+      label: "JSON schema",
+      type: :json,
+      default: @example_schema,
+      show_if: {"format", ["json"]},
+      help:
+        "The fields to answer with. Each property becomes a field of the result, e.g. summary, subjects, mood; an answer that doesn't fit fails the step."
+    }
+  end
+
+  def run_judge(_input, s, ctx) do
+    criteria =
+      case s["preset"] do
+        "custom" -> List.wrap(s["criteria"])
+        _ -> :photography
+      end
+
+    with {:ok, subject} <- subject(s, ctx),
+         {:ok, r} <-
+           Judging.judge(
+             s["endpoint"],
+             subject,
+             criteria,
+             common(s, ctx) ++
+               opt(:instructions, blank(s["instructions"])) ++ [reasons: s["reasons"] != false]
+           ) do
+      scores =
+        Map.new(r.scores, fn {k, v} -> {k, %{"score" => v.score, "reason" => v.reason}} end)
+
+      done(
+        %{
+          "scores" => scores,
+          "total" => r.total,
+          "max" => r.max,
+          "weighted" => r.weighted,
+          "normalized" => r.normalized,
+          "summary" => r.summary,
+          "model" => r.model
+        },
+        r.cost
+      )
+    end
+    |> settle()
+  end
+
+  def run_classify(_input, s, ctx) do
+    with {:ok, subject} <- subject(s, ctx),
+         {:ok, r} <-
+           Judging.classify(
+             s["endpoint"],
+             subject,
+             List.wrap(s["labels"]),
+             common(s, ctx) ++
+               [multi: s["multi"] == true, min_confidence: s["min_confidence"] || 0] ++
+               opt(:instructions, blank(s["instructions"]))
+           ) do
+      done(
+        %{
+          "label" => r.label,
+          "labels" => Enum.map(r.labels, &%{"label" => &1.label, "confidence" => &1.confidence}),
+          "reason" => r.reason,
+          "model" => r.model
+        },
+        r.cost
+      )
+    end
+    |> settle()
+  end
+
+  def run_tags(_input, s, ctx) do
+    count = s["count"] || 25
+
+    schema = %{
+      "type" => "object",
+      "properties" => %{"tags" => %{"type" => "array", "items" => %{"type" => "string"}}},
+      "required" => ["tags"],
+      "additionalProperties" => false
+    }
+
+    prompt =
+      "List up to #{count} tags for this image. #{s["instructions"]} " <>
+        ~s(Answer with JSON only: {"tags": ["…"]}.)
+
+    with {:ok, images} <- media(s["image"]),
+         {:ok, r} <-
+           PhoenixKitAI.describe_image(
+             s["endpoint"],
+             images,
+             common(s, ctx) ++ [prompt: prompt, schema: schema]
+           ),
+         {:ok, raw} <- tag_list(r[:json]) do
+      tags =
+        raw
+        |> Enum.filter(&is_binary/1)
+        |> Enum.map(&(&1 |> String.trim() |> String.downcase()))
+        |> Enum.reject(&(&1 == ""))
+        |> Enum.uniq()
+        |> Enum.take(count)
+
+      done(%{"tags" => tags, "model" => r[:model]}, r[:cost])
+    end
+    |> settle()
+  end
+
+  defp tag_list(%{"tags" => tags}) when is_list(tags), do: {:ok, tags}
+  defp tag_list(_), do: {:error, {:schema_mismatch, ["tags"]}}
+
+  def run_read_text(_input, s, ctx) do
+    with {:ok, images} <- media(s["image"]),
+         {:ok, r} <-
+           PhoenixKitAI.extract_text(s["endpoint"], images, common(s, ctx) ++ fallbacks(s)) do
+      done(%{"text" => r[:text], "language" => r[:language], "model" => r[:model]}, r[:cost])
+    end
+    |> settle()
+  end
+
+  def run_chat(_input, s, ctx) do
+    {prompt, schema} = formatted(s, text_of(s["prompt"]), ctx)
+
+    messages =
+      if(blank(s["system"]), do: [%{role: "system", content: s["system"]}], else: []) ++
+        [%{role: "user", content: prompt}]
+
+    opts =
+      common(s, ctx) ++
+        opt(:schema, schema) ++
+        if(s["retry_empty"] != false,
+          do: [retry_on: [:empty, :unexpected_reasoning], require_content: true],
+          else: []
+        ) ++
+        if(s["reasoning_off"] == true, do: [reasoning_enabled: false], else: [])
+
+    with :ok <- schema_given(s, schema, ctx),
+         {:ok, response} <- PhoenixKitAI.complete(s["endpoint"], messages, opts),
+         :ok <- fits_schema(response["json"], schema) do
+      text =
+        case PhoenixKitAI.Completion.extract_content(response) do
+          {:ok, t} -> t
+          _ -> nil
+        end
+
+      done(answer(text, response["json"], response["model"], schema), response_cost(response))
+    end
+    |> settle()
+  end
+
+  # The usage row's cost (priced whatever the provider reported), else the
+  # provider's own figure.
+  defp response_cost(response),
+    do: response["cost"] || PhoenixKitAI.Completion.extract_usage(response).cost
+
+  def run_embed(_input, s, ctx) do
+    opts =
+      common(s, ctx) ++
+        opt(:dimensions, s["dimensions"]) ++
+        [role: if(s["role"] == "query", do: :query, else: :document)]
+
+    case s["input"] do
+      many when many in ["sentences", "list"] ->
+        texts = embed_texts(many, s)
+        embed_each(s["endpoint"], texts, opts)
+
+      _ ->
+        with {:ok, text} <- one_text(s["text"]),
+             {:ok, response} <- PhoenixKitAI.embed(s["endpoint"], text, opts) do
+          vector = get_in(response, ["data", Access.at(0), "embedding"])
+
+          done(
+            %{
+              "vector" => vector,
+              "dimensions" => if(is_list(vector), do: length(vector)),
+              "space" => response["space"],
+              "model" => response["model"]
+            },
+            response_cost(response)
+          )
+        end
+    end
+    |> settle()
+  end
+
+  defp one_text(v) do
+    case String.trim(text_of(v)) do
+      "" -> {:error, {:fatal, :empty_input}}
+      text -> {:ok, text}
+    end
+  end
+
+  # A setting's value as text: lists and maps (a whole result) as JSON.
+  defp text_of(nil), do: ""
+  defp text_of(v) when is_binary(v), do: v
+  defp text_of(v) when is_map(v) or is_list(v), do: Jason.encode!(v)
+  defp text_of(v), do: to_string(v)
+
+  # No texts is an empty result, not an error: an item without sentences
+  # long enough has nothing to embed.
+  defp embed_each(_endpoint, [], _opts),
+    do: done(%{"vectors" => [], "count" => 0}, nil)
+
+  defp embed_each(endpoint, texts, opts) do
+    with {:ok, response} <- PhoenixKitAI.embed_many(endpoint, texts, opts) do
+      # Paired by the index the provider gave, not by position: a missing
+      # vector leaves its text out instead of shifting the rest.
+      pairs =
+        (response["data"] || [])
+        |> Enum.with_index()
+        |> Enum.flat_map(&pair(&1, texts))
+
+      first = pairs |> List.first() |> then(&(&1 && &1["vector"]))
+
+      done(
+        %{
+          "vectors" => pairs,
+          "count" => length(pairs),
+          "dimensions" => if(is_list(first), do: length(first)),
+          "space" => response["space"],
+          "model" => response["model"]
+        },
+        response_cost(response)
+      )
+    end
+  end
+
+  defp pair({d, i}, texts) do
+    case Enum.at(texts, d["index"] || i) do
+      nil -> []
+      t -> [%{"text" => t, "vector" => d["embedding"]}]
+    end
+  end
+
+  @doc false
+  # The texts of a many-vector embed: sentences of the text (at least
+  # `min_chars` long), or the entries of a list.
+  def embed_texts("sentences", s) do
+    min = if is_integer(s["min_chars"]), do: s["min_chars"], else: 25
+
+    s["text"]
+    |> text_of()
+    |> String.split(~r/(?<=[.!?…])\s+|\n+/u)
+    |> Enum.map(&String.trim/1)
+    |> Enum.filter(&(String.length(&1) >= min))
+    |> Enum.uniq()
+  end
+
+  def embed_texts("list", s) do
+    s["text"]
+    |> case do
+      l when is_list(l) -> l
+      t when is_binary(t) -> String.split(t, "\n")
+      _ -> []
+    end
+    |> Enum.map(&(&1 |> text_of() |> String.trim()))
+    |> Enum.reject(&(&1 == ""))
+  end
+
+  def run_video_frames(_input, s, _ctx) do
+    with {:ok, bytes} <- video_bytes(s["video"]),
+         {:ok, r} <-
+           PhoenixKitAI.Video.split(bytes,
+             frames: s["frames"],
+             width: s["width"],
+             audio: s["audio"] != false
+           ) do
+      {:ok, %{"frames" => r.frames, "audio" => r.audio, "duration" => Float.round(r.duration, 2)}}
+    end
+    |> settle()
+  end
+
+  defp video_bytes(value) do
+    case value |> List.wrap() |> List.flatten() |> Enum.reject(&(&1 in [nil, ""])) do
+      [] ->
+        {:error, {:fatal, :image_came_out_empty}}
+
+      ["http" <> _ = url | _] ->
+        fetch_video(url)
+
+      [%{"url" => "http" <> _ = url} | _] ->
+        fetch_video(url)
+
+      [one | _] ->
+        case one_media(one, @max_video_bytes) do
+          {:ok, %{data: bytes}} -> {:ok, bytes}
+          {:ok, "data:" <> rest} -> decode_data_url(rest)
+          error -> error
+        end
+    end
+  end
+
+  defp fetch_video(url) do
+    case HTTP.fetch_image(url, max_bytes: @max_video_bytes) do
+      {:ok, bytes, _type} -> {:ok, bytes}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp decode_data_url(rest) do
+    case String.split(rest, ",", parts: 2) do
+      [_meta, b64] ->
+        case Base.decode64(b64, ignore: :whitespace, padding: false) do
+          {:ok, bytes} -> {:ok, bytes}
+          :error -> {:error, {:fatal, :not_a_video}}
+        end
+
+      _ ->
+        {:error, {:fatal, :not_a_video}}
+    end
+  end
+
+  defp fallbacks(s) do
+    case s["fallback_models"]
+         |> then(fn
+           v when is_binary(v) -> String.split(v, ~r/[\s,]+/)
+           v -> List.wrap(v)
+         end)
+         |> Enum.map(&String.trim(to_string(&1)))
+         |> Enum.reject(&(&1 == "")) do
+      [] -> []
+      models -> [fallback_models: models]
+    end
+  end
+
+  def run_transcribe(_input, s, ctx) do
+    with {:ok, [audio | _]} <- media(s["audio"], @max_audio_bytes),
+         {:ok, audio} <- audio_bytes(audio),
+         {:ok, r} <-
+           PhoenixKitAI.transcribe(
+             s["endpoint"],
+             audio,
+             common(s, ctx) ++ opt(:language, blank(s["language"]))
+           ) do
+      done(%{"text" => r[:text], "language" => r[:language], "model" => r[:model]}, r[:cost])
+    end
+    |> settle()
+  end
+
+  # The speech verb takes bytes or a data URL, not an address: a URL is
+  # fetched first (same host policy as images).
+  defp audio_bytes("http" <> _ = url) do
+    case HTTP.fetch_image(url, max_bytes: @max_audio_bytes) do
+      {:ok, bytes, type} -> {:ok, %{data: bytes, content_type: type}}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp audio_bytes(other), do: {:ok, other}
+
+  # ── helpers ──
+
+  @doc "Endpoints as `{name, uuid}` for the node settings."
+  def endpoint_options do
+    {endpoints, _} = PhoenixKitAI.list_endpoints(enabled: true, page_size: 200)
+    Enum.map(endpoints, &{&1.name, &1.uuid})
+  rescue
+    _ -> []
+  end
+
+  defp common(_s, ctx) do
+    [run: ctx.cost_tag, step: ctx.node_id, source: "automation"] ++ budget(ctx)
+  end
+
+  # The run's budget, as the AI module's own ceiling for its calls; with
+  # the run's start, so the check reads only the run's own rows.
+  defp budget(%{budget_left: %Decimal{} = left} = ctx) do
+    since =
+      case ctx[:run_started_at] do
+        %DateTime{} = at -> [run_since: at]
+        _ -> []
+      end
+
+    [run_budget: Decimal.max(left, Decimal.new(0))] ++ since
+  end
+
+  defp budget(_), do: []
+
+  defp subject(s, ctx) do
+    text = blank(s["text"])
+    # The node was set to read an image and the item gave none: judging the
+    # words alone would pass for a verdict on the picture.
+    image_expected? = blank(get_in(ctx, [Access.key(:configured, %{}), "image"])) != nil
+
+    case blank(s["image"]) do
+      nil when image_expected? ->
+        {:error, {:fatal, :image_came_out_empty}}
+
+      nil when is_binary(text) ->
+        {:ok, {:text, text}}
+
+      nil ->
+        {:error, {:fatal, :nothing_to_judge}}
+
+      image ->
+        with {:ok, images} <- media(image) do
+          {:ok, if(text, do: %{images: images, text: text}, else: images)}
+        end
+    end
+  end
+
+  @doc false
+  # Media values → what the verbs take: Storage files read into bytes, URLs as they are.
+  def media(value, max \\ @max_image_bytes) do
+    value
+    |> List.wrap()
+    |> List.flatten()
+    |> Enum.reject(&(&1 in [nil, ""]))
+    |> Enum.reduce_while({:ok, []}, fn v, {:ok, acc} ->
+      case one_media(v, max) do
+        {:ok, m} -> {:cont, {:ok, [m | acc]}}
+        error -> {:halt, error}
+      end
+    end)
+    |> case do
+      {:ok, []} -> {:error, {:fatal, :no_media}}
+      {:ok, list} -> {:ok, Enum.reverse(list)}
+      error -> error
+    end
+  end
+
+  defp one_media("http" <> _ = url, _max), do: {:ok, url}
+  defp one_media("data:" <> _ = url, _max), do: {:ok, url}
+  defp one_media(%{"file_uuid" => uuid}, max), do: one_media(uuid, max)
+  defp one_media(%{"url" => url}, max), do: one_media(url, max)
+
+  defp one_media(value, max) when is_binary(value) do
+    case Ecto.UUID.cast(value) do
+      {:ok, uuid} -> storage_file(uuid, max)
+      :error -> {:error, {:fatal, {:not_media, String.slice(value, 0, 60)}}}
+    end
+  end
+
+  defp one_media(other, _max), do: {:error, {:fatal, {:not_media, inspect(other, limit: 3)}}}
+
+  # A workflow reads any library's files, hidden ones included (the
+  # Instagram library is): who may edit workflows decides what they send to
+  # a provider. A file over the node's limit is refused before it is read.
+  defp storage_file(uuid, max) do
+    storage = PhoenixKit.Modules.Storage
+
+    case storage.get_file(uuid) do
+      %{size: size} when is_integer(size) and size > max ->
+        {:error, {:fatal, {:file_too_large, size, max}}}
+
+      _ ->
+        read_storage_file(storage, uuid)
+    end
+  rescue
+    e -> {:error, {:storage, Exception.message(e)}}
+  end
+
+  defp read_storage_file(storage, uuid) do
+    case storage.retrieve_file(uuid) do
+      {:ok, path, file} ->
+        try do
+          {:ok,
+           %{data: File.read!(path), content_type: file.mime_type || "application/octet-stream"}}
+        after
+          File.rm(path)
+        end
+
+      {:error, reason} ->
+        {:error, {:fatal, {:storage, to_string(reason)}}}
+    end
+  end
+
+  # An error the same input will meet again is final (no retry, no second
+  # payment): bad input, configuration, size, refusals of the gate. A
+  # provider's or the network's trouble stays retryable.
+  @final [
+    :invalid_image_input,
+    :unknown_audio_format,
+    :empty_input,
+    :endpoint_not_found,
+    :invalid_endpoint_identifier,
+    :endpoint_disabled,
+    :ffmpeg_missing,
+    :not_a_video,
+    :model_not_found,
+    :invalid_api_key,
+    :insufficient_credits
+  ]
+  @final_tags [
+    :unsafe_url,
+    :fetch_failed,
+    :image_too_large,
+    :audio_too_large,
+    :model_unfit,
+    :model_unverified,
+    :run_budget_reached,
+    :budget_exceeded,
+    :task_limit_exceeded,
+    :task_disabled,
+    :task_blocked,
+    :policy_refused,
+    :unpriced_model,
+    :content_policy,
+    :frame_failed,
+    :audio_failed
+  ]
+
+  defp settle({:error, {:fatal, _}} = e), do: e
+
+  defp settle({:error, {:fetch_failed, _, status}} = e)
+       when status in [408, 429] or status >= 500, do: e
+
+  defp settle({:error, r}) when r in @final, do: {:error, {:fatal, r}}
+
+  defp settle({:error, r}) when is_tuple(r) and elem(r, 0) in @final_tags,
+    do: {:error, {:fatal, r}}
+
+  defp settle(other), do: other
+
+  defp done(result, cost) do
+    meta = if cost, do: %{cost: cost}, else: %{}
+    if meta == %{}, do: {:ok, result}, else: {:ok, result, meta}
+  end
+
+  defp opt(_key, nil), do: []
+  defp opt(_key, ""), do: []
+  defp opt(key, value), do: [{key, value}]
+
+  defp blank(v) when v in [nil, ""], do: nil
+  defp blank(v) when is_binary(v), do: if(String.trim(v) == "", do: nil, else: v)
+  defp blank(v), do: v
+
+  defp json_map(%{} = m) when map_size(m) > 0, do: m
+
+  defp json_map(s) when is_binary(s) and s != "" do
+    case Jason.decode(s) do
+      {:ok, %{} = m} -> m
+      _ -> nil
+    end
+  end
+
+  defp json_map(_), do: nil
+end

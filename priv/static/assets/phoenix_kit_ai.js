@@ -4,168 +4,210 @@
 // PhoenixKit.Module.js_sources/0 docs). Hook names are prefixed to stay
 // unique across every module's bundle.
 window.PhoenixKitAIHooks = (function () {
-  // Must match PhoenixKitAI.Realtime.Session's `sample_rate` (currently
-  // hardcoded to 24_000 in lib/phoenix_kit_ai/web/playground.ex) and the
-  // `codec: "pcm"` it requests from Xai.Realtime.connect_tts/1 — xAI's
-  // realtime PCM is 16-bit signed little-endian, mono, matching the
-  // convention used by comparable streaming TTS/voice APIs.
+  // xAI's voice agent speaks and listens in 24 kHz 16-bit mono PCM
+  // (PhoenixKitAI.Realtime.Talk's session.update asks for that).
   const SAMPLE_RATE = 24000;
+  // Microphone audio goes up in pieces of about 100 ms.
+  const PIECE_SAMPLES = 2400;
 
-  // Streams base64-encoded 16-bit PCM chunks (pushed via the
-  // "xai-audio-chunk" event) into a running AudioContext, scheduling each
-  // chunk back-to-back for gapless playback. Raw PCM + Web Audio scheduling
-  // is used instead of MediaSource + a compressed codec (e.g. mp3) because
-  // MediaSource's incremental-append support for compressed formats is
-  // unreliable across browsers, while scheduling PCM buffers needs no
-  // format-specific demuxing at all.
-  //
-  // This hook also renders its own status line (chunk counts, AudioContext
-  // state) directly into its otherwise-empty div (`phx-update="ignore"`, so
-  // LiveView never fights it for control of this content) — audio played
-  // via the Web Audio API has no visible player at all, so without this
-  // there's no way to tell "silently not working" apart from "actually
-  // playing" short of trusting your ears.
-  const XaiVoiceStream = {
+  // A live voice call (PhoenixKitAI.Web.LiveTalk). The page renders the
+  // Start / End buttons ([data-talk-start] / [data-talk-stop]); this hook
+  // handles their clicks, because the microphone and the AudioContext both
+  // need a user gesture. Start opens the microphone (echo cancellation on,
+  // so the agent does not hear itself) and pushes "start"; once the server
+  // says "talk-ready" the microphone streams as "audio" pieces. The agent's
+  // "talk-audio" pieces are scheduled back to back on the AudioContext;
+  // "talk-interrupt" (the person spoke over it) stops what is queued, and
+  // "talk-stopped" ends everything. The capture runs at the context's own
+  // rate and is resampled here (a context forced to 24 kHz cannot take a
+  // microphone in Firefox).
+  const PhoenixKitAILiveTalk = {
     mounted() {
-      this.audioContext = null;
+      this.sources = [];
       this.nextStartTime = 0;
-      this.chunksReceived = 0;
-      this.chunksScheduled = 0;
+      this.sending = false;
+      this.pending = [];
+      this.pendingLength = 0;
 
-      // Browser autoplay policy requires the AudioContext to be created
-      // (or at least resumed) synchronously inside a real user-gesture
-      // handler — audio chunks arrive later, asynchronously, via
-      // push_event over the LiveView socket, which does NOT count as a
-      // gesture. Without this, the context is silently created
-      // `suspended` on first chunk arrival and nothing ever plays: no
-      // error, no console warning, just silence. `this.el` is this
-      // hook's own div, not the Connect/Speak buttons elsewhere in the
-      // form, so listen document-wide for the first click instead.
-      //
-      // iOS Safari specifically has historically needed more than
-      // `resume()` — actually playing a sound synchronously within the
-      // gesture is the standard WebKit unlock technique (same trick
-      // Howler.js/Tone.js use). Harmless no-op everywhere else.
-      this._unlockAudio = () => {
-        const context = this.ensureContext();
-        context.resume();
-        this.playSilentBuffer(context);
+      this._onClick = (e) => {
+        if (e.target.closest("[data-talk-start]")) {
+          e.preventDefault();
+          this.start();
+        } else if (e.target.closest("[data-talk-stop]")) {
+          e.preventDefault();
+          this.stop();
+          this.pushEvent("stop", {});
+        }
       };
-      document.addEventListener("click", this._unlockAudio, { once: true });
+      this.el.addEventListener("click", this._onClick);
 
-      this.handleEvent("xai-audio-chunk", ({ data }) => {
-        this.chunksReceived += 1;
-        this.enqueueChunk(data);
-        this.renderStatus();
+      this.handleEvent("talk-ready", () => {
+        this.sending = true;
       });
-
-      this.renderStatus();
+      this.handleEvent("talk-audio", ({ data }) => this.play(data));
+      this.handleEvent("talk-interrupt", () => this.silence());
+      this.handleEvent("talk-stopped", () => this.stop());
     },
 
     destroyed() {
-      document.removeEventListener("click", this._unlockAudio);
-
-      if (this.audioContext) {
-        this.audioContext.close();
-      }
+      this.el.removeEventListener("click", this._onClick);
+      this.stop();
+      if (this.context) this.context.close();
     },
 
     ensureContext() {
-      if (!this.audioContext) {
+      if (!this.context) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
-        this.audioContext = new Ctx({ sampleRate: SAMPLE_RATE });
-        this.nextStartTime = this.audioContext.currentTime;
-        this.audioContext.onstatechange = () => this.renderStatus();
+        this.context = new Ctx();
+        this.nextStartTime = this.context.currentTime;
       }
-
-      return this.audioContext;
+      if (this.context.state !== "running") this.context.resume();
+      return this.context;
     },
 
-    enqueueChunk(base64Data) {
+    async start() {
       const context = this.ensureContext();
 
-      // Defensive resume — covers e.g. a browser re-suspending the
-      // context after the tab was backgrounded between chunks. A no-op
-      // (resolved immediately) when already running.
-      if (context.state !== "running") {
-        context.resume();
+      try {
+        this.stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+        });
+      } catch (err) {
+        this.pushEvent("mic_error", { name: (err && err.name) || "Error" });
+        return;
       }
 
+      this.source = context.createMediaStreamSource(this.stream);
+      // ScriptProcessorNode is deprecated but works everywhere without a
+      // separate worklet file (which a strict CSP would have to allow).
+      this.processor = context.createScriptProcessor(4096, 1, 1);
+      this.mute = context.createGain();
+      this.mute.gain.value = 0;
+      this.processor.onaudioprocess = (e) => this.capture(e.inputBuffer.getChannelData(0), context.sampleRate);
+      this.source.connect(this.processor);
+      this.processor.connect(this.mute);
+      this.mute.connect(context.destination);
+
+      this.pushEvent("start", {});
+    },
+
+    stop() {
+      this.sending = false;
+      this.pending = [];
+      this.pendingLength = 0;
+      if (this.processor) {
+        this.processor.onaudioprocess = null;
+        this.processor.disconnect();
+        this.processor = null;
+      }
+      if (this.source) {
+        this.source.disconnect();
+        this.source = null;
+      }
+      if (this.mute) {
+        this.mute.disconnect();
+        this.mute = null;
+      }
+      if (this.stream) {
+        this.stream.getTracks().forEach((t) => t.stop());
+        this.stream = null;
+      }
+      this.silence();
+    },
+
+    capture(input, rate) {
+      if (!this.sending) return;
+      const samples = resample(input, rate, SAMPLE_RATE);
+      this.pending.push(samples);
+      this.pendingLength += samples.length;
+
+      if (this.pendingLength >= PIECE_SAMPLES) {
+        const joined = new Float32Array(this.pendingLength);
+        let offset = 0;
+        for (const part of this.pending) {
+          joined.set(part, offset);
+          offset += part.length;
+        }
+        this.pending = [];
+        this.pendingLength = 0;
+        this.pushEvent("audio", { data: floatToBase64Pcm16(joined) });
+      }
+    },
+
+    play(base64Data) {
+      const context = this.ensureContext();
       const pcm16 = base64ToInt16Array(base64Data);
       if (pcm16.length === 0) return;
 
       const buffer = context.createBuffer(1, pcm16.length, SAMPLE_RATE);
       const channel = buffer.getChannelData(0);
-      for (let i = 0; i < pcm16.length; i++) {
-        channel[i] = pcm16[i] / 32768;
-      }
+      for (let i = 0; i < pcm16.length; i++) channel[i] = pcm16[i] / 32768;
 
-      const source = context.createBufferSource();
-      source.buffer = buffer;
-      source.connect(context.destination);
-
-      // Schedule back-to-back rather than "now" — chunks can arrive
-      // faster than they play, and starting each one immediately would
-      // overlap/garble audio instead of queuing it.
-      const startAt = Math.max(this.nextStartTime, context.currentTime);
-      source.start(startAt);
+      const node = context.createBufferSource();
+      node.buffer = buffer;
+      node.connect(context.destination);
+      const startAt = Math.max(this.nextStartTime, context.currentTime + 0.02);
+      node.start(startAt);
       this.nextStartTime = startAt + buffer.duration;
-      this.chunksScheduled += 1;
-
-      source.onended = () => this.renderStatus();
+      this.sources.push(node);
+      node.onended = () => {
+        this.sources = this.sources.filter((s) => s !== node);
+        if (this.sources.length === 0) this.setState("listening");
+      };
+      this.setState("speaking");
     },
 
-    // The actual WebKit/iOS unlock: a zero-length buffer played
-    // synchronously within the user gesture. `resume()` alone has
-    // historically not been reliable on iOS Safari for unlocking audio
-    // that gets scheduled later, asynchronously.
-    playSilentBuffer(context) {
-      const buffer = context.createBuffer(1, 1, context.sampleRate);
-      const source = context.createBufferSource();
-      source.buffer = buffer;
-      source.connect(context.destination);
-      source.start(0);
-    },
-
-    // Plays a short 440Hz tone directly via Web Audio, with no dependency
-    // on xAI at all — isolates "is Web Audio output broken on this
-    // browser/device" (wrong output device, muted tab, OS-level block)
-    // from "is the xAI realtime pipeline broken."
-    playTestTone() {
-      const context = this.ensureContext();
-      context.resume();
-
-      const osc = context.createOscillator();
-      const gain = context.createGain();
-      osc.frequency.value = 440;
-      gain.gain.value = 0.2;
-      osc.connect(gain);
-      gain.connect(context.destination);
-      osc.start();
-      osc.stop(context.currentTime + 0.3);
-    },
-
-    renderStatus() {
-      const state = this.audioContext ? this.audioContext.state : "not created yet";
-
-      this.el.innerHTML =
-        '<div class="flex items-center gap-3 text-xs text-base-content/60 mt-2">' +
-        "<span>Audio context: <strong>" +
-        state +
-        "</strong></span>" +
-        "<span>Chunks: " +
-        this.chunksReceived +
-        " received / " +
-        this.chunksScheduled +
-        " scheduled</span>" +
-        '<button type="button" data-role="test-tone" class="btn btn-xs btn-outline">Test speaker</button>' +
-        "</div>";
-
-      this.el.querySelector('[data-role="test-tone"]').addEventListener("click", () => {
-        this.playTestTone();
+    // Stops the agent's queued speech (an interruption or the end).
+    silence() {
+      this.sources.forEach((s) => {
+        try {
+          s.stop();
+        } catch (_e) {}
       });
+      this.sources = [];
+      if (this.context) this.nextStartTime = this.context.currentTime;
+      this.setState("listening");
+    },
+
+    setState(state) {
+      const label = this.el.querySelector("[data-talk-state]");
+      if (!label) return;
+      label.textContent = state === "speaking" ? this.el.dataset.labelSpeaking : this.el.dataset.labelListening;
     },
   };
+
+  // Linear resampling of one channel to the target rate.
+  function resample(input, fromRate, toRate) {
+    if (fromRate === toRate) return Float32Array.from(input);
+    const ratio = fromRate / toRate;
+    const length = Math.floor(input.length / ratio);
+    const out = new Float32Array(length);
+    for (let i = 0; i < length; i++) {
+      const pos = i * ratio;
+      const j = Math.floor(pos);
+      const frac = pos - j;
+      const a = input[j];
+      const b = j + 1 < input.length ? input[j + 1] : a;
+      out[i] = a + (b - a) * frac;
+    }
+    return out;
+  }
+
+  // Float samples (-1..1) as base64 of 16-bit little-endian PCM.
+  function floatToBase64Pcm16(samples) {
+    const bytes = new Uint8Array(samples.length * 2);
+    const view = new DataView(bytes.buffer);
+    for (let i = 0; i < samples.length; i++) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    }
+    let binary = "";
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }
 
   // Endpoint form — manual model-ID entry, shown whether or not model
   // discovery returned a list. Stamps the input's current value onto the sibling
@@ -282,6 +324,206 @@ window.PhoenixKitAIHooks = (function () {
     },
   };
 
+  // A model box that is a dropdown and takes typed text: the wrapper names a
+  // <datalist> (`data-options-from`, read each time the list opens, so a
+  // change of endpoint or connection is seen), the input keeps any text,
+  // and the list under it (server-rendered empty, `phx-update="ignore"`)
+  // shows every model on open and narrows as one types. A pick writes the
+  // input and fires its `input` event, so the form's phx-change sees it;
+  // an input that sends on blur is blurred.
+  const PhoenixKitAIModelCombo = {
+    mounted() {
+      this.input = () => this.el.querySelector("input[type=text]");
+      this.list = () => this.el.querySelector("[data-combo-list]");
+      this.active = -1;
+      this.showAll = false;
+
+      this.options = () => {
+        const id = this.el.dataset.optionsFrom;
+        const source = id ? document.getElementById(id) : null;
+        if (!source) return [];
+        return Array.from(source.querySelectorAll("option")).map((o) => ({
+          id: o.value,
+          label: (o.textContent || "").trim() || o.value,
+        }));
+      };
+
+      this.render = () => {
+        const list = this.list();
+        if (!list) return;
+        const q = this.showAll ? "" : (this.input().value || "").trim().toLowerCase();
+        const all = this.options();
+        const shown = (q ? all.filter((o) => o.id.toLowerCase().includes(q) || o.label.toLowerCase().includes(q)) : all).slice(0, 2000);
+        list.replaceChildren();
+        if (shown.length === 0) {
+          const li = document.createElement("li");
+          li.className = "menu-disabled";
+          const span = document.createElement("span");
+          span.className = "text-xs opacity-60";
+          span.textContent = all.length === 0 ? (this.el.dataset.emptyText || "No list") : (this.el.dataset.noneText || "No match: the text is used as typed");
+          li.appendChild(span);
+          list.appendChild(li);
+        }
+        shown.forEach((o, i) => {
+          const li = document.createElement("li");
+          const a = document.createElement("a");
+          a.dataset.value = o.id;
+          if (i === this.active) a.className = "menu-active";
+          const name = document.createElement("span");
+          name.textContent = o.label;
+          const id = document.createElement("span");
+          id.className = "font-mono text-xs opacity-60";
+          id.textContent = o.label === o.id ? "" : o.id;
+          a.appendChild(name);
+          if (id.textContent) a.appendChild(id);
+          a.addEventListener("mousedown", (e) => {
+            e.preventDefault();
+            this.pick(o.id);
+          });
+          li.appendChild(a);
+          list.appendChild(li);
+        });
+        this.shown = shown;
+      };
+
+      this.open = (all) => {
+        const list = this.list();
+        if (!list || this.input().disabled) return;
+        this.showAll = !!all;
+        this.active = -1;
+        this.render();
+        list.classList.remove("hidden");
+      };
+      this.close = () => {
+        const list = this.list();
+        if (list) list.classList.add("hidden");
+      };
+      this.isOpen = () => {
+        const list = this.list();
+        return list && !list.classList.contains("hidden");
+      };
+      this.pick = (value) => {
+        const input = this.input();
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        this.close();
+        if (input.getAttribute("phx-debounce") === "blur") input.blur();
+      };
+
+      this.onFocus = () => this.open(true);
+      this.onInput = (e) => {
+        if (e.isTrusted) this.open(false);
+      };
+      this.onBlur = () => setTimeout(this.close, 120);
+      this.onKey = (e) => {
+        if (!this.isOpen()) {
+          if (e.key === "ArrowDown") this.open(true);
+          return;
+        }
+        const n = (this.shown || []).length;
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          this.active = Math.min(n - 1, this.active + 1);
+          this.render();
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          this.active = Math.max(0, this.active - 1);
+          this.render();
+        } else if (e.key === "Enter" && this.active >= 0 && this.shown[this.active]) {
+          e.preventDefault();
+          this.pick(this.shown[this.active].id);
+        } else if (e.key === "Escape") {
+          this.close();
+        }
+      };
+      this.onToggle = (e) => {
+        e.preventDefault();
+        if (this.isOpen()) {
+          this.close();
+        } else {
+          this.input().focus();
+          this.open(true);
+        }
+      };
+
+      const input = this.input();
+      input.addEventListener("focus", this.onFocus);
+      input.addEventListener("input", this.onInput);
+      input.addEventListener("blur", this.onBlur);
+      input.addEventListener("keydown", this.onKey);
+      this.toggle = this.el.querySelector("[data-combo-toggle]");
+      if (this.toggle) this.toggle.addEventListener("mousedown", this.onToggle);
+      this.boundInput = input;
+    },
+
+    updated() {
+      // A patch may replace the input: move the listeners to the new one.
+      const input = this.input();
+      if (input !== this.boundInput) {
+        this.destroyed();
+        this.mounted();
+      }
+    },
+
+    destroyed() {
+      const input = this.boundInput;
+      if (input) {
+        input.removeEventListener("focus", this.onFocus);
+        input.removeEventListener("input", this.onInput);
+        input.removeEventListener("blur", this.onBlur);
+        input.removeEventListener("keydown", this.onKey);
+      }
+      if (this.toggle) this.toggle.removeEventListener("mousedown", this.onToggle);
+    },
+  };
+
+  // A reply read aloud by the browser's own voice (speechSynthesis): free,
+  // nothing sent anywhere. The button names the element holding the words
+  // (`data-speak-from`, an id); a second click, or another reply's button,
+  // stops it. A browser without speech synthesis hides the button.
+  const PhoenixKitAISpeak = {
+    mounted() {
+      if (!("speechSynthesis" in window)) {
+        this.el.hidden = true;
+        return;
+      }
+      this.onClick = () => {
+        const synth = window.speechSynthesis;
+        const speaking = this.el.getAttribute("aria-pressed") === "true";
+        synth.cancel();
+        document
+          .querySelectorAll("[data-pk-ai-speaking]")
+          .forEach((b) => {
+            b.removeAttribute("data-pk-ai-speaking");
+            b.setAttribute("aria-pressed", "false");
+          });
+        if (speaking) return;
+        const from = document.getElementById(this.el.dataset.speakFrom);
+        const text = from ? from.innerText.trim() : "";
+        if (!text) return;
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = document.documentElement.lang || "en";
+        const done = () => {
+          this.el.removeAttribute("data-pk-ai-speaking");
+          this.el.setAttribute("aria-pressed", "false");
+        };
+        utterance.onend = done;
+        utterance.onerror = done;
+        this.el.setAttribute("data-pk-ai-speaking", "");
+        this.el.setAttribute("aria-pressed", "true");
+        synth.speak(utterance);
+      };
+      this.el.addEventListener("click", this.onClick);
+    },
+
+    destroyed() {
+      if (this.onClick) this.el.removeEventListener("click", this.onClick);
+      if (this.el.hasAttribute("data-pk-ai-speaking") && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    },
+  };
+
   // Where `Dictate`'s words go in the field named by its `into`. A plain
   // `<input>` strips a newline from its value, which would run the words
   // together, so it gets a space. A field with no selection (`type="email"`
@@ -318,6 +560,170 @@ window.PhoenixKitAIHooks = (function () {
     },
   };
 
+
+  // Drawing on an image before it is sent (the Lab's Compare tab): boxes,
+  // arrows and a pen in a few colours, undo and clear. The image comes in
+  // `data-src` as a data URL (no cross-origin canvas taint); the marked copy
+  // goes back as a data URL in "markup_save". Everything inside is the
+  // hook's own (`phx-update="ignore"`).
+  const PhoenixKitAIImageMarkup = {
+    mounted() {
+      this.shapes = [];
+      this.tool = "box";
+      this.color = "#ef4444";
+      this.drawing = null;
+      this.build();
+      this.img = new Image();
+      this.img.onload = () => this.fit();
+      this.img.src = this.el.dataset.src;
+    },
+
+    build() {
+      const bar = document.createElement("div");
+      bar.className = "flex flex-wrap items-center gap-2 mb-2";
+      const tools = [["box", this.el.dataset.labelBox || "Box"], ["arrow", this.el.dataset.labelArrow || "Arrow"], ["pen", this.el.dataset.labelPen || "Pen"]];
+      this.toolButtons = tools.map(([tool, label]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = label;
+        b.className = "btn btn-sm";
+        b.addEventListener("click", () => { this.tool = tool; this.paintBar(); });
+        b.dataset.tool = tool;
+        bar.appendChild(b);
+        return b;
+      });
+      const colors = ["#ef4444", "#facc15", "#22c55e", "#3b82f6", "#ffffff"];
+      this.colorButtons = colors.map((c) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "w-6 h-6 rounded-full border-2";
+        b.style.background = c;
+        b.setAttribute("aria-label", c);
+        b.addEventListener("click", () => { this.color = c; this.paintBar(); });
+        b.dataset.color = c;
+        bar.appendChild(b);
+        return b;
+      });
+      const undo = document.createElement("button");
+      undo.type = "button";
+      undo.className = "btn btn-sm btn-ghost";
+      undo.textContent = this.el.dataset.labelUndo || "Undo";
+      undo.addEventListener("click", () => { this.shapes.pop(); this.draw(); });
+      const clear = document.createElement("button");
+      clear.type = "button";
+      clear.className = "btn btn-sm btn-ghost";
+      clear.textContent = this.el.dataset.labelClear || "Clear";
+      clear.addEventListener("click", () => { this.shapes = []; this.draw(); });
+      const save = document.createElement("button");
+      save.type = "button";
+      save.className = "btn btn-sm btn-primary ml-auto";
+      save.textContent = this.el.dataset.labelSave || "Use the marked copy";
+      save.addEventListener("click", () => this.save());
+      bar.append(undo, clear, save);
+
+      this.canvas = document.createElement("canvas");
+      this.canvas.className = "max-w-full rounded border border-base-300 cursor-crosshair touch-none";
+      this.ctx = this.canvas.getContext("2d");
+      this.el.append(bar, this.canvas);
+
+      this.canvas.addEventListener("pointerdown", (e) => this.down(e));
+      this.canvas.addEventListener("pointermove", (e) => this.move(e));
+      this.canvas.addEventListener("pointerup", (e) => this.up(e));
+      this.canvas.addEventListener("pointercancel", () => { this.drawing = null; this.draw(); });
+      this.paintBar();
+    },
+
+    paintBar() {
+      this.toolButtons.forEach((b) => b.classList.toggle("btn-active", b.dataset.tool === this.tool));
+      this.colorButtons.forEach((b) => b.classList.toggle("border-base-content", b.dataset.color === this.color));
+    },
+
+    // At most 2048 px on the long side: enough to read, small to send.
+    fit() {
+      const max = 2048;
+      const scale = Math.min(1, max / Math.max(this.img.naturalWidth, this.img.naturalHeight));
+      this.canvas.width = Math.round(this.img.naturalWidth * scale);
+      this.canvas.height = Math.round(this.img.naturalHeight * scale);
+      this.line = Math.max(3, Math.round(Math.max(this.canvas.width, this.canvas.height) / 250));
+      // Shown as large as the dialog allows, small images included.
+      const ratio = this.canvas.width / this.canvas.height;
+      const width = Math.min(this.el.clientWidth || 800, window.innerHeight * 0.7 * ratio);
+      this.canvas.style.width = Math.round(width) + "px";
+      this.canvas.style.height = Math.round(width / ratio) + "px";
+      this.draw();
+    },
+
+    point(e) {
+      const r = this.canvas.getBoundingClientRect();
+      return [(e.clientX - r.left) * (this.canvas.width / r.width), (e.clientY - r.top) * (this.canvas.height / r.height)];
+    },
+
+    down(e) {
+      this.canvas.setPointerCapture(e.pointerId);
+      const p = this.point(e);
+      this.drawing = { tool: this.tool, color: this.color, points: [p, p] };
+    },
+
+    move(e) {
+      if (!this.drawing) return;
+      const p = this.point(e);
+      if (this.drawing.tool === "pen") this.drawing.points.push(p);
+      else this.drawing.points[1] = p;
+      this.draw();
+    },
+
+    up() {
+      if (!this.drawing) return;
+      const [a, b] = [this.drawing.points[0], this.drawing.points[this.drawing.points.length - 1]];
+      if (this.drawing.tool === "pen" || Math.hypot(b[0] - a[0], b[1] - a[1]) > 4) this.shapes.push(this.drawing);
+      this.drawing = null;
+      this.draw();
+    },
+
+    draw() {
+      const ctx = this.ctx;
+      if (!this.img.complete || !this.canvas.width) return;
+      ctx.drawImage(this.img, 0, 0, this.canvas.width, this.canvas.height);
+      const all = this.drawing ? this.shapes.concat([this.drawing]) : this.shapes;
+      all.forEach((s) => this.shape(ctx, s));
+    },
+
+    shape(ctx, s) {
+      ctx.strokeStyle = s.color;
+      ctx.fillStyle = s.color;
+      ctx.lineWidth = this.line;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      const [a, b] = [s.points[0], s.points[s.points.length - 1]];
+      if (s.tool === "box") {
+        ctx.strokeRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+      } else if (s.tool === "arrow") {
+        ctx.beginPath();
+        ctx.moveTo(a[0], a[1]);
+        ctx.lineTo(b[0], b[1]);
+        ctx.stroke();
+        const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        const head = this.line * 5;
+        ctx.beginPath();
+        ctx.moveTo(b[0], b[1]);
+        ctx.lineTo(b[0] - head * Math.cos(angle - Math.PI / 6), b[1] - head * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(b[0] - head * Math.cos(angle + Math.PI / 6), b[1] - head * Math.sin(angle + Math.PI / 6));
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        s.points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+        ctx.stroke();
+      }
+    },
+
+    save() {
+      if (!this.canvas.width) return;
+      const type = this.el.dataset.type === "image/png" ? "image/png" : "image/jpeg";
+      this.pushEvent("markup_save", { data: this.canvas.toDataURL(type, 0.92) });
+    },
+  };
+
   function base64ToInt16Array(base64Data) {
     const binary = atob(base64Data);
     const bytes = new Uint8Array(binary.length);
@@ -330,10 +736,13 @@ window.PhoenixKitAIHooks = (function () {
   }
 
   return {
-    XaiVoiceStream,
+    PhoenixKitAILiveTalk,
     PhoenixKitAIManualModelInput,
     PhoenixKitAIModelGridSearch,
     PhoenixKitAIScrollIntoView,
     PhoenixKitAIDictate,
+    PhoenixKitAIImageMarkup,
+    PhoenixKitAISpeak,
+    PhoenixKitAIModelCombo,
   };
 })();

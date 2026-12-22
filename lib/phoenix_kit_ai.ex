@@ -137,6 +137,7 @@ defmodule PhoenixKitAI do
   alias PhoenixKit.Utils.UUID, as: UUIDUtils
   alias PhoenixKitAI.{Budget, Endpoint, Prompt, Provider, RequestCache, StructuredOutput}
   alias PhoenixKitAI.CallCost
+  alias PhoenixKitAI.CallPolicy
   alias PhoenixKitAI.Capabilities
   alias PhoenixKitAI.EmbeddingConventions
   alias PhoenixKitAI.Guard
@@ -147,6 +148,7 @@ defmodule PhoenixKitAI do
   alias PhoenixKitAI.Money
   alias PhoenixKitAI.ProviderError
   alias PhoenixKitAI.Request
+  alias PhoenixKitAI.Reservations
   alias PhoenixKitAI.Runs
   alias PhoenixKitAI.TaskLimits
   alias PhoenixKitAI.Tasks
@@ -1173,10 +1175,10 @@ defmodule PhoenixKitAI do
         gettext_domain: "default"
       },
       %Tab{
-        id: :admin_ai_playground,
-        label: "Playground",
+        id: :admin_ai_lab,
+        label: "Lab",
         icon: "hero-beaker",
-        path: "ai/playground",
+        path: "ai/lab",
         priority: 643,
         level: :admin,
         permission: module_key(),
@@ -1189,7 +1191,7 @@ defmodule PhoenixKitAI do
         label: "Usage",
         icon: "hero-chart-bar",
         path: "ai/usage",
-        priority: 644,
+        priority: 645,
         level: :admin,
         # Hides the tab; `Web.Endpoints` refuses the page itself (the tabs
         # declare `path:`, not `live_view:`, so core's route gate admits any
@@ -1204,7 +1206,7 @@ defmodule PhoenixKitAI do
         label: "Tasks",
         icon: "hero-clipboard-document-check",
         path: "ai/tasks",
-        priority: 645,
+        priority: 646,
         level: :admin,
         permission: module_key(),
         parent: :admin_ai,
@@ -1216,7 +1218,7 @@ defmodule PhoenixKitAI do
         label: "Reviews",
         icon: "hero-check-badge",
         path: "ai/reviews",
-        priority: 646,
+        priority: 647,
         level: :admin,
         # Every `ai` holder sees the list; deciding needs `ai.review` or `ai.manage`
         # (`Web.Reviews` checks it on every event).
@@ -1254,6 +1256,7 @@ defmodule PhoenixKitAI do
       dgettext_noop("default", "AI"),
       dgettext_noop("default", "Endpoints"),
       dgettext_noop("default", "Prompts"),
+      dgettext_noop("default", "Lab"),
       dgettext_noop("default", "Playground"),
       dgettext_noop("default", "Usage"),
       dgettext_noop("default", "Tasks"),
@@ -1326,6 +1329,13 @@ defmodule PhoenixKitAI do
   @spec css_sources() :: [atom()]
   def css_sources, do: [:phoenix_kit_ai]
 
+  @doc """
+  The module's nodes for PhoenixKit Automation (`PhoenixKitAI.AutomationNodes`):
+  describe, judge, classify, tag, read text, ask a model, embed, transcribe.
+  Plain data; Automation finds this function on any loaded kit module.
+  """
+  def automation_nodes, do: PhoenixKitAI.AutomationNodes.nodes()
+
   @impl PhoenixKit.Module
   @spec js_sources() :: [map()]
   def js_sources do
@@ -1356,6 +1366,8 @@ defmodule PhoenixKitAI do
       PhoenixKitAI.GuardWatch,
       PhoenixKitAI.Cache,
       PhoenixKitAI.Limiter,
+      # Calls let through but not yet in the journal, for the caps and limits.
+      PhoenixKitAI.Reservations,
       PhoenixKitAI.RequestLog,
       # robots.txt cache and per-host pace of `PhoenixKitAI.Fetch`.
       PhoenixKitAI.Fetch.HostState
@@ -2783,8 +2795,10 @@ defmodule PhoenixKitAI do
     do: Map.put(metadata, :unbound_placeholders, list)
 
   @doc """
-  Usage sinks: every discovered module exporting `handle_ai_usage/1`
-  receives each persisted `%Request{}` — the zero-coupling observer seam
+  Usage sinks: every discovered module exporting `handle_ai_usage/1`, and
+  every module a host lists in `config :phoenix_kit_ai, usage_sinks: [...]`
+  (a host app is no kit module, so discovery does not find it), receives
+  each persisted `%Request{}` — the zero-coupling observer seam
   (the Translatables discovery pattern), first consumer being the
   projects work ledger's AI attribution. Best-effort per sink: a raising
   sink is logged and never breaks request logging.
@@ -2798,13 +2812,30 @@ defmodule PhoenixKitAI do
     if refused_row?(request), do: :ok, else: dispatch_to_sinks(request)
   end
 
+  # A host app's own sinks (`config :phoenix_kit_ai, usage_sinks: [...]`):
+  # it is no kit module, so discovery does not find it.
+  defp host_sinks do
+    case Application.get_env(:phoenix_kit_ai, :usage_sinks, []) do
+      list when is_list(list) -> Enum.filter(list, &is_atom/1)
+      _ -> []
+    end
+  end
+
+  defp refused_attrs?(attrs) do
+    case attrs[:metadata] || attrs["metadata"] do
+      %{} = m -> Map.get(m, :refused, Map.get(m, "refused")) == true
+      _ -> false
+    end
+  end
+
   defp refused_row?(%Request{metadata: %{} = metadata}),
     do: Map.get(metadata, :refused, Map.get(metadata, "refused")) == true
 
   defp refused_row?(_request), do: false
 
   defp dispatch_to_sinks(request) do
-    PhoenixKit.ModuleRegistry.all_modules()
+    (PhoenixKit.ModuleRegistry.all_modules() ++ host_sinks())
+    |> Enum.uniq()
     |> Enum.filter(fn module ->
       Code.ensure_loaded?(module) and function_exported?(module, :handle_ai_usage, 1)
     end)
@@ -2836,6 +2867,10 @@ defmodule PhoenixKitAI do
   # public and returns the row.
   @spec log_usage(map()) :: {:ok, Request.t()} | {:error, term()}
   def log_usage(attrs) do
+    # The call this row is for is no longer in flight: its cost is in the
+    # journal now (a refusal reserved nothing).
+    unless refused_attrs?(attrs), do: Reservations.release_current()
+
     # A row that would not insert is written now instead, where
     # `create_request/1` logs why and the answer names no row.
     if PhoenixKitAI.RequestLog.async?() and Request.changeset(%Request{}, attrs).valid? do
@@ -3099,7 +3134,10 @@ defmodule PhoenixKitAI do
 
       # Parsed here, before the cache sees the result, so a prose answer to
       # a JSON request is never stored as a success.
+      # The row's cost (priced by `CallCost`, whatever the provider
+      # reported), so a caller that books costs needs no second lookup.
       response
+      |> Map.put("cost", logged_cost(logged))
       |> put_request_uuid("request_uuid", logged)
       |> attach_json(format != nil)
     end
@@ -3119,7 +3157,8 @@ defmodule PhoenixKitAI do
 
       {:ok,
        result
-       |> Map.take([:audio, :format, :timestamps])
+       |> Map.take([:audio, :format, :timestamps, :transcript])
+       |> Map.put(:cost, logged_cost(logged))
        |> put_request_uuid(:request_uuid, logged)}
     end
   end
@@ -3458,7 +3497,9 @@ defmodule PhoenixKitAI do
       {:ok,
        result
        |> Map.put_new(:warnings, [])
-       |> Map.take([:images, :model, :warnings])
+       |> Map.take([:images, :text, :model, :warnings])
+       # Words only from a path that answers with them (OpenRouter's chat).
+       |> Map.reject(fn {k, v} -> k == :text and v in [nil, ""] end)
        |> put_request_uuid(:request_uuid, logged)}
     end
   end
@@ -3765,7 +3806,8 @@ defmodule PhoenixKitAI do
     describe_image: "vision",
     extract_text: "vision",
     compare_images: "vision",
-    transcribe: "transcription"
+    transcribe: "transcription",
+    realtime: "realtime"
   }
 
   # The cache wrapper every verb shares: the key over `material` (built
@@ -3895,7 +3937,7 @@ defmodule PhoenixKitAI do
   # first call's.
   defp hit_value(value, verb, uuid) when is_map(value) do
     value = Map.put(value, request_uuid_key(verb), uuid)
-    cost_key = if verb == :embed, do: "cost", else: :cost
+    cost_key = if verb in [:embed, :complete], do: "cost", else: :cost
     if Map.has_key?(value, cost_key), do: Map.put(value, cost_key, Decimal.new(0)), else: value
   end
 
@@ -3939,6 +3981,7 @@ defmodule PhoenixKitAI do
     |> maybe_filter_by(:model, Keyword.get(opts, :model))
     |> maybe_filter_by(:source, Keyword.get(opts, :source))
     |> maybe_filter_by(:source_prefix, Keyword.get(opts, :source_prefix))
+    |> maybe_filter_by(:task, Keyword.get(opts, :task))
     |> maybe_filter_by(:run, Guard.run_tag(Keyword.get(opts, :run)))
     |> maybe_filter_by(:step, Guard.run_tag(Keyword.get(opts, :step)))
     |> maybe_filter_since(Keyword.get(opts, :since))
@@ -3959,6 +4002,9 @@ defmodule PhoenixKitAI do
   end
 
   defp maybe_filter_by(query, :subject_key, key), do: where(query, [r], r.subject_key == ^key)
+
+  defp maybe_filter_by(query, :task, task) when is_binary(task),
+    do: where(query, [r], fragment("?->>'task' = ?", r.metadata, ^task))
 
   # `"refused"` is not a stored status: the rows the guard refused (status
   # `"error"`, `metadata.refused`).
@@ -4078,10 +4124,14 @@ defmodule PhoenixKitAI do
 
   ## Options
   - `:since` / `:until` - rows with `inserted_at` in `[since, until)`
-  - `:endpoint_uuid`, `:user_uuid`, `:status`, `:model`, `:source`, `:source_prefix` - filters
+  - `:endpoint_uuid`, `:user_uuid`, `:subject_key` (a visitor's own id),
+    `:status`, `:model`, `:source`, `:source_prefix`, `:task` (the row's
+    `metadata.task`), `:run`, `:step` - filters
 
   ## Returns
-  Map with statistics including total_requests, total_tokens, success_rate, etc.
+  Map with statistics including total_requests, total_tokens, success_rate,
+  `total_cost` (dollars) and `uncounted_count`: calls that went through but
+  that no source priced (not in `total_cost`; see `reports_cost?/1`).
   """
   @spec get_usage_stats(keyword()) :: map()
   def get_usage_stats(opts \\ []) do
@@ -4097,6 +4147,8 @@ defmodule PhoenixKitAI do
 
     success_query = where(base_query, [r], r.status == "success")
     success_count = repo().aggregate(success_query, :count)
+    # Calls that went through but no source priced: not in total_cost.
+    uncounted_count = repo().aggregate(where(success_query, [r], is_nil(r.cost)), :count)
 
     success_rate =
       if total_requests > 0 do
@@ -4110,6 +4162,7 @@ defmodule PhoenixKitAI do
       total_tokens: total_tokens,
       total_cost: total_cost,
       success_count: success_count,
+      uncounted_count: uncounted_count,
       error_count: total_requests - success_count,
       success_rate: success_rate,
       avg_latency_ms: decimal_to_int(avg_latency)
@@ -4197,6 +4250,29 @@ defmodule PhoenixKitAI do
   # COMPLETION API
   # ===========================================
 
+  @doc """
+  What the key behind an OpenRouter endpoint may still spend, in US
+  dollars: `{:ok, %{remaining: …, key_limit_remaining: …, account_remaining:
+  …, …}}` (see `PhoenixKitAI.OpenRouterClient.credits/2`), or
+  `{:error, :not_openrouter}` for an endpoint on another provider. Use it as
+  a gate before a long run ("pause below $30"); it reserves nothing.
+  """
+  @spec credits(String.t() | Endpoint.t()) :: {:ok, map()} | {:error, term()}
+  def credits(endpoint_or_uuid) do
+    with {:ok, endpoint} <- resolve_endpoint(endpoint_or_uuid),
+         true <- Endpoint.openrouter?(endpoint) || {:error, :not_openrouter},
+         {:ok, key} <- credits_key(endpoint) do
+      PhoenixKitAI.OpenRouterClient.credits(key)
+    end
+  end
+
+  defp credits_key(endpoint) do
+    case PhoenixKitAI.OpenRouterClient.resolve_api_key(endpoint) do
+      key when is_binary(key) and key != "" -> {:ok, key}
+      _ -> {:error, :missing_api_key}
+    end
+  end
+
   alias PhoenixKitAI.Completion
 
   @doc """
@@ -4221,6 +4297,14 @@ defmodule PhoenixKitAI do
     first is down, rate-limited or refuses (OpenRouter's model routing); the
     model that answered is recorded as the row's `answered_model`. Each is
     checked by the guard like `:model`; one that does not fit refuses the call.
+  - `:retry_on` - `[:empty]` and/or `[:unexpected_reasoning]`: an answer that
+    came back but is empty (no text, no tool calls), or that reasoned although
+    `reasoning_enabled: false` was sent, is asked again with the upstream
+    provider that gave it added to `provider.ignore` (OpenRouter), up to
+    `:retry_on_attempts` more times (default 2). Every attempt writes its own
+    usage row; retries skip the request cache. The last answer is returned.
+  - `:require_content` - `true` turns an empty answer into
+    `{:error, :empty_response}` (after any `retry_on` retries).
   - `:provider` - OpenRouter only: provider preferences sent as the request's
     `provider` object, e.g. `%{sort: "price", quantizations: ["fp8"],
     ignore: ["SomeHost"]}` or `%{order: ["deepinfra"], allow_fallbacks:
@@ -4292,6 +4376,86 @@ defmodule PhoenixKitAI do
   @spec complete(String.t() | Endpoint.t(), list(map()), keyword()) ::
           {:ok, map()} | {:error, term()}
   def complete(endpoint_uuid, messages, opts \\ []) do
+    {retry_on, opts} = Keyword.pop(opts, :retry_on)
+    {require_content, opts} = Keyword.pop(opts, :require_content, false)
+
+    case List.wrap(retry_on) do
+      [] ->
+        endpoint_uuid |> do_complete(messages, opts) |> require_content(require_content)
+
+      conditions ->
+        attempts = max(Keyword.get(opts, :retry_on_attempts, 2), 0)
+        opts = Keyword.delete(opts, :retry_on_attempts)
+
+        endpoint_uuid
+        |> complete_rotating(messages, opts, conditions, attempts)
+        |> require_content(require_content)
+    end
+  end
+
+  # `retry_on:` — an answer that came back 200 but is no good is asked again
+  # with the upstream provider that gave it added to `provider.ignore`, so
+  # OpenRouter routes the retry to another host. Each attempt is its own
+  # usage row (and cost); retries skip the request cache.
+  defp complete_rotating(endpoint_uuid, messages, opts, conditions, attempts_left) do
+    result = do_complete(endpoint_uuid, messages, opts)
+
+    with {:ok, response} <- result,
+         reason when reason != nil <- bad_answer(response, conditions, opts),
+         true <- attempts_left > 0 do
+      next_opts =
+        opts
+        |> Keyword.put(:cache, false)
+        |> ignore_provider(Completion.answered_provider(response))
+
+      complete_rotating(endpoint_uuid, messages, next_opts, conditions, attempts_left - 1)
+    else
+      _ -> result
+    end
+  end
+
+  defp bad_answer(response, conditions, opts) do
+    cond do
+      :empty in conditions and Completion.empty_answer?(response) ->
+        :empty
+
+      :unexpected_reasoning in conditions and Keyword.get(opts, :reasoning_enabled) == false and
+          Completion.extract_reasoning_tokens(response) > 0 ->
+        :unexpected_reasoning
+
+      true ->
+        nil
+    end
+  end
+
+  defp ignore_provider(opts, nil), do: opts
+
+  defp ignore_provider(opts, provider) do
+    prefs =
+      case Keyword.get(opts, :provider) do
+        nil -> %{}
+        list when is_list(list) -> Map.new(list)
+        map when is_map(map) -> map
+      end
+
+    {key, ignored} =
+      if Map.has_key?(prefs, "ignore"),
+        do: {"ignore", prefs["ignore"]},
+        else: {:ignore, Map.get(prefs, :ignore)}
+
+    ignored = Enum.uniq(List.wrap(ignored) ++ [provider])
+    Keyword.put(opts, :provider, Map.put(prefs, key, ignored))
+  end
+
+  # `require_content: true` — an empty answer is `{:error, :empty_response}`
+  # instead of `{:ok, response}` (its usage row is written either way).
+  defp require_content({:ok, response} = result, true) do
+    if Completion.empty_answer?(response), do: {:error, :empty_response}, else: result
+  end
+
+  defp require_content(result, _required), do: result
+
+  defp do_complete(endpoint_uuid, messages, opts) do
     opts = call_model_opts(opts)
 
     with {:ok, endpoint} <- resolve_endpoint(endpoint_uuid),
@@ -5246,7 +5410,9 @@ defmodule PhoenixKitAI do
   - `{:error, reason}` - Error atom or tagged tuple.
   """
   @spec generate_image(String.t() | Endpoint.t(), String.t(), keyword()) ::
-          {:ok, %{images: [%{url: String.t() | nil, data: binary() | nil}]}} | {:error, term()}
+          {:ok,
+           %{images: [%{url: String.t() | nil, data: binary() | nil}], text: String.t() | nil}}
+          | {:error, term()}
   def generate_image(endpoint_uuid, prompt, opts \\ []) when is_binary(prompt) do
     opts = call_model_opts(opts)
 
@@ -5813,6 +5979,25 @@ defmodule PhoenixKitAI do
   end
 
   defp region_labels(_labels), do: {:error, :invalid_labels}
+
+  @doc """
+  Scores a subject (images, `{:text, text}` or `%{images:, text:}`) against
+  named criteria and does the arithmetic itself: `total`, `weighted`,
+  `normalized` (0..1) from validated per-criterion scores. `criteria` may be
+  a preset atom (`:photography`). See `PhoenixKitAI.Judging.judge/4`.
+  """
+  @spec judge(String.t() | Endpoint.t(), term(), list() | atom(), keyword()) ::
+          {:ok, map()} | {:error, term()}
+  defdelegate judge(endpoint_uuid, subject, criteria, opts \\ []), to: PhoenixKitAI.Judging
+
+  @doc """
+  Picks labels for a subject from a fixed list (`multi: true` for several),
+  each with a confidence; invented labels are dropped. See
+  `PhoenixKitAI.Judging.classify/4`.
+  """
+  @spec classify(String.t() | Endpoint.t(), term(), list(), keyword()) ::
+          {:ok, map()} | {:error, term()}
+  defdelegate classify(endpoint_uuid, subject, labels, opts \\ []), to: PhoenixKitAI.Judging
 
   @doc """
   Checks statements against images: for each one, do the images support
@@ -6482,10 +6667,85 @@ defmodule PhoenixKitAI do
       # image verbs send a call's `model:` when it names one.
       opts = if verb in @model_override_verbs, do: opts, else: Keyword.delete(opts, :model)
 
-      case admit(endpoint, opts, implied, spends?) do
+      spends?
+      |> admit_and_reserve(endpoint, opts, verb, implied)
+      |> case do
         {:ok, _admission} = admitted -> admitted
         {:error, reason} -> refuse(endpoint, opts, verb, reason)
       end
+    end
+  end
+
+  # The checks and the reservation are one step per person: two calls of
+  # one person cannot both pass on the same spend.
+  defp admit_and_reserve(false, endpoint, opts, _verb, implied),
+    do: admit(endpoint, opts, implied, false)
+
+  defp admit_and_reserve(true, endpoint, opts, verb, implied) do
+    Reservations.lock(Budget.lock_key(endpoint, opts), fn ->
+      with {:ok, admission} <- admit(endpoint, opts, implied, true),
+           :ok <- spend_rules(endpoint, opts, verb, implied) do
+        reserve(endpoint, opts, verb)
+        {:ok, admission}
+      end
+    end)
+  end
+
+  # What the call is expected to cost, held until its row is written
+  # (`PhoenixKitAI.Reservations`), so the caps and limits count it meanwhile.
+  defp reserve(endpoint, opts, verb) do
+    {amount, tokens} = Reservations.estimate(endpoint, opts, @cached_row_type[verb])
+    task = Tasks.for_call(opts[:task])
+
+    endpoint
+    |> Reservations.keys(Budget.who(opts), task && task.key, TaskLimits.user_uuid_of(opts))
+    |> Reservations.reserve(amount, tokens)
+  end
+
+  # After the module's own checks: a call the site cannot price is refused
+  # when it says so (`unpriced_calls: :refuse`), then the host's policy
+  # (`PhoenixKitAI.CallPolicy`) has its say.
+  defp spend_rules(endpoint, opts, verb, implied) do
+    with :ok <- priced(endpoint, opts, verb, implied) do
+      CallPolicy.check(endpoint, opts, verb)
+    end
+  end
+
+  # Speech is priced by `TtsPricing` on every provider.
+  defp priced(_endpoint, _opts, :speak, _implied), do: :ok
+
+  defp priced(endpoint, opts, _verb, implied) do
+    if Application.get_env(:phoenix_kit_ai, :unpriced_calls, :allow) == :refuse and
+         not TaskLimits.money_counted?(endpoint, List.wrap(implied)),
+       do: {:error, {:unpriced_model, opts[:model] || endpoint.model}},
+       else: :ok
+  end
+
+  @doc """
+  Asks everything a call that spends is held to — the module switch, the
+  task's blocks and limits, the spend caps and the host's
+  `PhoenixKitAI.CallPolicy` — without making one, for spending that does
+  not go through a verb (the Lab's live voice call, billed by the minute).
+  `opts` as for a verb: `user_uuid:`, `subject_key:`, `task:`, `run:`. A
+  refusal writes its refusal row, as a verb's does (`request_type`
+  `"realtime"`).
+  """
+  @spec check_spend(Endpoint.t(), keyword()) :: :ok | {:error, term()}
+  def check_spend(%Endpoint{} = endpoint, opts) do
+    task = Tasks.for_call(opts[:task])
+
+    result =
+      with :ok <- money_ready(endpoint),
+           :ok <- Tasks.check_enabled(task),
+           :ok <- blocks(task, opts),
+           :ok <- task_limits(task, opts),
+           :ok <- budget(endpoint, opts) do
+        CallPolicy.check(endpoint, opts, :realtime)
+      end
+
+    case result do
+      :ok -> :ok
+      {:error, reason} -> refuse(endpoint, opts, :realtime, reason)
     end
   end
 
@@ -6853,6 +7113,8 @@ defmodule PhoenixKitAI do
       |> maybe_put_unbound_placeholders(prompt_info[:unbound_placeholders])
       |> Map.merge(prompt_info[:guard] || %{})
       |> maybe_put_answered_model(endpoint.model, response["model"])
+      |> maybe_put_answered_provider(response)
+      |> maybe_put_reasoning_tokens(response)
 
     metadata =
       if capture_content do
@@ -6986,6 +7248,22 @@ defmodule PhoenixKitAI do
   # The model the provider says answered, where it is not the one asked
   # for (a provider may route a request to another model;
   # `Request.other_model/2`); `model` keeps the one asked for.
+  # Which upstream provider answered (OpenRouter routes one model to many
+  # hosts; a bad host is told apart from a bad model by this).
+  defp maybe_put_answered_provider(metadata, response) do
+    case Completion.answered_provider(response) do
+      nil -> metadata
+      provider -> Map.put(metadata, :answered_provider, provider)
+    end
+  end
+
+  defp maybe_put_reasoning_tokens(metadata, response) do
+    case Completion.extract_reasoning_tokens(response) do
+      0 -> metadata
+      n -> Map.put(metadata, :reasoning_tokens, n)
+    end
+  end
+
   defp maybe_put_answered_model(metadata, asked, answered) do
     case Request.other_model(asked, answered) do
       nil -> metadata
@@ -7153,7 +7431,7 @@ defmodule PhoenixKitAI do
       caller_context: caller_context
     }
 
-    log_usage(%{
+    %{
       endpoint_uuid: endpoint.uuid,
       endpoint_name: endpoint.name,
       model: endpoint.model,
@@ -7162,13 +7440,28 @@ defmodule PhoenixKitAI do
       status: "success",
       user_uuid: caller_context[:user_uuid],
       subject_key: caller_context[:subject_key],
-      cost: TtsPricing.cost(endpoint.provider, input_chars, audio_bytes),
+      # OpenRouter's speaking chat models report their cost; the others
+      # are estimated from the rate table.
+      cost: tts_cost(result, endpoint, input_chars, audio_bytes),
       metadata:
         base_metadata
         |> Map.merge(guard)
         |> maybe_add_content(:input, capture_content, fn -> text end)
-    })
+    }
+    |> Map.merge(tts_tokens(result))
+    |> log_usage()
   end
+
+  # Tokens only where the provider counted them (OpenRouter's speaking chat models).
+  defp tts_tokens(%{input_tokens: i, output_tokens: o}) when is_integer(i) and is_integer(o),
+    do: %{input_tokens: i, output_tokens: o, total_tokens: i + o}
+
+  defp tts_tokens(_result), do: %{}
+
+  defp tts_cost(%{cost: %Decimal{} = cost}, _endpoint, _chars, _bytes), do: cost
+
+  defp tts_cost(_result, endpoint, chars, bytes),
+    do: TtsPricing.cost(endpoint.provider, chars, bytes)
 
   # When the caller passed neither :voice nor :voice_id, fall back to a
   # per-endpoint default voice persisted in provider_settings["voice"].

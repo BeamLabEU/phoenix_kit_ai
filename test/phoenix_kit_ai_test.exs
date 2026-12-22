@@ -204,6 +204,7 @@ defmodule PhoenixKitAITest do
                PhoenixKitAI.GuardWatch,
                PhoenixKitAI.Cache,
                PhoenixKitAI.Limiter,
+               PhoenixKitAI.Reservations,
                PhoenixKitAI.RequestLog,
                PhoenixKitAI.Fetch.HostState
              ] = PhoenixKitAI.children()

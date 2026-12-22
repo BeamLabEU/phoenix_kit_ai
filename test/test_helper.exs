@@ -203,6 +203,10 @@ end
 # the start_child call.
 {:ok, _pid} = Task.Supervisor.start_link(name: PhoenixKit.TaskSupervisor)
 
+# What calls in flight are expected to cost (`PhoenixKitAI.Reservations`),
+# counted by the caps and task limits; started by `children/0` in a host.
+{:ok, _pid} = PhoenixKitAI.Reservations.start_link([])
+
 # `PhoenixKitAI.Realtime.Supervisor` is the DynamicSupervisor that owns
 # xAI realtime voice sessions (`PhoenixKitAI.Realtime.Session`), started in
 # production via `PhoenixKitAI.children/0` + `PhoenixKit.Supervisor`. Same

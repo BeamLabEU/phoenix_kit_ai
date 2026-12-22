@@ -100,6 +100,13 @@
                     <% true -> %>
                   <% end %>
                   <span class="badge badge-outline">{endpoint.provider}</span>
+                  <span
+                    :if={!PhoenixKitAI.reports_cost?(endpoint)}
+                    class="badge badge-warning badge-sm"
+                    title={gettext("Nothing prices this model's calls: the provider reports no cost and no price is set, so they are logged at no cost and spending limits do not count them. Set a price on the endpoint.")}
+                  >
+                    {gettext("Cost not counted")}
+                  </span>
                 </div>
 
                 <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-base-content/60">
@@ -900,7 +907,7 @@
         <div class="mb-4">
           <div class="text-xs text-base-content/70">{gettext("Timestamp")}</div>
           <div class="text-sm font-mono">
-            {Calendar.strftime(@selected_request.inserted_at, "%Y-%m-%d %H:%M:%S UTC")}
+            {PhoenixKitAI.Web.Dates.datetime(@selected_request.inserted_at, @phoenix_kit_current_scope)}
           </div>
         </div>
 

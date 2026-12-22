@@ -29,9 +29,19 @@ host supplies endpoint and router (`config/` exists only for tests).
   `phoenix_kit_projects`, `phoenix_kit_restyle`, `phoenix_kit_ecommerce` — all
   through the `PhoenixKitAI` context module.
 - **Admin surface:** one parent tab `AI` at `ai` with six subtabs —
-  `ai/endpoints`, `ai/prompts`, `ai/playground`, `ai/usage`, `ai/tasks`,
-  `ai/reviews`.
-  Sub-routes for the new/edit forms come from `route_module/0`.
+  `ai/endpoints`, `ai/prompts`, `ai/lab`,
+  `ai/usage`, `ai/tasks`, `ai/reviews`. The Lab has two tabs in one frame
+  (`Web.Lab`: the tab bar and the history column, filtered by tab, "All"
+  for both kinds): **One-shot** (`Web.Experiments`, a *run* at
+  `ai/lab/<uuid>`; the old `ai/playground[/<uuid>]` and
+  `ai/experiments[/<uuid>]` addresses still open it) and **Conversation**,
+  in two modes (`Lab.conversation_modes/1`): turn by turn (`Web.LabChat`,
+  `ai/lab/chat[/<uuid>]`) and Live (`Web.LabLive`, `ai/lab/live[/<uuid>]`,
+  the old `ai/lab/voice` too: a live voice call with xAI's voice agent,
+  `Web.LiveTalk` as a `live_render/3` child). Both are kept as a *chat*, a
+  live one with `input["live"]`. An item opened in the wrong tab's or
+  mode's address is sent to its own. Sub-routes for the new/edit forms come from
+  `route_module/0`.
 - **Module key** `"ai"`; settings prefix `ai_`.
 
 ## What this module does NOT do
@@ -63,8 +73,14 @@ host supplies endpoint and router (`config/` exists only for tests).
   JavaScript is run.
 - **No public HTTP/API surface.** Admin-only; consumers call the `PhoenixKitAI`
   context module.
-- **No file storage.** Image verbs take bytes or URLs in and hand bytes back;
-  the caller stores results (core's Storage, usually). Only the request row
+- **No file storage of its own.** Image verbs take bytes or URLs in and hand bytes back;
+  the caller stores results (core's Storage, usually). The one exception is
+  AI → Playground's composer, which keeps the media of each experiment in core's
+  Storage, in a system library "AI Playground" (`ai-playground`,
+  `PhoenixKitAI.Experiments.Files`): an upload is stored there and a file
+  picked from another library is copied in, so the experiment can be run
+  again after the original is edited or deleted; an image answer's pictures
+  are kept there too. Only the request row
   is kept, and never the image or audio bytes — a chat message's media
   parts are stored as placeholders with their size (`PhoenixKitAI.MessageParts`).
 - **No `gun` dependency, on purpose** (see Depends-on: cowlib's CVE
@@ -78,8 +94,10 @@ host supplies endpoint and router (`config/` exists only for tests).
   run through `PhoenixKitAI.TranslationSweep`) and by the journal cleanup
   (`PhoenixKitAI.JournalPruneWorker`).
 - **No streaming chat responses.** `Completion` returns a full
-  `{:ok, response}` and the Playground is request/response. Realtime *voice* is
-  the one streaming path, and it is a separate WebSocket transport.
+  `{:ok, response}` and the Lab is request/response. Realtime *voice* is
+  the one streaming path, and it is a separate WebSocket transport. (OpenRouter
+  speech is streamed on the wire because OpenRouter requires it, but read
+  whole before `speak/3` returns.)
 - **No automatic cleanup without a period.** The request journal, its
   content and the guard's events are kept forever until a person sets a
   period for them (AI → Usage, `PhoenixKitAI.Retention`); the nightly job
@@ -253,8 +271,8 @@ Repo-local aliases:
   reads `unknown hook found for "…"`). Every hook lives in
   `priv/static/assets/phoenix_kit_ai.js` — `PhoenixKitAIManualModelInput` and
   `PhoenixKitAIModelGridSearch` for the endpoint form, `PhoenixKitAIScrollIntoView`
-  on the playground's `#playground-response` container, `PhoenixKitAIDictate` on
-  `Dictate`'s root when it has an `into`, `XaiVoiceStream` for realtime audio. The scroll hook is the shape to copy for a page-level
+  (no page uses it since the chat card left the Playground; kept for its shape), `PhoenixKitAIDictate` on
+  `Dictate`'s root when it has an `into`, `PhoenixKitAISpeak` (a chat reply read by the browser's `speechSynthesis`: the button names the words' element in `data-speak-from`; one reply at a time; hidden where the browser has none), `PhoenixKitAIImageMarkup` (the Lab's "Mark up": boxes, arrows and a pen on an attached image, the image in as a data URL, the marked copy back as one in `markup_save`; stored beside the original by `Files.store_bytes/4`, named "… (marked)", `marked_from` the original's file uuid, and sent in its place), `PhoenixKitAILiveTalk` for the live call (`Web.LiveTalk`: Start and End clicks, the microphone at the context's own rate resampled to 24 kHz 16-bit PCM and pushed as `audio` pieces of ~100 ms, the agent's `talk-audio` pieces played back to back, `talk-interrupt` stopping them; `ScriptProcessorNode`, so no worklet file a strict CSP would have to allow). The scroll hook is the shape to copy for a page-level
   listener: the cards dispatch `phx:scroll-into-view` on themselves via
   `phx-mounted` and it bubbles to the container hook, which binds in
   `mounted()` and unbinds in `destroyed()`. A `document.addEventListener` in
@@ -420,6 +438,8 @@ lib/phoenix_kit_ai/
   transcription.ex               PhoenixKitAI.Transcription — speech to text: audio read and named, the path (chat `input_audio` or /audio/transcriptions), prompt, schema
   message_parts.ex               PhoenixKitAI.MessageParts — chat messages as a usage row stores them: media bytes replaced by their size
   limiter.ex                     PhoenixKitAI.Limiter — per-key concurrency slots + FIFO waiting line around provider calls
+  reservations.ex                PhoenixKitAI.Reservations — what calls in flight are expected to cost, counted by the caps and task limits; the per-person admission lock
+  call_policy.ex                 PhoenixKitAI.CallPolicy — the host's own check before a call that spends (`:call_policy`)
   cache.ex                       PhoenixKitAI.Cache — short-lived endpoint + credential lookup cache, dropped on change broadcasts
   request_log.ex                 PhoenixKitAI.RequestLog — writes usage rows off the caller (request_log_mode: :async)
   provider.ex                    PhoenixKitAI.Provider behaviour + adapter resolution by provider key
@@ -454,10 +474,11 @@ lib/phoenix_kit_ai/
   ai_model.ex routes.ex          model struct; admin sub-routes
   gettext.ex                     PhoenixKitAI.Gettext backend
   tts_pricing.ex                 hand-maintained TTS rate table
-  realtime/session.ex            one xAI realtime WebSocket per Playground LiveView
+  realtime/session.ex            one xAI streaming text-to-speech WebSocket (`connect_tts`); no page uses it since the Voice tab left
+  realtime/talk.ex               one live voice call with xAI's voice agent (`connect_realtime`) per `Web.LiveTalk`
   translat*.ex translate_worker.ex   generic AI-translation pipeline
   components/ai_translate*       reusable translate button/glue components
-  web/                           admin LiveViews: Endpoints, EndpointForm, Prompts, PromptForm, Playground, Tasks;
+  web/                           admin LiveViews: Endpoints, EndpointForm, Prompts, PromptForm, Lab (the frame), Experiments (One-shot), LabChat, LabLive, LiveTalk, Tasks;
                                  journal_retention.ex + components/journal_retention_card.ex (the Usage tab's retention card); access.ex (rights now, per event);
                                  components/message_content.ex (a stored message's content parts on the request details);
                                  components/dictate.ex (speech into a page: core's recorder, then `transcribe/3`)
@@ -475,7 +496,7 @@ Notes on the less obvious modules:
   slash-less model ids like Mistral's and DeepSeek's) and the three-tier
   credential resolution. `/models` gets a 15s timeout; chat gets 120s in
   `Completion`.
-- `realtime/session.ex` is a `GenServer` under the `DynamicSupervisor`
+- `realtime/session.ex` and `realtime/talk.ex` are `GenServer`s under the `DynamicSupervisor`
   contributed by `children/0`, `restart: :temporary`. The WebSocket links to the
   session, not the LiveView, so a socket crash only kills the session; the
   reverse direction is handled by monitoring the LiveView pid, because
@@ -502,6 +523,8 @@ Notes on the less obvious modules:
 | `phoenix_kit_ai_guard_events` | `PhoenixKitAI.GuardEvent` | what the guard noticed; `dedupe_key` unique where set (module chain V2) |
 | `phoenix_kit_ai_guard_blocks` | `PhoenixKitAI.GuardBlock` | a person blocked from a block group until lifted; one active per group and person (module chain V3) |
 | `phoenix_kit_ai_reviews` | `PhoenixKitAI.Review` | AI results waiting for a person: `pending` → `confirmed` / `rejected`, decided once (module chain V7; `PhoenixKitAI.Reviews`) |
+| `phoenix_kit_ai_experiments` | `PhoenixKitAI.Experiments.Experiment` | a Playground experiment: input, attachments (Storage file uuids), targets, label, note, star, `parent_uuid` of the one it was edited from (module chain V8) |
+| `phoenix_kit_ai_experiment_results` | `PhoenixKitAI.Experiments.Result` | one model's answer in an experiment: `pending` / `running` / `ok` / `error` / `skipped`, output, output JSON, cost, latency, the usage row (module chain V8) |
 | `phoenix_kit_ai_content_hashes` | `PhoenixKitAI.ContentHash` | what a source (`namespace`, `source_key`) held when last recorded: its content hash, `changed_at` / `checked_at` (module chain V7; `PhoenixKitAI.ContentHashes`) |
 
 ### PubSub topics
@@ -514,6 +537,7 @@ Notes on the less obvious modules:
 | `phoenix_kit:ai:capabilities` | `Capabilities.subscribe/0` |
 | `phoenix_kit:ai:guard` | `TaskLimits.topic/0` (`GuardWatch` subscribes) |
 | `phoenix_kit:ai:reviews` | `Reviews.subscribe/0` |
+| `phoenix_kit:ai:experiments` (and `…:<uuid>`) | `Experiments.subscribe/0,1` |
 
 Every message is `{event, uuid}`; a subscriber that needs the record reads
 it by uuid. The capabilities topic carries
@@ -644,6 +668,8 @@ so the context function gets that same, current scope.
 | `:embedding_models_ttl` | `3_600` | Seconds the live embedding model list is kept |
 | `:req_options` | `[]` | Extra `Req` opts appended to every HTTP call — tests use it for `Req.Test` plug stubs |
 | `:realtime_module` | `Xai.Realtime` | Swappable realtime client; tests point it at a Mox mock of `Xai.RealtimeBehaviour` |
+| `:experiment_files` | `PhoenixKitAI.Experiments.Files` | Where the Playground reads experiment attachments (`read/1`) and stores image answers (`store_bytes/4`); tests point it at a stand-in |
+| `:realtime_price_per_minute` | `"0.08"` | Dollars per minute of a live voice call (xAI's price when written; a string or `Decimal`), for its usage rows |
 | `:audio_recorder` | `PhoenixKitWeb.Components.Core.AudioRecorder` | The recorder `Dictate` and the Playground render; tests point it at a stand-in that delivers a clip on a click, since no browser records in them |
 | `:provider_adapters` | `%{}` | Provider key → `PhoenixKitAI.Provider` module, merged over the built-in adapters (add a provider without touching this module) |
 | `:image_operations` | `%{}` | Extra or replacement image operations for `PhoenixKitAI.Images.Operations` (string or atom keys) |
@@ -668,6 +694,10 @@ so the context function gets that same, current scope.
 | `:allow_internal_image_urls` | `false` | Lift the image-fetch host policy (loopback / link-local / RFC 1918 / `.local`, resolved addresses included) — tests and air-gapped installs only; separate from the endpoint base-URL switch |
 | `:fetch` | `[]` | Defaults of `PhoenixKitAI.Fetch` (a call's options win): `user_agent:`, `robots:` (`true`), `robots_ttl:` (3 600 s), `robots_unreachable:` (`:deny`), `rate_limit_ms:` (1 000 per host), `max_crawl_delay_ms:` (30 000), `max_attempts:` (3), `base_delay_ms:` (500), `max_delay_ms:` (10 000), `timeout:` (15 000), `deadline:` (60 000 ms for the whole call, else `{:error, :deadline}`), `max_bytes:` (2 000 000), `max_redirects:` (5), `allow_internal:` (`false` — every address of the host must be public, and the connection is pinned to the checked address: `Fetch.Pinned`, Mint, no pool), `keep_html:`, `headers:`, `req_options:` (only with a `plug:`, i.e. `Req.Test` stubs). A value of the wrong kind (`max_bytes: nil`, a negative number, a non-boolean switch) is that option's default, with a warning naming the option. A `Retry-After` longer than `max_delay_ms:` or the time left is not waited for: the 429/503 is the result, and a 429/503 naming a wait holds the host's next slot on the node (an hour at most). Pace and the robots cache key the host lower-cased, without a trailing dot |
 | `:unknown_user_as_subject` | `false` | `true`: a `user_uuid:` that names no PhoenixKit user (a visitor's own id, a uuid of no user) counts for the per-user spend caps as the subject its rows are written under (`Budget.unknown_user_as_subject?/0`); off, such a call selects no per-user cap unless it names a `subject_key:` |
+| `:call_policy` | `nil` | A host module with `admit_ai_call/1` (`PhoenixKitAI.CallPolicy`): asked before every call that spends (after the task limits and caps, cache hits included) and by `check_spend/2` (live calls, every 15 s); `{:error, reason}` refuses with `{:policy_refused, reason}` and a refusal row. A host's prepaid credit or plan quota lives here |
+| `:call_policy_on_error` | `:refuse` | A policy that raises, throws or answers something else refuses the call (`{:policy_refused, :policy_failed}`, logged); `:allow` lets it through |
+| `:usage_sinks` | `[]` | Host modules with `handle_ai_usage/1`, given every journal row with its cost after the call (refusals left out), beside the kit modules that export it |
+| `:unpriced_calls` | `:allow` | `:refuse`: a call on an endpoint no source prices (`TaskLimits.money_counted?/2` for the call's needs; speech excepted, `TtsPricing` prices it) is refused with `{:unpriced_model, model}` instead of being logged at no cost. The Endpoints tab marks such endpoints "Cost not counted" |
 | `:review_handlers` | `%{}` | Review kind → module implementing `PhoenixKitAI.ReviewHandler` (`on_decide/1`, optional `summary/1`), run when a review of the kind is decided |
 | `:journal_prune` | `[]` | Options of the journal cleanup (`PhoenixKitAI.JournalPruneWorker` → `Retention.run/3`): `request_batch:` 1 000, `content_batch:` 500 (halved after a chunk's `statement_timeout`, down to `content_min_batch:` 50, which is capped at `content_batch`), `event_batch:` 1 000, `pause_ms:` 50 between chunks (at most 5 000; a longer one is 5 000, with a warning), `max_rows:` 1 000 000 per counter per run, `statement_timeout_ms:` 30 000 and `lock_timeout_ms:` 5 000 per chunk, `time_limits:` `%{requests: 600_000, content: 360_000, guard_reasons: 60_000, guard_events: 120_000}` (ms). An invalid value falls back to its default with a warning; time limits that would not fit in the job's 25-minute `timeout/1` — their sum plus, per counter, one `pause_ms` and one chunk and one probe at `statement_timeout_ms` + 5 s (a counter overruns its slice by at most that; the content step starts no later range once its slice is over), plus a minute — fall back to the defaults as a whole, and a `statement_timeout_ms` too long for even the default slices (32 500 − `pause_ms` / 2 or more; 32 475 at the default pause) is lowered, with a warning naming it, to the largest that fits (`Retention.run_options/1`; the run never budgets past `timeout/1`). `lock_timeout_ms` is not part of the budget: PostgreSQL's statement timeout bounds a lock wait too. `:now` and `:actor_uuid` are ignored (they are the job's own); a value that is not a keyword list is ignored with a warning. `preview_timeout_ms:` (60 000) is the statement and lock timeout of a preview's counts, read separately; past it the preview is `{:error, :preview_timeout}` |
 
@@ -883,6 +913,15 @@ provided the API exposes `<base_url>/chat/completions` and `/models`.
   `size`).
 - **TTS**: `speak/3` posts to `<base_url>/audio/speech` and decodes both
   Mistral's base64 JSON and raw binary, returning `{:ok, %{audio, format}}`.
+  OpenRouter has no `/audio/speech`: on an OpenRouter endpoint `speak/3`
+  asks a speaking chat model (`openai/gpt-audio`, `gpt-audio-mini`) to read
+  the text, streamed (`stream: true` with `modalities: ["text", "audio"]`
+  and `audio: {voice, format: "pcm16"}`; OpenRouter refuses audio output
+  unstreamed), joins the 24 kHz mono PCM pieces into a WAV
+  (`Completion.stream_audio/3`) and returns `format: "wav"`, `transcript:`
+  (what it said) and the stream's `usage.cost`, which the row keeps with
+  its tokens instead of the `TtsPricing` estimate. Every result carries
+  `:cost` (the row's).
   The endpoint form has a `:text`/`:tts` model-type selector (heuristic: a
   `tts` substring in the id or name) and switching it clears the model. The
   default voice lives in `provider_settings["voice"]` — key `voice_id` for
@@ -1135,10 +1174,10 @@ Test database `phoenix_kit_ai_test`.
   the call path checked `ai_enabled` before. `TranslateWorker` does not
   retry it (not in `retryable?/1`): the job is discarded with a terminal
   `task_disabled` event. No task and an undeclared key are unaffected.
-  The realtime voice session runs no task, so it checks the switch itself:
-  the Playground refuses to start or speak while the AI module is off
-  (closing an open session, with a flash), and `Realtime.Session` closes
-  and stops on any send while it is off (`enabled?:` option).
+  The realtime voice sessions run no task, so they check the switch
+  themselves: the Lab's live call refuses to start while the AI module is
+  off, and `Realtime.Session` / `Realtime.Talk` close and stop on any send
+  while it is off (`enabled?:` option).
 - Task limits (`PhoenixKitAI.TaskLimits`): scope `:task` (every call of
   the task) and `:user` (one user in it) × money (dollars) / requests
   / tokens × calendar day / month in the site time zone. In force, cell by
@@ -1356,6 +1395,24 @@ Test database `phoenix_kit_ai_test`.
   kept over the page's re-renders); its create link needs
   `ai.manage_endpoints` in the `scope` attr and opens the new-endpoint form with
   `?name=&model=&integration_uuid=` prefilled — never saved by the link.
+- Per person and per visitor, for a host that sells AI use: every row
+  carries `user_uuid` or `subject_key`, its `cost` (nil when nothing prices
+  it: `get_usage_stats/1`'s `uncounted_count`), `metadata.task`, `run` and
+  `step`. `get_usage_stats/1` filters by any of them (`task:` too). Limits a
+  host can lean on: the per-user caps (`Budget`), the task limits per user
+  per day or month (`TaskLimits`), its own `:call_policy` for anything else
+  (credit, plan), and `:usage_sinks` to book each cost. Calls let through
+  and not yet in the journal are counted at their expected cost
+  (`PhoenixKitAI.Reservations`: the typical cost of the model's recent calls
+  of that kind, else its price for a typical call; released when the row is
+  written, when the caller ends, or after 15 minutes), and one person's
+  calls are checked and reserved one at a time on a node (`:global.trans`
+  on the user, else the subject, else the endpoint), so calls running at
+  the same time cannot all pass on the same spend. Per node, like the
+  limiter; a model with no history and no price reserves no money (its
+  request still counts); a call can still cost more than expected.
+  The Lab's live call is the `ai.playground` task too: `check_spend/2`
+  before it starts and every 15 s, its rows tagged with the task.
 - Every verb's result names its usage row: `"request_uuid"` in the chat and
   embedding responses, `:request_uuid` in the other verbs' maps; a cache
   hit names the row it wrote, not the first one.
@@ -1502,21 +1559,181 @@ Test database `phoenix_kit_ai_test`.
   `:audio_recorder` env at render (a module that does not exist there raises); a
   raise in the task reaches `Task`'s crash report, as in any `start_async`, whatever
   our own log line leaves out. `into` is the `PhoenixKitAIDictate` hook.
-- Playground speech to text (the "Speech to text" card, `Web.Playground`): one
-  clip, recorded with core's recorder (`Dictate.recorder/1`) or picked as a file (`:stt_file`,
-  `audio/*`, up to `Transcription.max_bytes/0`, read as soon as it is up), kept
-  until removed so it runs again with another model (suggestions: the capability
-  cache's models with `audio_input: :yes` at the endpoint's base URL), language,
-  path (automatic / chat / `/audio/transcriptions`) or instructions. A recording
-  is written down at once (the recorder's Send is the go), a file on the button;
-  one run at a time (`start_async(:transcribe)`), the last five answers listed
-  with endpoint, model, path, language, length, time and cost. A hint says before
-  any call which path the settings take and whether the guard knows the model
-  hears. A clip up to 4 MB plays back from a data URL. The chat message has a
-  `Dictate` (`id="playground-dictate"`, `into="playground-message"`,
-  `:at_cursor`) with the card's settings, and an answer can become the chat
-  message. Every call is the `ai.playground` task of the signed-in user. Chat
-  sends run in `start_async(:chat)` too; a second send while one runs is ignored.
+- Outputs of the Lab's One-shot tab: `input["outputs"]`, any mix of
+  `"text"`, `"image"` and `"audio"` (`Experiments.outputs/1`; one stays
+  on), and the text's format in `input["mode"]` (`Experiments.text_format/1`):
+  free `text`, `json`, scores per criterion (`judge`) or `custom`
+  (`input["format"]`, any instruction, sent after the system prompt as
+  "Answer format: …"). JSON and scores are text alone: the page switches
+  pictures and speech off for them, and back to free text when one is
+  switched on. With Image on each model makes or edits pictures
+  (`generate_image/3`, or `edit_image/4` with images attached; the system
+  prompt, a custom format and the message as one prompt; other media are
+  `skipped`, and so is a model whose catalogue says `image_output: :no`);
+  with Text on too, an OpenRouter endpoint takes the chat path
+  (`transport: :chat`, which `generate_image/3` now takes as well) so the
+  model can write about what it made (`generate_image/3`'s result carries
+  `:text` only when words came). With Audio on the answer is spoken: a
+  speaking model (`Experiments.speaking_model?/1`, an id naming "audio":
+  openai/gpt-audio, gpt-audio-mini) answers in one call in its own voice
+  (`speak/3` with `answer: true`: its system prompt is the run's, not
+  "read aloud"; text only, an attachment is `skipped`); any other model's
+  answer is read aloud afterwards by `input["voice_model"]` (default
+  `openai/gpt-audio-mini`) on the same connection, step `"<n>:voice"`, its
+  cost added to the result's. A speech failure keeps the written answer and
+  records `output_json["audio_error"]`. Clips and pictures are kept in the
+  AI Playground library (`output_json["audio"]`, `["images"]`). A run saved
+  before outputs were a set reopens and reruns as it was: `mode: "image"`
+  is Image, `mode: "audio"` without `outputs` still reads the message
+  aloud, and `transcript` keeps its own format (no longer offered). The Lab
+  has no dictation button: the operating system's own dictation types into
+  any box for free. Picking JSON or Scores with an empty box fills it with
+  an example to edit (a schema; the eight photography criteria as `Name:
+  description` lines). Where attachments are read and pictures stored is
+  the app env `:experiment_files` (default `Experiments.Files`; tests name
+  a stand-in).
+- Experiments (`PhoenixKitAI.Experiments`, AI → Playground): one message
+  with any mix of images, audio (a file or a voice note), video and
+  documents (`PhoenixKitAI.Parts` builds the content parts), sent to up to
+  twelve endpoint + model pairs at once, each answering in its own task.
+  Modes: text, JSON (an optional schema; the answers line up as a table by
+  key, `table_keys/1`) and scores by criteria (`judge/4`, images and text
+  only). No conversion of media: a model whose catalogue says `:no` for a
+  kind is `skipped` with "Doesn't take audio" and not called; a provider's
+  refusal is that model's `error`; the run always finishes. Calls are the
+  `ai.playground` task of the person, tagged `run: "experiment:<uuid>"`,
+  `step: "<position>"`, `cache: false`. `rerun/3` makes a child
+  (`parent_uuid`) with changes, and the page shows each model's earlier
+  answer under the new one. History: `list/1` (`q:` over label, note and
+  message; `starred:`, `user:`), `update_meta/2`, `delete/1` (the files stay
+  in the library). The page lists everyone's experiments for an Owner and
+  for `ai.view_usage` (who sees every request's content anyway), else one's
+  own. Each model runs in a task of its own, not linked to the run
+  (`async_stream_nolink`): a crash, exit or timeout is that model's error and
+  the experiment always finishes; `finish_abandoned/1` (called when the page
+  mounts) finishes experiments a restart left "running". A result names its
+  usage row only once the row exists (`request_log_mode: :async`). What a
+  file is to a model comes from its content type (`Parts.kind/1`), the one
+  its part is built from. **An experiment keeps its prompt, files and
+  answers whatever `capture_request_content` says**: keeping them is what a
+  person asks for by running one (and the only point of the history); the
+  journal gate does not reach here. Decide before release whether a site with
+  capture off should have the history off too.
+  A saved prompt can start the message (`f[prompt_uuid]`): its content and
+  system prompt replace the two boxes, each `{{Variable}}` of either gets a
+  box (`v[...]`), the filled text is what is sent, and `input["template"]`
+  keeps the prompt uuid, the unfilled text and the values, so a reopened
+  experiment shows the template again; a run counts one use of the prompt.
+- Chats (`Experiments.start_chat/2`, `send_turn/3`, `kind: "chat"`, the
+  Lab's Conversation tab, turn by turn): one model per chat on the page
+  (the engine still takes up to four, and older chats with several go on
+  with each keeping its own conversation; comparing is One-shot's job).
+  The model and speaking-model pickers are `Lab.model_row/1` /
+  `Lab.speech_fields/1`: the endpoint first, then optionally another model
+  from its connection's catalogue (`Capabilities.catalogue/1`, a
+  `<datalist>` per endpoint, typing still allowed); speaking models are the
+  catalogue's ids naming audio, the voices OpenAI's fixed list
+  (`Lab.openai_voices/0`, no provider lists them). The recorder's finish
+  button reads "Attach" (core's `send_label`, which an older core
+  ignores).
+  A message can be typed or a recording ("Record a voice message", sent
+  as audio to models that take it). A reply is any mix of Text, Image and
+  Audio (`input["outputs"]`, `Experiments.chat_outputs/1`; a chat saved
+  with `input["reply_as"] == "voice"` reads as text and audio). Image: the
+  image verbs take one prompt, so the conversation so far is written into
+  it as text (`conversation_prompt/2`: "Person: … / You: …", then the last
+  message); the pictures attached to the last message are edited, and with
+  none the model's own last pictures are read back from the library and
+  edited ("now make it yellow"); with Text on too an OpenRouter endpoint
+  takes the chat path and writes as well. The pictures are kept in the AI
+  Playground library as the reply's `"images"`. Audio with a speaking model
+  (`speaking_model?/1`) is one `speak/3` call with `answer: true` and the
+  conversation as its text (an attachment is `skipped`); with any other
+  model the written answer is read aloud by `input["voice_model"]`
+  (default `openai/gpt-audio-mini`, `input["voice"]`), the clip kept as
+  the reply's `"audio"` and its cost added to the reply's; a reply that
+  could not be spoken keeps its text and says why (`"audio_error"`). A
+  reply without words (a picture alone) is left out of the thread sent
+  to a text model. Both tabs head their models with `Lab.models_head/1`:
+  "New endpoint" (the form in a new tab) and the columns' names; the pages
+  subscribe to the endpoints topic and reload the list on any change.
+  **Auto** (`input["reply"] == "auto"`, `Experiments.auto?/1`; the page's
+  default for a new chat, per message like the outputs): the model answers
+  in words and makes a picture only when the message asks for one. A model
+  whose catalogue says `image_output: :yes` is asked on the chat path for
+  words and maybe a picture (`{:no_image_in_response, text}` is a words-only
+  reply; its cost is not on the reply, the error names no row); any other
+  model gets a `make_picture` tool (`tools:` on `complete/3`; a model whose
+  catalogue says `tools: :no` just writes) and, when it calls it, the
+  picture model (`input["picture_model"]`, default
+  `google/gemini-2.5-flash-image`, not offered on the page: to draw with
+  another model, switch the chat to it; on the same connection, step
+  `"<n>:<turn>:picture"`) draws it, or changes the attached / last picture
+  with `change_last`. The reply keeps `"drawn_by"` and `"picture_prompt"`,
+  its cost is both calls', and the model's side of the conversation sent
+  next time carries "(I made a picture: …)", so it knows what it drew.
+  **Choose** (`"fixed"`) is the forced Text / Image mix above. The page no
+  longer asks for spoken replies (a chat saved with Audio on still gets
+  them): each reply with words has a speaker button reading it with the
+  browser's own voice (`PhoenixKitAISpeak`, `speechSynthesis`; free, nothing
+  sent). The header's model is a picker in a one-model chat
+  (`Experiments.switch_model/3`: the result's endpoint and model and the
+  chat's targets, refused `:busy` while a message is answered; the
+  conversation so far goes to the new model); a reply by another model than
+  the current one names it in its footer. A reply's footer names what came
+  back.
+  The page is one card (`Web.LabChat`): header (title, saved as it is
+  typed, the model, the total), the conversation, and the message box with
+  the Text / Image / Audio switches always beside it. Each message stores
+  what its reply was asked to be (`"outputs"`, and `"voice_model"` /
+  `"voice"` when given) over the chat's own `input["outputs"]`
+  (`Experiments.turn_outputs/2`; `execute_turn/2` answers with the last
+  message's settings), and each reply's footer names them. Pictures
+  (`Lab.picture/1`) open in `Lab.lightbox/1` (Escape or the backdrop
+  closes it; "Open alone" and "Download"; only a local or https address is
+  shown); while a model works its place is `Lab.answer_skeleton/1`, shaped
+  by the outputs asked for, and a kept picture's `"width"`/`"height"`
+  (read from its bytes) hold its place before it loads.
+  `input["turns"]` holds the messages (text and attachments); each model's
+  result holds its replies in `output_json["replies"]`, each naming the
+  message it answers (`"turn"`, read with `reply_to/2`), so an
+  interrupted message leaves no gap. A message is claimed with one
+  conditional UPDATE (`status` done → running), so a second send while the
+  last is answered is `{:error, :busy}`. Each reply is a `complete/3` call
+  with the model's thread so far (system prompt, every message, its own
+  replies), tagged `run: "experiment:<uuid>"`, `step: "<position>:<turns>"`.
+  The history's search reads the whole input as text (`input::text`), so it
+  finds a chat's messages too.
+- Live calls (the Lab's Conversation tab, Live; `Web.LabLive` around
+  `Web.LiveTalk`, `Realtime.Talk`): a voice call with xAI's voice agent
+  (`grok-voice-latest` unless the page names another model), one model,
+  on an endpoint whose provider declares realtime voice. `Talk` connects
+  with `Xai.Realtime.connect_realtime/1` and sends `session.update`
+  (instructions, voice, `turn_detection: server_vad`, `audio/pcm` at
+  24 000 Hz both ways); the microphone goes in as
+  `input_audio_buffer.append`; the agent's events become `{:talk, …}`
+  messages to the page (`Talk.translate/1`: audio pieces, the reply's
+  words as they come and when done, the person's words transcribed, speech
+  started, errors). The words are page content sent to the page's own
+  process, the exception the `Dictate` message already is. Each call is a
+  chat with `input["live"]` (`Experiments.start_live/2`): the person's words
+  are messages (`record_heard/2`, `"spoken": true`), the agent's are its
+  replies (`record_said/2`; one before anyone spoke is turn -1, a second
+  answer to the same message is added to the first). The audio of both
+  sides is kept in the AI Playground library: each message's clip in its
+  `attachments`, each answer's in `"audio"` (`"more_audio"` after an
+  interruption); the call is drawn in the chat card, and its cost adds up
+  on the conversation (`add_live_cost/2`). xAI bills the call by the minute: the page writes a usage row
+  (`request_type: "realtime"`, no task, `run: "experiment:<uuid>"`, step
+  `live`, `call_seconds`, `price_per_minute`, `cost_source: "rate"`) for
+  each 15 seconds while the call lasts and for the rest when it ends, priced
+  at `:realtime_price_per_minute` (default `"0.08"`, xAI's at the time of
+  writing). The spend caps (`Budget.check/3`) are asked before the call
+  starts and after each 15 seconds; a reached cap refuses the call or ends it
+  with the cap's message. A call is not a task, so task limits do not
+  apply. Tried against xAI itself on 2026-12-20 (`api.x.ai`, `grok-voice-latest`):
+  `session.updated`, speech started, the person's words transcribed, the
+  agent's words and audio (the field names above) all as expected.
 - Located answers: `detect_regions/4`, `check_statements/4`,
   `describe_image/3` with `regions:` and `extract_text/3` with
   `boxes: true` return `PhoenixKitAI.Box` structs. Boxes are asked for as
@@ -1649,7 +1866,8 @@ folder with no `FOLLOW_UP.md` means "not triaged yet"; a stub file is what
   across verbs instead of provider-shaped maps; streaming chat/TTS with
   cancellation and an async (Oban) mode for slow verbs; provider-neutral
   tool calling; pre- and post-dispatch policy hooks for tenancy and
-  redaction; usage rows for the realtime voice session.
+  redaction; usage rows (and a spend cap) for the realtime text-to-speech
+  session (`Realtime.Session`; the live call has both).
 - Image layer follow-ups, in rough order of value:
   async execution (an Oban worker with progress and cancellation for
   batch jobs); retries with backoff and idempotent replay on top of the

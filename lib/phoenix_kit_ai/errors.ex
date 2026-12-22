@@ -53,6 +53,14 @@ defmodule PhoenixKitAI.Errors do
   def message(:invalid_json_response), do: gettext("Invalid JSON response")
   def message(:no_choices_in_response), do: gettext("No choices in response")
   def message(:empty_response), do: gettext("The model's answer was empty")
+  def message(:not_openrouter), do: gettext("Only an OpenRouter endpoint can report its credit")
+  def message(:missing_api_key), do: gettext("The endpoint has no API key")
+
+  def message({:unsupported_input, kinds}) when is_list(kinds),
+    do:
+      gettext("This model doesn't accept %{kinds}",
+        kinds: Enum.map_join(kinds, ", ", &PhoenixKitAI.Tasks.need_label/1)
+      )
 
   def message(:ambiguous_amount),
     do: gettext("A money amount is dollars with a decimal point, such as 20.00")
@@ -93,6 +101,20 @@ defmodule PhoenixKitAI.Errors do
 
   def message({:item_exit, _tag}), do: gettext("The item failed with an internal error")
   def message({:invalid_budget, _reason}), do: gettext("The budget must be an amount in dollars")
+
+  def message({:policy_refused, reason}) when is_binary(reason) and reason != "", do: reason
+
+  def message({:policy_refused, :policy_failed}),
+    do: gettext("The site's check for AI calls failed, so the call was not made")
+
+  def message({:policy_refused, _reason}), do: gettext("The site does not allow this AI call")
+
+  def message({:unpriced_model, model}),
+    do:
+      gettext(
+        "The cost of %{model} cannot be counted on this endpoint, and this site refuses calls it cannot count. Set a price on the endpoint.",
+        model: to_string(model)
+      )
 
   def message({:run_budget_reached, _run}),
     do: gettext("This run has spent its budget; it stops here for now")
@@ -402,6 +424,45 @@ defmodule PhoenixKitAI.Errors do
 
   # Passthrough for strings so legacy callers returning {:error, "..."}
   # still render something. New code should return atoms/tuples.
+  # Automation nodes (`PhoenixKitAI.AutomationNodes`).
+  def message(:image_came_out_empty),
+    do: gettext("The image setting came out empty for this item, so there was nothing to look at")
+
+  def message(:no_media), do: gettext("The item has no picture or file for this step")
+
+  def message(:ffmpeg_missing),
+    do: gettext("ffmpeg is not installed on the server, so the video could not be split")
+
+  def message(:not_a_video), do: gettext("The file is not a video ffmpeg can read")
+  def message({:frame_failed, _i}), do: gettext("A frame could not be cut from the video")
+  def message({:audio_failed, _}), do: gettext("The video's sound could not be taken")
+
+  def message(:schema_required),
+    do: gettext("JSON is chosen, but the schema is empty or not an object")
+
+  def message({:schema_mismatch, missing}) when is_list(missing),
+    do:
+      gettext("The answer lacks fields the schema requires: %{fields}",
+        fields: Enum.join(missing, ", ")
+      )
+
+  def message({:schema_mismatch, _}), do: gettext("The answer is not a JSON object")
+
+  def message({:file_too_large, size, max}),
+    do:
+      gettext("The file is too large (%{size} MB; at most %{max} MB)",
+        size: div(size, 1_000_000),
+        max: div(max, 1_000_000)
+      )
+
+  def message(:nothing_to_judge), do: gettext("Nothing to judge: no image and no text")
+
+  def message({:not_media, _value}),
+    do: gettext("The value given as media is not a file or an address")
+
+  def message({:storage, _reason}),
+    do: gettext("The file could not be read from the media library")
+
   def message(reason) when is_binary(reason), do: reason
 
   def message(reason) do

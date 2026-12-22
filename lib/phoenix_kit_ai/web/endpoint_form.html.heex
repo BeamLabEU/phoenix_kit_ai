@@ -743,7 +743,7 @@
                            grid selects it (and the previous selection
                            drops back into the grid on the next
                            render). --%>
-                      <div id="model_grid" class="grid gap-2 max-h-80 overflow-y-auto pr-1">
+                      <div id="model_grid" class="grid gap-2 max-h-80 overflow-y-auto p-1 -m-1">
                         <%= for model <- @provider_models, model.id != current_model_id do %>
                           <.model_card model={model} selected={false} />
                         <% end %>

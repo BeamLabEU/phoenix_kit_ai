@@ -768,7 +768,7 @@ defmodule PhoenixKitAI.Web.Components.JournalRetentionCard do
 
     if Time.truncate(DateTime.to_time(local), :second) == ~T[00:00:00],
       do: date,
-      else: date <> " " <> Calendar.strftime(local, "%H:%M")
+      else: date <> " " <> time_text(local)
   end
 
   defp date_text(_at), do: "?"
@@ -778,10 +778,18 @@ defmodule PhoenixKitAI.Web.Components.JournalRetentionCard do
 
   defp datetime_text(%DateTime{} = at) do
     local = TimeZone.shift(at, zone())
-    format_date(local) <> " " <> Calendar.strftime(local, "%H:%M")
+    format_date(local) <> " " <> time_text(local)
   end
 
   defp datetime_text(_at), do: "?"
+
+  # The site's time format (Settings → `time_format`).
+  defp time_text(local),
+    do:
+      PhoenixKit.Utils.Date.format_time(
+        local,
+        PhoenixKit.Settings.get_setting_cached("time_format", "H:i")
+      )
 
   defp format_date(%{year: year, month: month, day: day}) do
     gettext("%{day} %{month} %{year}", day: day, month: month_name(month), year: year)

@@ -77,6 +77,7 @@ defmodule PhoenixKitAI.Web.Components.CapabilityBadges do
   def label(:vision), do: gettext("Images")
   def label(:file_input), do: gettext("Documents")
   def label(:audio_input), do: gettext("Audio")
+  def label(:video_input), do: gettext("Video")
   def label(:image_output), do: gettext("Image generation")
   def label(:tools), do: gettext("Tools")
   def label(:json_schema), do: gettext("JSON schema")
@@ -88,6 +89,7 @@ defmodule PhoenixKitAI.Web.Components.CapabilityBadges do
     :vision,
     :file_input,
     :audio_input,
+    :video_input,
     :image_output,
     :tools,
     :json_schema,
@@ -138,6 +140,19 @@ defmodule PhoenixKitAI.Web.Components.CapabilityBadges do
       check:
         gettext(
           "How to tell: the model card at the operator or on OpenRouter lists audio input; or send a test request with a recording."
+        )
+    }
+
+  def explain(:video_input),
+    do: %{
+      what:
+        gettext(
+          "Video: the model can watch a video clip sent with the request, pictures and sound together."
+        ),
+      needed_by: gettext("Needed by tasks that describe or judge a video."),
+      check:
+        gettext(
+          "How to tell: the model card at the operator or on OpenRouter lists video input; or send a test request with a short clip."
         )
     }
 

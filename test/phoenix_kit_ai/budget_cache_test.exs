@@ -395,7 +395,10 @@ defmodule PhoenixKitAI.BudgetCacheTest do
       assert {:ok, second} = PhoenixKitAI.ask(ep.uuid, "same question", cache: true, source: "B")
       refute_received :provider_called
       # The same answer, each naming its own usage row.
-      assert Map.delete(first, "request_uuid") == Map.delete(second, "request_uuid")
+      assert Map.drop(first, ["request_uuid", "cost"]) ==
+               Map.drop(second, ["request_uuid", "cost"])
+
+      assert Decimal.equal?(second["cost"], Decimal.new(0))
       assert first["request_uuid"] != second["request_uuid"]
       assert %{metadata: %{"source" => "A"}} = PhoenixKitAI.get_request(first["request_uuid"])
 
@@ -444,11 +447,11 @@ defmodule PhoenixKitAI.BudgetCacheTest do
       b = Map.delete(b, "request_uuid")
       assert b != Map.delete(a, "request_uuid")
       assert {:ok, hit} = PhoenixKitAI.ask(ep.uuid, "q", cache: true)
-      assert Map.delete(hit, "request_uuid") == b
+      assert Map.drop(hit, ["request_uuid", "cost"]) == Map.delete(b, "cost")
 
       Application.put_env(:phoenix_kit_ai, :request_cache, default: true)
       assert {:ok, hit} = PhoenixKitAI.ask(ep.uuid, "q")
-      assert Map.delete(hit, "request_uuid") == b
+      assert Map.drop(hit, ["request_uuid", "cost"]) == Map.delete(b, "cost")
       stub_chat(self())
       assert {:ok, _} = PhoenixKitAI.ask(ep.uuid, "q", cache: false)
       assert_received :provider_called
@@ -526,7 +529,7 @@ defmodule PhoenixKitAI.BudgetCacheTest do
       assert_received :provider_called
       assert {:ok, b} = PhoenixKitAI.ask(ep.uuid, "second wording", cache: [key: "product:1"])
       refute_received :provider_called
-      assert Map.delete(a, "request_uuid") == Map.delete(b, "request_uuid")
+      assert Map.drop(a, ["request_uuid", "cost"]) == Map.drop(b, ["request_uuid", "cost"])
       assert {:ok, _} = PhoenixKitAI.ask(ep.uuid, "second wording", cache: [key: "product:2"])
       assert_received :provider_called
 

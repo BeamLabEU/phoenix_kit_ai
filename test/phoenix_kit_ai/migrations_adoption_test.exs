@@ -14,7 +14,7 @@ defmodule PhoenixKitAI.MigrationsAdoptionTest do
   defp index_of(statements, fun), do: Enum.find_index(statements, fun)
 
   test "the chain is past V5 (V6 adds the audio flag, V7 the subject key)" do
-    assert Migrations.current_version() == 7
+    assert Migrations.current_version() == 8
   end
 
   test "V6 only adds the audio flag column, after the adoption" do
