@@ -34,7 +34,8 @@ defmodule PhoenixKitAI.Experiments.Files do
         {:ok, lib}
     end
   rescue
-    e -> {:error, {:storage, Exception.message(e)}}
+    # The exception's module only — its message can carry row values.
+    e -> {:error, {:storage, e.__struct__}}
   end
 
   defp lookup_again(error) do

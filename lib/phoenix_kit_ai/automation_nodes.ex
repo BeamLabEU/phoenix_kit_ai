@@ -870,10 +870,21 @@ defmodule PhoenixKitAI.AutomationNodes do
 
   @doc "Endpoints as `{name, uuid}` for the node settings."
   def endpoint_options do
-    {endpoints, _} = PhoenixKitAI.list_endpoints(enabled: true, page_size: 200)
-    Enum.map(endpoints, &{&1.name, &1.uuid})
+    {endpoints, total} = PhoenixKitAI.list_endpoints(enabled: true, page_size: 200)
+    endpoint_options(2, total, Enum.map(endpoints, &{&1.name, &1.uuid}))
   rescue
     _ -> []
+  end
+
+  # Every page, not just the first: an install with more enabled endpoints
+  # than one page holds would otherwise lose the rest from the dropdown.
+  defp endpoint_options(page, total, acc) do
+    {endpoints, _} = PhoenixKitAI.list_endpoints(enabled: true, page: page, page_size: 200)
+    acc = acc ++ Enum.map(endpoints, &{&1.name, &1.uuid})
+
+    if endpoints == [] or length(acc) >= total,
+      do: acc,
+      else: endpoint_options(page + 1, total, acc)
   end
 
   defp common(_s, ctx) do
@@ -965,7 +976,9 @@ defmodule PhoenixKitAI.AutomationNodes do
         read_storage_file(storage, uuid)
     end
   rescue
-    e -> {:error, {:storage, Exception.message(e)}}
+    # The exception's module only — its message can carry row values or a
+    # path, and the tuple travels to the engine as the node's error.
+    e -> {:error, {:storage, e.__struct__}}
   end
 
   defp read_storage_file(storage, uuid) do

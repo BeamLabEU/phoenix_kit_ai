@@ -141,3 +141,24 @@ findings was checked here, and most were reproduced by a failing test first.
 
 `mix hex.audit` also failed on the lockfile: `ecto`, `phoenix_html` and `ssl_verify_fun` moved
 to their fixed versions.
+
+## Mistral review sweep — 2026-12-22
+
+The ten latest merged PRs (#60–#70) were reviewed against current main — the
+repo's sweep precedent — each with a `MISTRAL_REVIEW.md`. First pass by
+read-only subagents, every candidate finding verified against the producing
+and consuming code; two regression tests were proven to fail with their fix
+reverted. Fixes and tests in the sweep commit; nothing published.
+
+| PR | Findings and resolution |
+|---|---|
+| [#60](2026/60-monthly-spend-cap/MISTRAL_REVIEW.md) | Unparsable-cap warning now covers every money scope; month-scan lease released after the sum is stored; admission lock keys on the cap's identity. CHANGELOG wording and negative-cap silence recorded |
+| [#61](2026/61-embedding-roles-and-provider-preferences/MISTRAL_REVIEW.md) | `input_type` override per-role (was wholesale); image inputs estimated conservatively in the `embed_many` split; malformed `:embedding_models` entries dropped with a warning |
+| [#63](2026/63-ascii-header-values/MISTRAL_REVIEW.md) | No findings |
+| [#64](2026/64-translate-button-in-tab-row/MISTRAL_REVIEW.md) | No findings |
+| [#65](2026/65-bedrock-converse/MISTRAL_REVIEW.md) | Local-refusal rows can inherit a stale provider note (fixed at the gate); the 400/422 retry skipped on the Converse route |
+| [#66](2026/66-provider-error-400-detail/MISTRAL_REVIEW.md) | No new defect; the stale-note gap found via #65 fixed at the gate |
+| [#67](2026/67-csp-nonce/MISTRAL_REVIEW.md) | One nitpick recorded (line-based handler lint) |
+| [#68](2026/68-crawl-and-review/MISTRAL_REVIEW.md) | Struct content raised in `hash/2`; `record/4` metadata uncleaned; `ceiling/3` misread a bad `since:` as a journal outage; lock/cap identity (with #60, #70). Reviews error vocabulary and `to_string(reason)` recorded |
+| [#69](2026/69-edit-page-headings/MISTRAL_REVIEW.md) | No findings on current main (the gettext-catalogue gap was fixed by the PR's follow-up) |
+| [#70](2026/70-lab-automation-spend-controls/MISTRAL_REVIEW.md) | LabLive scope re-check; unparsable realtime price raised mid-call; `Video.split` temp-file collision; `add_reply` wiped live billing; async reservation released at enqueue; `Judging` ignored `attempts_cost`; confidence filter; raw exception messages; picker truncation; doc contradictions. Testing gaps and `load_item` recorded |

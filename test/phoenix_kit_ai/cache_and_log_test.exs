@@ -7,7 +7,7 @@ defmodule PhoenixKitAI.CacheAndLogTest do
 
   alias Ecto.Adapters.SQL.Sandbox
 
-  alias PhoenixKitAI.{Cache, Request, RequestLog}
+  alias PhoenixKitAI.{Cache, Request, RequestLog, Reservations}
   alias PhoenixKitAI.Test.Repo, as: TestRepo
 
   setup do
@@ -245,6 +245,33 @@ defmodule PhoenixKitAI.CacheAndLogTest do
       Application.put_env(:phoenix_kit_ai, :request_log_mode, :sync)
       assert {:ok, _} = PhoenixKitAI.complete(ep.uuid, msgs())
       assert [_] = rows(ep)
+    end
+
+    test "the reservation is ended by the writer, not at enqueue", %{endpoint: ep} do
+      # The writer is suspended so the queued row cannot land mid-test: the
+      # call must still count as in flight after log_usage returned (ending
+      # the reservation at enqueue left it counted neither in flight nor in
+      # the journal for the whole queue delay).
+      :sys.suspend(RequestLog)
+
+      try do
+        Reservations.reserve([{:endpoint, ep.uuid}], Decimal.new("1"), 0)
+        assert Reservations.in_flight({:endpoint, ep.uuid}).requests == 1
+
+        attrs = %{endpoint_uuid: ep.uuid, model: "m", request_type: "chat", input_tokens: 1}
+        assert {:ok, %Request{uuid: _}} = PhoenixKitAI.log_usage(attrs)
+
+        # Queued, not written — and still reserved.
+        assert rows(ep) == []
+        assert Reservations.in_flight({:endpoint, ep.uuid}).requests == 1
+      after
+        :sys.resume(RequestLog)
+      end
+
+      RequestLog.flush()
+
+      assert [_] = rows(ep)
+      assert Reservations.in_flight({:endpoint, ep.uuid}).requests == 0
     end
   end
 

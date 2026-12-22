@@ -1329,18 +1329,22 @@ defmodule PhoenixKitAI.Experiments do
   # there for the message (a late answer after "No answer") is kept.
   defp add_reply(r, entry, turn) do
     current = repo().get(Result, r.uuid)
-    replies = get_in(current.output_json || %{}, ["replies"]) || []
+    previous = get_in(current.output_json || %{}, ["replies"]) || []
 
     replies =
-      if Enum.any?(replies, &(&1["turn"] == turn)),
-        do: replies,
-        else: replies ++ [SafeJSON.safe(Map.put(entry, "turn", turn))]
+      if Enum.any?(previous, &(&1["turn"] == turn)),
+        do: previous,
+        else: previous ++ [SafeJSON.safe(Map.put(entry, "turn", turn))]
 
+    # The column also carries what a live call billed into it (`add_live_cost/2`,
+    # a SQL increment their replies never see): add only the DELTA of the
+    # replies' cost, so a late answer for a turn already answered changes
+    # nothing and the accumulated live spend is not wiped.
     cost =
-      replies
-      |> Enum.map(&(&1["cost"] && Decimal.new(&1["cost"])))
-      |> Enum.reject(&is_nil/1)
-      |> Enum.reduce(Decimal.new(0), &Decimal.add/2)
+      Decimal.add(
+        current.cost || Decimal.new(0),
+        Decimal.sub(reply_cost(replies), reply_cost(previous))
+      )
 
     update_result(current, %{
       status: if(entry["error"], do: "error", else: "ok"),
@@ -1350,6 +1354,13 @@ defmodule PhoenixKitAI.Experiments do
       cost: cost,
       latency_ms: entry["latency_ms"]
     })
+  end
+
+  defp reply_cost(replies) do
+    replies
+    |> Enum.map(&(&1["cost"] && Decimal.new(&1["cost"])))
+    |> Enum.reject(&is_nil/1)
+    |> Enum.reduce(Decimal.new(0), &Decimal.add/2)
   end
 
   # A model still "running" here never answered: it gets an error reply.

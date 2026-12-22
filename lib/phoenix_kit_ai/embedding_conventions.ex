@@ -245,9 +245,15 @@ defmodule PhoenixKitAI.EmbeddingConventions do
   defp role_input_type(nil, _entry, _override, _endpoint), do: nil
 
   defp role_input_type(role, entry, override, endpoint) do
+    key = Atom.to_string(role)
+
     case override["input_type"] do
-      %{} = by_role when is_map_key(by_role, "query") or is_map_key(by_role, "document") ->
-        string_or_nil(by_role[Atom.to_string(role)])
+      # Per role, like the templates: naming one role's entry replaces that
+      # entry only — the other role keeps its table value. (Naming either key
+      # used to replace the whole map, silently stripping the other role's
+      # `input_type`.)
+      %{} = by_role when is_map_key(by_role, key) ->
+        string_or_nil(by_role[key])
 
       _ ->
         if PhoenixKitAI.Endpoint.openrouter?(endpoint), do: entry.input_type[role]

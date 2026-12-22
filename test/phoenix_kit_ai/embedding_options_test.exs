@@ -467,6 +467,19 @@ defmodule PhoenixKitAI.EmbeddingOptionsTest do
                PhoenixKitAI.embed_many(ep.uuid, [long, long, long], max_batch_tokens: 150)
     end
 
+    test "a token budget splits image inputs too, estimated conservatively" do
+      ep = endpoint(model: "google/gemini-embedding-2")
+      stub_embeddings()
+      jpeg = <<0xFF, 0xD8, 0xFF, 0xE0, 0, 16, "JFIF", 0, 1, 2, 3>>
+
+      # Counted as 1 token each, four images would go as one batch over any
+      # budget; estimated at 2_000 each they split 2 + 2 under 5_000.
+      images = for _ <- 1..4, do: {:image, jpeg}
+
+      assert {:ok, %{"batches" => 2}} =
+               PhoenixKitAI.embed_many(ep.uuid, images, max_batch_tokens: 5_000)
+    end
+
     test "returns the first failing part's error" do
       ep = endpoint(model: "openai/text-embedding-3-small")
       Req.Test.stub(__MODULE__, &Req.Test.json(Plug.Conn.put_status(&1, 503), %{}))

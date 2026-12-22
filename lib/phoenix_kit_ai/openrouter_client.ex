@@ -596,7 +596,16 @@ defmodule PhoenixKitAI.OpenRouterClient do
   defp user_embedding_models do
     case Application.get_env(:phoenix_kit_ai, :embedding_models, []) do
       list when is_list(list) ->
-        list
+        {good, bad} = Enum.split_with(list, &match?(%{"id" => id} when is_binary(id), &1))
+
+        if bad != [] do
+          Logger.warning(
+            "[PhoenixKitAI] :embedding_models entries without a string \"id\" are ignored " <>
+              "(#{length(bad)} of #{length(list)})"
+          )
+        end
+
+        good
 
       other ->
         Logger.warning(
@@ -750,11 +759,15 @@ defmodule PhoenixKitAI.OpenRouterClient do
 
     grouped =
       models
-      |> Enum.group_by(fn model ->
-        case String.split(model["id"], "/") do
-          [provider | _] -> provider
-          _ -> "other"
-        end
+      |> Enum.group_by(fn
+        %{"id" => id} when is_binary(id) ->
+          case String.split(id, "/") do
+            [provider | _] -> provider
+            _ -> "other"
+          end
+
+        _ ->
+          "other"
       end)
       |> Enum.sort_by(fn {provider, _} -> provider end)
 

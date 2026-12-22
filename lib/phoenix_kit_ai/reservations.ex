@@ -92,6 +92,25 @@ defmodule PhoenixKitAI.Reservations do
   end
 
   @doc """
+  The calling process's latest reservation, taken off its stack WITHOUT
+  ending it: handed to the async row writer (`PhoenixKitAI.RequestLog`),
+  which ends it once the row is written — releasing at enqueue would leave
+  the call counted neither in flight nor in the journal for the queue delay.
+  `nil` when the process holds none.
+  """
+  @spec take_current() :: reference() | nil
+  def take_current do
+    case Process.get(@stack, []) do
+      [ref | rest] ->
+        Process.put(@stack, rest)
+        ref
+
+      [] ->
+        nil
+    end
+  end
+
+  @doc """
   What is in flight under `key`: `%{money: Decimal, requests: n, tokens: n}`.
   """
   @spec in_flight(term()) :: %{

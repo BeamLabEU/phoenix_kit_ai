@@ -90,13 +90,17 @@ defmodule PhoenixKitAI.Runs do
   `errors` (a chat call's unparsed JSON answer is not marked and counts as
   a plain success). Options: `since:` / `until:` (`DateTime`).
 
-  `{:error, :invalid_run}` when `run` is not a usable tag.
+  `{:error, :invalid_run}` when `run` is not a usable tag, and
+  `{:error, {:invalid_run_since, :not_a_datetime}}` when a `since:` / `until:`
+  that is not a `DateTime` — refused here rather than silently ignored (or,
+  in `ceiling/3`, misread as a journal outage).
   """
-  @spec costs(term(), keyword()) :: {:ok, t()} | {:error, :invalid_run}
+  @spec costs(term(), keyword()) :: {:ok, t()} | {:error, term()}
   def costs(run, opts \\ []) do
-    case Guard.run_tag(run) do
-      nil -> {:error, :invalid_run}
-      tag -> {:ok, summarize(tag, rows(tag, opts))}
+    with {:ok, tag} <- tag(run),
+         :ok <- check_since(opts[:since]),
+         :ok <- check_since(opts[:until]) do
+      {:ok, summarize(tag, rows(tag, opts))}
     end
   end
 
@@ -112,13 +116,17 @@ defmodule PhoenixKitAI.Runs do
   @doc """
   What `run` has spent (its successful rows' cost, in dollars) against
   `ceiling` (dollars, a `Decimal` or a decimal string). Options: `since:`
-  (a `DateTime`), as `run_since:` on a verb. `reached?` is true once
-  `spent >= ceiling`; `remaining` is never negative.
+  (a `DateTime`), as `run_since:` on a verb — a value that is not one is
+  `{:error, {:invalid_run_since, :not_a_datetime}}`, not a journal outage.
+  `reached?` is true once `spent >= ceiling`; `remaining` is never negative.
   """
   @spec ceiling(term(), Decimal.t() | String.t(), keyword()) ::
           {:ok, ceiling_status()} | {:error, term()}
   def ceiling(run, ceiling, opts \\ []) do
-    with {:ok, tag} <- tag(run), do: ceiling_of(tag, ceiling, opts[:since])
+    with {:ok, tag} <- tag(run),
+         :ok <- check_since(opts[:since]) do
+      ceiling_of(tag, ceiling, opts[:since])
+    end
   end
 
   # `tag` is already a run tag: normalising it again could change it (a tag

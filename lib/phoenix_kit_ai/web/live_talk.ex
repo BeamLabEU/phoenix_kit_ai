@@ -35,6 +35,7 @@ defmodule PhoenixKitAI.Web.LiveTalk do
   alias PhoenixKitAI.Endpoint
   alias PhoenixKitAI.Errors
   alias PhoenixKitAI.Experiments
+  alias PhoenixKitAI.Money
   alias PhoenixKitAI.OpenRouterClient
   alias PhoenixKitAI.Realtime.Talk
   alias PhoenixKitAI.Web.MessageShape
@@ -487,14 +488,50 @@ defmodule PhoenixKitAI.Web.LiveTalk do
 
   defp budget_check(_socket), do: :ok
 
+  @default_price_per_minute Decimal.new("0.08")
+
   @doc false
   # Dollars per minute of a live call; xAI's price when this was written.
+  # Read through `Money.to_decimal/1`: a value that is not a positive dollar
+  # amount (a typo in the config) reads as the default, with a warning once
+  # per node — `Decimal.new/1` would raise on it, and this read happens inside
+  # the call's billing stretch, every fifteen seconds, in the page's process.
   def price_per_minute do
-    case Application.get_env(:phoenix_kit_ai, :realtime_price_per_minute, "0.08") do
-      %Decimal{} = d -> d
-      v when is_binary(v) -> Decimal.new(v)
-      _ -> Decimal.new("0.08")
+    value = Application.get_env(:phoenix_kit_ai, :realtime_price_per_minute, "0.08")
+
+    case Money.to_decimal(value) do
+      {:ok, rate} ->
+        if Decimal.negative?(rate) do
+          warn_bad_price()
+          @default_price_per_minute
+        else
+          rate
+        end
+
+      :error ->
+        warn_bad_price()
+        @default_price_per_minute
     end
+  end
+
+  # Once per node, as the budget's warning for an unparsable cap (the value
+  # itself is not logged); without the module's supervisor tree there is no
+  # flags table and the warning is simply skipped.
+  defp warn_bad_price do
+    table = PhoenixKitAI.RequestCache.flags_table()
+    key = {__MODULE__, :bad_price_per_minute}
+
+    if :ets.whereis(table) != :undefined and :ets.lookup(table, key) == [] do
+      :ets.insert(table, {key, true})
+
+      Logger.warning(
+        "[PhoenixKitAI] :realtime_price_per_minute is set but is not a positive dollar " <>
+          "amount: live calls are billed at the default " <>
+          "#{Decimal.to_string(@default_price_per_minute)} per minute until it is fixed"
+      )
+    end
+
+    :ok
   end
 
   # The microphone as it came, kept while it may become a message's clip:

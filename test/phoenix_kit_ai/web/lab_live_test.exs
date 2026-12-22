@@ -246,4 +246,30 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
   end
 
   defp requests_of({rows, _total}), do: rows
+
+  test "an unparsable realtime price reads as the default with a warning, not a raise" do
+    alias PhoenixKitAI.Web.LiveTalk
+
+    table = PhoenixKitAI.RequestCache.flags_table()
+
+    if :ets.whereis(table) != :undefined,
+      do: :ets.delete(table, {LiveTalk, :bad_price_per_minute})
+
+    Application.put_env(:phoenix_kit_ai, :realtime_price_per_minute, "0,08")
+    on_exit(fn -> Application.delete_env(:phoenix_kit_ai, :realtime_price_per_minute) end)
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        # Decimal.new/1 would raise on "0,08" — inside the call's billing
+        # stretch, that crashed the page every fifteen seconds.
+        assert Decimal.equal?(LiveTalk.price_per_minute(), Decimal.new("0.08"))
+        assert Decimal.equal?(LiveTalk.price_per_minute(), Decimal.new("0.08"))
+      end)
+
+    assert [_one] =
+             Regex.scan(~r/realtime_price_per_minute is set but is not a positive dollar/, log)
+
+    Application.put_env(:phoenix_kit_ai, :realtime_price_per_minute, "0.10")
+    assert Decimal.equal?(LiveTalk.price_per_minute(), Decimal.new("0.10"))
+  end
 end

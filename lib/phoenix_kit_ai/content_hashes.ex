@@ -29,7 +29,9 @@ defmodule PhoenixKitAI.ContentHashes do
   only re-indents the page or swaps `\\r\\n` for `\\n` is unchanged.
   `normalize: false` hashes the bytes as given. A map of fields
   (`%{"title" => …, "body" => …}`) is hashed field by field in key order, so
-  the order a map happens to list them in never matters. A caller that
+  the order a map happens to list them in never matters. A struct is hashed by
+  what it says it is — its module, then its string form or its fields, as a
+  nested value is. A caller that
   already holds a hash passes `{:hash, hash}` anywhere content is taken.
 
   ## Keys
@@ -67,6 +69,12 @@ defmodule PhoenixKitAI.ContentHashes do
 
   def hash(text, opts) when is_binary(text) do
     "sha256:" <> hex(:crypto.hash(:sha256, normalize(text, opts)))
+  end
+
+  # A struct by what it says it is, as a nested value is encoded
+  # (`encode_value/2`): its module, then its string form or its fields.
+  def hash(%_{} = value, opts) do
+    "sha256:" <> hex(:crypto.hash(:sha256, encode_value(value, opts)))
   end
 
   def hash(%{} = fields, opts) when not is_struct(fields) do
@@ -131,7 +139,7 @@ defmodule PhoenixKitAI.ContentHashes do
         source_key: source_key,
         content_hash: hash,
         content_bytes: bytes(content),
-        metadata: Keyword.get(opts, :metadata) || %{},
+        metadata: clean_metadata(Keyword.get(opts, :metadata)),
         changed_at: now,
         checked_at: now,
         inserted_at: now,
@@ -318,7 +326,7 @@ defmodule PhoenixKitAI.ContentHashes do
 
   defp bytes(text) when is_binary(text), do: byte_size(text)
 
-  defp bytes(%{} = fields) do
+  defp bytes(%{} = fields) when not is_struct(fields) do
     Enum.reduce(fields, 0, fn
       {_key, value}, acc when is_binary(value) -> acc + byte_size(value)
       _, acc -> acc
@@ -326,6 +334,15 @@ defmodule PhoenixKitAI.ContentHashes do
   end
 
   defp bytes(_content), do: nil
+
+  # The row's metadata as its JSON column stores and returns it: string keys,
+  # NUL out of every string, invalid UTF-8 replaced — the same cleaning a
+  # review's payload gets (`PhoenixKitAI.Review.json_map/1`), so a bad string
+  # is cleaned rather than refused by the database or raising in the encoder.
+  # A value that is not a map is left to the insert to refuse, as before.
+  defp clean_metadata(%{} = metadata), do: PhoenixKitAI.Review.json_map(metadata)
+  defp clean_metadata(nil), do: %{}
+  defp clean_metadata(other), do: other
 
   defp hex(digest), do: Base.encode16(digest, case: :lower)
 

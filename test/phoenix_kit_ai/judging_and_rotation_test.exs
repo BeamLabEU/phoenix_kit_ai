@@ -182,6 +182,30 @@ defmodule PhoenixKitAI.JudgingAndRotationTest do
       assert result.reason == "Model in a studio."
     end
 
+    test "a label with no confidence does not pass a min_confidence" do
+      ep = endpoint()
+
+      json =
+        Jason.encode!(%{
+          "labels" => [
+            %{"label" => "portrait"},
+            %{"label" => "fashion", "confidence" => 0.9}
+          ]
+        })
+
+      stub_sequence([answer(json)])
+
+      assert {:ok, result} =
+               PhoenixKitAI.classify(ep.uuid, @jpeg, ["portrait", "fashion"],
+                 multi: true,
+                 min_confidence: 0.5
+               )
+
+      # Unknown confidence sorts as 0 and no longer passes the filter as a
+      # perfect 1 (it used to: `confidence || 1`).
+      assert Enum.map(result.labels, & &1.label) == ["fashion"]
+    end
+
     test "single mode keeps only the top label" do
       ep = endpoint()
 

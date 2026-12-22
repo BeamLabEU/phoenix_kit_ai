@@ -299,6 +299,43 @@ defmodule PhoenixKitAI.BudgetCacheTest do
 
       assert Budget.warn_percent() == 50
     end
+
+    test "a daily cap that is set but not a number is said so, as the monthly one is", %{
+      endpoint: _ep
+    } do
+      {:ok, _} = PhoenixKit.Settings.update_setting_with_module("ai_daily_cap", "lots", "ai")
+      PhoenixKit.Settings.delete_setting("ai_daily_budget")
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          assert dollars?(Budget.limit(:global), "0")
+          assert dollars?(Budget.limit(:global), "0")
+        end)
+
+      assert [_one] = Regex.scan(~r/ai_daily_cap is set but is not a number/, log)
+      refute log =~ "lots"
+    end
+
+    test "the admission lock keys on the identity the cap counts", %{endpoint: ep} do
+      # A user_uuid: that names no user counts under the subject_key: — the
+      # lock took the raw uuid, so two call shapes of one visitor took
+      # different locks and could both pass the subject cap.
+      ghost = Ecto.UUID.generate()
+
+      {:ok, _} =
+        PhoenixKit.Settings.update_setting_with_module("ai_daily_cap_per_user", "10", "ai")
+
+      assert Budget.lock_key(ep, user_uuid: ghost, subject_key: "visitor-1") ==
+               {:who, "visitor-1"}
+
+      assert Budget.lock_key(ep, subject_key: "visitor-1") == {:who, "visitor-1"}
+
+      # With no per-user cap set the uuid is the identity, as before.
+      {:ok, _} =
+        PhoenixKit.Settings.update_setting_with_module("ai_daily_cap_per_user", "0", "ai")
+
+      assert Budget.lock_key(ep, user_uuid: ghost, subject_key: "visitor-1") == {:who, ghost}
+    end
   end
 
   describe "Budget in dollars, and the released millionths" do

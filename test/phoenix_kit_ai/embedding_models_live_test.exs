@@ -152,4 +152,30 @@ defmodule PhoenixKitAI.EmbeddingModelsLiveTest do
     assert {:ok, _} = OpenRouterClient.fetch_embedding_models("sk-x")
     refute_received {:listing, _}
   end
+
+  test "a config entry without a string id is dropped with a warning, not raised on" do
+    Application.put_env(:phoenix_kit_ai, :embedding_models, [
+      %{"id" => "acme/embed-1", "dimensions" => 8},
+      %{id: "atom-keyed"},
+      %{"name" => "no id"}
+    ])
+
+    on_exit(fn -> Application.delete_env(:phoenix_kit_ai, :embedding_models) end)
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:ok, models} = OpenRouterClient.fetch_embedding_models("sk-x", live: false)
+        assert Enum.any?(models, &(&1["id"] == "acme/embed-1"))
+        refute Enum.any?(models, &(&1["id"] == "atom-keyed"))
+
+        # The grouped fetch used to raise FunctionClauseError on such an entry.
+        assert {:ok, grouped} =
+                 OpenRouterClient.fetch_embedding_models_grouped("sk-x", live: false)
+
+        assert {"acme", [%{"dimensions" => 8, "id" => "acme/embed-1"}]} =
+                 List.keyfind(grouped, "acme", 0)
+      end)
+
+    assert log =~ "without a string \"id\""
+  end
 end

@@ -586,6 +586,53 @@ defmodule PhoenixKitAI.Providers.BedrockConverseTest do
       refute_received {:request, _, _, _}
     end
 
+    test "a local refusal's row carries no provider note left in the process" do
+      ep = endpoint(@haiku)
+
+      # An earlier low-level call that failed over HTTP and wrote no row
+      # (`Completion` is public; nothing here writes its row): the note it
+      # leaves in the process must not reach this call's row.
+      stub(503, %{"message" => "overloaded earlier"})
+
+      assert {:error, {:api_error, 503}} =
+               Completion.chat_completion(ep, [%{role: "user", content: "hi"}], [])
+
+      assert_received {:request, _, _, _}
+
+      stub(converse_answer([%{"text" => "OK."}]))
+
+      messages = [
+        %{
+          role: "user",
+          content: [%{"type" => "image_url", "image_url" => %{"url" => "https://x.test/a.png"}}]
+        }
+      ]
+
+      assert {:error, :not_supported} = PhoenixKitAI.complete(ep.uuid, messages)
+      refute_received {:request, _, _, _}
+
+      assert {[%{status: "error"} = row], 1} =
+               PhoenixKitAI.list_requests(endpoint_uuid: ep.uuid)
+
+      refute Map.has_key?(row.metadata, "provider_error")
+      refute row.error_message =~ "overloaded earlier"
+    end
+
+    test "a schema call that answers 400 is not retried identically on Converse" do
+      stub(400, %{"message" => "bad request"})
+      ep = endpoint(@haiku)
+
+      assert {:error, {:api_error, 400}} =
+               PhoenixKitAI.complete(ep.uuid, [%{role: "user", content: "hi"}],
+                 schema: %{"type" => "object"}
+               )
+
+      # One request only: Converse never sends response_format, so the
+      # without-it retry would be byte-identical and could not succeed.
+      assert_received {:request, _, _, _body}
+      refute_received {:request, _, _, _}
+    end
+
     test "tools and tool_choice become toolConfig" do
       tools = [
         %{

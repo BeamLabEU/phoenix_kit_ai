@@ -147,16 +147,23 @@ defmodule PhoenixKitAI.StructuredOutput do
   @doc """
   Runs `fun.(response_format)`; when a JSON answer was requested and the
   provider answers 400/422 (a model that takes no `response_format`), runs
-  it once more with `nil`.
+  it once more with `nil`. `retry?: false` skips the second run and returns
+  the first error — for a route that never sends `response_format` (Bedrock's
+  Converse), where the retry would be byte-identical and could not succeed.
   """
-  @spec with_fallback(format(), (format() -> {:ok, term()} | {:error, term()})) ::
+  @spec with_fallback(format(), (format() -> {:ok, term()} | {:error, term()}), keyword()) ::
           {:ok, term()} | {:error, term()}
-  def with_fallback(nil, fun), do: fun.(nil)
+  def with_fallback(format, fun, opts \\ [])
 
-  def with_fallback(format, fun) do
+  def with_fallback(nil, fun, _opts), do: fun.(nil)
+
+  def with_fallback(format, fun, opts) do
     case fun.(format) do
-      {:error, {:api_error, status}} when status in [400, 422] -> fun.(nil)
-      other -> other
+      {:error, {:api_error, status}} = error when status in [400, 422] ->
+        if Keyword.get(opts, :retry?, true), do: fun.(nil), else: error
+
+      other ->
+        other
     end
   end
 end

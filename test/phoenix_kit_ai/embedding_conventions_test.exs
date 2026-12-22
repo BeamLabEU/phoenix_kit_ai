@@ -137,6 +137,40 @@ defmodule PhoenixKitAI.EmbeddingConventionsTest do
                  )
       end
     end
+
+    test "an input_type map naming one role keeps the other role's table value" do
+      # Naming one role's entry replaces that entry only — the other role
+      # keeps its table value (naming either key used to strip both).
+      off_document = %{"embedding" => %{"input_type" => %{"document" => ""}}}
+
+      {:ok, d} =
+        Conventions.resolve(endpoint("mongodb/voyage-4", "openrouter", off_document),
+          role: :document
+        )
+
+      assert d.input_type == nil
+
+      {:ok, q} =
+        Conventions.resolve(endpoint("mongodb/voyage-4", "openrouter", off_document),
+          role: :query
+        )
+
+      assert q.input_type == "query"
+
+      only_query = %{"embedding" => %{"input_type" => %{"query" => "custom"}}}
+
+      {:ok, q2} =
+        Conventions.resolve(endpoint("mongodb/voyage-4", "openrouter", only_query), role: :query)
+
+      assert q2.input_type == "custom"
+
+      {:ok, d2} =
+        Conventions.resolve(endpoint("mongodb/voyage-4", "openrouter", only_query),
+          role: :document
+        )
+
+      assert d2.input_type == "document"
+    end
   end
 
   describe "model facts" do

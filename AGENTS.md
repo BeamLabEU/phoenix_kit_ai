@@ -663,7 +663,7 @@ so the context function gets that same, current scope.
 | `:capture_request_content` | `true` | Persist message/response content in request `metadata`; `false` writes `content_redacted: true` instead (tokens/latency/cost still recorded). A call may only narrow it: `capture_request_content: false` on `complete/3` / the image verbs redacts that call; `true` does not override a global `false` |
 | `:capture_request_memory` | `false` | Opt-in per-request `:memory` snapshot in metadata — debug only |
 | `:allow_internal_endpoint_urls` | `false` | Bypass the SSRF guard on `Endpoint.base_url` (an internal address, a name resolving to one, `*.local` / `*.internal` are rejected; non-http(s) always is) — for self-hosted Ollama etc. |
-| `:embedding_models` | `[]` | Extra embedding models appended to `OpenRouterClient.fetch_embedding_models/2`; non-list values are warned about and ignored |
+| `:embedding_models` | `[]` | Extra embedding models appended to `OpenRouterClient.fetch_embedding_models/2`; non-list values are warned about and ignored, and entries without a string `"id"` are dropped with a warning |
 | `:embedding_models_live` | `true` | `false` makes `OpenRouterClient.fetch_embedding_models/2` return the curated list without reading OpenRouter's `GET /embeddings/models` (config/test.exs does) |
 | `:embedding_models_ttl` | `3_600` | Seconds the live embedding model list is kept |
 | `:req_options` | `[]` | Extra `Req` opts appended to every HTTP call — tests use it for `Req.Test` plug stubs |
@@ -1728,14 +1728,14 @@ Test database `phoenix_kit_ai_test`.
   `attachments`, each answer's in `"audio"` (`"more_audio"` after an
   interruption); the call is drawn in the chat card, and its cost adds up
   on the conversation (`add_live_cost/2`). xAI bills the call by the minute: the page writes a usage row
-  (`request_type: "realtime"`, no task, `run: "experiment:<uuid>"`, step
-  `live`, `call_seconds`, `price_per_minute`, `cost_source: "rate"`) for
+  (`request_type: "realtime"`, task `ai.playground`, `run: "experiment:<uuid>"`,
+  step `live`, `call_seconds`, `price_per_minute`, `cost_source: "rate"`) for
   each 15 seconds while the call lasts and for the rest when it ends, priced
   at `:realtime_price_per_minute` (default `"0.08"`, xAI's at the time of
-  writing). The spend caps (`Budget.check/3`) are asked before the call
-  starts and after each 15 seconds; a reached cap refuses the call or ends it
-  with the cap's message. A call is not a task, so task limits do not
-  apply. Tried against xAI itself on 2026-12-20 (`api.x.ai`, `grok-voice-latest`):
+  writing). The spend caps and the task's limits (`check_spend/2` with
+  `task: "ai.playground"`) are asked before the call starts and after each
+  15 seconds; a reached cap refuses the call or ends it with the cap's
+  message. Tried against xAI itself on 2026-12-20 (`api.x.ai`, `grok-voice-latest`):
   `session.updated`, speech started, the person's words transcribed, the
   agent's words and audio (the field names above) all as expected.
 - Located answers: `detect_regions/4`, `check_statements/4`,

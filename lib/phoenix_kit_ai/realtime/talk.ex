@@ -28,10 +28,10 @@ defmodule PhoenixKitAI.Realtime.Talk do
   Runs under `PhoenixKitAI.Realtime.Supervisor`, `restart: :temporary`,
   like `PhoenixKitAI.Realtime.Session`: the WebSocket links to this
   process, and the LiveView is monitored, so the connection closes when the
-  page goes. A call runs no AI task, so the module switch is checked on
-  every piece of audio sent (`enabled?:`), and no usage row is written
-  (xAI bills it by the minute; the module's TODOs list usage rows for
-  realtime voice).
+  page goes. This process itself runs no task and writes no usage row: the
+  page (`Web.LiveTalk`) bills each stretch as the `ai.playground` task and
+  checks the spend there, while the module switch is checked on every piece
+  of audio sent here (`enabled?:`).
   """
 
   use GenServer

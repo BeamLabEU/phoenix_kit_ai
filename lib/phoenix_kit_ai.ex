@@ -147,6 +147,7 @@ defmodule PhoenixKitAI do
   alias PhoenixKitAI.ManualPrice
   alias PhoenixKitAI.Money
   alias PhoenixKitAI.ProviderError
+  alias PhoenixKitAI.Providers.BedrockConverse
   alias PhoenixKitAI.Request
   alias PhoenixKitAI.Reservations
   alias PhoenixKitAI.Runs
@@ -2867,25 +2868,48 @@ defmodule PhoenixKitAI do
   # public and returns the row.
   @spec log_usage(map()) :: {:ok, Request.t()} | {:error, term()}
   def log_usage(attrs) do
-    write_or_queue(attrs)
-  after
-    # The call this row is for is no longer in flight. Released only once the
-    # row is written: between the two, a parallel call would count neither (a
-    # refusal reserved nothing).
-    unless refused_attrs?(attrs), do: Reservations.release_current()
+    # A refusal reserved nothing; every other row ends its call's reservation
+    # when the row is written — in `:async` mode by the writer process, which
+    # the reservation is handed to (ending it at enqueue would leave the call
+    # counted neither in flight nor in the journal for the whole queue delay).
+    write_or_queue(attrs, if(refused_attrs?(attrs), do: nil, else: :current))
   end
 
-  defp write_or_queue(attrs) do
+  defp write_or_queue(attrs, reservation) do
     # A row that would not insert is written now instead, where
     # `create_request/1` logs why and the answer names no row.
     if PhoenixKitAI.RequestLog.async?() and Request.changeset(%Request{}, attrs).valid? do
       uuid = UUIDv7.generate()
-      :ok = PhoenixKitAI.RequestLog.enqueue({uuid, attrs})
-      # The row is not written yet; the uuid and the cost it will carry are
-      # known, so a verb can still hand both back.
-      {:ok, %Request{uuid: uuid, cost: Map.get(attrs, :cost)}}
+      ref = reservation && Reservations.take_current()
+
+      try do
+        :ok = PhoenixKitAI.RequestLog.enqueue({uuid, attrs, ref})
+
+        # The row is not written yet; the uuid and the cost it will carry are
+        # known, so a verb can still hand both back. The reservation ends with
+        # the write, in the writer process.
+        {:ok, %Request{uuid: uuid, cost: Map.get(attrs, :cost)}}
+      rescue
+        ArgumentError ->
+          # The writer exited between the check and the cast: write now, as
+          # the sync path does. The reservation was already taken off the
+          # stack, so it is ended by its ref — release_current would end the
+          # previous call's.
+          try do
+            write_now(attrs)
+          after
+            Reservations.release(ref)
+          end
+      end
     else
-      write_now(attrs)
+      try do
+        write_now(attrs)
+      after
+        # The call this row is for is no longer in flight. Released only once
+        # the row is written: between the two, a parallel call would count
+        # neither.
+        if reservation, do: Reservations.release_current()
+      end
     end
   end
 
@@ -3119,7 +3143,7 @@ defmodule PhoenixKitAI do
          {source, stacktrace, caller_context, prompt_info}
        ) do
     with {:ok, response} <-
-           StructuredOutput.with_fallback(format, fn retry_format ->
+           with_format_fallback(endpoint, merged_opts, format, fn retry_format ->
              PhoenixKitAI.Completion.chat_completion(
                endpoint,
                messages,
@@ -3156,6 +3180,17 @@ defmodule PhoenixKitAI do
   defp put_response_format(opts, _requested, format),
     do: Keyword.put(opts, :response_format, format)
 
+  # The 400/422 retry without `response_format` cannot help a route that
+  # never sends the field (Bedrock's Converse): the retry would be
+  # byte-identical and could not succeed — one wasted provider call.
+  defp with_format_fallback(endpoint, opts, format, fun) do
+    model = Keyword.get(opts, :model) || endpoint.model
+
+    StructuredOutput.with_fallback(format, fun,
+      retry?: not BedrockConverse.converse?(endpoint, model)
+    )
+  end
+
   defp run_speak(endpoint, text, opts, trace) do
     with {:ok, result} <- PhoenixKitAI.Completion.text_to_speech(endpoint, text, opts) do
       logged = log_tts_request(endpoint, text, result, trace)
@@ -3181,7 +3216,7 @@ defmodule PhoenixKitAI do
     chat_opts = transcription_chat_opts(opts)
 
     with {:ok, response} <-
-           StructuredOutput.with_fallback(format, fn retry_format ->
+           with_format_fallback(endpoint, chat_opts, format, fn retry_format ->
              PhoenixKitAI.Completion.chat_completion(
                endpoint,
                messages,
@@ -4925,7 +4960,9 @@ defmodule PhoenixKitAI do
 
   # Consecutive parts of at most `size` inputs and, when there is a token
   # budget, at most `budget` estimated tokens (one input over the budget
-  # still goes, alone: the provider decides).
+  # still goes, alone: the provider decides). An image's real token cost is
+  # resolution-dependent and not measured here, so it is estimated
+  # conservatively — the estimate can only split a batch more, never less.
   defp embedding_batches(inputs, size, budget) do
     inputs
     |> Enum.chunk_while(
@@ -4945,7 +4982,11 @@ defmodule PhoenixKitAI do
   end
 
   defp estimated_tokens(text) when is_binary(text), do: div(byte_size(text), 3) + 1
-  defp estimated_tokens(_image), do: 1
+
+  # A conservative fixed estimate for an image input (see `embedding_batches`):
+  # counted as 1, a batch of images would sail past any token budget whole.
+  @image_tokens_estimate 2_000
+  defp estimated_tokens(_image), do: @image_tokens_estimate
 
   # Each part with the options it is embedded with. A caller cache key
   # replaces the input in the cache key, so parts sharing it would all be
@@ -6697,6 +6738,12 @@ defmodule PhoenixKitAI do
   # `refuse/4`; an unusable endpoint is not (that is a configuration error,
   # not a call that was turned away).
   defp authorize(endpoint, opts, verb, implied, spends? \\ true) do
+    # A row written for this call carries only this call's provider note: a
+    # note a low-level client call left in the process (`Completion` is
+    # public) must not reach a refusal or failure row written here without an
+    # HTTP request of its own (`PhoenixKitAI.ProviderError`).
+    :ok = ProviderError.clear()
+
     with {:ok, endpoint} <- validate_endpoint(endpoint),
          :ok <- Runs.validate_ceiling(opts) do
       # The model checked (and named on a refusal row) is the one the verb

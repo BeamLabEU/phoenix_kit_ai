@@ -11,11 +11,11 @@ defmodule PhoenixKitAI.RequestLog do
 
   Trade-offs of `:async`:
 
-    * spend caps and task limits read the usage table, so calls made in the
-      instant before their rows land are not counted yet (both already overshoot
-      by in-flight calls);
     * a row is lost if the node dies before writing it — and the answer's
       `request_uuid`, given out when the row was queued, then names no row.
+      Until the row lands the call is counted by its in-flight reservation,
+      which is handed to this writer with the row and ended with the write,
+      so the spend caps and task limits see the call meanwhile;
 
   Backpressure: when more than `request_log_max_queue` rows (default 10_000) are
   waiting, callers write synchronously again rather than drop rows. Without the
@@ -57,9 +57,14 @@ defmodule PhoenixKitAI.RequestLog do
   def async_mode?,
     do: Application.get_env(:phoenix_kit_ai, :request_log_mode, :sync) == :async
 
-  @doc "Queue one row: its uuid and the attrs of `PhoenixKitAI.create_request/1`."
-  @spec enqueue({Ecto.UUID.t(), map()}) :: :ok
-  def enqueue({uuid, attrs}), do: GenServer.cast(__MODULE__, {:write, uuid, attrs})
+  @doc """
+  Queue one row: its uuid, the attrs of `PhoenixKitAI.create_request/1`, and
+  the call's reservation to end once the row is written (`nil` for a row that
+  reserved nothing — a refusal). The reservation is ended here, not at
+  enqueue, so a parallel call counts the call in flight until its row lands.
+  """
+  @spec enqueue({Ecto.UUID.t(), map(), reference() | nil}) :: :ok
+  def enqueue({uuid, attrs, ref}), do: GenServer.cast(__MODULE__, {:write, uuid, attrs, ref})
 
   @doc """
   Wait until every row queued so far is written (tests, graceful shutdown, and
@@ -79,8 +84,8 @@ defmodule PhoenixKitAI.RequestLog do
   end
 
   @impl true
-  def handle_cast({:write, uuid, attrs}, st) do
-    write(uuid, attrs)
+  def handle_cast({:write, uuid, attrs, ref}, st) do
+    write(uuid, attrs, ref)
     {:noreply, st}
   end
 
@@ -95,15 +100,15 @@ defmodule PhoenixKitAI.RequestLog do
 
   defp drain do
     receive do
-      {:"$gen_cast", {:write, uuid, attrs}} ->
-        write(uuid, attrs)
+      {:"$gen_cast", {:write, uuid, attrs, ref}} ->
+        write(uuid, attrs, ref)
         drain()
     after
       0 -> :ok
     end
   end
 
-  defp write(uuid, attrs) do
+  defp write(uuid, attrs, ref) do
     PhoenixKitAI.write_request(uuid, attrs)
   rescue
     # the exception module only — a database error's message can carry row values
@@ -112,5 +117,9 @@ defmodule PhoenixKitAI.RequestLog do
   catch
     :exit, _reason ->
       Logger.warning("[PhoenixKitAI.RequestLog] usage row not written: repo exited")
+  after
+    # The call is no longer in flight once its row is written (or failed):
+    # ended here, not at enqueue.
+    PhoenixKitAI.Reservations.release(ref)
   end
 end

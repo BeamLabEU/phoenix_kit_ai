@@ -37,22 +37,32 @@ defmodule PhoenixKitAI.Video do
   def split(bytes, opts \\ []) when is_binary(bytes) do
     if available?() do
       sweep_stale()
-      path = Path.join(System.tmp_dir!(), "pk_ai_video_#{System.unique_integer([:positive])}")
 
-      try do
-        with :ok <- write_private(path, bytes),
-             {:ok, info} <- probe(path, opts),
-             {:ok, frames} <- frames(path, info.duration, opts),
-             {:ok, audio} <- maybe_audio(path, info, opts) do
-          {:ok, %{frames: frames, audio: audio, duration: info.duration}}
+      # A random suffix, not a node-local counter: two nodes on one host (or
+      # one node restarted inside the sweep window) would otherwise pick the
+      # same name — and the removal below would then delete the other call's
+      # live file.
+      path = Path.join(System.tmp_dir!(), "pk_ai_video_#{random_suffix()}")
+
+      with :ok <- write_private(path, bytes) do
+        try do
+          with {:ok, info} <- probe(path, opts),
+               {:ok, frames} <- frames(path, info.duration, opts),
+               {:ok, audio} <- maybe_audio(path, info, opts) do
+            {:ok, %{frames: frames, audio: audio, duration: info.duration}}
+          end
+        after
+          # Only a file this call created is removed: when the open refused
+          # (`:exclusive`), the path belongs to another call.
+          File.rm(path)
         end
-      after
-        File.rm(path)
       end
     else
       {:error, :ffmpeg_missing}
     end
   end
+
+  defp random_suffix, do: Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)
 
   # Readable by this user only, created anew (never an existing file).
   defp write_private(path, bytes) do

@@ -170,6 +170,10 @@ defmodule PhoenixKitAI.Judging do
   defp with_context(prompt, ""), do: prompt
   defp with_context(prompt, context), do: "Context:\n#{context}\n\n#{prompt}"
 
+  # What the answer cost: a retried call's whole spend (`attempts_cost`, as
+  # the Automation node reads it), else the answer's own cost — booking only
+  # the last attempt would under-count a judgement that needed a retry.
+  defp response_cost(%{"attempts_cost" => %Decimal{} = cost}), do: cost
   defp response_cost(%{"cost" => %Decimal{} = cost}), do: cost
   defp response_cost(%{"usage" => %{"cost" => cost}}) when is_number(cost), do: cost
   defp response_cost(_), do: nil
@@ -433,7 +437,7 @@ defmodule PhoenixKitAI.Judging do
         good
         |> Enum.uniq_by(&elem(&1, 0))
         |> Enum.map(fn {l, c} -> %{label: l, confidence: c && min(max(c, 0), 1)} end)
-        |> Enum.filter(&((&1.confidence || 1) >= min_confidence))
+        |> Enum.filter(&((&1.confidence || 0) >= min_confidence))
         |> Enum.sort_by(&(-(&1.confidence || 0)))
         |> Enum.take(if multi?, do: length(good), else: 1)
 

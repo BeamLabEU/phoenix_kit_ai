@@ -209,6 +209,22 @@ defmodule PhoenixKitAI.RunBudgetTest do
     assert rows(ep) == []
   end
 
+  test "the public ceiling/3 and costs/2 refuse a since:/until: that is not a DateTime" do
+    # The caller's mistake, said as such — not a journal outage (ceiling/3
+    # used to rescue the CaseClauseError into {:error, :journal_unavailable}).
+    for bad <- ["2026-11-01", ~N[2026-11-01 00:00:00], 0] do
+      assert {:error, {:invalid_run_since, :not_a_datetime}} =
+               Runs.ceiling("r", "1", since: bad)
+
+      assert {:error, {:invalid_run_since, :not_a_datetime}} = Runs.costs("r", since: bad)
+      assert {:error, {:invalid_run_since, :not_a_datetime}} = Runs.costs("r", until: bad)
+    end
+
+    assert {:ok, %{spent: spent}} = Runs.ceiling("r", "1")
+    assert Decimal.equal?(spent, Decimal.new(0))
+    assert {:ok, _} = Runs.costs("r")
+  end
+
   test "vision_batch under a run of its own and a ceiling runs (its reads start at the batch)", %{
     endpoint: ep
   } do

@@ -63,6 +63,20 @@ defmodule PhoenixKitAI.ContentHashesTest do
     test "{:hash, hash} passes a hash the caller already holds" do
       assert ContentHashes.hash({:hash, "sha256:abc"}) == "sha256:abc"
     end
+
+    test "a struct is hashed by what it says it is, and check/record take it" do
+      # A struct used to match no clause of hash/2 and raise out of check/3.
+      at = ~U[2026-11-20 10:00:00Z]
+      hash = ContentHashes.hash(at)
+      assert is_binary(hash) and String.starts_with?(hash, "sha256:")
+      assert ContentHashes.hash(at) == hash
+      assert ContentHashes.hash(~U[2026-11-21 10:00:00Z]) != hash
+
+      assert {:new, ^hash} = ContentHashes.check(@ns, "struct-source", at)
+      assert {:ok, :new, row} = ContentHashes.record(@ns, "struct-source", at)
+      assert %ContentHash{content_hash: ^hash, content_bytes: nil} = row
+      assert {:unchanged, ^hash} = ContentHashes.check(@ns, "struct-source", at)
+    end
   end
 
   describe "check/3, record/4" do
@@ -100,6 +114,19 @@ defmodule PhoenixKitAI.ContentHashesTest do
       assert row.changed_at == t2
       assert row.metadata == %{"page_id" => 5}
       assert ContentHashes.stored_hash(@ns, "https://a.test/1") == other
+    end
+
+    test "metadata is cleaned as its JSON column stores it, not raised on" do
+      # NUL and invalid UTF-8 used to be refused by the database or raise in
+      # the encoder; they are cleaned, as a review's payload is.
+      assert {:ok, :new, row} =
+               ContentHashes.record(@ns, "meta", "x",
+                 metadata: %{"note" => "a#{<<0>>}b", "bad" => <<255, 254>>, atom: :key}
+               )
+
+      assert row.metadata["note"] == "ab"
+      assert row.metadata["atom"] == "key"
+      assert String.valid?(row.metadata["bad"])
     end
 
     test "now: without microseconds is stored, not raised on" do

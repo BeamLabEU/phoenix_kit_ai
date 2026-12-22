@@ -246,14 +246,20 @@ defmodule PhoenixKitAI.Budget do
 
   @doc """
   The key one person's calls are admitted under one at a time
-  (`PhoenixKitAI.Reservations.lock/2`): the user, else the visitor's
-  subject, else the endpoint.
+  (`PhoenixKitAI.Reservations.lock/2`): the identity the caps and the
+  reservations count (`who/1`) — the user, else the visitor's subject — else
+  the endpoint. Deriving it from `who/1` keeps the lock and the cap in
+  agreement where they used to part: a `user_uuid:` that names no user counts
+  under the call's `subject_key:`, so the lock takes the subject too (one
+  users lookup, only while a per-user cap is set and both are named — the
+  same lookup `who/1` itself makes).
   """
   @spec lock_key(Endpoint.t(), keyword()) :: term()
   def lock_key(%Endpoint{uuid: uuid}, opts) do
-    case user_uuid(opts[:user_uuid]) || PhoenixKitAI.Request.subject_key(opts[:subject_key]) do
+    case who(opts) do
       nil -> {:endpoint, uuid}
-      who -> {:who, who}
+      {:user, user} -> {:who, user}
+      {:subject, subject} -> {:who, subject}
     end
   end
 
@@ -396,26 +402,29 @@ defmodule PhoenixKitAI.Budget do
       :user_calls ->
         {:user_calls, count(values[@settings.user_calls])}
 
-      :global_month ->
-        value = values[@settings.global_month]
-        log_unparsable(:global_month, value)
-        {:global_month, money_limit(value, nil)}
-
       scope ->
-        {scope, money_limit(values[@settings[scope]], values[@legacy_settings[scope]])}
+        {scope, money_limit(scope, values[@settings[scope]], values[@legacy_settings[scope]])}
     end)
   end
 
   # The new key decides when it holds an amount; when it is missing, blank or
   # not a number, an old key that still holds a cap means the migration has
-  # not run (a hand-edited blank must not drop the cap).
-  defp money_limit(value, legacy) do
+  # not run (a hand-edited blank must not drop the cap). A value that is set
+  # but not a number and drops the cap anyway (no old key behind it) is
+  # warned about, for every money scope — a typo must not silently switch a
+  # cap off.
+  defp money_limit(scope, value, legacy) do
     case Money.to_decimal(value) do
       {:ok, dollars} ->
         if Decimal.negative?(dollars), do: Decimal.new(0), else: dollars
 
       :error ->
-        if Money.legacy_amount?(legacy), do: :unmigrated, else: Decimal.new(0)
+        if Money.legacy_amount?(legacy) do
+          :unmigrated
+        else
+          log_unparsable(scope, value)
+          Decimal.new(0)
+        end
     end
   end
 
@@ -749,13 +758,17 @@ defmodule PhoenixKitAI.Budget do
     end
 
     :ets.delete(table, {__MODULE__, :month_failed, since})
-    :ets.delete(table, {__MODULE__, :month_scanning, since})
 
     # A slow scan that ends last must not replace a newer sum with its older one.
     case cache_read(table, since) do
       {_sum, newer} when newer > scanned_at -> true
       _ -> :ets.insert(table, {{__MODULE__, :month_spent, since}, {sum, scanned_at}})
     end
+
+    # The lease is released last, once the sum is stored: released before the
+    # insert, a caller arriving in between would find the old expired entry,
+    # take the lease and scan the month a second time.
+    :ets.delete(table, {__MODULE__, :month_scanning, since})
   rescue
     ArgumentError -> true
   end

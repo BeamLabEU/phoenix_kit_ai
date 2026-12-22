@@ -784,6 +784,37 @@ defmodule PhoenixKitAI.ExperimentsTest do
       assert Decimal.gt?(r.cost, 0)
     end
 
+    test "a reply added after live-call billing keeps the live spend in the cost" do
+      Req.Test.stub(__MODULE__, fn conn ->
+        Req.Test.json(conn, %{
+          "choices" => [
+            %{"message" => %{"role" => "assistant", "content" => "reply"}}
+          ],
+          "usage" => %{"prompt_tokens" => 3, "completion_tokens" => 2, "cost" => 0.0001}
+        })
+      end)
+
+      e = endpoint()
+
+      {:ok, chat} =
+        Experiments.start_chat(%{
+          input: %{"system" => "Be brief."},
+          targets: [%{endpoint_uuid: e.uuid}]
+        })
+
+      # What a live call bills into the result between turns (add_live_cost/2
+      # increments the column; the replies never carry it).
+      :ok = Experiments.add_live_cost(chat, Decimal.new("0.05"))
+
+      {:ok, chat} = Experiments.send_turn(chat, %{"text" => "Hi"}, sync: true)
+
+      [r] = chat.results
+
+      # The reply's cost is ADDED to the live spend — recomputing the column
+      # from the replies alone used to wipe it.
+      assert Decimal.equal?(r.cost, Decimal.new("0.0501"))
+    end
+
     test "a transcript answer without audio is skipped, not sent" do
       use_files(self())
       Req.Test.stub(__MODULE__, fn _conn -> flunk("no call expected") end)

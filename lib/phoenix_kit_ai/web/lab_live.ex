@@ -61,7 +61,22 @@ defmodule PhoenixKitAI.Web.LabLive do
     do: assign(socket, own_item: nil, panel_id: "live-talk-" <> (uuid || "new"))
 
   @doc false
-  def phoenix_kit_scope_changed(socket), do: Lab.load_history(socket)
+  # Like the chat page: recompute the gate and drop what is no longer allowed
+  # — the open conversation (its words and audio) stays rendered otherwise,
+  # and the panel keeps writing to it.
+  def phoenix_kit_scope_changed(socket) do
+    socket = Lab.load_history(socket)
+
+    case socket.assigns.item do
+      %{} = item ->
+        if Lab.may_see?(socket, item),
+          do: socket,
+          else: socket |> assign(item: nil) |> panel_for(nil) |> push_patch(to: Lab.path(:live))
+
+      _ ->
+        socket
+    end
+  end
 
   @impl true
   def handle_event("new", _params, socket),
