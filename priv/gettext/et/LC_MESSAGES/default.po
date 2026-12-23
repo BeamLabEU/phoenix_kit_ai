@@ -136,7 +136,7 @@ msgstr "Lähtekeelt ei saa tõlkida."
 msgid "Change Model"
 msgstr "Muuda mudelit"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2521
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2544
 #, elixir-autogen, elixir-format
 msgid "Chat / Completion"
 msgstr "Vestlus / genereerimine"
@@ -574,7 +574,7 @@ msgstr "Peida vastusest"
 msgid "If a variable isn't provided when the prompt is used, it stays as-is in the output (e.g.,"
 msgstr "Kui muutujat prompti kasutamisel ei anta, jääb see väljundisse muutmata kujul (nt"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2527
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2550
 #, elixir-autogen, elixir-format
 msgid "Image Generation"
 msgstr "Piltide genereerimine"
@@ -799,7 +799,7 @@ msgid "No integration"
 msgstr "Integratsioon puudub"
 
 #: lib/phoenix_kit_ai/errors.ex:160
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1804
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1827
 #, elixir-autogen, elixir-format
 msgid "No integration configured for this endpoint. Set up the API key in Settings → Integrations."
 msgstr "Sellele lõpp-punktile pole integratsiooni seadistatud. Seadista API-võti jaotises „Seaded → Integratsioonid“."
@@ -1103,8 +1103,8 @@ msgstr "Määramine…"
 msgid "Slug"
 msgstr "Slug"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1743
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1998
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1766
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2021
 #: lib/phoenix_kit_ai/web/prompt_form.ex:182
 #, elixir-autogen, elixir-format
 msgid "Something went wrong. Please try again."
@@ -1165,7 +1165,7 @@ msgstr "Õnnestunud / vead täna"
 msgid "System Prompt (Optional)"
 msgstr "Süsteemne prompt (valikuline)"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2523
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2546
 #, elixir-autogen, elixir-format
 msgid "Text-to-Speech"
 msgstr "Kõnesüntees"
@@ -1176,7 +1176,7 @@ msgstr "Kõnesüntees"
 msgid "Text-to-Speech model"
 msgstr "Kõnesünteesi mudel"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1816
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1839
 #, elixir-autogen, elixir-format
 msgid "The %{provider} integration is not connected — requests will fail until you connect it in Settings → Integrations."
 msgstr "%{provider} integratsioon ei ole ühendatud — päringud ebaõnnestuvad, kuni ühendad selle jaotises „Seaded → Integratsioonid“."
@@ -1206,7 +1206,7 @@ msgstr "Integratsiooni viimane valideerimine ebaõnnestus. Uuesti testimiseks av
 msgid "The pinned integration was deleted. Edit the endpoint and select a new one."
 msgstr "Kinnistatud integratsioon on kustutatud. Muuda lõpp-punkti ja vali uus."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1793
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1816
 #, elixir-autogen, elixir-format
 msgid "The selected integration is not connected — requests will fail until you connect it in Settings → Integrations."
 msgstr "Valitud integratsioon ei ole ühendatud — päringud ebaõnnestuvad, kuni ühendad selle jaotises „Seaded → Integratsioonid“."
@@ -1516,12 +1516,12 @@ msgstr "— ei tuvastata muutujana"
 msgid "…"
 msgstr "…"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1758
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1781
 #, elixir-autogen, elixir-format
 msgid "Endpoint created successfully"
 msgstr "Lõpp-punkt edukalt loodud"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1759
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1782
 #, elixir-autogen, elixir-format
 msgid "Endpoint updated successfully"
 msgstr "Lõpp-punkt edukalt uuendatud"
@@ -1605,7 +1605,7 @@ msgstr[1] "tokenit"
 #: lib/phoenix_kit_ai/web/lab_live.ex:25
 #: lib/phoenix_kit_ai/web/prompt_form.ex:36
 #: lib/phoenix_kit_ai/web/prompts.ex:62
-#: lib/phoenix_kit_ai/web/reviews.ex:40
+#: lib/phoenix_kit_ai/web/reviews.ex:48
 #: lib/phoenix_kit_ai/web/tasks.ex:63
 #, elixir-autogen, elixir-format
 msgid "AI"
@@ -1901,7 +1901,7 @@ msgstr "Muutujad:"
 msgid "You have made as many AI requests as allowed for the last 24 hours"
 msgstr "Oled viimase 24 tunni jooksul teinud lubatud arvu AI-päringuid"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2535
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2558
 #, elixir-autogen, elixir-format
 msgid "%{name} (%{count} model)"
 msgid_plural "%{name} (%{count} models)"
@@ -1994,8 +1994,8 @@ msgstr "Keskmine (~50%)"
 msgid "Minimal (~10%)"
 msgstr "Minimaalne (~10%)"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1913
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2115
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1936
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2138
 #, elixir-autogen, elixir-format
 msgid "No API key configured"
 msgstr "API-võti on seadistamata"
@@ -3206,7 +3206,7 @@ msgstr "sisestatud käsitsi"
 msgid "price entered by hand"
 msgstr "hind sisestatud käsitsi"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2544
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2567
 #, elixir-autogen, elixir-format
 msgid "%{count} model from %{provider}"
 msgid_plural "%{count} models from %{provider}"
@@ -3243,12 +3243,12 @@ msgstr "hinnakirja hind"
 msgid "list price, may be out of date"
 msgstr "hinnakirja hind, võib olla aegunud"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1349
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1370
 #, elixir-autogen, elixir-format
 msgid "Enter a price in dollars, for example 0.60 — a number from 0 up to 10 000."
 msgstr "Sisesta hind dollarites, näiteks 0.60 — arv 0-st kuni 10 000-ni."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1346
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1367
 #, elixir-autogen, elixir-format
 msgid "Enter both prices, or leave both empty."
 msgstr "Sisesta mõlemad hinnad või jäta mõlemad tühjaks."
@@ -4292,37 +4292,37 @@ msgstr[1] "Kontekst: %{tokens} tokenit"
 msgid "Disabled prompts cannot be used for AI calls"
 msgstr "Keelatud prompte ei saa AI-päringutes kasutada"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2228
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2251
 #, elixir-autogen, elixir-format
 msgid "Dutch"
 msgstr "hollandi"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2222
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2245
 #, elixir-autogen, elixir-format
 msgid "English (UK)"
 msgstr "inglise (UK)"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2221
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2244
 #, elixir-autogen, elixir-format
 msgid "English (US)"
 msgstr "inglise (USA)"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2223
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2246
 #, elixir-autogen, elixir-format
 msgid "French"
 msgstr "prantsuse"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2369
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2392
 #, elixir-autogen, elixir-format
 msgid "Frequency Penalty"
 msgstr "Sageduse karistus"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2225
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2248
 #, elixir-autogen, elixir-format
 msgid "German"
 msgstr "saksa"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2226
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2249
 #, elixir-autogen, elixir-format
 msgid "Italian"
 msgstr "itaalia"
@@ -4332,7 +4332,7 @@ msgstr "itaalia"
 msgid "Language (optional)"
 msgstr "Keel (valikuline)"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2342
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2365
 #, elixir-autogen, elixir-format
 msgid "Max Tokens"
 msgstr "Maks. tokeneid"
@@ -4360,32 +4360,32 @@ msgid "My Application"
 msgstr "Minu rakendus"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:92
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2410
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2433
 #, elixir-autogen, elixir-format
 msgid "One per line"
 msgstr "Üks rea kohta"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2227
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2250
 #, elixir-autogen, elixir-format
 msgid "Portuguese"
 msgstr "portugali"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2379
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2402
 #, elixir-autogen, elixir-format
 msgid "Presence Penalty"
 msgstr "Esinemise karistus"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2402
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2425
 #, elixir-autogen, elixir-format
 msgid "Random"
 msgstr "Juhuslik"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2389
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2412
 #, elixir-autogen, elixir-format
 msgid "Repetition Penalty"
 msgstr "Korduse karistus"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2399
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2422
 #, elixir-autogen, elixir-format
 msgid "Seed"
 msgstr "Seeme"
@@ -4397,17 +4397,17 @@ msgid_plural "Showing %{shown} of %{count} requests"
 msgstr[0] "Kuvatud %{shown} päringut %{count}-st"
 msgstr[1] "Kuvatud %{shown} päringut %{count}-st"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2224
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2247
 #, elixir-autogen, elixir-format
 msgid "Spanish"
 msgstr "hispaania"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2407
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2430
 #, elixir-autogen, elixir-format
 msgid "Stop Sequences"
 msgstr "Peatusjadad"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2331
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2354
 #: lib/phoenix_kit_ai/web/experiments.ex:1277
 #, elixir-autogen, elixir-format
 msgid "Temperature"
@@ -4418,12 +4418,12 @@ msgstr "Temperatuur"
 msgid "The recording's format could not be detected; pass it as format:"
 msgstr "Salvestise vormingut ei õnnestunud tuvastada; anna see parameetriga format:"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2360
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2383
 #, elixir-autogen, elixir-format
 msgid "Top K"
 msgstr "Top K"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2350
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2373
 #, elixir-autogen, elixir-format
 msgid "Top P"
 msgstr "Top P"
@@ -4482,100 +4482,95 @@ msgstr "Käivituse eelarve peab olema summa dollarites"
 msgid "This run has spent its budget; it stops here for now"
 msgstr "See käivitus on oma eelarve ära kasutanud; see peatub praegu siin"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:46
+#: lib/phoenix_kit_ai/web/reviews.ex:54
 #, elixir-autogen, elixir-format
 msgid "AI results waiting for a person to confirm or reject them"
 msgstr "Tehisintellekti tulemused, mis ootavad, et keegi need kinnitaks või tagasi lükkaks"
 
 #: lib/phoenix_kit_ai/web/lab.ex:218
-#: lib/phoenix_kit_ai/web/reviews.ex:171
+#: lib/phoenix_kit_ai/web/reviews.ex:201
 #, elixir-autogen, elixir-format
 msgid "All"
 msgstr "Kõik"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:289
+#: lib/phoenix_kit_ai/web/reviews.ex:364
 #, elixir-autogen, elixir-format
 msgid "Confirm"
 msgstr "Kinnita"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:169
+#: lib/phoenix_kit_ai/web/reviews.ex:199
 #, elixir-autogen, elixir-format
 msgid "Confirmed"
 msgstr "Kinnitatud"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:270
+#: lib/phoenix_kit_ai/web/reviews.ex:345
 #, elixir-autogen, elixir-format
 msgid "Decided %{at}"
 msgstr "Otsustatud %{at}"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:246
+#: lib/phoenix_kit_ai/web/reviews.ex:316
 #, elixir-autogen, elixir-format
 msgid "No reviews here."
 msgstr "Siin ülevaatusi pole."
 
-#: lib/phoenix_kit_ai/web/reviews.ex:286
+#: lib/phoenix_kit_ai/web/reviews.ex:361
 #, elixir-autogen, elixir-format
 msgid "Note (optional)"
 msgstr "Märkus (valikuline)"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:168
+#: lib/phoenix_kit_ai/web/reviews.ex:198
 #, elixir-autogen, elixir-format
 msgid "Pending"
 msgstr "Ootel"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:292
+#: lib/phoenix_kit_ai/web/reviews.ex:367
 #, elixir-autogen, elixir-format
 msgid "Reject"
 msgstr "Lükka tagasi"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:170
+#: lib/phoenix_kit_ai/web/reviews.ex:200
 #, elixir-autogen, elixir-format
 msgid "Rejected"
 msgstr "Tagasi lükatud"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:118
+#: lib/phoenix_kit_ai/web/reviews.ex:138
 #, elixir-autogen, elixir-format
 msgid "Review confirmed"
 msgstr "Ülevaatus kinnitatud"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:121
+#: lib/phoenix_kit_ai/web/reviews.ex:141
 #, elixir-autogen, elixir-format
 msgid "Review rejected"
 msgstr "Ülevaatus tagasi lükatud"
 
 #: lib/phoenix_kit_ai.ex:1264
-#: lib/phoenix_kit_ai/web/reviews.ex:43
+#: lib/phoenix_kit_ai/web/reviews.ex:51
 #, elixir-autogen, elixir-format
 msgid "Reviews"
 msgstr "Ülevaatused"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:237
+#: lib/phoenix_kit_ai/web/reviews.ex:307
 #, elixir-autogen, elixir-format
 msgid "Show every kind"
 msgstr "Näita kõiki liike"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:305
-#, elixir-autogen, elixir-format
-msgid "Showing the newest %{shown} of %{total}."
-msgstr "Näidatakse %{total}-st %{shown} uusimat."
-
-#: lib/phoenix_kit_ai/web/reviews.ex:131
+#: lib/phoenix_kit_ai/web/reviews.ex:151
 #, elixir-autogen, elixir-format
 msgid "The app could not apply this decision; the review is still pending"
 msgstr "Rakendus ei saanud seda otsust rakendada; ülevaatus on endiselt ootel"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:138
+#: lib/phoenix_kit_ai/web/reviews.ex:158
 #, elixir-autogen, elixir-format
 msgid "The review could not be decided"
 msgstr "Ülevaatust ei õnnestunud otsustada"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:124
+#: lib/phoenix_kit_ai/web/reviews.ex:144
 #, elixir-autogen, elixir-format
 msgid "This review has already been decided"
 msgstr "See ülevaatus on juba otsustatud"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:91
-#: lib/phoenix_kit_ai/web/reviews.ex:135
+#: lib/phoenix_kit_ai/web/reviews.ex:101
+#: lib/phoenix_kit_ai/web/reviews.ex:155
 #, elixir-autogen, elixir-format
 msgid "You may not decide AI reviews"
 msgstr "Sa ei tohi tehisintellekti ülevaatusi otsustada"
@@ -4590,7 +4585,7 @@ msgstr "Kinnita või lükka tagasi tehisintellekti tulemused, mis ootavad lehel 
 msgid "Decide AI reviews"
 msgstr "Tehisintellekti ülevaatuste otsustamine"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:242
+#: lib/phoenix_kit_ai/web/reviews.ex:312
 #, elixir-autogen, elixir-format
 msgid "You can see the reviews; deciding them needs the permission to decide AI reviews."
 msgstr "Sa näed ülevaatusi; nende otsustamiseks on vaja tehisintellekti ülevaatuste otsustamise õigust."
@@ -4649,11 +4644,6 @@ msgstr "Sait vastas HTTP olekukoodiga %{status}"
 #, elixir-autogen, elixir-format
 msgid "The site's robots.txt does not allow fetching this page"
 msgstr "Saidi robots.txt ei luba seda lehte alla laadida"
-
-#: lib/phoenix_kit_ai/web/reviews.ex:299
-#, elixir-autogen, elixir-format
-msgid "Showing the oldest %{shown} of %{total}."
-msgstr "Näidatakse %{total}-st %{shown} vanimat."
 
 #: lib/phoenix_kit_ai/web/components/capability_badges.ex:154
 #, elixir-autogen, elixir-format
@@ -5700,3 +5690,20 @@ msgstr "Kahel kriteeriumil on sama võti"
 #, elixir-autogen, elixir-format
 msgid "e.g. NextBit, Novita"
 msgstr "nt NextBit, Novita"
+
+#: lib/phoenix_kit_ai/web/reviews.ex:340
+#, elixir-autogen, elixir-format
+msgid "Payload"
+msgstr "Sisu"
+
+#: lib/phoenix_kit_ai/web/reviews.ex:377
+#, elixir-autogen, elixir-format
+msgid "reviews"
+msgstr "ülevaatust"
+
+#: lib/phoenix_kit_ai/web/reviews.ex:248
+#, elixir-autogen, elixir-format
+msgid "…and %{count} more field"
+msgid_plural "…and %{count} more fields"
+msgstr[0] "…ja veel %{count} väli"
+msgstr[1] "…ja veel %{count} välja"

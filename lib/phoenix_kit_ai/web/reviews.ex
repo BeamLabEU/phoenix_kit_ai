@@ -11,6 +11,11 @@ defmodule PhoenixKitAI.Web.Reviews do
   decision runs the app's `on_decide` handler for the kind; when the handler
   refuses, the review stays pending and the page says so.
 
+  The list shows 50 reviews at a time; "Load more" (or scrolling to the
+  end) shows the next ones. A row's summary is the kind's handler's
+  `summary/1` when it has one, else the payload's top-level fields, one
+  per line; the whole payload is one click away under every row.
+
   Mounted at `{prefix}/admin/ai/reviews`.
   """
 
@@ -26,7 +31,10 @@ defmodule PhoenixKitAI.Web.Reviews do
 
   @page_size 50
   @statuses ~w(pending confirmed rejected all)
-  @payload_preview 400
+  # The fallback summary: at most this many top-level fields, each value
+  # cut to this many characters.
+  @summary_fields 8
+  @summary_value_chars 200
   @reload_delay_ms 500
 
   @impl true
@@ -50,6 +58,7 @@ defmodule PhoenixKitAI.Web.Reviews do
       |> assign(:status, "pending")
       |> assign(:kind, nil)
       |> assign(:reviews, [])
+      |> assign(:limit, @page_size)
       |> assign(:total, 0)
       |> assign(:pending_count, 0)
       |> assign(:reload_scheduled, false)
@@ -67,6 +76,7 @@ defmodule PhoenixKitAI.Web.Reviews do
      |> assign(:current_path, URI.parse(uri).path)
      |> assign(:status, status)
      |> assign(:kind, kind)
+     |> assign(:limit, @page_size)
      |> assign(:can_manage, Access.may_review?(socket))
      |> load()}
   end
@@ -93,6 +103,16 @@ defmodule PhoenixKitAI.Web.Reviews do
   end
 
   def handle_event("decide", _params, socket), do: {:noreply, socket}
+
+  # The next page: the list is read again with a larger limit, so rows
+  # decided or added meanwhile are neither skipped nor shown twice.
+  def handle_event("load_more", _params, socket) do
+    if socket.assigns.limit < socket.assigns.total do
+      {:noreply, socket |> assign(:limit, socket.assigns.limit + @page_size) |> load()}
+    else
+      {:noreply, socket}
+    end
+  end
 
   @impl true
   # A batch of reviews created at once would reload the page once per
@@ -145,10 +165,7 @@ defmodule PhoenixKitAI.Web.Reviews do
       end)
 
     socket
-    |> assign(
-      :reviews,
-      Reviews.list(filters ++ [limit: @page_size, order: list_order(socket.assigns.status)])
-    )
+    |> assign(:reviews, list(filters, socket.assigns.limit, list_order(socket.assigns.status)))
     |> assign(:total, Reviews.count(filters))
     |> assign(:pending_count, Reviews.count(status: "pending"))
   rescue
@@ -158,6 +175,19 @@ defmodule PhoenixKitAI.Web.Reviews do
       )
 
       socket |> assign(:reviews, []) |> assign(:total, 0)
+  end
+
+  # `Reviews.list/1` returns at most 500 rows a call, so a longer list is
+  # read in pages of that size.
+  @list_chunk 500
+
+  defp list(filters, limit, order, offset \\ 0) do
+    size = min(limit - offset, @list_chunk)
+    rows = Reviews.list(filters ++ [limit: size, offset: offset, order: order])
+
+    if length(rows) == size and offset + size < limit,
+      do: rows ++ list(filters, limit, order, offset + size),
+      else: rows
   end
 
   # The pending ones are a queue: the oldest first, so none waits unseen
@@ -182,8 +212,8 @@ defmodule PhoenixKitAI.Web.Reviews do
   end
 
   @doc false
-  # The one line a row shows: the kind's handler's `summary/1`, else the
-  # payload as JSON, cut.
+  # The text a row shows: the kind's handler's `summary/1`, else the
+  # payload's top-level fields as `key: value` lines.
   @spec summary(Review.t()) :: String.t()
   def summary(%Review{kind: kind} = review) do
     with module when not is_nil(module) <- Reviews.review_handler(kind),
@@ -191,7 +221,7 @@ defmodule PhoenixKitAI.Web.Reviews do
          text when is_binary(text) <- safe_summary(module, review) do
       text
     else
-      _ -> payload_preview(review.payload)
+      _ -> payload_summary(review.payload)
     end
   end
 
@@ -201,14 +231,54 @@ defmodule PhoenixKitAI.Web.Reviews do
     _ -> nil
   end
 
-  defp payload_preview(payload) do
-    text = Jason.encode!(payload || %{})
+  @doc false
+  # The fallback summary: one `key: value` line per top-level field, in key
+  # order, a nested value as compact JSON, each cut; past the first
+  # `@summary_fields` fields, a line says how many more there are.
+  @spec payload_summary(term()) :: String.t()
+  def payload_summary(payload) when is_map(payload) and map_size(payload) > 0 do
+    fields = payload |> Enum.sort_by(fn {key, _} -> to_string(key) end)
+    {shown, rest} = Enum.split(fields, @summary_fields)
 
-    if String.length(text) > @payload_preview,
-      do: String.slice(text, 0, @payload_preview) <> "…",
-      else: text
+    lines = Enum.map(shown, fn {key, value} -> "#{key}: #{field_text(value)}" end)
+
+    more =
+      if rest == [],
+        do: [],
+        else: [ngettext("…and %{count} more field", "…and %{count} more fields", length(rest))]
+
+    Enum.join(lines ++ more, "\n")
+  end
+
+  def payload_summary(payload) when payload in [nil, %{}], do: ""
+  def payload_summary(payload), do: field_text(payload)
+
+  defp field_text(value) when is_binary(value), do: cut(value)
+  defp field_text(nil), do: "—"
+  defp field_text(value) when is_number(value) or is_boolean(value), do: to_string(value)
+
+  defp field_text(value) do
+    value |> Jason.encode!() |> cut()
   rescue
-    _ -> ""
+    _ -> cut(inspect(value))
+  end
+
+  defp cut(text) do
+    if String.length(text) > @summary_value_chars,
+      do: String.slice(text, 0, @summary_value_chars) <> "…",
+      else: text
+  end
+
+  @doc false
+  # The whole payload, indented, for the row's "Payload" disclosure; nil
+  # when there is nothing to show.
+  @spec payload_json(term()) :: String.t() | nil
+  def payload_json(payload) when payload in [nil, %{}], do: nil
+
+  def payload_json(payload) do
+    Jason.encode!(payload, pretty: true)
+  rescue
+    _ -> inspect(payload, pretty: true)
   end
 
   @impl true
@@ -266,6 +336,11 @@ defmodule PhoenixKitAI.Web.Reviews do
 
           <p class="text-sm break-words whitespace-pre-line" data-summary>{summary(review)}</p>
 
+          <details :if={payload_json(review.payload)} class="text-xs" data-payload>
+            <summary class="cursor-pointer text-base-content/60">{gettext("Payload")}</summary>
+            <pre class="mt-1 max-h-96 overflow-auto rounded bg-base-200 p-2 whitespace-pre-wrap break-all">{payload_json(review.payload)}</pre>
+          </details>
+
           <p :if={review.status != "pending"} class="text-xs text-base-content/60">
             {gettext("Decided %{at}", at: PhoenixKitAI.Web.Dates.datetime(review.decided_at, @phoenix_kit_current_scope))}
             <span :if={review.decision_note}>— {review.decision_note}</span>
@@ -295,18 +370,14 @@ defmodule PhoenixKitAI.Web.Reviews do
         </div>
       </div>
 
-      <p :if={@total > length(@reviews) and @status == "pending"} class="text-sm text-base-content/60">
-        {gettext("Showing the oldest %{shown} of %{total}.",
-          shown: PhoenixKitAI.Numbers.integer(length(@reviews)),
-          total: PhoenixKitAI.Numbers.integer(@total)
-        )}
-      </p>
-      <p :if={@total > length(@reviews) and @status != "pending"} class="text-sm text-base-content/60">
-        {gettext("Showing the newest %{shown} of %{total}.",
-          shown: PhoenixKitAI.Numbers.integer(length(@reviews)),
-          total: PhoenixKitAI.Numbers.integer(@total)
-        )}
-      </p>
+      <.load_more
+        id="ai-reviews-load-more"
+        loaded={length(@reviews)}
+        total={@total}
+        noun_plural={gettext("reviews")}
+        cursor={"reviews-#{@limit}"}
+        infinite
+      />
     </div>
     """
   end

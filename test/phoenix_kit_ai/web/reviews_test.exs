@@ -80,7 +80,7 @@ defmodule PhoenixKitAI.Web.ReviewsTest do
     view = open(conn, owner)
 
     assert has_element?(view, "#ai-review-#{r.uuid}[data-status=pending]")
-    assert has_element?(view, "#ai-review-#{r.uuid} [data-summary]", ~s("t":"Hi"))
+    assert has_element?(view, "#ai-review-#{r.uuid} [data-summary]", "t: Hi")
 
     view
     |> form("#ai-review-form-#{r.uuid}", %{"note" => "fine"})
@@ -163,5 +163,67 @@ defmodule PhoenixKitAI.Web.ReviewsTest do
     view = open(conn, owner, "?kind=other_kind")
     assert has_element?(view, "#ai-review-#{b.uuid}")
     refute has_element?(view, "#ai-review-#{a.uuid}")
+  end
+
+  describe "past the first page" do
+    test "Load more shows the next reviews, and the count follows", %{conn: conn, owner: owner} do
+      reviews = for i <- 1..55, do: review(%{subject_id: "s#{i}"})
+      view = open(conn, owner)
+
+      assert has_element?(view, "#ai-review-#{hd(reviews).uuid}")
+      refute has_element?(view, "#ai-review-#{List.last(reviews).uuid}")
+      assert has_element?(view, "#ai-reviews-load-more", "Showing 50 of 55 reviews")
+
+      view |> element("#ai-reviews-load-more button") |> render_click()
+
+      assert has_element?(view, "#ai-review-#{List.last(reviews).uuid}")
+      assert has_element?(view, "#ai-reviews-load-more", "Showing 55 of 55 reviews")
+      refute has_element?(view, "#ai-reviews-load-more button")
+    end
+
+    test "a filter change starts again at the first page", %{conn: conn, owner: owner} do
+      for i <- 1..55, do: review(%{subject_id: "s#{i}"})
+      view = open(conn, owner)
+      render_hook(view, "load_more", %{})
+      assert has_element?(view, "#ai-reviews-load-more", "Showing 55 of 55")
+
+      view |> element("#ai-reviews-filter-all") |> render_click()
+      assert has_element?(view, "#ai-reviews-load-more", "Showing 50 of 55")
+    end
+  end
+
+  describe "the summary without a handler" do
+    test "shows the top-level fields as lines and the whole payload on demand",
+         %{conn: conn, owner: owner} do
+      r = review(%{payload: %{"title" => "Blue chair", "tags" => ["a", "b"], "n" => 3}})
+      view = open(conn, owner)
+
+      summary = view |> element("#ai-review-#{r.uuid} [data-summary]") |> render()
+      assert summary =~ "n: 3"
+      assert summary =~ "tags: [&quot;a&quot;,&quot;b&quot;]"
+      assert summary =~ "title: Blue chair"
+      assert has_element?(view, "#ai-review-#{r.uuid} details[data-payload] pre", "Blue chair")
+    end
+
+    test "payload_summary/1 cuts long values and counts the fields it leaves out" do
+      alias PhoenixKitAI.Web.Reviews, as: Page
+
+      long = String.duplicate("x", 300)
+      text = Page.payload_summary(%{"a" => long, "b" => nil, "c" => %{"d" => true}})
+      [a, b, c] = String.split(text, "\n")
+      assert a == "a: " <> String.duplicate("x", 200) <> "…"
+      assert b == "b: —"
+      assert c == ~s(c: {"d":true})
+
+      many = Map.new(1..10, fn i -> {"k#{String.pad_leading("#{i}", 2, "0")}", i} end)
+      lines = many |> Page.payload_summary() |> String.split("\n")
+      assert length(lines) == 9
+      assert hd(lines) == "k01: 1"
+      assert List.last(lines) == "…and 2 more fields"
+
+      assert Page.payload_summary(nil) == ""
+      assert Page.payload_summary(%{}) == ""
+      assert Page.payload_json(%{}) == nil
+    end
   end
 end

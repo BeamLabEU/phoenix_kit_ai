@@ -136,7 +136,7 @@ msgstr "Impossibile tradurre la lingua di origine."
 msgid "Change Model"
 msgstr "Cambia modello"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2521
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2544
 #, elixir-autogen, elixir-format
 msgid "Chat / Completion"
 msgstr "Chat / completamento"
@@ -574,7 +574,7 @@ msgstr "Nascondi dalla risposta"
 msgid "If a variable isn't provided when the prompt is used, it stays as-is in the output (e.g.,"
 msgstr "Se una variabile non viene fornita quando si usa il prompt, resta così com'è nel risultato (ad es."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2527
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2550
 #, elixir-autogen, elixir-format
 msgid "Image Generation"
 msgstr "Generazione di immagini"
@@ -799,7 +799,7 @@ msgid "No integration"
 msgstr "Nessuna integrazione"
 
 #: lib/phoenix_kit_ai/errors.ex:160
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1804
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1827
 #, elixir-autogen, elixir-format
 msgid "No integration configured for this endpoint. Set up the API key in Settings → Integrations."
 msgstr "Nessuna integrazione configurata per questo endpoint. Imposta la chiave API in «Impostazioni → Integrazioni»."
@@ -1103,8 +1103,8 @@ msgstr "Applicazione…"
 msgid "Slug"
 msgstr "Slug"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1743
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1998
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1766
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2021
 #: lib/phoenix_kit_ai/web/prompt_form.ex:182
 #, elixir-autogen, elixir-format
 msgid "Something went wrong. Please try again."
@@ -1165,7 +1165,7 @@ msgstr "Riuscite / errori oggi"
 msgid "System Prompt (Optional)"
 msgstr "Prompt di sistema (opzionale)"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2523
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2546
 #, elixir-autogen, elixir-format
 msgid "Text-to-Speech"
 msgstr "Sintesi vocale"
@@ -1176,7 +1176,7 @@ msgstr "Sintesi vocale"
 msgid "Text-to-Speech model"
 msgstr "Modello di sintesi vocale"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1816
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1839
 #, elixir-autogen, elixir-format
 msgid "The %{provider} integration is not connected — requests will fail until you connect it in Settings → Integrations."
 msgstr "L'integrazione %{provider} non è collegata: le richieste falliranno finché non la colleghi in «Impostazioni → Integrazioni»."
@@ -1206,7 +1206,7 @@ msgstr "L'ultima verifica dell'integrazione non è riuscita. Aprila in «Imposta
 msgid "The pinned integration was deleted. Edit the endpoint and select a new one."
 msgstr "L'integrazione associata è stata eliminata. Modifica l'endpoint e selezionane una nuova."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1793
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1816
 #, elixir-autogen, elixir-format
 msgid "The selected integration is not connected — requests will fail until you connect it in Settings → Integrations."
 msgstr "L'integrazione selezionata non è collegata: le richieste falliranno finché non la colleghi in «Impostazioni → Integrazioni»."
@@ -1516,12 +1516,12 @@ msgstr "— non verrà riconosciuto come variabile"
 msgid "…"
 msgstr "…"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1758
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1781
 #, elixir-autogen, elixir-format
 msgid "Endpoint created successfully"
 msgstr "Endpoint creato"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1759
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1782
 #, elixir-autogen, elixir-format
 msgid "Endpoint updated successfully"
 msgstr "Endpoint aggiornato"
@@ -1605,7 +1605,7 @@ msgstr[1] "token"
 #: lib/phoenix_kit_ai/web/lab_live.ex:25
 #: lib/phoenix_kit_ai/web/prompt_form.ex:36
 #: lib/phoenix_kit_ai/web/prompts.ex:62
-#: lib/phoenix_kit_ai/web/reviews.ex:40
+#: lib/phoenix_kit_ai/web/reviews.ex:48
 #: lib/phoenix_kit_ai/web/tasks.ex:63
 #, elixir-autogen, elixir-format
 msgid "AI"
@@ -1901,7 +1901,7 @@ msgstr "Variabili:"
 msgid "You have made as many AI requests as allowed for the last 24 hours"
 msgstr "Hai fatto tutte le richieste all'IA consentite per le ultime 24 ore"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2535
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2558
 #, elixir-autogen, elixir-format
 msgid "%{name} (%{count} model)"
 msgid_plural "%{name} (%{count} models)"
@@ -1994,8 +1994,8 @@ msgstr "Medio (~50%)"
 msgid "Minimal (~10%)"
 msgstr "Minimo (~10%)"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1913
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2115
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1936
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2138
 #, elixir-autogen, elixir-format
 msgid "No API key configured"
 msgstr "Nessuna chiave API configurata"
@@ -3206,7 +3206,7 @@ msgstr "inserito a mano"
 msgid "price entered by hand"
 msgstr "prezzo inserito a mano"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2544
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2567
 #, elixir-autogen, elixir-format
 msgid "%{count} model from %{provider}"
 msgid_plural "%{count} models from %{provider}"
@@ -3243,12 +3243,12 @@ msgstr "prezzo di listino"
 msgid "list price, may be out of date"
 msgstr "prezzo di listino, potrebbe non essere aggiornato"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1349
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1370
 #, elixir-autogen, elixir-format
 msgid "Enter a price in dollars, for example 0.60 — a number from 0 up to 10 000."
 msgstr "Inserisci un prezzo in dollari, ad esempio 0.60: un numero da 0 a 10 000."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1346
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1367
 #, elixir-autogen, elixir-format
 msgid "Enter both prices, or leave both empty."
 msgstr "Inserisci entrambi i prezzi o lasciali entrambi vuoti."
@@ -4292,37 +4292,37 @@ msgstr[1] "Contesto: %{tokens} token"
 msgid "Disabled prompts cannot be used for AI calls"
 msgstr "I prompt disattivati non possono essere usati nelle chiamate all'IA"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2228
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2251
 #, elixir-autogen, elixir-format
 msgid "Dutch"
 msgstr "Olandese"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2222
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2245
 #, elixir-autogen, elixir-format
 msgid "English (UK)"
 msgstr "Inglese (Regno Unito)"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2221
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2244
 #, elixir-autogen, elixir-format
 msgid "English (US)"
 msgstr "Inglese (USA)"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2223
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2246
 #, elixir-autogen, elixir-format
 msgid "French"
 msgstr "Francese"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2369
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2392
 #, elixir-autogen, elixir-format
 msgid "Frequency Penalty"
 msgstr "Penalità di frequenza"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2225
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2248
 #, elixir-autogen, elixir-format
 msgid "German"
 msgstr "Tedesco"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2226
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2249
 #, elixir-autogen, elixir-format
 msgid "Italian"
 msgstr "Italiano"
@@ -4332,7 +4332,7 @@ msgstr "Italiano"
 msgid "Language (optional)"
 msgstr "Lingua (opzionale)"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2342
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2365
 #, elixir-autogen, elixir-format
 msgid "Max Tokens"
 msgstr "Max token"
@@ -4360,32 +4360,32 @@ msgid "My Application"
 msgstr "La mia applicazione"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:92
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2410
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2433
 #, elixir-autogen, elixir-format
 msgid "One per line"
 msgstr "Una per riga"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2227
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2250
 #, elixir-autogen, elixir-format
 msgid "Portuguese"
 msgstr "Portoghese"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2379
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2402
 #, elixir-autogen, elixir-format
 msgid "Presence Penalty"
 msgstr "Penalità di presenza"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2402
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2425
 #, elixir-autogen, elixir-format
 msgid "Random"
 msgstr "Casuale"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2389
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2412
 #, elixir-autogen, elixir-format
 msgid "Repetition Penalty"
 msgstr "Penalità di ripetizione"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2399
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2422
 #, elixir-autogen, elixir-format
 msgid "Seed"
 msgstr "Seed"
@@ -4397,17 +4397,17 @@ msgid_plural "Showing %{shown} of %{count} requests"
 msgstr[0] "Visualizzazione di %{shown} su %{count} richiesta"
 msgstr[1] "Visualizzazione di %{shown} su %{count} richieste"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2224
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2247
 #, elixir-autogen, elixir-format
 msgid "Spanish"
 msgstr "Spagnolo"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2407
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2430
 #, elixir-autogen, elixir-format
 msgid "Stop Sequences"
 msgstr "Sequenze di stop"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2331
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2354
 #: lib/phoenix_kit_ai/web/experiments.ex:1277
 #, elixir-autogen, elixir-format
 msgid "Temperature"
@@ -4418,12 +4418,12 @@ msgstr "Temperatura"
 msgid "The recording's format could not be detected; pass it as format:"
 msgstr "Impossibile rilevare il formato della registrazione; passalo con format:"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2360
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2383
 #, elixir-autogen, elixir-format
 msgid "Top K"
 msgstr "Top K"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2350
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2373
 #, elixir-autogen, elixir-format
 msgid "Top P"
 msgstr "Top P"
@@ -4482,100 +4482,95 @@ msgstr "Il budget di esecuzione deve essere un importo in dollari"
 msgid "This run has spent its budget; it stops here for now"
 msgstr "Questa esecuzione ha speso il suo budget; per ora si ferma qui"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:46
+#: lib/phoenix_kit_ai/web/reviews.ex:54
 #, elixir-autogen, elixir-format
 msgid "AI results waiting for a person to confirm or reject them"
 msgstr "Risultati dell'IA in attesa che una persona li confermi o li rifiuti"
 
 #: lib/phoenix_kit_ai/web/lab.ex:218
-#: lib/phoenix_kit_ai/web/reviews.ex:171
+#: lib/phoenix_kit_ai/web/reviews.ex:201
 #, elixir-autogen, elixir-format
 msgid "All"
 msgstr "Tutte"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:289
+#: lib/phoenix_kit_ai/web/reviews.ex:364
 #, elixir-autogen, elixir-format
 msgid "Confirm"
 msgstr "Conferma"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:169
+#: lib/phoenix_kit_ai/web/reviews.ex:199
 #, elixir-autogen, elixir-format
 msgid "Confirmed"
 msgstr "Confermata"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:270
+#: lib/phoenix_kit_ai/web/reviews.ex:345
 #, elixir-autogen, elixir-format
 msgid "Decided %{at}"
 msgstr "Decisa %{at}"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:246
+#: lib/phoenix_kit_ai/web/reviews.ex:316
 #, elixir-autogen, elixir-format
 msgid "No reviews here."
 msgstr "Nessuna revisione qui."
 
-#: lib/phoenix_kit_ai/web/reviews.ex:286
+#: lib/phoenix_kit_ai/web/reviews.ex:361
 #, elixir-autogen, elixir-format
 msgid "Note (optional)"
 msgstr "Nota (facoltativa)"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:168
+#: lib/phoenix_kit_ai/web/reviews.ex:198
 #, elixir-autogen, elixir-format
 msgid "Pending"
 msgstr "In attesa"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:292
+#: lib/phoenix_kit_ai/web/reviews.ex:367
 #, elixir-autogen, elixir-format
 msgid "Reject"
 msgstr "Rifiuta"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:170
+#: lib/phoenix_kit_ai/web/reviews.ex:200
 #, elixir-autogen, elixir-format
 msgid "Rejected"
 msgstr "Rifiutata"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:118
+#: lib/phoenix_kit_ai/web/reviews.ex:138
 #, elixir-autogen, elixir-format
 msgid "Review confirmed"
 msgstr "Revisione confermata"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:121
+#: lib/phoenix_kit_ai/web/reviews.ex:141
 #, elixir-autogen, elixir-format
 msgid "Review rejected"
 msgstr "Revisione rifiutata"
 
 #: lib/phoenix_kit_ai.ex:1264
-#: lib/phoenix_kit_ai/web/reviews.ex:43
+#: lib/phoenix_kit_ai/web/reviews.ex:51
 #, elixir-autogen, elixir-format
 msgid "Reviews"
 msgstr "Revisioni"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:237
+#: lib/phoenix_kit_ai/web/reviews.ex:307
 #, elixir-autogen, elixir-format
 msgid "Show every kind"
 msgstr "Mostra tutti i tipi"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:305
-#, elixir-autogen, elixir-format
-msgid "Showing the newest %{shown} of %{total}."
-msgstr "Sono mostrate le %{shown} più recenti su %{total}."
-
-#: lib/phoenix_kit_ai/web/reviews.ex:131
+#: lib/phoenix_kit_ai/web/reviews.ex:151
 #, elixir-autogen, elixir-format
 msgid "The app could not apply this decision; the review is still pending"
 msgstr "L'app non ha potuto applicare questa decisione; la revisione è ancora in attesa"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:138
+#: lib/phoenix_kit_ai/web/reviews.ex:158
 #, elixir-autogen, elixir-format
 msgid "The review could not be decided"
 msgstr "Non è stato possibile decidere la revisione"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:124
+#: lib/phoenix_kit_ai/web/reviews.ex:144
 #, elixir-autogen, elixir-format
 msgid "This review has already been decided"
 msgstr "Questa revisione è già stata decisa"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:91
-#: lib/phoenix_kit_ai/web/reviews.ex:135
+#: lib/phoenix_kit_ai/web/reviews.ex:101
+#: lib/phoenix_kit_ai/web/reviews.ex:155
 #, elixir-autogen, elixir-format
 msgid "You may not decide AI reviews"
 msgstr "Non puoi decidere le revisioni dell'IA"
@@ -4590,7 +4585,7 @@ msgstr "Conferma o rifiuta i risultati dell'IA in attesa in IA → Revisioni"
 msgid "Decide AI reviews"
 msgstr "Decidere le revisioni dell'IA"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:242
+#: lib/phoenix_kit_ai/web/reviews.ex:312
 #, elixir-autogen, elixir-format
 msgid "You can see the reviews; deciding them needs the permission to decide AI reviews."
 msgstr "Puoi vedere le revisioni; per deciderle ti serve il permesso di decidere le revisioni dell'IA."
@@ -4649,11 +4644,6 @@ msgstr "Il sito ha risposto con lo stato HTTP %{status}"
 #, elixir-autogen, elixir-format
 msgid "The site's robots.txt does not allow fetching this page"
 msgstr "Il robots.txt del sito non consente di scaricare questa pagina"
-
-#: lib/phoenix_kit_ai/web/reviews.ex:299
-#, elixir-autogen, elixir-format
-msgid "Showing the oldest %{shown} of %{total}."
-msgstr "Sono mostrate le %{shown} più vecchie su %{total}."
 
 #: lib/phoenix_kit_ai/web/components/capability_badges.ex:154
 #, elixir-autogen, elixir-format
@@ -5700,3 +5690,20 @@ msgstr "Due criteri hanno la stessa chiave"
 #, elixir-autogen, elixir-format
 msgid "e.g. NextBit, Novita"
 msgstr "es. NextBit, Novita"
+
+#: lib/phoenix_kit_ai/web/reviews.ex:340
+#, elixir-autogen, elixir-format
+msgid "Payload"
+msgstr "Contenuto"
+
+#: lib/phoenix_kit_ai/web/reviews.ex:377
+#, elixir-autogen, elixir-format
+msgid "reviews"
+msgstr "revisioni"
+
+#: lib/phoenix_kit_ai/web/reviews.ex:248
+#, elixir-autogen, elixir-format
+msgid "…and %{count} more field"
+msgid_plural "…and %{count} more fields"
+msgstr[0] "…e %{count} altro campo"
+msgstr[1] "…e altri %{count} campi"
