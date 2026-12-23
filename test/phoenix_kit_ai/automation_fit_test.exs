@@ -63,7 +63,7 @@ defmodule PhoenixKitAI.AutomationFitTest do
 
     Req.Test.stub(__MODULE__, fn conn ->
       {:ok, raw, conn} = Plug.Conn.read_body(conn)
-      send(test, {:body, Jason.decode!(raw)})
+      send(test, {:body, JSON.decode!(raw)})
 
       next =
         Agent.get_and_update(agent, fn
@@ -318,7 +318,7 @@ defmodule PhoenixKitAI.AutomationFitTest do
 
   test "the judge's schema names each score's range" do
     ep = endpoint()
-    stub_sequence([answer(Jason.encode!(%{"scores" => %{"beauty" => 3}, "summary" => "s"}))])
+    stub_sequence([answer(JSON.encode!(%{"scores" => %{"beauty" => 3}, "summary" => "s"}))])
 
     assert {:ok, _} =
              PhoenixKitAI.Judging.judge(
@@ -364,7 +364,7 @@ defmodule PhoenixKitAI.AutomationFitTest do
 
     Req.Test.stub(__MODULE__, fn conn ->
       {:ok, raw, conn} = Plug.Conn.read_body(conn)
-      body = Jason.decode!(raw)
+      body = JSON.decode!(raw)
       send(test, {:model, body["model"]})
 
       if body["model"] == @model,
@@ -388,7 +388,7 @@ defmodule PhoenixKitAI.AutomationFitTest do
     defp embed_stub(test) do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        send(test, {:embed, Jason.decode!(raw)})
+        send(test, {:embed, JSON.decode!(raw)})
 
         Req.Test.json(conn, %{
           "model" => "openai/text-embedding-3-small",
