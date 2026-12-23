@@ -390,7 +390,7 @@ defmodule PhoenixKitAI.Web.Reviews do
         loaded={length(@reviews)}
         total={@total}
         noun_plural={gettext("reviews")}
-        cursor={"reviews-#{@limit}"}
+        cursor={"reviews-#{@status}-#{@kind}-#{@limit}"}
         infinite
       />
     </div>
