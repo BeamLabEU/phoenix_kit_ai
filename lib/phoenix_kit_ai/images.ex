@@ -765,7 +765,9 @@ defmodule PhoenixKitAI.Images do
       truncated: truncated,
       usage: Completion.extract_usage(response),
       latency_ms: response["latency_ms"],
-      model: response["model"] || endpoint.model
+      model: response["model"] || endpoint.model,
+      # who answered, for a `retry_on:` retry that routes elsewhere
+      provider: Completion.answered_provider(response)
     }
 
     case parsed_answer(response, text, truncated, opts) do
