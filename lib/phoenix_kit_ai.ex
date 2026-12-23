@@ -4587,7 +4587,6 @@ defmodule PhoenixKitAI do
   defp blank_text?(_text), do: false
 
   defp result_cost({:ok, response}), do: response["cost"]
-  defp result_cost(_result), do: nil
 
   # `"attempts_cost"`: what the earlier attempts (`spent`) and this one
   # (`cost`) came to, on an answer that took more than one.

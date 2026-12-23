@@ -76,18 +76,12 @@ defmodule PhoenixKitAI.AutomationMedia do
       {:ok, io} ->
         File.chmod(path, 0o600)
 
+        # A failed write raises (rescued by `store_here/3`); the file left
+        # behind carries the video node's prefix, which its sweep removes.
         try do
           IO.binwrite(io, bytes)
         after
           File.close(io)
-        end
-        |> case do
-          :ok ->
-            :ok
-
-          error ->
-            File.rm(path)
-            error
         end
 
       {:error, reason} ->
