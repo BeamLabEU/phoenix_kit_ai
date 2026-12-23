@@ -199,7 +199,7 @@ defmodule PhoenixKitAI.Guard do
       endpoint_uuid: endpoint.uuid
     }
 
-    if needs == [] do
+    if needs == [] and not endpoint_requires_parameters?(endpoint) do
       {:ok, admission}
     else
       caps = Capabilities.for_endpoint(model_endpoint(endpoint, opts))
@@ -239,12 +239,24 @@ defmodule PhoenixKitAI.Guard do
   # provider takes would turn a call that works into a refusal.
   defp require_parameters?(_endpoint, _needs, nil), do: false
 
+  # An endpoint set to "only providers that support every parameter"
+  # (`provider_preferences.require_parameters`) sends it on every call, so
+  # the parameters its model's list lacks are left out as for a hard need:
+  # otherwise its own stored defaults (a temperature) would find no provider.
   defp require_parameters?(endpoint, needs, _params) do
-    Enum.any?([:tools, :json_schema], &(&1 in needs)) and
+    (endpoint_requires_parameters?(endpoint) or
+       Enum.any?([:tools, :json_schema], &(&1 in needs))) and
       Capabilities.catalogue_kind(
         base_provider(endpoint.provider),
         Capabilities.resolved_base_url(endpoint)
       ) == :openrouter
+  end
+
+  defp endpoint_requires_parameters?(endpoint) do
+    match?(
+      %{"provider_preferences" => %{"require_parameters" => true}},
+      Map.get(endpoint, :provider_settings)
+    )
   end
 
   defp supported_parameters(%Capabilities{supported_parameters: [_ | _] = params}),

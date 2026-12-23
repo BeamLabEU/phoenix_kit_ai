@@ -1278,6 +1278,88 @@ defmodule PhoenixKitAI.Web.EndpointForm do
   defp both_halves(:error), do: :error
   defp both_halves(_half), do: :half
 
+  # OpenRouter routing: "never route to" (`provider_preferences.ignore`) and
+  # "only providers that take every parameter" (`require_parameters`). The
+  # fields are only on an OpenRouter form (`routing_submitted` marks them):
+  # any other form leaves the stored preferences alone, and other keys of
+  # the preferences (`order`, `sort`…) are kept.
+  defp put_routing_preferences(settings, %{
+         "provider_settings" => %{"routing_submitted" => "1"} = ps
+       }) do
+    prefs =
+      case settings["provider_preferences"] do
+        %{} = prefs -> prefs
+        _ -> %{}
+      end
+
+    prefs =
+      prefs
+      |> put_or_drop("ignore", provider_list(ps["routing_ignore"]))
+      |> put_or_drop(
+        "require_parameters",
+        if(ps["routing_require_parameters"] == "true", do: true)
+      )
+
+    if prefs == %{},
+      do: Map.delete(settings, "provider_preferences"),
+      else: Map.put(settings, "provider_preferences", prefs)
+  end
+
+  defp put_routing_preferences(settings, _params), do: settings
+
+  # A refused save shows the routing fields as typed: the saved settings
+  # hold them merged into `provider_preferences`, which the fields do not
+  # read back while the form has params.
+  defp keep_routing_fields(%Ecto.Changeset{params: %{} = params} = changeset, submitted) do
+    typed =
+      submitted
+      |> get_in(["provider_settings"])
+      |> case do
+        %{} = ps ->
+          Map.take(ps, ["routing_submitted", "routing_ignore", "routing_require_parameters"])
+
+        _ ->
+          %{}
+      end
+
+    settings = Map.merge(params["provider_settings"] || %{}, typed)
+    %{changeset | params: Map.put(params, "provider_settings", settings)}
+  end
+
+  defp keep_routing_fields(changeset, _submitted), do: changeset
+
+  defp put_or_drop(map, key, nil), do: Map.delete(map, key)
+  defp put_or_drop(map, key, []), do: Map.delete(map, key)
+  defp put_or_drop(map, key, value), do: Map.put(map, key, value)
+
+  @doc false
+  # The providers typed into "Never route to": split on commas and new lines.
+  def provider_list(text) when is_binary(text) do
+    text
+    |> String.split(~r/[,\n]/)
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.uniq()
+  end
+
+  def provider_list(_text), do: []
+
+  @doc false
+  # The stored "never route to" list as the field shows it.
+  def routing_ignore_text(endpoint) do
+    case endpoint && get_in(endpoint.provider_settings || %{}, ["provider_preferences", "ignore"]) do
+      list when is_list(list) -> list |> Enum.filter(&is_binary/1) |> Enum.join(", ")
+      _ -> ""
+    end
+  end
+
+  @doc false
+  def routing_require_parameters?(endpoint),
+    do:
+      (endpoint &&
+         get_in(endpoint.provider_settings || %{}, ["provider_preferences", "require_parameters"])) ==
+        true
+
   defp put_pricing(settings, :not_submitted), do: settings
   defp put_pricing(settings, pricing) when pricing == %{}, do: Map.delete(settings, "pricing")
   defp put_pricing(settings, pricing), do: Map.put(settings, "pricing", pricing)
@@ -1288,6 +1370,8 @@ defmodule PhoenixKitAI.Web.EndpointForm do
     do: gettext("Enter a price in dollars, for example 0.60 — a number from 0 up to 10 000.")
 
   defp save_with_pricing(params, pricing, socket) do
+    submitted = params
+
     # Merge submitted provider_settings into the endpoint's existing
     # settings so we don't wipe keys the form doesn't render (current or
     # future). For a brand-new endpoint the existing map is empty.
@@ -1310,6 +1394,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
       })
       |> put_declared_capabilities(params)
       |> put_pricing(pricing)
+      |> put_routing_preferences(params)
 
     params = Map.put(params, "provider_settings", provider_settings)
 
@@ -1336,7 +1421,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
       |> parse_integer("dimensions")
       |> parse_string_list("stop")
 
-    save_endpoint(socket, params)
+    save_endpoint(socket, params, submitted)
   end
 
   # The declaration checkboxes submit "true"/"false" per capability plus the
@@ -1648,7 +1733,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
     end)
   end
 
-  defp save_endpoint(socket, params) do
+  defp save_endpoint(socket, params, submitted) do
     opts = actor_opts(socket) ++ [scope: Access.session_scope(socket)]
 
     result =
@@ -1669,7 +1754,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
          |> push_navigate(to: PhoenixKitAI.Routes.ai_path())}
 
       {:error, changeset} ->
-        {:noreply, assign(socket, :form, to_form(changeset))}
+        {:noreply, assign(socket, :form, to_form(keep_routing_fields(changeset, submitted)))}
     end
   rescue
     e ->
