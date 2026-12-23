@@ -214,11 +214,11 @@ defmodule PhoenixKitAI.Providers.OpenAICompatible do
       # status its integer `code` names, else as a bad gateway (a provider's
       # own number, Z.ai's 1113, is no status). Its words reach the row.
       {:ok, %{"error" => %{"code" => code}} = map} when is_integer(code) and code in 100..599 ->
-        HTTP.error(code, Jason.encode!(map), label)
+        HTTP.error(code, JSON.encode!(map), label)
 
       {:ok, %{"error" => error} = map}
       when not is_nil(error) and not is_map_key(map, "choices") ->
-        HTTP.error(502, Jason.encode!(map), label)
+        HTTP.error(502, JSON.encode!(map), label)
 
       {:ok, _} ->
         {:error, :invalid_response_format}

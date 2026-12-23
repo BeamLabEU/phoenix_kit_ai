@@ -42,7 +42,7 @@ defmodule PhoenixKitAI.Web.EndpointFormCoverageTest do
 
     Req.Test.stub(stub, fn conn ->
       send(test_pid, {:fetched_url, conn.host, conn.request_path})
-      Plug.Conn.send_resp(conn, 200, Jason.encode!(body))
+      Plug.Conn.send_resp(conn, 200, JSON.encode!(body))
     end)
 
     Application.put_env(:phoenix_kit_ai, :req_options, plug: {Req.Test, stub}, retry: false)

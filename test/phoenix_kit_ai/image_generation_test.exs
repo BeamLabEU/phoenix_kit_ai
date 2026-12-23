@@ -42,7 +42,7 @@ defmodule PhoenixKitAI.ImageGenerationTest do
     Req.Test.stub(__MODULE__, fn conn ->
       conn
       |> Plug.Conn.put_resp_content_type("application/json")
-      |> Plug.Conn.send_resp(status, Jason.encode!(body))
+      |> Plug.Conn.send_resp(status, JSON.encode!(body))
     end)
   end
 
@@ -54,7 +54,7 @@ defmodule PhoenixKitAI.ImageGenerationTest do
       else
         conn
         |> Plug.Conn.put_resp_content_type("application/json")
-        |> Plug.Conn.send_resp(status, Jason.encode!(body))
+        |> Plug.Conn.send_resp(status, JSON.encode!(body))
       end
     end)
   end
@@ -265,7 +265,7 @@ defmodule PhoenixKitAI.ImageGenerationTest do
     test "sends the endpoint's stored image_size/image_quality when the caller passes neither" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
 
         assert body["size"] == "1024x1792"
         assert body["quality"] == "hd"
@@ -274,7 +274,7 @@ defmodule PhoenixKitAI.ImageGenerationTest do
         |> Plug.Conn.put_resp_content_type("application/json")
         |> Plug.Conn.send_resp(
           200,
-          Jason.encode!(%{"data" => [%{"b64_json" => Base.encode64(@image_bytes)}]})
+          JSON.encode!(%{"data" => [%{"b64_json" => Base.encode64(@image_bytes)}]})
         )
       end)
 
@@ -285,7 +285,7 @@ defmodule PhoenixKitAI.ImageGenerationTest do
     test "an explicit caller :size/:quality overrides the stored default" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
 
         assert body["size"] == "1792x1024"
         assert body["quality"] == "standard"
@@ -294,7 +294,7 @@ defmodule PhoenixKitAI.ImageGenerationTest do
         |> Plug.Conn.put_resp_content_type("application/json")
         |> Plug.Conn.send_resp(
           200,
-          Jason.encode!(%{"data" => [%{"b64_json" => Base.encode64(@image_bytes)}]})
+          JSON.encode!(%{"data" => [%{"b64_json" => Base.encode64(@image_bytes)}]})
         )
       end)
 
@@ -315,7 +315,7 @@ defmodule PhoenixKitAI.ImageGenerationTest do
     test "no stored default and no caller option omits size/quality entirely" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
 
         refute Map.has_key?(body, "size")
         refute Map.has_key?(body, "quality")
@@ -324,7 +324,7 @@ defmodule PhoenixKitAI.ImageGenerationTest do
         |> Plug.Conn.put_resp_content_type("application/json")
         |> Plug.Conn.send_resp(
           200,
-          Jason.encode!(%{"data" => [%{"b64_json" => Base.encode64(@image_bytes)}]})
+          JSON.encode!(%{"data" => [%{"b64_json" => Base.encode64(@image_bytes)}]})
         )
       end)
 
@@ -335,7 +335,7 @@ defmodule PhoenixKitAI.ImageGenerationTest do
     test "xAI applies provider_settings aspect_ratio/resolution, not image_size/quality" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
 
         assert body["aspect_ratio"] == "16:9"
         assert body["resolution"] == "2k"
@@ -346,7 +346,7 @@ defmodule PhoenixKitAI.ImageGenerationTest do
         |> Plug.Conn.put_resp_content_type("application/json")
         |> Plug.Conn.send_resp(
           200,
-          Jason.encode!(%{"data" => [%{"b64_json" => Base.encode64(@image_bytes)}]})
+          JSON.encode!(%{"data" => [%{"b64_json" => Base.encode64(@image_bytes)}]})
         )
       end)
 
@@ -366,7 +366,7 @@ defmodule PhoenixKitAI.ImageGenerationTest do
     test "xAI named connection (xai:personal) still uses aspect_ratio defaults" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
 
         assert body["aspect_ratio"] == "9:16"
         refute Map.has_key?(body, "size")
@@ -375,7 +375,7 @@ defmodule PhoenixKitAI.ImageGenerationTest do
         |> Plug.Conn.put_resp_content_type("application/json")
         |> Plug.Conn.send_resp(
           200,
-          Jason.encode!(%{"data" => [%{"b64_json" => Base.encode64(@image_bytes)}]})
+          JSON.encode!(%{"data" => [%{"b64_json" => Base.encode64(@image_bytes)}]})
         )
       end)
 
@@ -393,7 +393,7 @@ defmodule PhoenixKitAI.ImageGenerationTest do
     test "xAI caller :aspect_ratio overrides the stored default" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
 
         assert body["aspect_ratio"] == "1:1"
         assert body["resolution"] == "1k"
@@ -402,7 +402,7 @@ defmodule PhoenixKitAI.ImageGenerationTest do
         |> Plug.Conn.put_resp_content_type("application/json")
         |> Plug.Conn.send_resp(
           200,
-          Jason.encode!(%{"data" => [%{"b64_json" => Base.encode64(@image_bytes)}]})
+          JSON.encode!(%{"data" => [%{"b64_json" => Base.encode64(@image_bytes)}]})
         )
       end)
 
@@ -422,7 +422,7 @@ defmodule PhoenixKitAI.ImageGenerationTest do
     test "sends model, prompt, and only the options the caller passed" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
 
         assert body == %{
                  "model" => "gpt-image-1",
@@ -435,7 +435,7 @@ defmodule PhoenixKitAI.ImageGenerationTest do
         |> Plug.Conn.put_resp_content_type("application/json")
         |> Plug.Conn.send_resp(
           200,
-          Jason.encode!(%{"data" => [%{"b64_json" => Base.encode64(@image_bytes)}]})
+          JSON.encode!(%{"data" => [%{"b64_json" => Base.encode64(@image_bytes)}]})
         )
       end)
 
@@ -448,7 +448,7 @@ defmodule PhoenixKitAI.ImageGenerationTest do
     test "sends xAI-specific aspect_ratio/resolution fields" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
 
         assert body["aspect_ratio"] == "16:9"
         assert body["resolution"] == "2k"
@@ -459,7 +459,7 @@ defmodule PhoenixKitAI.ImageGenerationTest do
         |> Plug.Conn.put_resp_content_type("application/json")
         |> Plug.Conn.send_resp(
           200,
-          Jason.encode!(%{"data" => [%{"b64_json" => Base.encode64(@image_bytes)}]})
+          JSON.encode!(%{"data" => [%{"b64_json" => Base.encode64(@image_bytes)}]})
         )
       end)
 

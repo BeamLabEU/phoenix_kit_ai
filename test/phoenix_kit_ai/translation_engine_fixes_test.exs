@@ -50,18 +50,18 @@ defmodule PhoenixKitAI.TranslationEngineFixesTest do
     Req.Test.stub(__MODULE__, fn conn ->
       conn
       |> Plug.Conn.put_resp_content_type("application/json")
-      |> Plug.Conn.send_resp(status, Jason.encode!(body))
+      |> Plug.Conn.send_resp(status, JSON.encode!(body))
     end)
   end
 
   defp stub_capturing_body(status, body, test_pid) do
     Req.Test.stub(__MODULE__, fn conn ->
       {:ok, raw, conn} = Plug.Conn.read_body(conn)
-      send(test_pid, {:captured_request_body, Jason.decode!(raw)})
+      send(test_pid, {:captured_request_body, JSON.decode!(raw)})
 
       conn
       |> Plug.Conn.put_resp_content_type("application/json")
-      |> Plug.Conn.send_resp(status, Jason.encode!(body))
+      |> Plug.Conn.send_resp(status, JSON.encode!(body))
     end)
   end
 

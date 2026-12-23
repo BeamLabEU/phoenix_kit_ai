@@ -74,23 +74,29 @@ defmodule PhoenixKitAI.Prompt do
   # Regex for extracting variable names from content
   @variable_regex ~r/\{\{(\w+)\}\}/
 
-  @derive {Jason.Encoder,
-           only: [
-             :uuid,
-             :name,
-             :slug,
-             :description,
-             :system_prompt,
-             :content,
-             :variables,
-             :enabled,
-             :sort_order,
-             :usage_count,
-             :last_used_at,
-             :metadata,
-             :inserted_at,
-             :updated_at
-           ]}
+  @json_fields [
+    :uuid,
+    :name,
+    :slug,
+    :description,
+    :system_prompt,
+    :content,
+    :variables,
+    :enabled,
+    :sort_order,
+    :usage_count,
+    :last_used_at,
+    :metadata,
+    :inserted_at,
+    :updated_at
+  ]
+
+  @derive {JSON.Encoder, only: @json_fields}
+
+  # Jason is optional, and still what Phoenix encodes with unless the host says otherwise.
+  if Code.ensure_loaded?(Jason.Encoder) do
+    @derive {Jason.Encoder, only: @json_fields}
+  end
 
   schema "phoenix_kit_ai_prompts" do
     # Identity

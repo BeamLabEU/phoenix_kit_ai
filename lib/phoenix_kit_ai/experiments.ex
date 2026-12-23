@@ -36,6 +36,7 @@ defmodule PhoenixKitAI.Experiments do
   alias PhoenixKitAI.{Capabilities, Completion, Endpoint, Errors, Parts}
   alias PhoenixKitAI.Experiments.{Experiment, Files, Result}
   alias PhoenixKitAI.Experiments.JSON, as: SafeJSON
+  alias PhoenixKitAI.Json
 
   @topic "phoenix_kit:ai:experiments"
   @task "ai.playground"
@@ -966,7 +967,7 @@ defmodule PhoenixKitAI.Experiments do
   end
 
   defp picture_args(args) when is_binary(args) do
-    case Jason.decode(args) do
+    case Json.decode(args) do
       {:ok, map} -> picture_args(map)
       _ -> nil
     end

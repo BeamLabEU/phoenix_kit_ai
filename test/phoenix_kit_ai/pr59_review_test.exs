@@ -38,7 +38,7 @@ defmodule PhoenixKitAI.PR59ReviewTest do
   end
 
   defp contradiction do
-    Jason.encode!(%{
+    JSON.encode!(%{
       "results" => [
         %{
           "n" => 1,
@@ -197,7 +197,7 @@ defmodule PhoenixKitAI.PR59ReviewTest do
 
     Req.Test.stub(__MODULE__, fn conn ->
       {:ok, raw, _conn} = Plug.Conn.read_body(conn)
-      %{"messages" => [%{"content" => [%{"text" => text} | _]}]} = Jason.decode!(raw)
+      %{"messages" => [%{"content" => [%{"text" => text} | _]}]} = JSON.decode!(raw)
       :erlang.binary_to_integer(text)
     end)
 

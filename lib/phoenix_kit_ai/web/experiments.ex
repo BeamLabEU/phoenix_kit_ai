@@ -17,6 +17,7 @@ defmodule PhoenixKitAI.Web.Experiments do
   marked up (boxes, arrows, a pen) before it is sent: the marked copy is
   stored beside the original.
   """
+  alias PhoenixKitAI.Json
   alias PhoenixKitAI.Web.Dates
   use PhoenixKitWeb, :live_view
   use Gettext, backend: PhoenixKitAI.Gettext
@@ -236,7 +237,7 @@ defmodule PhoenixKitAI.Web.Experiments do
   defp vars_of(_exp), do: %{}
 
   defp schema_text(nil), do: ""
-  defp schema_text(schema), do: Jason.encode!(schema, pretty: true)
+  defp schema_text(schema), do: Json.encode_pretty!(schema)
 
   defp criteria_text(nil), do: ""
   defp criteria_text("photography"), do: photography_text()
@@ -764,7 +765,7 @@ defmodule PhoenixKitAI.Web.Experiments do
   defp mode_input("json", f, base) do
     case String.trim(f["schema"] || "") do
       "" -> {:ok, base}
-      text -> put_schema(Jason.decode(text), base)
+      text -> put_schema(Json.decode(text), base)
     end
   end
 
@@ -876,18 +877,15 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   @doc false
   def json_example do
-    Jason.encode!(
-      %{
-        "type" => "object",
-        "properties" => %{
-          "artistic_value" => %{"type" => "integer", "description" => "1 to 10"},
-          "style" => %{"type" => "string"},
-          "reason" => %{"type" => "string"}
-        },
-        "required" => ["artistic_value", "style", "reason"]
+    Json.encode_pretty!(%{
+      "type" => "object",
+      "properties" => %{
+        "artistic_value" => %{"type" => "integer", "description" => "1 to 10"},
+        "style" => %{"type" => "string"},
+        "reason" => %{"type" => "string"}
       },
-      pretty: true
-    )
+      "required" => ["artistic_value", "style", "reason"]
+    })
   end
 
   defp photography_text do
@@ -975,7 +973,7 @@ defmodule PhoenixKitAI.Web.Experiments do
   defp value_text(nil), do: "—"
   defp value_text(v) when is_binary(v), do: String.slice(v, 0, 60)
   defp value_text(v) when is_float(v), do: :erlang.float_to_binary(v, decimals: 2)
-  defp value_text(v) when is_map(v) or is_list(v), do: v |> Jason.encode!() |> String.slice(0, 60)
+  defp value_text(v) when is_map(v) or is_list(v), do: v |> JSON.encode!() |> String.slice(0, 60)
   defp value_text(v), do: to_string(v)
 
   defp save_meta(socket, exp, label, note) do
@@ -1360,7 +1358,7 @@ defmodule PhoenixKitAI.Web.Experiments do
                 </p>
                 <details :if={r.output_json && keys == [] && answer_images(r) == [] && answer_clips(r) == [] && !r.output_json["audio_error"]} class="text-xs">
                   <summary class="cursor-pointer opacity-70">JSON</summary>
-                  <pre class="whitespace-pre-wrap break-all">{Jason.encode!(r.output_json, pretty: true)}</pre>
+                  <pre class="whitespace-pre-wrap break-all">{Json.encode_pretty!(r.output_json)}</pre>
                 </details>
                 <% before = parent_result(@parent, r) %>
                 <details :if={before && (is_binary(before.output) or answer_images(before) != [] or answer_clips(before) != [])} class="text-xs border-t border-base-300 pt-2">

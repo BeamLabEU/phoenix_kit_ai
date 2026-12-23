@@ -23,6 +23,8 @@ defmodule PhoenixKitAI.Video do
   it fetch anything.
   """
 
+  alias PhoenixKitAI.Json
+
   @doc "Whether ffmpeg and ffprobe are on the PATH."
   def available?, do: ffmpeg() != nil and ffprobe() != nil
 
@@ -105,7 +107,7 @@ defmodule PhoenixKitAI.Video do
         [path]
 
     with {:ok, out} <- run(ffprobe(), args, opts),
-         {:ok, %{"format" => format} = json} <- Jason.decode(out),
+         {:ok, %{"format" => format} = json} <- Json.decode(out),
          true <- allowed_container?(format["format_name"]) || {:error, :not_a_video} do
       streams = json["streams"] || []
       video = Enum.find(streams, &(&1["codec_type"] == "video"))

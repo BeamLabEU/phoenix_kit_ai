@@ -273,7 +273,7 @@ defmodule PhoenixKitAI.Web.Reviews do
   defp field_text(value) when is_number(value) or is_boolean(value), do: to_string(value)
 
   defp field_text(value) do
-    value |> Jason.encode!() |> cut()
+    value |> JSON.encode!() |> cut()
   rescue
     _ -> cut(inspect(value))
   end
@@ -291,7 +291,7 @@ defmodule PhoenixKitAI.Web.Reviews do
   def payload_json(payload) when payload in [nil, %{}], do: nil
 
   def payload_json(payload) do
-    Jason.encode!(payload, pretty: true)
+    PhoenixKitAI.Json.encode_pretty!(payload)
   rescue
     _ -> inspect(payload, pretty: true)
   end

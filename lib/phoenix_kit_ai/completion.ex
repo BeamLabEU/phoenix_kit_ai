@@ -23,6 +23,8 @@ defmodule PhoenixKitAI.Completion do
 
   require Logger
 
+  alias PhoenixKitAI.Json
+
   alias PhoenixKitAI.{
     Capabilities,
     Endpoint,
@@ -201,7 +203,7 @@ defmodule PhoenixKitAI.Completion do
   defp parse_converse_response(response_body, model, start_time) do
     latency_ms = System.monotonic_time(:millisecond) - start_time
 
-    case Jason.decode(response_body) do
+    case Json.decode(response_body) do
       {:ok, %{"output" => %{}} = answer} ->
         {:ok, answer |> BedrockConverse.response(model) |> Map.put("latency_ms", latency_ms)}
 
@@ -245,7 +247,7 @@ defmodule PhoenixKitAI.Completion do
   defp parse_success_response(response_body, start_time, opts, label) do
     latency_ms = System.monotonic_time(:millisecond) - start_time
 
-    case Jason.decode(response_body) do
+    case Json.decode(response_body) do
       # A provider error delivered with a 200 (OpenRouter does this for an
       # upstream timeout: `{"error": {"code": 504, ...}}`) is an error, not an
       # answer. Classified like the status it names, so it is logged as a
@@ -273,9 +275,8 @@ defmodule PhoenixKitAI.Completion do
   end
 
   # Only an integer that is an HTTP status counts as one: a provider's own
-  # number (Z.ai's 1113) or an overlong one (Jason decodes up to 1024
-  # digits) is a code, left to `ProviderError`, and the answer reads as a
-  # bad gateway.
+  # number (Z.ai's 1113) or an overlong one is a code, left to
+  # `ProviderError`, and the answer reads as a bad gateway.
   defp error_code(%{"code" => code}) when is_integer(code) and code in 100..599, do: code
   defp error_code(_error), do: nil
 
@@ -632,7 +633,7 @@ defmodule PhoenixKitAI.Completion do
   # The events of a streamed chat answer with audio: the PCM pieces, what was
   # said, the cost, or the error the stream carried.
   def stream_audio(body, start_time, label) when is_binary(body) do
-    case Jason.decode(body) do
+    case Json.decode(body) do
       # An error answered whole, not streamed (no credits, a bad model).
       {:ok, %{"error" => error}} when is_map(error) ->
         error_in_body(error_code(error), body, [], label)
@@ -647,7 +648,7 @@ defmodule PhoenixKitAI.Completion do
       for line <- String.split(body, "\n"),
           "data: " <> json <- [String.trim_trailing(line)],
           json != "[DONE]",
-          {:ok, %{} = event} <- [Jason.decode(json)],
+          {:ok, %{} = event} <- [Json.decode(json)],
           do: event
 
     pieces =
@@ -680,7 +681,7 @@ defmodule PhoenixKitAI.Completion do
          }}
 
       is_map(error) ->
-        error_in_body(error_code(error), Jason.encode!(%{"error" => error}), [], label)
+        error_in_body(error_code(error), JSON.encode!(%{"error" => error}), [], label)
 
       true ->
         {:error, :invalid_audio_response}
@@ -808,7 +809,7 @@ defmodule PhoenixKitAI.Completion do
     latency_ms = System.monotonic_time(:millisecond) - start_time
 
     {audio, timestamps} =
-      case Jason.decode(response_body) do
+      case Json.decode(response_body) do
         {:ok, %{"audio" => b64} = json} when is_binary(b64) ->
           bytes =
             case Base.decode64(b64) do
@@ -893,7 +894,7 @@ defmodule PhoenixKitAI.Completion do
   # passes a binary body through `to_string/1` unchanged, so try the
   # JSON-with-base64 shape first and fall back to raw bytes.
   defp decode_audio(response_body, format, start_time, label) do
-    case Jason.decode(response_body) do
+    case Json.decode(response_body) do
       # A provider error delivered with a 200, as on chat: it is not audio.
       {:ok, %{"error" => error} = body}
       when not is_nil(error) and not is_map_key(body, "audio_data") ->
@@ -1000,7 +1001,7 @@ defmodule PhoenixKitAI.Completion do
   defp parse_transcription(response_body, start_time, model) do
     latency_ms = System.monotonic_time(:millisecond) - start_time
 
-    case Jason.decode(response_body) do
+    case Json.decode(response_body) do
       {:ok, %{"text" => text} = json} when is_binary(text) ->
         {:ok,
          %{
@@ -1936,7 +1937,7 @@ defmodule PhoenixKitAI.Completion do
         # decoded term.
         body_string =
           if is_map(response_body) or is_list(response_body) do
-            Jason.encode!(response_body)
+            JSON.encode!(response_body)
           else
             to_string(response_body)
           end
@@ -1981,7 +1982,7 @@ defmodule PhoenixKitAI.Completion do
   # Public for testability. Parses an OpenRouter error body and returns
   # the human-readable message, or nil if the shape is unrecognised.
   def extract_error_message(body) do
-    case Jason.decode(body) do
+    case Json.decode(body) do
       {:ok, %{"error" => %{"message" => message}}} when is_binary(message) -> message
       {:ok, %{"error" => error}} when is_binary(error) -> error
       _ -> nil

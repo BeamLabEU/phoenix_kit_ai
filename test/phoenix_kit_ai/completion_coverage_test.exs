@@ -47,7 +47,7 @@ defmodule PhoenixKitAI.CompletionCoverageTest do
     Req.Test.stub(__MODULE__, fn conn ->
       conn
       |> Plug.Conn.put_resp_content_type("application/json")
-      |> Plug.Conn.send_resp(status, Jason.encode!(body))
+      |> Plug.Conn.send_resp(status, JSON.encode!(body))
     end)
   end
 

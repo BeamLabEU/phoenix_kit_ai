@@ -45,7 +45,7 @@ defmodule PhoenixKitAI.CallPolicyTest do
       |> Plug.Conn.put_resp_content_type("application/json")
       |> Plug.Conn.send_resp(
         200,
-        Jason.encode!(%{
+        JSON.encode!(%{
           "model" => "x/model",
           "choices" => [%{"message" => %{"role" => "assistant", "content" => "Hi"}}],
           "usage" => %{"prompt_tokens" => 10, "completion_tokens" => 2, "cost" => 0.001}
@@ -187,7 +187,7 @@ defmodule PhoenixKitAI.CallPolicyTest do
       |> Plug.Conn.put_resp_content_type("application/json")
       |> Plug.Conn.send_resp(
         200,
-        Jason.encode!(%{
+        JSON.encode!(%{
           "model" => "x/model",
           "choices" => [%{"message" => %{"role" => "assistant", "content" => "Hi"}}],
           "usage" => %{"prompt_tokens" => 10, "completion_tokens" => 2, "cost" => 0.001}

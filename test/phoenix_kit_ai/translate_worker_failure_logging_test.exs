@@ -352,7 +352,7 @@ defmodule PhoenixKitAI.TranslateWorkerFailureLoggingTest do
         |> Plug.Conn.put_resp_content_type("application/json")
         |> Plug.Conn.send_resp(
           200,
-          Jason.encode!(%{
+          JSON.encode!(%{
             "choices" => [
               %{"message" => %{"content" => "---NAME---\nBonjour le monde"}}
             ]

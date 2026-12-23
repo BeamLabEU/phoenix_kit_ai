@@ -83,7 +83,7 @@ defmodule PhoenixKitAI.AnthropicRulesTest do
 
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        send(test_pid, {:body, Jason.decode!(raw)})
+        send(test_pid, {:body, JSON.decode!(raw)})
 
         Req.Test.json(conn, %{
           "choices" => [%{"message" => %{"role" => "assistant", "content" => "hi"}}],

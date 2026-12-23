@@ -46,7 +46,7 @@ defmodule PhoenixKitAI.ProviderErrorTest do
   end
 
   defp encode(body) when is_binary(body), do: body
-  defp encode(body), do: Jason.encode!(body)
+  defp encode(body), do: JSON.encode!(body)
 
   defp endpoint_fixture(attrs \\ %{}) do
     base = %{
@@ -66,7 +66,7 @@ defmodule PhoenixKitAI.ProviderErrorTest do
     |> Enum.find(&(&1.endpoint_uuid == ep.uuid))
   end
 
-  defp class(status, body), do: Completion.handle_error_status(status, Jason.encode!(body))
+  defp class(status, body), do: Completion.handle_error_status(status, JSON.encode!(body))
 
   defp zai(code, message), do: %{"error" => %{"code" => code, "message" => message}}
 
@@ -452,8 +452,7 @@ defmodule PhoenixKitAI.ProviderErrorTest do
       assert byte_size(text) < 100
     end
 
-    # Jason refuses an integer of more than 1024 digits, so a body that
-    # reaches the row can carry that many at most.
+    # `JSON` decodes an integer of any length up to about a million digits.
     test "an overlong integer code is left out" do
       code = String.to_integer(String.duplicate("7", 1024))
       {text, note} = note_for(%{"error" => %{"code" => code, "message" => "x"}})
@@ -1050,7 +1049,7 @@ defmodule PhoenixKitAI.ProviderErrorTest do
       assert {:error, {:content_policy, text}} =
                HTTP.error(
                  400,
-                 Jason.encode!(%{"error" => %{"message" => message}})
+                 JSON.encode!(%{"error" => %{"message" => message}})
                )
 
       refute text =~ "sk-abcdefghijklmnop"
@@ -1071,7 +1070,7 @@ defmodule PhoenixKitAI.ProviderErrorTest do
           |> Plug.Conn.put_resp_content_type("application/json")
           |> Plug.Conn.send_resp(
             402,
-            Jason.encode!(%{
+            JSON.encode!(%{
               "error" => %{
                 "message" => "Too much in flight",
                 "metadata" => %{"limit_source" => "openrouter_in_flight_budget"}
@@ -1098,7 +1097,7 @@ defmodule PhoenixKitAI.ProviderErrorTest do
 
         conn
         |> Plug.Conn.put_resp_content_type("application/json")
-        |> Plug.Conn.send_resp(402, Jason.encode!(%{"error" => %{"message" => "No credits"}}))
+        |> Plug.Conn.send_resp(402, JSON.encode!(%{"error" => %{"message" => "No credits"}}))
       end)
 
       assert {:error, :insufficient_credits} =
@@ -1129,8 +1128,8 @@ defmodule PhoenixKitAI.ProviderErrorTest do
 
     # An integer `code` outside 100..599 is the provider's own number, not
     # an HTTP status: the answer reads as a bad gateway and the number stays
-    # the row's code. An overlong one (Jason decodes up to 1024 digits)
-    # reaches neither the status nor the code.
+    # the row's code. An overlong one reaches
+    # neither the status nor the code.
     test "an integer code that is no HTTP status reads as a bad gateway" do
       ep = endpoint_fixture()
       stub(200, %{"error" => %{"code" => 4711, "message" => "x"}})

@@ -359,7 +359,7 @@ defmodule PhoenixKitAI.TranscriptionUnitTest do
         ]
       }
 
-      refute Jason.encode!(MessageContent.payload(payload)) =~ "QUJD"
+      refute JSON.encode!(MessageContent.payload(payload)) =~ "QUJD"
     end
   end
 end

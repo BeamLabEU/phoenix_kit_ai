@@ -51,7 +51,7 @@ defmodule PhoenixKitAI.VisionRobustnessTest do
 
   defp body(conn) do
     {:ok, raw, conn} = Plug.Conn.read_body(conn)
-    {Jason.decode!(raw), conn}
+    {JSON.decode!(raw), conn}
   end
 
   defp prompt_of(%{"messages" => messages}) do
@@ -306,7 +306,7 @@ defmodule PhoenixKitAI.VisionRobustnessTest do
             items =
               for k <- 1..String.to_integer(n), do: %{"item" => k, "answer" => "answer #{k}"}
 
-            answer(conn, Jason.encode!(%{"items" => items}), cost: 0.003)
+            answer(conn, JSON.encode!(%{"items" => items}), cost: 0.003)
 
           nil ->
             answer(conn, "single", cost: 0.001)
@@ -356,7 +356,7 @@ defmodule PhoenixKitAI.VisionRobustnessTest do
       Req.Test.stub(__MODULE__, fn conn ->
         answer(
           conn,
-          Jason.encode!(%{"items" => [%{"item" => 2, "answer" => %{"colour" => "red"}}]})
+          JSON.encode!(%{"items" => [%{"item" => 2, "answer" => %{"colour" => "red"}}]})
         )
       end)
 
@@ -410,7 +410,7 @@ defmodule PhoenixKitAI.VisionRobustnessTest do
       Req.Test.stub(__MODULE__, fn conn ->
         answer(
           conn,
-          Jason.encode!(%{
+          JSON.encode!(%{
             "results" => [
               %{
                 "n" => 1,
@@ -473,7 +473,7 @@ defmodule PhoenixKitAI.VisionRobustnessTest do
               }
             ]
 
-        answer(conn, Jason.encode!(%{"results" => results}), cost: 0.002)
+        answer(conn, JSON.encode!(%{"results" => results}), cost: 0.002)
       end)
 
       assert {:ok,
@@ -518,7 +518,7 @@ defmodule PhoenixKitAI.VisionRobustnessTest do
 
         answer(
           conn,
-          Jason.encode!(%{
+          JSON.encode!(%{
             "results" => [
               %{
                 "n" => 1,

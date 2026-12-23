@@ -80,11 +80,11 @@ defmodule PhoenixKitAI.ChatToolsTest do
 
     Req.Test.stub(__MODULE__, fn conn ->
       {:ok, raw, conn} = Plug.Conn.read_body(conn)
-      send(test_pid, {:post, conn.request_path, raw, Jason.decode!(raw)})
+      send(test_pid, {:post, conn.request_path, raw, JSON.decode!(raw)})
 
       conn
       |> Plug.Conn.put_resp_content_type("application/json")
-      |> Plug.Conn.send_resp(status, Jason.encode!(answer))
+      |> Plug.Conn.send_resp(status, JSON.encode!(answer))
     end)
   end
 
@@ -580,7 +580,7 @@ defmodule PhoenixKitAI.ChatToolsTest do
     test "extract_text/3: false redacts the transcription row" do
       stub(
         text_answer(
-          Jason.encode!(%{
+          JSON.encode!(%{
             "text" => "SECRET LABEL",
             "blocks" => [],
             "language" => "en",

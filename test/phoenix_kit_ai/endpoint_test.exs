@@ -201,8 +201,8 @@ defmodule PhoenixKitAI.EndpointTest do
     test "is included in the JSON encoder allowlist" do
       uuid = UUIDv7.generate()
       endpoint = %Endpoint{name: "X", integration_uuid: uuid, provider: "openrouter"}
-      json = Jason.encode!(endpoint)
-      decoded = Jason.decode!(json)
+      json = JSON.encode!(endpoint)
+      decoded = JSON.decode!(json)
       assert decoded["integration_uuid"] == uuid
     end
   end

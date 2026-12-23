@@ -61,6 +61,7 @@ defmodule PhoenixKitAI.GuardEvents do
   alias PhoenixKit.Users.Auth.User
   alias PhoenixKit.Utils.{RecipientLocale, Routes}
   alias PhoenixKitAI.{Budget, Endpoint, Guard, GuardBlock, GuardBlocks, GuardEvent, TaskLimits}
+  alias PhoenixKitAI.Json
   alias PhoenixKitAI.{Request, Tasks, TaskSpec}
 
   @notice_type "ai_guard"
@@ -86,7 +87,7 @@ defmodule PhoenixKitAI.GuardEvents do
   def configured_watchers do
     case Settings.get_setting(@watchers_key) do
       value when is_binary(value) and value != "" ->
-        case Jason.decode(value) do
+        case Json.decode(value) do
           {:ok, list} when is_list(list) -> Enum.filter(list, &valid_uuid?/1)
           _ -> []
         end
@@ -142,7 +143,7 @@ defmodule PhoenixKitAI.GuardEvents do
     with :ok <- Guard.authorize_manage(scope),
          {:ok, uuids} <- cast_uuids(uuids),
          uuids = existing_users(uuids),
-         json = Jason.encode!(uuids),
+         json = JSON.encode!(uuids),
          :ok <- if(String.length(json) <= @watchers_max, do: :ok, else: {:error, :too_long}),
          {:ok, setting} <- Settings.update_setting_with_module(@watchers_key, json, "ai") do
       Activity.log("ai", "guard.watchers_updated",

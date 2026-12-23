@@ -50,12 +50,12 @@ defmodule PhoenixKitAI.Providers.BedrockConverseTest do
         :request,
         conn.request_path,
         Plug.Conn.get_req_header(conn, "authorization"),
-        Jason.decode!(raw)
+        JSON.decode!(raw)
       })
 
       conn
       |> Plug.Conn.put_resp_content_type("application/json")
-      |> Plug.Conn.send_resp(status, Jason.encode!(answer))
+      |> Plug.Conn.send_resp(status, JSON.encode!(answer))
     end)
   end
 
@@ -853,7 +853,7 @@ defmodule PhoenixKitAI.Providers.BedrockConverseTest do
                }
              ] = PhoenixKitAI.extract_tool_calls(response)
 
-      assert Jason.decode!(arguments) == %{"number" => "A-1"}
+      assert JSON.decode!(arguments) == %{"number" => "A-1"}
       assert Completion.extract_reasoning(response) == "Check it."
       assert [%{"finish_reason" => "tool_calls"}] = response["choices"]
 
@@ -1063,7 +1063,7 @@ defmodule PhoenixKitAI.Providers.BedrockConverseTest do
         conn
         |> Plug.Conn.put_resp_header("x-amzn-requestid", "0b1c2d3e-4f50-6172-8394-a5b6c7d8e9f0")
         |> Plug.Conn.put_resp_content_type("application/json")
-        |> Plug.Conn.send_resp(500, Jason.encode!(%{"message" => "Internal error"}))
+        |> Plug.Conn.send_resp(500, JSON.encode!(%{"message" => "Internal error"}))
       end)
 
       assert {:error, {:api_error, 500}} =

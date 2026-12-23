@@ -57,7 +57,7 @@ defmodule PhoenixKitAI.DeliveryTest do
       {:ok, raw, conn} = Plug.Conn.read_body(conn)
       n = :counters.get(counter, 1)
       :counters.add(counter, 1, 1)
-      send(test_pid, {:body, Jason.decode!(raw)})
+      send(test_pid, {:body, JSON.decode!(raw)})
 
       respond(conn, Enum.at(statuses, n), answer, retry_after)
     end)

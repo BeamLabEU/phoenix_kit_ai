@@ -96,38 +96,44 @@ defmodule PhoenixKitAI.Endpoint do
   # contributed by an external module) is a valid AI endpoint provider.
   @ai_capability :ai_completions
 
-  @derive {Jason.Encoder,
-           only: [
-             :uuid,
-             :name,
-             :description,
-             :integration_uuid,
-             :provider,
-             :base_url,
-             :provider_settings,
-             :model,
-             :temperature,
-             :max_tokens,
-             :top_p,
-             :top_k,
-             :frequency_penalty,
-             :presence_penalty,
-             :repetition_penalty,
-             :stop,
-             :seed,
-             :image_size,
-             :image_quality,
-             :dimensions,
-             :reasoning_enabled,
-             :reasoning_effort,
-             :reasoning_max_tokens,
-             :reasoning_exclude,
-             :enabled,
-             :sort_order,
-             :last_validated_at,
-             :inserted_at,
-             :updated_at
-           ]}
+  @json_fields [
+    :uuid,
+    :name,
+    :description,
+    :integration_uuid,
+    :provider,
+    :base_url,
+    :provider_settings,
+    :model,
+    :temperature,
+    :max_tokens,
+    :top_p,
+    :top_k,
+    :frequency_penalty,
+    :presence_penalty,
+    :repetition_penalty,
+    :stop,
+    :seed,
+    :image_size,
+    :image_quality,
+    :dimensions,
+    :reasoning_enabled,
+    :reasoning_effort,
+    :reasoning_max_tokens,
+    :reasoning_exclude,
+    :enabled,
+    :sort_order,
+    :last_validated_at,
+    :inserted_at,
+    :updated_at
+  ]
+
+  @derive {JSON.Encoder, only: @json_fields}
+
+  # Jason is optional, and still what Phoenix encodes with unless the host says otherwise.
+  if Code.ensure_loaded?(Jason.Encoder) do
+    @derive {Jason.Encoder, only: @json_fields}
+  end
 
   schema "phoenix_kit_ai_endpoints" do
     # Identity

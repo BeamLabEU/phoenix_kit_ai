@@ -169,7 +169,7 @@ defmodule PhoenixKitAI.Web.Components.DictateTest do
 
         "POST" ->
           {:ok, raw, conn} = Plug.Conn.read_body(conn)
-          send(test_pid, {:post, Jason.decode!(raw)})
+          send(test_pid, {:post, JSON.decode!(raw)})
           Req.Test.json(conn, chat_answer(answer))
       end
     end)
@@ -180,7 +180,7 @@ defmodule PhoenixKitAI.Web.Components.DictateTest do
       "model" => "google/gemini-2.5-flash",
       "choices" => [
         %{
-          "message" => %{"role" => "assistant", "content" => Jason.encode!(answer)},
+          "message" => %{"role" => "assistant", "content" => JSON.encode!(answer)},
           "finish_reason" => finish_reason
         }
       ],
@@ -264,7 +264,7 @@ defmodule PhoenixKitAI.Web.Components.DictateTest do
 
       assert_receive {:post, %{"model" => "google/gemini-2.5-flash-lite"} = body}, @wait
       assert_receive {:dictated, "voice", _text}, @wait
-      assert Jason.encode!(body["messages"]) =~ "2500×1250"
+      assert JSON.encode!(body["messages"]) =~ "2500×1250"
       assert body["temperature"] == 0
 
       user_uuid = user.uuid

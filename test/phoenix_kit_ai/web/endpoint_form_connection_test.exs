@@ -341,7 +341,7 @@ defmodule PhoenixKitAI.Web.EndpointFormConnectionTest do
 
     defp stub_models(body) do
       stub = Module.concat(__MODULE__, "Stub#{System.unique_integer([:positive])}")
-      Req.Test.stub(stub, fn conn -> Plug.Conn.send_resp(conn, 200, Jason.encode!(body)) end)
+      Req.Test.stub(stub, fn conn -> Plug.Conn.send_resp(conn, 200, JSON.encode!(body)) end)
       Application.put_env(:phoenix_kit_ai, :req_options, plug: {Req.Test, stub}, retry: false)
       on_exit(fn -> Application.delete_env(:phoenix_kit_ai, :req_options) end)
       stub

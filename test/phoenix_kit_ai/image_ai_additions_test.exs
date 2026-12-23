@@ -51,11 +51,11 @@ defmodule PhoenixKitAI.ImageAIAdditionsTest do
 
     Req.Test.stub(__MODULE__, fn conn ->
       {:ok, raw, conn} = Plug.Conn.read_body(conn)
-      send(test, {:request_body, Jason.decode!(raw)})
+      send(test, {:request_body, JSON.decode!(raw)})
 
       Req.Test.json(conn, %{
         "model" => model,
-        "choices" => [%{"message" => %{"role" => "assistant", "content" => Jason.encode!(json)}}],
+        "choices" => [%{"message" => %{"role" => "assistant", "content" => JSON.encode!(json)}}],
         "usage" => Map.put(@tokens, "cost", cost)
       })
     end)
@@ -74,7 +74,7 @@ defmodule PhoenixKitAI.ImageAIAdditionsTest do
 
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        send(test, {:request_body, Jason.decode!(raw)})
+        send(test, {:request_body, JSON.decode!(raw)})
 
         Req.Test.json(conn, %{
           "model" => "google/gemini-embedding-2",
@@ -130,7 +130,7 @@ defmodule PhoenixKitAI.ImageAIAdditionsTest do
 
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        send(test, {:request_body, Jason.decode!(raw)})
+        send(test, {:request_body, JSON.decode!(raw)})
 
         Req.Test.json(conn, %{
           "data" => [%{"index" => 0, "embedding" => [1.0]}, %{"index" => 1, "embedding" => [0.5]}]
@@ -562,9 +562,9 @@ defmodule PhoenixKitAI.ImageAIAdditionsTest do
 
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
         [%{"content" => [%{"text" => prompt} | _]}] = body["messages"]
-        content = if prompt =~ "PROSE", do: "sorry, no json", else: Jason.encode!(%{"ok" => true})
+        content = if prompt =~ "PROSE", do: "sorry, no json", else: JSON.encode!(%{"ok" => true})
 
         Req.Test.json(conn, %{
           "model" => "google/gemini-3.8-flash",

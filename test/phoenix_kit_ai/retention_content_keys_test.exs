@@ -69,7 +69,7 @@ defmodule PhoenixKitAI.RetentionContentKeysTest do
   defp json(conn, status, body) do
     conn
     |> Plug.Conn.put_resp_content_type("application/json")
-    |> Plug.Conn.send_resp(status, Jason.encode!(body))
+    |> Plug.Conn.send_resp(status, JSON.encode!(body))
   end
 
   defp chat_answer(message) do
