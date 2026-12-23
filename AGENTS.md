@@ -80,7 +80,13 @@ host supplies endpoint and router (`config/` exists only for tests).
   `PhoenixKitAI.Experiments.Files`): an upload is stored there and a file
   picked from another library is copied in, so the experiment can be run
   again after the original is edited or deleted; an image answer's pictures
-  are kept there too. Only the request row
+  are kept there too. The other is the Automation node `ai.video_frames`,
+  which keeps the frames and soundtrack it cuts in a hidden system library
+  "AI automation media" (`phoenix-kit-ai-automation`,
+  `PhoenixKitAI.AutomationMedia`, owned by the site's first Owner by uuid)
+  so an item carries file uuids, not megabytes; a node saved before its
+  "Keep frames and sound as" setting existed keeps the data inline, and
+  nothing deletes the files. Only the request row
   is kept, and never the image or audio bytes — a chat message's media
   parts are stored as placeholders with their size (`PhoenixKitAI.MessageParts`).
 - **No `gun` dependency, on purpose** (see Depends-on: cowlib's CVE
@@ -870,7 +876,24 @@ provided the API exposes `<base_url>/chat/completions` and `/models`.
   OpenRouter's `provider` object for chat and embeddings: the endpoint's
   `provider_settings["provider_preferences"]`, the call's `provider:` over
   it (OpenRouter endpoints only; non-JSON values dropped with a warning),
-  and the guard's `require_parameters: true` over both.
+  and the guard's `require_parameters: true` over both. A call cannot lift
+  the endpoint's restrictions: `ignore` lists are joined (so a `retry_on:`
+  retry keeps the endpoint's exclusions), `only` is the providers both
+  allow, and the endpoint's `data_collection: "deny"`, `allow_fallbacks:
+  false`, `require_parameters: true` and lower `max_price` prices hold. The
+  endpoint form edits `ignore` ("Never route to these providers") and
+  `require_parameters` on an OpenRouter endpoint; an endpoint's own
+  `require_parameters` makes the guard leave out the parameters the
+  model's list lacks, as a hard need does. Image generation and editing
+  do not send these preferences.
+- **`retry_on: [:empty]`** on `complete/3` also asks again after a JSON
+  request's empty answer (`{:no_json_in_response, ""}`; who answered and
+  its cost come from the process dictionary, same process), and
+  `describe_image/3` (and the verbs on it: judge, classify, tags) takes it
+  too, rotating through the whole gate. A billed but unusable chat JSON
+  answer joins `take_unparsed_cost/0`'s sum, unless a rotation already put
+  it into `"attempts_cost"`; the Automation nodes add that sum to a step's
+  cost.
 - **`translate_query/3`**: one cached chat call translating a search query
   (default into English, skipping printable ASCII for English); returns
   the query unchanged on any failure and never raises.
