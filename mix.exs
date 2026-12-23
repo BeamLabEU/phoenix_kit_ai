@@ -128,10 +128,11 @@ defmodule PhoenixKitAI.MixProject do
   defp deps do
     [
       # PhoenixKit provides the Module behaviour and Settings API.
-      # Floor 3.12.0 (core's `PhoenixKitWeb.PageHeading`, the edit pages'
-      # titles); the ceiling is open through core 3.x (see
+      # Floor 3.13.0, the core this module is built and tested against
+      # (`PhoenixKitWeb.PageHeading`, the edit pages' titles, is there since
+      # 3.12.0); the ceiling is open through core 3.x (see
       # test/core_pin_conformance_test.exs).
-      pk_dep(:phoenix_kit, ">= 3.12.0 and < 4.0.0"),
+      pk_dep(:phoenix_kit, ">= 3.13.0 and < 4.0.0"),
 
       # LiveView is needed for the admin pages.
       {:phoenix_live_view, "~> 1.1"},
