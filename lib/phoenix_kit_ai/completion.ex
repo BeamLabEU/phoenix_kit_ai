@@ -1407,7 +1407,12 @@ defmodule PhoenixKitAI.Completion do
   allow_fallbacks: false}`, `%{only: [...]}`, `%{sort: "price"}`,
   `%{quantizations: ["fp8"]}`, `%{ignore: [...]}`), both only on an
   OpenRouter endpoint; and `require_parameters: true` when the call-time
-  guard set `:require_parameters`, which wins over either.
+  guard set `:require_parameters`, which wins over either. Each of the
+  call's keys replaces the endpoint's, except the endpoint's restrictions,
+  which a call cannot lift: `ignore` is both lists together, `only` the
+  providers both allow, and the endpoint's `data_collection: "deny"`,
+  `allow_fallbacks: false`, `require_parameters: true` and lower
+  `max_price` prices hold.
 
   Keys may be atoms or strings. A value that cannot be sent as JSON (a
   tuple, a pid) is left out with a warning, and anything that is not a map
@@ -1420,7 +1425,10 @@ defmodule PhoenixKitAI.Completion do
       if Endpoint.openrouter?(endpoint) do
         endpoint
         |> endpoint_provider_preferences()
-        |> Map.merge(json_preferences(Keyword.get(opts, :provider), "provider"))
+        |> Map.merge(
+          json_preferences(Keyword.get(opts, :provider), "provider"),
+          &merge_preference/3
+        )
       else
         %{}
       end
@@ -1431,6 +1439,41 @@ defmodule PhoenixKitAI.Completion do
       do: Map.put(prefs, "require_parameters", true),
       else: prefs
   end
+
+  # A call's preference replaces the endpoint's, except where the
+  # endpoint's is a restriction a call must not lift: the providers it
+  # never routes to (`ignore`, joined: a `retry_on:` retry adds the one
+  # that failed), the only ones it routes to (`only`, the providers both
+  # allow; the endpoint's when they share none), `data_collection: "deny"`,
+  # `allow_fallbacks: false`, `require_parameters: true`, `zdr: true` and `max_price`
+  # (the lower of each price).
+  # A call's nil (or an endpoint's empty `only`) says nothing: the other side holds.
+  defp merge_preference(_key, endpoint_value, nil), do: endpoint_value
+  defp merge_preference("only", [], call_value), do: call_value
+
+  defp merge_preference("ignore", endpoint_list, call_list),
+    do: Enum.uniq(List.wrap(endpoint_list) ++ List.wrap(call_list))
+
+  defp merge_preference("only", endpoint_list, call_list)
+       when is_list(endpoint_list) and is_list(call_list) do
+    case Enum.filter(call_list, &(&1 in endpoint_list)) do
+      [] -> endpoint_list
+      both -> both
+    end
+  end
+
+  defp merge_preference("data_collection", "deny", _call_value), do: "deny"
+  defp merge_preference("allow_fallbacks", false, _call_value), do: false
+  defp merge_preference("require_parameters", true, _call_value), do: true
+  defp merge_preference("zdr", true, _call_value), do: true
+
+  defp merge_preference("max_price", %{} = endpoint_max, %{} = call_max) do
+    Map.merge(endpoint_max, call_max, fn _key, a, b ->
+      if is_number(a) and is_number(b), do: min(a, b), else: a
+    end)
+  end
+
+  defp merge_preference(_key, _endpoint_value, call_value), do: call_value
 
   defp put_provider_preferences(body, endpoint, opts) do
     case provider_preferences(endpoint, opts) do
