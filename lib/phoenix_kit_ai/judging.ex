@@ -259,10 +259,14 @@ defmodule PhoenixKitAI.Judging do
 
   defp judge_schema(criteria, reasons?) do
     # No `minimum` / `maximum`: Anthropic's strict mode refuses them. The
-    # range is in the prompt and checked in `read_scores/2`.
+    # range is in the prompt, in each score's `description` (which strict
+    # mode takes), and checked in `read_scores/2`.
     score_props =
-      Map.new(criteria, fn %{key: key} ->
-        score = %{"type" => "number"}
+      Map.new(criteria, fn %{key: key, scale: {low, high}} ->
+        score = %{
+          "type" => "number",
+          "description" => "A number from #{fmt(low)} to #{fmt(high)}"
+        }
 
         value =
           if reasons?,
@@ -480,6 +484,6 @@ defmodule PhoenixKitAI.Judging do
   defp string_or_nil(s) when is_binary(s) and s != "", do: s
   defp string_or_nil(_), do: nil
 
-  defp fmt(n) when is_float(n), do: :erlang.float_to_binary(n, [:compact, decimals: 2])
+  defp fmt(n) when is_float(n), do: :erlang.float_to_binary(n, [:short])
   defp fmt(n), do: to_string(n)
 end
