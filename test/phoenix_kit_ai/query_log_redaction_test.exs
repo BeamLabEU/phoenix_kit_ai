@@ -53,7 +53,7 @@ defmodule PhoenixKitAI.QueryLogRedactionTest do
     Req.Test.stub(__MODULE__, fn conn ->
       conn
       |> Plug.Conn.put_resp_content_type("application/json")
-      |> Plug.Conn.send_resp(200, Jason.encode!(success_payload("REPLY-SENTINEL-7d1c")))
+      |> Plug.Conn.send_resp(200, JSON.encode!(success_payload("REPLY-SENTINEL-7d1c")))
     end)
 
     endpoint = endpoint_fixture()

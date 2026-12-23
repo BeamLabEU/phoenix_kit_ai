@@ -55,7 +55,7 @@ defmodule PhoenixKitAI.VisionEdgeCasesTest do
 
   defp body(conn) do
     {:ok, raw, conn} = Plug.Conn.read_body(conn)
-    {Jason.decode!(raw), conn}
+    {JSON.decode!(raw), conn}
   end
 
   defp prompt_of(%{"messages" => messages}) do
@@ -128,11 +128,11 @@ defmodule PhoenixKitAI.VisionEdgeCasesTest do
             "API key blocked for policy violation",
             "Insufficient credit balance; requests are blocked"
           ] do
-        body = Jason.encode!(%{"error" => %{"message" => message}})
+        body = JSON.encode!(%{"error" => %{"message" => message}})
         refute match?({:error, {:content_policy, _}}, HTTP.error(403, body)), message
       end
 
-      body = Jason.encode!(%{"error" => %{"message" => "Blocked: PROHIBITED_CONTENT"}})
+      body = JSON.encode!(%{"error" => %{"message" => "Blocked: PROHIBITED_CONTENT"}})
       assert {:error, {:content_policy, _}} = HTTP.error(403, body)
     end
 
@@ -214,7 +214,7 @@ defmodule PhoenixKitAI.VisionEdgeCasesTest do
       ep = endpoint()
 
       verdict =
-        Jason.encode!(%{
+        JSON.encode!(%{
           "same_subject" => true,
           "text_and_logos_preserved" => true,
           "unwanted_changes" => [],
@@ -294,7 +294,7 @@ defmodule PhoenixKitAI.VisionEdgeCasesTest do
       counting_stub(fn conn, _b ->
         answer(
           conn,
-          Jason.encode!(%{
+          JSON.encode!(%{
             "items" => [%{"item" => 0, "answer" => "cat"}, %{"item" => 1, "answer" => "dog"}]
           })
         )
@@ -314,7 +314,7 @@ defmodule PhoenixKitAI.VisionEdgeCasesTest do
         content =
           if prompt_of(b) =~ "3 separate items",
             do:
-              Jason.encode!(%{
+              JSON.encode!(%{
                 "items" => [
                   %{"item" => 1, "answer" => "cat"},
                   %{"item" => 1, "answer" => "cow"},
@@ -322,7 +322,7 @@ defmodule PhoenixKitAI.VisionEdgeCasesTest do
                   %{"item" => 3, "answer" => "owl"}
                 ]
               }),
-            else: Jason.encode!(%{"items" => 0})
+            else: JSON.encode!(%{"items" => 0})
 
         answer(conn, content, cost: 0.003)
       end)
@@ -353,7 +353,7 @@ defmodule PhoenixKitAI.VisionEdgeCasesTest do
         content =
           if n == 2,
             do:
-              Jason.encode!(%{
+              JSON.encode!(%{
                 "items" => [%{"item" => 1, "answer" => "a"}, %{"item" => 2, "answer" => "b"}]
               }),
             else: "c"
@@ -463,7 +463,7 @@ defmodule PhoenixKitAI.VisionEdgeCasesTest do
       ep = endpoint()
 
       counting_stub(fn conn, _b ->
-        answer(conn, Jason.encode!(%{"results" => [contradicted(1, "a dog")]}))
+        answer(conn, JSON.encode!(%{"results" => [contradicted(1, "a dog")]}))
       end)
 
       assert {:ok, %{results: [%{confirmed: true}], confirm_request_uuid: uuid}} =
@@ -487,7 +487,7 @@ defmodule PhoenixKitAI.VisionEdgeCasesTest do
             do: [contradicted(1, "one cat"), contradicted(2, "no lamp")],
             else: [contradicted(1, "only one cat"), supported(2)]
 
-        answer(conn, Jason.encode!(%{"results" => results}))
+        answer(conn, JSON.encode!(%{"results" => results}))
       end)
 
       assert {:ok, %{results: [first, second]}} =
@@ -510,7 +510,7 @@ defmodule PhoenixKitAI.VisionEdgeCasesTest do
         if length(hd(b["messages"])["content"]) > 2,
           do: answer(conn, "prose, not JSON", cost: 0.002),
           else:
-            answer(conn, Jason.encode!(%{"results" => [contradicted(1, "a dog")]}), cost: 0.002)
+            answer(conn, JSON.encode!(%{"results" => [contradicted(1, "a dog")]}), cost: 0.002)
       end)
 
       assert {:ok, %{results: [r], counts: counts, cost: cost} = result} =

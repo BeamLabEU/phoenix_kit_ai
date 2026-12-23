@@ -121,11 +121,11 @@ defmodule PhoenixKitAI.GuardTest do
 
         "POST" ->
           {:ok, raw, conn} = Plug.Conn.read_body(conn)
-          send(test_pid, {:post, conn.request_path, Jason.decode!(raw)})
+          send(test_pid, {:post, conn.request_path, JSON.decode!(raw)})
 
           conn
           |> Plug.Conn.put_resp_content_type("application/json")
-          |> Plug.Conn.send_resp(status, Jason.encode!(answer))
+          |> Plug.Conn.send_resp(status, JSON.encode!(answer))
       end
     end)
   end
@@ -724,7 +724,7 @@ defmodule PhoenixKitAI.GuardTest do
           "/api/v1/chat/completions" ->
             body =
               "data: " <>
-                Jason.encode!(%{
+                JSON.encode!(%{
                   "choices" => [%{"delta" => %{"audio" => %{"data" => Base.encode64("pcm!")}}}]
                 }) <> "\n\ndata: [DONE]\n\n"
 
@@ -772,7 +772,7 @@ defmodule PhoenixKitAI.GuardTest do
             Req.Test.json(
               conn,
               text_answer(
-                Jason.encode!(%{
+                JSON.encode!(%{
                   "same_subject" => true,
                   "text_and_logos_preserved" => true,
                   "unwanted_changes" => [],

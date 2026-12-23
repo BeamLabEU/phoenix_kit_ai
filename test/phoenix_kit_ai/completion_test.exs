@@ -59,7 +59,7 @@ defmodule PhoenixKitAI.CompletionTest do
 
     test "a refusal read as a class logs one line: status, code and class, never the words" do
       body =
-        Jason.encode!(%{
+        JSON.encode!(%{
           "type" => "error",
           "error" => %{
             "type" => "invalid_request_error",

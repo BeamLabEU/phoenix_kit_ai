@@ -8,6 +8,7 @@ defmodule PhoenixKitAI.Providers.HTTP do
   require Logger
 
   alias PhoenixKitAI.Completion
+  alias PhoenixKitAI.Json
   alias PhoenixKitAI.ProviderError
   alias PhoenixKitAI.Providers.OpenAICompatible
 
@@ -63,8 +64,9 @@ defmodule PhoenixKitAI.Providers.HTTP do
 
       # A body Req could not decode is the answer itself; any other error
       # can carry the request's headers (an invalid header value holds the
-      # bearer token). Only their kind leaves this function.
-      {:error, %Jason.DecodeError{}} ->
+      # bearer token). Only their kind leaves this function. Matched by name:
+      # it is Req that decodes with Jason, which is optional here.
+      {:error, %{__struct__: Jason.DecodeError}} ->
         Logger.error("[PhoenixKitAI] #{method} #{url} answered with JSON that does not parse")
         {:error, :invalid_json_response}
 
@@ -95,7 +97,7 @@ defmodule PhoenixKitAI.Providers.HTTP do
 
   @doc "The response body as JSON text (Req decodes JSON bodies for us)."
   @spec body_string(term()) :: String.t()
-  def body_string(body) when is_map(body) or is_list(body), do: Jason.encode!(body)
+  def body_string(body) when is_map(body) or is_list(body), do: JSON.encode!(body)
   def body_string(body), do: to_string(body)
 
   @doc "The response body as a map, decoding when Req left it as text."
@@ -103,7 +105,7 @@ defmodule PhoenixKitAI.Providers.HTTP do
   def body_map(body) when is_map(body), do: {:ok, body}
 
   def body_map(body) when is_binary(body) do
-    case Jason.decode(body) do
+    case Json.decode(body) do
       {:ok, map} when is_map(map) -> {:ok, map}
       _ -> {:error, :invalid_json_response}
     end

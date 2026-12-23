@@ -61,7 +61,7 @@ defmodule PhoenixKitAI.VisionAnswerShapesTest do
   defp stub_by_request(fun) do
     Req.Test.stub(__MODULE__, fn conn ->
       {:ok, raw, conn} = Plug.Conn.read_body(conn)
-      fun.(conn, Jason.decode!(raw)["model"], raw)
+      fun.(conn, JSON.decode!(raw)["model"], raw)
     end)
   end
 
@@ -73,7 +73,7 @@ defmodule PhoenixKitAI.VisionAnswerShapesTest do
   end
 
   describe "a JSON array where the verb reads an object" do
-    @array Jason.encode!([%{"label" => "logo", "box_2d" => [1, 2, 3, 4]}])
+    @array JSON.encode!([%{"label" => "logo", "box_2d" => [1, 2, 3, 4]}])
 
     test "detect_regions/4 is an unparsed answer with its row, and is not cached" do
       ep = endpoint()
@@ -258,7 +258,7 @@ defmodule PhoenixKitAI.VisionAnswerShapesTest do
 
   describe "vision_batch/3 with group:" do
     defp grouped(items) do
-      Jason.encode!(%{"items" => items})
+      JSON.encode!(%{"items" => items})
     end
 
     test "one unreadable image fails only its own item" do
@@ -343,7 +343,7 @@ defmodule PhoenixKitAI.VisionAnswerShapesTest do
       ep = endpoint()
 
       stub_answer(
-        Jason.encode!(%{
+        JSON.encode!(%{
           "items" => [
             %{"item" => 0, "answer" => "an overview"},
             %{"item" => 1, "answer" => "cat"},

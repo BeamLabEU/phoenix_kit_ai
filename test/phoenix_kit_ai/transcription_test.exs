@@ -127,7 +127,7 @@ defmodule PhoenixKitAI.TranscriptionTest do
 
           conn
           |> Plug.Conn.put_resp_content_type("application/json")
-          |> Plug.Conn.send_resp(status, Jason.encode!(answer))
+          |> Plug.Conn.send_resp(status, JSON.encode!(answer))
       end
     end)
   end
@@ -179,7 +179,7 @@ defmodule PhoenixKitAI.TranscriptionTest do
       assert Decimal.equal?(cost, Decimal.new("0.0004"))
 
       assert_received {:post, "/api/v1/chat/completions", _type, raw}
-      body = Jason.decode!(raw)
+      body = JSON.decode!(raw)
 
       assert body["model"] == "google/gemini-2.5-flash"
       assert body["temperature"] == 0
@@ -222,7 +222,7 @@ defmodule PhoenixKitAI.TranscriptionTest do
                }
              }
 
-      refute Jason.encode!(row.metadata) =~ Base.encode64(audio)
+      refute JSON.encode!(row.metadata) =~ Base.encode64(audio)
     end
 
     test "no speech is an answer with empty text, not an error" do
@@ -250,7 +250,7 @@ defmodule PhoenixKitAI.TranscriptionTest do
       assert row.metadata["content_redacted"] == true
       refute Map.has_key?(row.metadata, "messages")
       refute Map.has_key?(row.metadata, "response")
-      refute Jason.encode!(row.metadata) =~ "secret context"
+      refute JSON.encode!(row.metadata) =~ "secret context"
     end
 
     test "an answer that is not the JSON asked for is billed once and returned as an error" do
@@ -275,7 +275,7 @@ defmodule PhoenixKitAI.TranscriptionTest do
                rows(ep)
 
       assert metadata["audio_bytes"] == byte_size(audio)
-      refute Jason.encode!(metadata) =~ Base.encode64(audio)
+      refute JSON.encode!(metadata) =~ Base.encode64(audio)
     end
   end
 
@@ -359,7 +359,7 @@ defmodule PhoenixKitAI.TranscriptionTest do
       assert [%{"content" => [_, %{"input_audio" => %{"bytes" => 3, "omitted" => true}}]}] =
                ok["messages"]
 
-      refute Jason.encode!(ok) =~ "AAAA"
+      refute JSON.encode!(ok) =~ "AAAA"
     end
   end
 

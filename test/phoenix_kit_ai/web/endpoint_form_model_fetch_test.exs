@@ -43,7 +43,7 @@ defmodule PhoenixKitAI.Web.EndpointFormModelFetchTest do
     stub
   end
 
-  defp models_ok(conn), do: Plug.Conn.send_resp(conn, 200, Jason.encode!(@models))
+  defp models_ok(conn), do: Plug.Conn.send_resp(conn, 200, JSON.encode!(@models))
 
   # Mounts the new-endpoint form with a connection picked and a key behind
   # it, the picker showing its spinner as it does while validation runs.

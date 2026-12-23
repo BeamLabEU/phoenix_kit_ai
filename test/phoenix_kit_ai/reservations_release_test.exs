@@ -60,7 +60,7 @@ defmodule PhoenixKitAI.ReservationsReleaseTest do
 
       conn
       |> Plug.Conn.put_resp_content_type("application/json")
-      |> Plug.Conn.send_resp(200, Jason.encode!(body))
+      |> Plug.Conn.send_resp(200, JSON.encode!(body))
     end)
   end
 

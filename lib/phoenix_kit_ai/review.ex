@@ -83,7 +83,7 @@ defmodule PhoenixKitAI.Review do
   # A map as its JSON column stores and returns it: string keys, NUL out of
   # every string, nested values the same way.
   @spec json_map(map()) :: map()
-  def json_map(%{} = map), do: map |> clean_json() |> Jason.encode!() |> Jason.decode!()
+  def json_map(%{} = map), do: map |> clean_json() |> JSON.encode!() |> JSON.decode!()
 
   defp clean_json(text) when is_binary(text), do: clean_text(text)
   defp clean_json(list) when is_list(list), do: Enum.map(list, &clean_json/1)

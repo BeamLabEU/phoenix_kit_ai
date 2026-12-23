@@ -33,7 +33,7 @@ defmodule PhoenixKitAI.Web.LabChatTest do
 
     Req.Test.stub(__MODULE__, fn conn ->
       {:ok, raw, conn} = Plug.Conn.read_body(conn)
-      body = Jason.decode!(raw)
+      body = JSON.decode!(raw)
       last = List.last(body["messages"])
       said = last["content"] |> List.wrap() |> Enum.map_join(&((is_map(&1) && &1["text"]) || &1))
 
@@ -191,7 +191,7 @@ defmodule PhoenixKitAI.Web.LabChatTest do
 
     Req.Test.stub(__MODULE__, fn conn ->
       {:ok, raw, conn} = Plug.Conn.read_body(conn)
-      body = Jason.decode!(raw)
+      body = JSON.decode!(raw)
 
       if body["stream"] do
         send(
@@ -205,7 +205,7 @@ defmodule PhoenixKitAI.Web.LabChatTest do
           conn,
           200,
           "data: " <>
-            Jason.encode!(%{"choices" => [%{"delta" => %{"audio" => audio}}]}) <>
+            JSON.encode!(%{"choices" => [%{"delta" => %{"audio" => audio}}]}) <>
             "\n\ndata: [DONE]\n\n"
         )
       else
@@ -260,7 +260,7 @@ defmodule PhoenixKitAI.Web.LabChatTest do
 
     Req.Test.stub(__MODULE__, fn conn ->
       {:ok, raw, conn} = Plug.Conn.read_body(conn)
-      body = Jason.decode!(raw)
+      body = JSON.decode!(raw)
       send(test_pid, {:asked_model, body["model"]})
 
       Req.Test.json(conn, %{
@@ -414,7 +414,7 @@ defmodule PhoenixKitAI.Web.LabChatTest do
 
     Req.Test.stub(__MODULE__, fn conn ->
       {:ok, raw, conn} = Plug.Conn.read_body(conn)
-      body = Jason.decode!(raw)
+      body = JSON.decode!(raw)
       send(test_pid, {:asked, body})
       said = inspect(body["messages"])
 
@@ -443,7 +443,7 @@ defmodule PhoenixKitAI.Web.LabChatTest do
                   "type" => "function",
                   "function" => %{
                     "name" => "make_picture",
-                    "arguments" => Jason.encode!(%{"prompt" => "A red apple"})
+                    "arguments" => JSON.encode!(%{"prompt" => "A red apple"})
                   }
                 }
               ]
@@ -515,7 +515,7 @@ defmodule PhoenixKitAI.Web.LabChatTest do
 
     Req.Test.stub(__MODULE__, fn conn ->
       {:ok, raw, conn} = Plug.Conn.read_body(conn)
-      body = Jason.decode!(raw)
+      body = JSON.decode!(raw)
       send(test_pid, {:asked, conn.request_path, body})
 
       Req.Test.json(conn, %{
@@ -606,7 +606,7 @@ defmodule PhoenixKitAI.Web.LabChatTest do
 
     Req.Test.stub(__MODULE__, fn conn ->
       {:ok, raw, conn} = Plug.Conn.read_body(conn)
-      body = Jason.decode!(raw)
+      body = JSON.decode!(raw)
       send(test_pid, {:asked, body})
       audio = %{"data" => Base.encode64(<<1, 2, 3, 4>>), "transcript" => "Hi!"}
 
@@ -614,7 +614,7 @@ defmodule PhoenixKitAI.Web.LabChatTest do
         conn,
         200,
         "data: " <>
-          Jason.encode!(%{"choices" => [%{"delta" => %{"audio" => audio}}]}) <>
+          JSON.encode!(%{"choices" => [%{"delta" => %{"audio" => audio}}]}) <>
           "\n\ndata: [DONE]\n\n"
       )
     end)

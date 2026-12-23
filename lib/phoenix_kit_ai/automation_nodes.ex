@@ -17,6 +17,7 @@ defmodule PhoenixKitAI.AutomationNodes do
   a permanent Storage URL).
   """
 
+  alias PhoenixKitAI.Json
   alias PhoenixKitAI.Judging
   alias PhoenixKitAI.Providers.HTTP
 
@@ -711,7 +712,7 @@ defmodule PhoenixKitAI.AutomationNodes do
   # A setting's value as text: lists and maps (a whole result) as JSON.
   defp text_of(nil), do: ""
   defp text_of(v) when is_binary(v), do: v
-  defp text_of(v) when is_map(v) or is_list(v), do: Jason.encode!(v)
+  defp text_of(v) when is_map(v) or is_list(v), do: JSON.encode!(v)
   defp text_of(v), do: to_string(v)
 
   # No texts is an empty result, not an error: an item without sentences
@@ -1059,7 +1060,7 @@ defmodule PhoenixKitAI.AutomationNodes do
   defp json_map(%{} = m) when map_size(m) > 0, do: m
 
   defp json_map(s) when is_binary(s) and s != "" do
-    case Jason.decode(s) do
+    case Json.decode(s) do
       {:ok, %{} = m} -> m
       _ -> nil
     end

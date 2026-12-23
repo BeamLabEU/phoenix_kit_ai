@@ -202,7 +202,7 @@ defmodule PhoenixKitAI.Web.Reviews do
   end
 
   defp payload_preview(payload) do
-    text = Jason.encode!(payload || %{})
+    text = JSON.encode!(payload || %{})
 
     if String.length(text) > @payload_preview,
       do: String.slice(text, 0, @payload_preview) <> "…",

@@ -56,7 +56,7 @@ defmodule PhoenixKitAI.JudgingAndRotationTest do
 
     Req.Test.stub(__MODULE__, fn conn ->
       {:ok, raw, conn} = Plug.Conn.read_body(conn)
-      send(test, {:body, Jason.decode!(raw)})
+      send(test, {:body, JSON.decode!(raw)})
 
       next =
         Agent.get_and_update(agent, fn
@@ -79,7 +79,7 @@ defmodule PhoenixKitAI.JudgingAndRotationTest do
       ep = endpoint()
 
       json =
-        Jason.encode!(%{
+        JSON.encode!(%{
           "scores" => %{
             "composition" => %{"score" => 8, "reason" => "Balanced."},
             "lighting" => %{"score" => 4, "reason" => "Flat."}
@@ -112,7 +112,7 @@ defmodule PhoenixKitAI.JudgingAndRotationTest do
 
     test "an out-of-range or missing score is an error, still billed" do
       ep = endpoint()
-      json = Jason.encode!(%{"scores" => %{"composition" => %{"score" => 14}}, "summary" => ""})
+      json = JSON.encode!(%{"scores" => %{"composition" => %{"score" => 14}}, "summary" => ""})
       stub_sequence([answer(json)])
 
       assert {:error, {:invalid_judgement, problems}} =
@@ -125,7 +125,7 @@ defmodule PhoenixKitAI.JudgingAndRotationTest do
 
     test "a nil score never passes as a high one" do
       ep = endpoint()
-      json = Jason.encode!(%{"scores" => %{"composition" => nil}, "summary" => ""})
+      json = JSON.encode!(%{"scores" => %{"composition" => nil}, "summary" => ""})
       stub_sequence([answer(json)])
 
       assert {:error, {:invalid_judgement, [{"composition", :missing}]}} =
@@ -139,7 +139,7 @@ defmodule PhoenixKitAI.JudgingAndRotationTest do
         PhoenixKitAI.Judging.criteria(:photography)
         |> Map.new(&{&1.key, %{"score" => 5, "reason" => "ok"}})
 
-      stub_sequence([answer(Jason.encode!(%{"scores" => scores, "summary" => "s"}))])
+      stub_sequence([answer(JSON.encode!(%{"scores" => scores, "summary" => "s"}))])
 
       assert {:ok, %{total: 40, max: 80, normalized: n}} =
                PhoenixKitAI.judge(ep.uuid, {:text, "A photo of a cat"}, :photography)
@@ -160,7 +160,7 @@ defmodule PhoenixKitAI.JudgingAndRotationTest do
       ep = endpoint()
 
       json =
-        Jason.encode!(%{
+        JSON.encode!(%{
           "labels" => [
             %{"label" => "portrait", "confidence" => 0.4},
             %{"label" => "fashion", "confidence" => 0.9},
@@ -186,7 +186,7 @@ defmodule PhoenixKitAI.JudgingAndRotationTest do
       ep = endpoint()
 
       json =
-        Jason.encode!(%{
+        JSON.encode!(%{
           "labels" => [
             %{"label" => "portrait"},
             %{"label" => "fashion", "confidence" => 0.9}
@@ -210,7 +210,7 @@ defmodule PhoenixKitAI.JudgingAndRotationTest do
       ep = endpoint()
 
       json =
-        Jason.encode!(%{
+        JSON.encode!(%{
           "labels" => [
             %{"label" => "b", "confidence" => 0.2},
             %{"label" => "a", "confidence" => 0.7}

@@ -58,11 +58,11 @@ defmodule PhoenixKitAI.ImageEditTest do
 
         _ ->
           {:ok, raw, conn} = Plug.Conn.read_body(conn)
-          send(test_pid, {:request, conn.request_path, Jason.decode!(raw)})
+          send(test_pid, {:request, conn.request_path, JSON.decode!(raw)})
 
           conn
           |> Plug.Conn.put_resp_content_type("application/json")
-          |> Plug.Conn.send_resp(status, Jason.encode!(body))
+          |> Plug.Conn.send_resp(status, JSON.encode!(body))
       end
     end)
   end
@@ -83,7 +83,7 @@ defmodule PhoenixKitAI.ImageEditTest do
 
       conn
       |> Plug.Conn.put_resp_content_type("application/json")
-      |> Plug.Conn.send_resp(status, Jason.encode!(body))
+      |> Plug.Conn.send_resp(status, JSON.encode!(body))
     end)
   end
 

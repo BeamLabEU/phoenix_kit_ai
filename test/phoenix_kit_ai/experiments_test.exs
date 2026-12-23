@@ -43,9 +43,9 @@ defmodule PhoenixKitAI.ExperimentsTest do
     audio = %{"data" => Base.encode64(<<0, 1, 2, 3>>), "transcript" => words}
 
     "data: " <>
-      Jason.encode!(%{"choices" => [%{"delta" => %{"audio" => audio}}]}) <>
+      JSON.encode!(%{"choices" => [%{"delta" => %{"audio" => audio}}]}) <>
       "\n\ndata: " <>
-      Jason.encode!(%{"choices" => [], "usage" => %{"cost" => 0.0001}}) <>
+      JSON.encode!(%{"choices" => [], "usage" => %{"cost" => 0.0001}}) <>
       "\n\ndata: [DONE]\n\n"
   end
 
@@ -345,7 +345,7 @@ defmodule PhoenixKitAI.ExperimentsTest do
 
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        send(test_pid, {:post, conn.request_path, Jason.decode!(raw)})
+        send(test_pid, {:post, conn.request_path, JSON.decode!(raw)})
 
         Req.Test.json(conn, %{
           "data" => [%{"b64_json" => Base.encode64(@png), "media_type" => "image/png"}]
@@ -378,7 +378,7 @@ defmodule PhoenixKitAI.ExperimentsTest do
 
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        send(test_pid, {:post, conn.request_path, Jason.decode!(raw)})
+        send(test_pid, {:post, conn.request_path, JSON.decode!(raw)})
         Req.Test.json(conn, %{"data" => [%{"b64_json" => Base.encode64(@png)}]})
       end)
 
@@ -422,15 +422,15 @@ defmodule PhoenixKitAI.ExperimentsTest do
 
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        send(test_pid, {:post, conn.request_path, Jason.decode!(raw)})
+        send(test_pid, {:post, conn.request_path, JSON.decode!(raw)})
 
         audio = %{"data" => Base.encode64(<<0, 1, 2, 3>>), "transcript" => "Tere"}
 
         body =
           "data: " <>
-            Jason.encode!(%{"choices" => [%{"delta" => %{"audio" => audio}}]}) <>
+            JSON.encode!(%{"choices" => [%{"delta" => %{"audio" => audio}}]}) <>
             "\n\ndata: " <>
-            Jason.encode!(%{"choices" => [], "usage" => %{"cost" => 0.0001}}) <>
+            JSON.encode!(%{"choices" => [], "usage" => %{"cost" => 0.0001}}) <>
             "\n\ndata: [DONE]\n\n"
 
         Plug.Conn.send_resp(conn, 200, body)
@@ -488,7 +488,7 @@ defmodule PhoenixKitAI.ExperimentsTest do
 
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
         send(test_pid, {:post, body})
 
         if body["stream"] do
@@ -530,7 +530,7 @@ defmodule PhoenixKitAI.ExperimentsTest do
 
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
         send(test_pid, {:post, body})
 
         if body["stream"] do
@@ -570,7 +570,7 @@ defmodule PhoenixKitAI.ExperimentsTest do
 
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        send(test_pid, {:post, Jason.decode!(raw)})
+        send(test_pid, {:post, JSON.decode!(raw)})
         Plug.Conn.send_resp(conn, 200, spoken_sse("Hi there!"))
       end)
 
@@ -614,7 +614,7 @@ defmodule PhoenixKitAI.ExperimentsTest do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
 
-        if Jason.decode!(raw)["stream"] do
+        if JSON.decode!(raw)["stream"] do
           Req.Test.json(conn, %{"error" => %{"code" => 402, "message" => "Insufficient credits"}})
         else
           Req.Test.json(conn, %{
@@ -646,7 +646,7 @@ defmodule PhoenixKitAI.ExperimentsTest do
 
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        send(test_pid, {:post, conn.request_path, Jason.decode!(raw)})
+        send(test_pid, {:post, conn.request_path, JSON.decode!(raw)})
 
         Req.Test.json(conn, %{
           "choices" => [
@@ -739,7 +739,7 @@ defmodule PhoenixKitAI.ExperimentsTest do
 
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
         send(test_pid, {:messages, body["messages"]})
 
         Req.Test.json(conn, %{

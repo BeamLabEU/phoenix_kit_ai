@@ -130,6 +130,7 @@ defmodule PhoenixKitAI.Providers.BedrockConverse do
   """
 
   alias PhoenixKitAI.{Completion, Endpoint, OpenRouterClient}
+  alias PhoenixKitAI.Json
 
   @provider "amazon_bedrock"
   # The geographic and global prefixes of Bedrock's cross-region inference
@@ -280,7 +281,7 @@ defmodule PhoenixKitAI.Providers.BedrockConverse do
   @spec error(integer(), String.t()) :: {String.t(), :invalid_api_key | :model_not_found | nil}
   def error(status, body) do
     message =
-      case Jason.decode(body) do
+      case Json.decode(body) do
         {:ok, %{"message" => message}} when is_binary(message) -> message
         {:ok, %{"Message" => message}} when is_binary(message) -> message
         _ -> nil
@@ -288,7 +289,7 @@ defmodule PhoenixKitAI.Providers.BedrockConverse do
 
     error = put_present(%{}, "message", message)
 
-    {Jason.encode!(%{"error" => error}), reason(status, message || "")}
+    {JSON.encode!(%{"error" => error}), reason(status, message || "")}
   end
 
   defp reason(403, message) do
@@ -431,7 +432,7 @@ defmodule PhoenixKitAI.Providers.BedrockConverse do
   # Converse wants the arguments as a JSON object; a model's call that was
   # not one is sent back as an empty object.
   defp tool_input(arguments) when is_binary(arguments) do
-    case Jason.decode(arguments) do
+    case Json.decode(arguments) do
       {:ok, %{} = input} -> input
       _ -> %{}
     end
@@ -442,7 +443,7 @@ defmodule PhoenixKitAI.Providers.BedrockConverse do
 
   defp tool_text(text) when is_binary(text), do: text
   defp tool_text(nil), do: ""
-  defp tool_text(other), do: Jason.encode!(other)
+  defp tool_text(other), do: JSON.encode!(other)
 
   # ── options ───────────────────────────────────────────────────────
 
@@ -566,7 +567,7 @@ defmodule PhoenixKitAI.Providers.BedrockConverse do
       %{
         "id" => use["toolUseId"],
         "type" => "function",
-        "function" => %{"name" => use["name"], "arguments" => Jason.encode!(use["input"] || %{})}
+        "function" => %{"name" => use["name"], "arguments" => JSON.encode!(use["input"] || %{})}
       }
     ]
   end

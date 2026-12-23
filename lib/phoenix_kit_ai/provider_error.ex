@@ -1,5 +1,7 @@
 defmodule PhoenixKitAI.ProviderError do
   @moduledoc false
+
+  alias PhoenixKitAI.Json
   # What a provider said when it refused a call.
   #
   # 1. The class its body names where the HTTP status alone misleads:
@@ -91,7 +93,7 @@ defmodule PhoenixKitAI.ProviderError do
   @doc false
   @spec parse(term()) :: map() | nil
   def parse(body) when is_binary(body) do
-    case Jason.decode(body) do
+    case Json.decode(body) do
       {:ok, %{"error" => %{} = error}} -> error
       {:ok, %{"error" => message}} when is_binary(message) -> %{"message" => message}
       _ -> nil

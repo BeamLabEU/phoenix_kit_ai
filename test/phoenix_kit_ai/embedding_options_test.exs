@@ -43,7 +43,7 @@ defmodule PhoenixKitAI.EmbeddingOptionsTest do
 
     Req.Test.stub(__MODULE__, fn conn ->
       {:ok, raw, conn} = Plug.Conn.read_body(conn)
-      body = Jason.decode!(raw)
+      body = JSON.decode!(raw)
       send(test, {:request_body, body})
       count = if is_list(body["input"]), do: length(body["input"]), else: 1
 
@@ -183,7 +183,7 @@ defmodule PhoenixKitAI.EmbeddingOptionsTest do
 
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        send(test, {:request_body, Jason.decode!(raw)})
+        send(test, {:request_body, JSON.decode!(raw)})
         Req.Test.json(conn, %{"data" => [%{"index" => 0, "embedding" => encoded}]})
       end)
 
@@ -372,7 +372,7 @@ defmodule PhoenixKitAI.EmbeddingOptionsTest do
 
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        send(test, {:request_body, Jason.decode!(raw)})
+        send(test, {:request_body, JSON.decode!(raw)})
 
         Req.Test.json(conn, %{
           "choices" => [%{"message" => %{"role" => "assistant", "content" => "ok"}}],
@@ -440,7 +440,7 @@ defmodule PhoenixKitAI.EmbeddingOptionsTest do
       # the first part answers only its second input's vector (index 1)
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        input = Jason.decode!(raw)["input"]
+        input = JSON.decode!(raw)["input"]
         send(test, {:request_body, input})
 
         data =
@@ -497,7 +497,7 @@ defmodule PhoenixKitAI.EmbeddingOptionsTest do
 
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        input = Jason.decode!(raw)["input"]
+        input = JSON.decode!(raw)["input"]
         send(test, {:request_body, input})
 
         data =
@@ -580,7 +580,7 @@ defmodule PhoenixKitAI.EmbeddingOptionsTest do
 
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        send(test, {:request_body, Jason.decode!(raw)})
+        send(test, {:request_body, JSON.decode!(raw)})
 
         Req.Test.json(conn, %{
           "choices" => [%{"message" => %{"role" => "assistant", "content" => answer}}],

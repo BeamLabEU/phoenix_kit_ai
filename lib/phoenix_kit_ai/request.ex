@@ -99,24 +99,30 @@ defmodule PhoenixKitAI.Request do
   @valid_statuses ~w(success error timeout)
   @valid_request_types ~w(text_completion chat embedding tts image image_edit vision transcription realtime)
 
-  @derive {Jason.Encoder,
-           only: [
-             :uuid,
-             :endpoint_name,
-             :prompt_name,
-             :slot_index,
-             :model,
-             :request_type,
-             :input_tokens,
-             :output_tokens,
-             :total_tokens,
-             :cost,
-             :latency_ms,
-             :status,
-             :error_message,
-             :metadata,
-             :inserted_at
-           ]}
+  @json_fields [
+    :uuid,
+    :endpoint_name,
+    :prompt_name,
+    :slot_index,
+    :model,
+    :request_type,
+    :input_tokens,
+    :output_tokens,
+    :total_tokens,
+    :cost,
+    :latency_ms,
+    :status,
+    :error_message,
+    :metadata,
+    :inserted_at
+  ]
+
+  @derive {JSON.Encoder, only: @json_fields}
+
+  # Jason is optional, and still what Phoenix encodes with unless the host says otherwise.
+  if Code.ensure_loaded?(Jason.Encoder) do
+    @derive {Jason.Encoder, only: @json_fields}
+  end
 
   schema "phoenix_kit_ai_requests" do
     # New endpoint system fields

@@ -55,7 +55,7 @@ defmodule PhoenixKitAI.AutomationNodesTest do
     ctx: ctx
   } do
     stub(
-      Jason.encode!(%{
+      JSON.encode!(%{
         "scores" => %{"beauty" => %{"score" => 7, "reason" => "r"}},
         "summary" => "s"
       })
@@ -95,7 +95,7 @@ defmodule PhoenixKitAI.AutomationNodesTest do
     ep: ep,
     ctx: ctx
   } do
-    stub(Jason.encode!(%{"summary" => "A red coat.", "subjects" => ["woman"], "mood" => "calm"}))
+    stub(JSON.encode!(%{"summary" => "A red coat.", "subjects" => ["woman"], "mood" => "calm"}))
 
     assert {:ok, %{"summary" => "A red coat.", "mood" => "calm", "model" => _, "text" => _}, _} =
              AutomationNodes.run_describe(
@@ -149,7 +149,7 @@ defmodule PhoenixKitAI.AutomationNodesTest do
   end
 
   test "tags are cleaned and capped", %{ep: ep, ctx: ctx} do
-    stub(Jason.encode!(%{"tags" => ["Red Coat", "rain", "rain", " ", "street"]}))
+    stub(JSON.encode!(%{"tags" => ["Red Coat", "rain", "rain", " ", "street"]}))
 
     assert {:ok, %{"tags" => ["red coat", "rain"]}, _} =
              AutomationNodes.run_tags(
@@ -189,7 +189,7 @@ defmodule PhoenixKitAI.AutomationNodesTest do
     assert {:error, {:fatal, :schema_required}} =
              AutomationNodes.run_describe(%{}, Map.put(settings, "schema", ""), ctx)
 
-    stub(Jason.encode!(%{"summary" => "no mood here"}))
+    stub(JSON.encode!(%{"summary" => "no mood here"}))
 
     assert {:error, {:schema_mismatch, ["mood"]}} =
              AutomationNodes.run_describe(%{}, Map.put(settings, "schema", @schema), ctx)
@@ -199,7 +199,7 @@ defmodule PhoenixKitAI.AutomationNodesTest do
     ep: ep,
     ctx: ctx
   } do
-    stub(Jason.encode!(%{"mood" => "calm"}))
+    stub(JSON.encode!(%{"mood" => "calm"}))
     stored = %{"endpoint" => ep.uuid, "image" => @png, "schema" => @schema}
     # The engine has filled in the format's default by the time the node runs.
     settings = Map.put(stored, "format", "text")
@@ -209,7 +209,7 @@ defmodule PhoenixKitAI.AutomationNodesTest do
   end
 
   test "tags that are not a list are an error, not an empty success", %{ep: ep, ctx: ctx} do
-    stub(Jason.encode!(%{"labels" => ["x"]}))
+    stub(JSON.encode!(%{"labels" => ["x"]}))
 
     assert {:error, {:schema_mismatch, ["tags"]}} =
              AutomationNodes.run_tags(%{}, %{"endpoint" => ep.uuid, "image" => @png}, ctx)

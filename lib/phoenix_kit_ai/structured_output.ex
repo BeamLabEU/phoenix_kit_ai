@@ -21,6 +21,8 @@ defmodule PhoenixKitAI.StructuredOutput do
   keys you depend on.
   """
 
+  alias PhoenixKitAI.Json
+
   @type format :: %{String.t() => term()} | nil
 
   @doc "Whether the caller asked for a JSON answer."
@@ -36,7 +38,7 @@ defmodule PhoenixKitAI.StructuredOutput do
     cond do
       is_map(opts[:schema]) ->
         {"Answer only with a JSON object matching this JSON Schema:\n" <>
-           Jason.encode!(opts[:schema]),
+           JSON.encode!(opts[:schema]),
          %{
            "type" => "json_schema",
            "json_schema" => %{
@@ -107,7 +109,7 @@ defmodule PhoenixKitAI.StructuredOutput do
   def parse(text, true), do: {:error, {:no_json_in_response, text}}
 
   defp decode(candidate) do
-    case Jason.decode(candidate) do
+    case Json.decode(candidate) do
       {:ok, json} when is_map(json) or is_list(json) -> {:ok, json}
       _ -> nil
     end

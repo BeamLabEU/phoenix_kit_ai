@@ -12,6 +12,7 @@ defmodule PhoenixKitAI.Web.Components.MessageContent do
   use Gettext, backend: PhoenixKitAI.Gettext
 
   alias PhoenixKit.Utils.Format
+  alias PhoenixKitAI.Json
   alias PhoenixKitAI.MessageParts
 
   @doc """
@@ -139,7 +140,7 @@ defmodule PhoenixKitAI.Web.Components.MessageContent do
   # known media part never reach here (they were matched above).
   defp other(value) do
     text =
-      case Jason.encode(value) do
+      case Json.encode(value) do
         {:ok, json} -> json
         {:error, _} -> inspect(value, limit: 20, printable_limit: 200)
       end

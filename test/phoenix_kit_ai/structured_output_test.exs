@@ -40,14 +40,14 @@ defmodule PhoenixKitAI.StructuredOutputTest do
 
     Req.Test.stub(__MODULE__, fn conn ->
       {:ok, raw, conn} = Plug.Conn.read_body(conn)
-      body = Jason.decode!(raw)
+      body = JSON.decode!(raw)
       send(test_pid, {:post, body})
 
       case answers.(body) do
         {status, payload} ->
           conn
           |> Plug.Conn.put_resp_content_type("application/json")
-          |> Plug.Conn.send_resp(status, Jason.encode!(payload))
+          |> Plug.Conn.send_resp(status, JSON.encode!(payload))
       end
     end)
   end

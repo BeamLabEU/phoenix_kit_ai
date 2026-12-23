@@ -365,7 +365,7 @@ defmodule PhoenixKitAI.RetentionSettingsTest do
       assert entry.actor_uuid == admin.user.uuid
       assert entry.permanent
       assert %{"key" => @key, "source" => "settings", "from" => nil} = entry.metadata
-      assert Jason.decode!(entry.metadata["to"])["content"] == %{"n" => 30, "unit" => "day"}
+      assert JSON.decode!(entry.metadata["to"])["content"] == %{"n" => 30, "unit" => "day"}
     end
 
     test "the change is broadcast with the document written", %{admin: admin} do

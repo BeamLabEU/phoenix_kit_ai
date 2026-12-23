@@ -133,7 +133,7 @@ defmodule PhoenixKitAI.RequestRulesTest do
         assert {:error, {:no_provider_for_params, []}} =
                  Completion.handle_error_status(
                    404,
-                   Jason.encode!(%{
+                   JSON.encode!(%{
                      "error" => %{"message" => "No endpoints for requested parameters: #{secret}"}
                    })
                  )
@@ -164,11 +164,11 @@ defmodule PhoenixKitAI.RequestRulesTest do
 
         {"POST", _} ->
           {:ok, raw, conn} = Plug.Conn.read_body(conn)
-          send(test_pid, {:body, Jason.decode!(raw)})
+          send(test_pid, {:body, JSON.decode!(raw)})
 
           conn
           |> Plug.Conn.put_resp_content_type("application/json")
-          |> Plug.Conn.send_resp(post_status, Jason.encode!(post_answer))
+          |> Plug.Conn.send_resp(post_status, JSON.encode!(post_answer))
       end
     end)
   end
@@ -518,7 +518,7 @@ defmodule PhoenixKitAI.RequestRulesTest do
 
     test "handle_error_status/2 maps only the parameters answer" do
       body =
-        Jason.encode!(%{
+        JSON.encode!(%{
           "error" => %{
             "message" => "No endpoints found that can handle the requested parameters."
           }
@@ -526,11 +526,11 @@ defmodule PhoenixKitAI.RequestRulesTest do
 
       assert {:error, {:no_provider_for_params, []}} = Completion.handle_error_status(404, body)
 
-      other = Jason.encode!(%{"error" => %{"message" => "Not Found"}})
+      other = JSON.encode!(%{"error" => %{"message" => "Not Found"}})
       assert {:error, {:api_error, 404}} = Completion.handle_error_status(404, other)
 
       # A model the provider does not serve has its own reason (`ProviderError.class/2`).
-      missing = Jason.encode!(%{"error" => %{"message" => "Model not found"}})
+      missing = JSON.encode!(%{"error" => %{"message" => "Model not found"}})
       assert {:error, :model_not_found} = Completion.handle_error_status(404, missing)
     end
   end

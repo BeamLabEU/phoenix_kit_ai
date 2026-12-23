@@ -29,6 +29,7 @@ defmodule PhoenixKitAI.OpenRouterClient do
   alias PhoenixKitAI.AIModel
   alias PhoenixKitAI.Capabilities
   alias PhoenixKitAI.Endpoint
+  alias PhoenixKitAI.Json
   alias PhoenixKitAI.Web.MessageShape
 
   require Logger
@@ -72,7 +73,7 @@ defmodule PhoenixKitAI.OpenRouterClient do
 
     case http_get(url, headers) do
       {:ok, %{status_code: 200, body: body}} ->
-        case Jason.decode(body) do
+        case Json.decode(body) do
           {:ok, %{"data" => data}} when is_list(data) ->
             Logger.debug("API key valid - found #{length(data)} models")
             {:ok, %{valid: true, models_count: length(data)}}
@@ -168,7 +169,7 @@ defmodule PhoenixKitAI.OpenRouterClient do
   defp get_data(url, headers) do
     case http_get(url, headers) do
       {:ok, %{status_code: 200, body: body}} ->
-        case Jason.decode(body) do
+        case Json.decode(body) do
           {:ok, %{"data" => data}} when is_map(data) -> {:ok, data}
           _ -> {:error, :invalid_response_format}
         end
@@ -233,7 +234,7 @@ defmodule PhoenixKitAI.OpenRouterClient do
 
     case http_get(url, headers) do
       {:ok, %{status_code: 200, body: body}} ->
-        case Jason.decode(body) do
+        case Json.decode(body) do
           {:ok, %{"data" => models}} when is_list(models) ->
             {:ok, normalize_models(models, model_type, kind)}
 
@@ -327,7 +328,7 @@ defmodule PhoenixKitAI.OpenRouterClient do
 
     case http_get(url, headers) do
       {:ok, %{status_code: 200, body: body}} ->
-        case Jason.decode(body) do
+        case Json.decode(body) do
           {:ok, %{"items" => items}} when is_list(items) ->
             {:ok, normalize_voices(items)}
 
@@ -391,7 +392,7 @@ defmodule PhoenixKitAI.OpenRouterClient do
 
     case http_get(url, headers) do
       {:ok, %{status_code: 200, body: body}} ->
-        case Jason.decode(body) do
+        case Json.decode(body) do
           {:ok, %{"voices" => voices}} when is_list(voices) ->
             {:ok, normalize_xai_voices(voices)}
 
@@ -553,11 +554,11 @@ defmodule PhoenixKitAI.OpenRouterClient do
   end
 
   defp parse_embedding_models(body) do
-    with {:ok, %{"data" => [_ | _] = data}} <- Jason.decode(body),
+    with {:ok, %{"data" => [_ | _] = data}} <- Json.decode(body),
          [_ | _] = models <- data |> Enum.map(&live_embedding_model/1) |> Enum.reject(&is_nil/1) do
       {:ok, models}
     else
-      {:error, %Jason.DecodeError{}} -> {:error, :invalid_json_response}
+      {:error, _not_json} -> {:error, :invalid_json_response}
       _other -> {:error, :invalid_response_format}
     end
   end
@@ -1156,7 +1157,7 @@ defmodule PhoenixKitAI.OpenRouterClient do
         # Req automatically decodes JSON, so encode it back to string for consistency
         body_string =
           if is_map(body) or is_list(body) do
-            Jason.encode!(body)
+            JSON.encode!(body)
           else
             to_string(body)
           end
@@ -1291,7 +1292,7 @@ defmodule PhoenixKitAI.OpenRouterClient do
 
   # `{:ok, rows, last_id}`, with `last_id` nil on the last page.
   defp decode_anthropic_page(body) do
-    case Jason.decode(body) do
+    case Json.decode(body) do
       {:ok, %{"data" => rows, "has_more" => true, "last_id" => last_id}}
       when is_list(rows) and is_binary(last_id) ->
         {:ok, rows, last_id}

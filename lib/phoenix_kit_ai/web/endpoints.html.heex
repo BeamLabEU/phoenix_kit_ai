@@ -1069,7 +1069,7 @@
               {gettext("Request Payload (sent to API)")}</:title>
             <:content>
               <div class="bg-base-300 p-3 rounded overflow-x-auto">
-                <pre class="text-xs font-mono whitespace-pre-wrap"><code>{Jason.encode!(MessageContent.payload(@selected_request.metadata["request_payload"]), pretty: true)}</code></pre>
+                <pre class="text-xs font-mono whitespace-pre-wrap"><code>{PhoenixKitAI.Json.encode_pretty!(MessageContent.payload(@selected_request.metadata["request_payload"]))}</code></pre>
               </div>
             </:content>
           </.accordion>
@@ -1082,7 +1082,7 @@
               {gettext("API Response (raw)")}</:title>
             <:content>
               <div class="bg-base-300 p-3 rounded overflow-x-auto">
-                <pre class="text-xs font-mono whitespace-pre-wrap"><code>{Jason.encode!(@selected_request.metadata["raw_response"], pretty: true)}</code></pre>
+                <pre class="text-xs font-mono whitespace-pre-wrap"><code>{PhoenixKitAI.Json.encode_pretty!(@selected_request.metadata["raw_response"])}</code></pre>
               </div>
             </:content>
           </.accordion>
@@ -1093,7 +1093,7 @@
             <:title><.icon name="hero-circle-stack" class="w-4 h-4 inline mr-1" /> {gettext("Database Record")}</:title>
             <:content>
               <div class="bg-base-300 p-3 rounded overflow-x-auto">
-              <pre class="text-xs font-mono whitespace-pre-wrap"><code>{Jason.encode!(Map.drop(@selected_request, [:metadata]) |> Map.put(:metadata, "...truncated..."), pretty: true)}</code></pre>
+              <pre class="text-xs font-mono whitespace-pre-wrap"><code>{PhoenixKitAI.Json.encode_pretty!(Map.drop(@selected_request, [:metadata]) |> Map.put(:metadata, "...truncated..."))}</code></pre>
               </div>
             </:content>
           </.accordion>

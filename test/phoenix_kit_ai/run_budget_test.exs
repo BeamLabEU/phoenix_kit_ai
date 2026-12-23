@@ -153,7 +153,7 @@ defmodule PhoenixKitAI.RunBudgetTest do
   end
 
   test "vision_batch with run: nil and a ceiling runs under its own run", %{endpoint: ep} do
-    stub(0.5, Jason.encode!(%{"ok" => true}))
+    stub(0.5, JSON.encode!(%{"ok" => true}))
 
     assert {:ok, %{counts: %{ok: 1}}} =
              PhoenixKitAI.vision_batch(ep.uuid, [@jpeg],
@@ -165,7 +165,7 @@ defmodule PhoenixKitAI.RunBudgetTest do
   end
 
   test "vision_batch stops on the run's ceiling with stopped: :run_budget", %{endpoint: ep} do
-    stub(0.5, Jason.encode!(%{"ok" => true}))
+    stub(0.5, JSON.encode!(%{"ok" => true}))
     items = for i <- 1..5, do: %{id: i, images: @jpeg <> <<i>>}
 
     assert {:ok, %{stopped: :run_budget, counts: counts, items: items}} =

@@ -29,7 +29,7 @@ defmodule PhoenixKitAI.MixProject do
           PhoenixKitAI.DataCase,
           PhoenixKitAI.LiveCase,
           PhoenixKitAI.ActivityLogAssertions,
-          ~r/^Jason\.Encoder\./
+          ~r/^(JSON|Jason)\.Encoder\./
         ]
       ],
 
@@ -157,6 +157,10 @@ defmodule PhoenixKitAI.MixProject do
       # is already in the tree through Req and Finch; named here because the
       # module calls it directly.
       {:mint, "~> 1.6"},
+
+      # Optional: our own code uses the built-in JSON module. Named so that the
+      # structs that derive an encoder are compiled after Jason where a host has it.
+      {:jason, "~> 1.4", optional: true},
 
       # Optional rustler pin so the transitive `mdex_native` NIF (via phoenix_kit,
       # a test dependency) can source-build on hosts where its precompiled variant

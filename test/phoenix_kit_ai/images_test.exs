@@ -93,7 +93,7 @@ defmodule PhoenixKitAI.ImagesTest do
 
         _ ->
           {:ok, raw, conn} = Plug.Conn.read_body(conn)
-          send(test_pid, {:post, conn.request_path, Jason.decode!(raw)})
+          send(test_pid, {:post, conn.request_path, JSON.decode!(raw)})
           Req.Test.json(conn, answer)
       end
     end)
@@ -575,7 +575,7 @@ defmodule PhoenixKitAI.ImagesTest do
 
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
         send(test_pid, {:post, conn.request_path, body})
 
         if Map.has_key?(body, "response_format") do
@@ -583,7 +583,7 @@ defmodule PhoenixKitAI.ImagesTest do
           |> Plug.Conn.put_resp_content_type("application/json")
           |> Plug.Conn.send_resp(
             400,
-            Jason.encode!(%{"error" => %{"message" => "response_format is not supported"}})
+            JSON.encode!(%{"error" => %{"message" => "response_format is not supported"}})
           )
         else
           Req.Test.json(conn, chat_answer(~s({"brand": "Snickers"})))
@@ -614,7 +614,7 @@ defmodule PhoenixKitAI.ImagesTest do
         "fields" => %{"ean" => "5000159461122", "best_before" => "2027-03-01", "extra" => "x"}
       }
 
-      stub(chat_answer(Jason.encode!(answer)))
+      stub(chat_answer(JSON.encode!(answer)))
       ep = endpoint_fixture(%{model: "google/gemini-2.5-flash"})
 
       assert {:ok,
@@ -661,7 +661,7 @@ defmodule PhoenixKitAI.ImagesTest do
       # language that is free text rather than a tag, a missing flag.
       stub(
         chat_answer(
-          Jason.encode!(%{
+          JSON.encode!(%{
             "text" => "SNICKERS",
             "blocks" => "n/a",
             "language" => "Alice Smith, account 123",
@@ -695,7 +695,7 @@ defmodule PhoenixKitAI.ImagesTest do
     end
 
     test "extract_text merges fields into a caller schema and keeps the base one otherwise" do
-      stub(chat_answer(Jason.encode!(%{"words" => 3, "fields" => %{"brand" => "X"}})))
+      stub(chat_answer(JSON.encode!(%{"words" => 3, "fields" => %{"brand" => "X"}})))
       ep = endpoint_fixture(%{model: "google/gemini-2.5-flash"})
       schema = %{"type" => "object", "properties" => %{"words" => %{"type" => "integer"}}}
 
@@ -717,7 +717,7 @@ defmodule PhoenixKitAI.ImagesTest do
     test "extract_text reads several images as pages and tolerates an empty page" do
       stub(
         chat_answer(
-          Jason.encode!(%{
+          JSON.encode!(%{
             "text" => "",
             "blocks" => [],
             "language" => "und",
@@ -741,7 +741,7 @@ defmodule PhoenixKitAI.ImagesTest do
     test "extract_text under one caller cache key still asks again when the fields change" do
       stub(
         chat_answer(
-          Jason.encode!(%{
+          JSON.encode!(%{
             "text" => "X",
             "blocks" => [],
             "language" => "en",
@@ -774,7 +774,7 @@ defmodule PhoenixKitAI.ImagesTest do
     test "compare turns the fixed-schema answer into a verdict" do
       stub(
         chat_answer(
-          Jason.encode!(%{
+          JSON.encode!(%{
             "same_subject" => true,
             "text_and_logos_preserved" => false,
             "unwanted_changes" => ["logo blurred"],
@@ -824,7 +824,7 @@ defmodule PhoenixKitAI.ImagesTest do
 
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
         send(test_pid, {:post, conn.request_path, body})
         Req.Test.json(conn, %{chat_answer("A bar.") | "model" => body["model"]})
       end)
@@ -1102,7 +1102,7 @@ defmodule PhoenixKitAI.ImagesTest do
         |> Plug.Conn.put_resp_content_type("application/json")
         |> Plug.Conn.send_resp(
           400,
-          Jason.encode!(%{
+          JSON.encode!(%{
             "error" => %{"message" => "Your request was rejected by the safety system"}
           })
         )
@@ -1244,7 +1244,7 @@ defmodule PhoenixKitAI.ImagesTest do
             Req.Test.json(
               conn,
               chat_answer(
-                Jason.encode!(%{
+                JSON.encode!(%{
                   "same_subject" => true,
                   "text_and_logos_preserved" => true,
                   "unwanted_changes" => [],
@@ -1305,7 +1305,7 @@ defmodule PhoenixKitAI.ImagesTest do
             Req.Test.json(
               conn,
               chat_answer(
-                Jason.encode!(%{
+                JSON.encode!(%{
                   "same_subject" => true,
                   "text_and_logos_preserved" => true,
                   "unwanted_changes" => [],
@@ -1337,7 +1337,7 @@ defmodule PhoenixKitAI.ImagesTest do
   describe "extract_text images_as:" do
     defp empty_text_answer do
       chat_answer(
-        Jason.encode!(%{
+        JSON.encode!(%{
           "text" => "",
           "blocks" => [],
           "language" => "und",

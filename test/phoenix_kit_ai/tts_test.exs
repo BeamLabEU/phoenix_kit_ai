@@ -52,7 +52,7 @@ defmodule PhoenixKitAI.TTSTest do
     Req.Test.stub(__MODULE__, fn conn ->
       conn
       |> Plug.Conn.put_resp_content_type("application/json")
-      |> Plug.Conn.send_resp(status, Jason.encode!(%{"audio_data" => Base.encode64(bytes)}))
+      |> Plug.Conn.send_resp(status, JSON.encode!(%{"audio_data" => Base.encode64(bytes)}))
     end)
   end
 
@@ -67,7 +67,7 @@ defmodule PhoenixKitAI.TTSTest do
     Req.Test.stub(__MODULE__, fn conn ->
       conn
       |> Plug.Conn.put_resp_content_type("application/json")
-      |> Plug.Conn.send_resp(status, Jason.encode!(body))
+      |> Plug.Conn.send_resp(status, JSON.encode!(body))
     end)
   end
 
@@ -272,14 +272,14 @@ defmodule PhoenixKitAI.TTSTest do
     test "Mistral endpoint sends the stored default as voice_id (documented field)" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
         # Mistral documents `voice_id`; the stored slug goes there, not `voice`.
         assert body["voice_id"] == "stored_voice"
         refute Map.has_key?(body, "voice")
 
         conn
         |> Plug.Conn.put_resp_content_type("application/json")
-        |> Plug.Conn.send_resp(200, Jason.encode!(%{"audio_data" => Base.encode64(@audio_bytes)}))
+        |> Plug.Conn.send_resp(200, JSON.encode!(%{"audio_data" => Base.encode64(@audio_bytes)}))
       end)
 
       # endpoint_fixture defaults to provider "mistral".
@@ -291,7 +291,7 @@ defmodule PhoenixKitAI.TTSTest do
     test "non-Mistral (OpenRouter) endpoint sends the stored default as voice" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
         # OpenRouter speaks through chat: the voice is in `audio`, not voice_id.
         assert body["audio"]["voice"] == "casual_male"
         refute Map.has_key?(body, "voice_id")
@@ -311,12 +311,12 @@ defmodule PhoenixKitAI.TTSTest do
     test "an explicit caller voice overrides the stored default" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
         assert body["voice"] == "caller_voice"
 
         conn
         |> Plug.Conn.put_resp_content_type("application/json")
-        |> Plug.Conn.send_resp(200, Jason.encode!(%{"audio_data" => Base.encode64(@audio_bytes)}))
+        |> Plug.Conn.send_resp(200, JSON.encode!(%{"audio_data" => Base.encode64(@audio_bytes)}))
       end)
 
       ep = endpoint_fixture(%{provider_settings: %{"voice" => "stored_voice"}})
@@ -329,7 +329,7 @@ defmodule PhoenixKitAI.TTSTest do
     test "sends model, input, response_format and only the present voice field" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
 
         assert body == %{
                  "model" => "voxtral-mini-tts-2603",
@@ -342,7 +342,7 @@ defmodule PhoenixKitAI.TTSTest do
 
         conn
         |> Plug.Conn.put_resp_content_type("application/json")
-        |> Plug.Conn.send_resp(200, Jason.encode!(%{"audio_data" => Base.encode64(@audio_bytes)}))
+        |> Plug.Conn.send_resp(200, JSON.encode!(%{"audio_data" => Base.encode64(@audio_bytes)}))
       end)
 
       ep = endpoint_fixture()
@@ -354,13 +354,13 @@ defmodule PhoenixKitAI.TTSTest do
     test "sends instructions for a gpt-4o-mini-tts endpoint (steerable OpenAI family)" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
 
         assert body["instructions"] == "Read this as Italian; keep a warm, upbeat tone."
 
         conn
         |> Plug.Conn.put_resp_content_type("application/json")
-        |> Plug.Conn.send_resp(200, Jason.encode!(%{"audio_data" => Base.encode64(@audio_bytes)}))
+        |> Plug.Conn.send_resp(200, JSON.encode!(%{"audio_data" => Base.encode64(@audio_bytes)}))
       end)
 
       ep = endpoint_fixture(%{provider: "openai", model: "gpt-4o-mini-tts"})
@@ -374,13 +374,13 @@ defmodule PhoenixKitAI.TTSTest do
     test "sends instructions for a dated gpt-4o-mini-tts snapshot" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
 
         assert body["instructions"] == "Read this as Italian; keep a warm, upbeat tone."
 
         conn
         |> Plug.Conn.put_resp_content_type("application/json")
-        |> Plug.Conn.send_resp(200, Jason.encode!(%{"audio_data" => Base.encode64(@audio_bytes)}))
+        |> Plug.Conn.send_resp(200, JSON.encode!(%{"audio_data" => Base.encode64(@audio_bytes)}))
       end)
 
       # OpenAI publishes dated snapshots of this family (e.g. pinned in an
@@ -397,13 +397,13 @@ defmodule PhoenixKitAI.TTSTest do
     test "omits instructions when the caller doesn't pass it" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
 
         refute Map.has_key?(body, "instructions")
 
         conn
         |> Plug.Conn.put_resp_content_type("application/json")
-        |> Plug.Conn.send_resp(200, Jason.encode!(%{"audio_data" => Base.encode64(@audio_bytes)}))
+        |> Plug.Conn.send_resp(200, JSON.encode!(%{"audio_data" => Base.encode64(@audio_bytes)}))
       end)
 
       ep = endpoint_fixture()
@@ -414,13 +414,13 @@ defmodule PhoenixKitAI.TTSTest do
     test "drops instructions for a Mistral voxtral endpoint instead of sending them (422 otherwise)" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
 
         refute Map.has_key?(body, "instructions")
 
         conn
         |> Plug.Conn.put_resp_content_type("application/json")
-        |> Plug.Conn.send_resp(200, Jason.encode!(%{"audio_data" => Base.encode64(@audio_bytes)}))
+        |> Plug.Conn.send_resp(200, JSON.encode!(%{"audio_data" => Base.encode64(@audio_bytes)}))
       end)
 
       # Mistral's voxtral-*-tts hard-fails the whole request with HTTP 422
@@ -437,13 +437,13 @@ defmodule PhoenixKitAI.TTSTest do
     test "drops instructions for OpenAI's older tts-1 (predates steering support)" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
 
         refute Map.has_key?(body, "instructions")
 
         conn
         |> Plug.Conn.put_resp_content_type("application/json")
-        |> Plug.Conn.send_resp(200, Jason.encode!(%{"audio_data" => Base.encode64(@audio_bytes)}))
+        |> Plug.Conn.send_resp(200, JSON.encode!(%{"audio_data" => Base.encode64(@audio_bytes)}))
       end)
 
       ep = endpoint_fixture(%{provider: "openai", model: "tts-1"})
@@ -468,7 +468,7 @@ defmodule PhoenixKitAI.TTSTest do
 
         conn
         |> Plug.Conn.put_resp_content_type("application/json")
-        |> Plug.Conn.send_resp(status, Jason.encode!(body))
+        |> Plug.Conn.send_resp(status, JSON.encode!(body))
       end)
     end
 
@@ -479,7 +479,7 @@ defmodule PhoenixKitAI.TTSTest do
     test "sends text/language/voice_id/output_format and decodes the response" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
 
         assert body == %{
                  "text" => "Bonjour",
@@ -490,7 +490,7 @@ defmodule PhoenixKitAI.TTSTest do
 
         conn
         |> Plug.Conn.put_resp_content_type("application/json")
-        |> Plug.Conn.send_resp(200, Jason.encode!(%{"audio" => Base.encode64(@audio_bytes)}))
+        |> Plug.Conn.send_resp(200, JSON.encode!(%{"audio" => Base.encode64(@audio_bytes)}))
       end)
 
       ep = xai_endpoint_fixture()
@@ -502,11 +502,11 @@ defmodule PhoenixKitAI.TTSTest do
     test "defaults language to auto when not provided" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        assert Jason.decode!(raw)["language"] == "auto"
+        assert JSON.decode!(raw)["language"] == "auto"
 
         conn
         |> Plug.Conn.put_resp_content_type("application/json")
-        |> Plug.Conn.send_resp(200, Jason.encode!(%{"audio" => Base.encode64(@audio_bytes)}))
+        |> Plug.Conn.send_resp(200, JSON.encode!(%{"audio" => Base.encode64(@audio_bytes)}))
       end)
 
       ep = xai_endpoint_fixture()
@@ -516,11 +516,11 @@ defmodule PhoenixKitAI.TTSTest do
     test "accepts :voice as a voice_id alias" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        assert Jason.decode!(raw)["voice_id"] == "leo"
+        assert JSON.decode!(raw)["voice_id"] == "leo"
 
         conn
         |> Plug.Conn.put_resp_content_type("application/json")
-        |> Plug.Conn.send_resp(200, Jason.encode!(%{"audio" => Base.encode64(@audio_bytes)}))
+        |> Plug.Conn.send_resp(200, JSON.encode!(%{"audio" => Base.encode64(@audio_bytes)}))
       end)
 
       ep = xai_endpoint_fixture()
@@ -530,7 +530,7 @@ defmodule PhoenixKitAI.TTSTest do
     test "passes sample_rate/bit_rate/speed through when present" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        body = Jason.decode!(raw)
+        body = JSON.decode!(raw)
 
         assert body["output_format"] == %{
                  "codec" => "wav",
@@ -542,7 +542,7 @@ defmodule PhoenixKitAI.TTSTest do
 
         conn
         |> Plug.Conn.put_resp_content_type("application/json")
-        |> Plug.Conn.send_resp(200, Jason.encode!(%{"audio" => Base.encode64(@audio_bytes)}))
+        |> Plug.Conn.send_resp(200, JSON.encode!(%{"audio" => Base.encode64(@audio_bytes)}))
       end)
 
       ep = xai_endpoint_fixture()
@@ -576,7 +576,7 @@ defmodule PhoenixKitAI.TTSTest do
       Req.Test.stub(__MODULE__, fn conn ->
         conn
         |> Plug.Conn.put_resp_content_type("application/json")
-        |> Plug.Conn.send_resp(200, Jason.encode!(%{"audio" => "!!!not-base64!!!"}))
+        |> Plug.Conn.send_resp(200, JSON.encode!(%{"audio" => "!!!not-base64!!!"}))
       end)
 
       ep = xai_endpoint_fixture()
@@ -608,11 +608,11 @@ defmodule PhoenixKitAI.TTSTest do
     test "a named integration connection (xai:my-key) still dispatches to the xAI branch" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        assert Jason.decode!(raw)["text"] == "Bonjour"
+        assert JSON.decode!(raw)["text"] == "Bonjour"
 
         conn
         |> Plug.Conn.put_resp_content_type("application/json")
-        |> Plug.Conn.send_resp(200, Jason.encode!(%{"audio" => Base.encode64(@audio_bytes)}))
+        |> Plug.Conn.send_resp(200, JSON.encode!(%{"audio" => Base.encode64(@audio_bytes)}))
       end)
 
       ep = xai_endpoint_fixture(%{provider: "xai:personal"})
@@ -622,11 +622,11 @@ defmodule PhoenixKitAI.TTSTest do
     test "with_timestamps: true is sent through" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        assert Jason.decode!(raw)["with_timestamps"] == true
+        assert JSON.decode!(raw)["with_timestamps"] == true
 
         conn
         |> Plug.Conn.put_resp_content_type("application/json")
-        |> Plug.Conn.send_resp(200, Jason.encode!(%{"audio" => Base.encode64(@audio_bytes)}))
+        |> Plug.Conn.send_resp(200, JSON.encode!(%{"audio" => Base.encode64(@audio_bytes)}))
       end)
 
       ep = xai_endpoint_fixture()
@@ -636,11 +636,11 @@ defmodule PhoenixKitAI.TTSTest do
     test "with_timestamps omitted sends no such field" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        refute Map.has_key?(Jason.decode!(raw), "with_timestamps")
+        refute Map.has_key?(JSON.decode!(raw), "with_timestamps")
 
         conn
         |> Plug.Conn.put_resp_content_type("application/json")
-        |> Plug.Conn.send_resp(200, Jason.encode!(%{"audio" => Base.encode64(@audio_bytes)}))
+        |> Plug.Conn.send_resp(200, JSON.encode!(%{"audio" => Base.encode64(@audio_bytes)}))
       end)
 
       ep = xai_endpoint_fixture()
@@ -716,7 +716,7 @@ defmodule PhoenixKitAI.TTSTest do
 
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        send(test_pid, {:post, conn.request_path, Jason.decode!(raw)})
+        send(test_pid, {:post, conn.request_path, JSON.decode!(raw)})
         sse_audio(conn, @pcm, 0.000115)
       end)
 
@@ -757,7 +757,7 @@ defmodule PhoenixKitAI.TTSTest do
       Req.Test.stub(__MODULE__, fn conn ->
         body =
           "data: " <>
-            Jason.encode!(%{"error" => %{"code" => 400, "message" => "Audio not supported"}}) <>
+            JSON.encode!(%{"error" => %{"code" => 400, "message" => "Audio not supported"}}) <>
             "\n\n"
 
         Plug.Conn.send_resp(conn, 200, body)
@@ -792,7 +792,7 @@ defmodule PhoenixKitAI.TTSTest do
     ]
 
     body =
-      Enum.map_join(events, "", &("data: " <> Jason.encode!(&1) <> "\n\n")) <> "data: [DONE]\n\n"
+      Enum.map_join(events, "", &("data: " <> JSON.encode!(&1) <> "\n\n")) <> "data: [DONE]\n\n"
 
     conn
     |> Plug.Conn.put_resp_content_type("text/event-stream")
