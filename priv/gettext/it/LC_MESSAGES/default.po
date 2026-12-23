@@ -4488,57 +4488,57 @@ msgid "AI results waiting for a person to confirm or reject them"
 msgstr "Risultati dell'IA in attesa che una persona li confermi o li rifiuti"
 
 #: lib/phoenix_kit_ai/web/lab.ex:218
-#: lib/phoenix_kit_ai/web/reviews.ex:201
+#: lib/phoenix_kit_ai/web/reviews.ex:211
 #, elixir-autogen, elixir-format
 msgid "All"
 msgstr "Tutte"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:364
+#: lib/phoenix_kit_ai/web/reviews.ex:379
 #, elixir-autogen, elixir-format
 msgid "Confirm"
 msgstr "Conferma"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:199
+#: lib/phoenix_kit_ai/web/reviews.ex:209
 #, elixir-autogen, elixir-format
 msgid "Confirmed"
 msgstr "Confermata"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:345
+#: lib/phoenix_kit_ai/web/reviews.ex:360
 #, elixir-autogen, elixir-format
 msgid "Decided %{at}"
 msgstr "Decisa %{at}"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:316
+#: lib/phoenix_kit_ai/web/reviews.ex:331
 #, elixir-autogen, elixir-format
 msgid "No reviews here."
 msgstr "Nessuna revisione qui."
 
-#: lib/phoenix_kit_ai/web/reviews.ex:361
+#: lib/phoenix_kit_ai/web/reviews.ex:376
 #, elixir-autogen, elixir-format
 msgid "Note (optional)"
 msgstr "Nota (facoltativa)"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:198
+#: lib/phoenix_kit_ai/web/reviews.ex:208
 #, elixir-autogen, elixir-format
 msgid "Pending"
 msgstr "In attesa"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:367
+#: lib/phoenix_kit_ai/web/reviews.ex:382
 #, elixir-autogen, elixir-format
 msgid "Reject"
 msgstr "Rifiuta"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:200
+#: lib/phoenix_kit_ai/web/reviews.ex:210
 #, elixir-autogen, elixir-format
 msgid "Rejected"
 msgstr "Rifiutata"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:138
+#: lib/phoenix_kit_ai/web/reviews.ex:142
 #, elixir-autogen, elixir-format
 msgid "Review confirmed"
 msgstr "Revisione confermata"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:141
+#: lib/phoenix_kit_ai/web/reviews.ex:145
 #, elixir-autogen, elixir-format
 msgid "Review rejected"
 msgstr "Revisione rifiutata"
@@ -4549,28 +4549,28 @@ msgstr "Revisione rifiutata"
 msgid "Reviews"
 msgstr "Revisioni"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:307
+#: lib/phoenix_kit_ai/web/reviews.ex:322
 #, elixir-autogen, elixir-format
 msgid "Show every kind"
 msgstr "Mostra tutti i tipi"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:151
+#: lib/phoenix_kit_ai/web/reviews.ex:155
 #, elixir-autogen, elixir-format
 msgid "The app could not apply this decision; the review is still pending"
 msgstr "L'app non ha potuto applicare questa decisione; la revisione è ancora in attesa"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:158
+#: lib/phoenix_kit_ai/web/reviews.ex:162
 #, elixir-autogen, elixir-format
 msgid "The review could not be decided"
 msgstr "Non è stato possibile decidere la revisione"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:144
+#: lib/phoenix_kit_ai/web/reviews.ex:148
 #, elixir-autogen, elixir-format
 msgid "This review has already been decided"
 msgstr "Questa revisione è già stata decisa"
 
 #: lib/phoenix_kit_ai/web/reviews.ex:101
-#: lib/phoenix_kit_ai/web/reviews.ex:155
+#: lib/phoenix_kit_ai/web/reviews.ex:159
 #, elixir-autogen, elixir-format
 msgid "You may not decide AI reviews"
 msgstr "Non puoi decidere le revisioni dell'IA"
@@ -4585,7 +4585,7 @@ msgstr "Conferma o rifiuta i risultati dell'IA in attesa in IA → Revisioni"
 msgid "Decide AI reviews"
 msgstr "Decidere le revisioni dell'IA"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:312
+#: lib/phoenix_kit_ai/web/reviews.ex:327
 #, elixir-autogen, elixir-format
 msgid "You can see the reviews; deciding them needs the permission to decide AI reviews."
 msgstr "Puoi vedere le revisioni; per deciderle ti serve il permesso di decidere le revisioni dell'IA."
@@ -5691,17 +5691,17 @@ msgstr "Due criteri hanno la stessa chiave"
 msgid "e.g. NextBit, Novita"
 msgstr "es. NextBit, Novita"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:340
+#: lib/phoenix_kit_ai/web/reviews.ex:355
 #, elixir-autogen, elixir-format
 msgid "Payload"
 msgstr "Contenuto"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:377
+#: lib/phoenix_kit_ai/web/reviews.ex:392
 #, elixir-autogen, elixir-format
 msgid "reviews"
 msgstr "revisioni"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:248
+#: lib/phoenix_kit_ai/web/reviews.ex:259
 #, elixir-autogen, elixir-format
 msgid "…and %{count} more field"
 msgid_plural "…and %{count} more fields"

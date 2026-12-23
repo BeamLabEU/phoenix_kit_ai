@@ -4488,57 +4488,57 @@ msgid "AI results waiting for a person to confirm or reject them"
 msgstr "Tehisintellekti tulemused, mis ootavad, et keegi need kinnitaks või tagasi lükkaks"
 
 #: lib/phoenix_kit_ai/web/lab.ex:218
-#: lib/phoenix_kit_ai/web/reviews.ex:201
+#: lib/phoenix_kit_ai/web/reviews.ex:211
 #, elixir-autogen, elixir-format
 msgid "All"
 msgstr "Kõik"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:364
+#: lib/phoenix_kit_ai/web/reviews.ex:379
 #, elixir-autogen, elixir-format
 msgid "Confirm"
 msgstr "Kinnita"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:199
+#: lib/phoenix_kit_ai/web/reviews.ex:209
 #, elixir-autogen, elixir-format
 msgid "Confirmed"
 msgstr "Kinnitatud"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:345
+#: lib/phoenix_kit_ai/web/reviews.ex:360
 #, elixir-autogen, elixir-format
 msgid "Decided %{at}"
 msgstr "Otsustatud %{at}"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:316
+#: lib/phoenix_kit_ai/web/reviews.ex:331
 #, elixir-autogen, elixir-format
 msgid "No reviews here."
 msgstr "Siin ülevaatusi pole."
 
-#: lib/phoenix_kit_ai/web/reviews.ex:361
+#: lib/phoenix_kit_ai/web/reviews.ex:376
 #, elixir-autogen, elixir-format
 msgid "Note (optional)"
 msgstr "Märkus (valikuline)"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:198
+#: lib/phoenix_kit_ai/web/reviews.ex:208
 #, elixir-autogen, elixir-format
 msgid "Pending"
 msgstr "Ootel"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:367
+#: lib/phoenix_kit_ai/web/reviews.ex:382
 #, elixir-autogen, elixir-format
 msgid "Reject"
 msgstr "Lükka tagasi"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:200
+#: lib/phoenix_kit_ai/web/reviews.ex:210
 #, elixir-autogen, elixir-format
 msgid "Rejected"
 msgstr "Tagasi lükatud"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:138
+#: lib/phoenix_kit_ai/web/reviews.ex:142
 #, elixir-autogen, elixir-format
 msgid "Review confirmed"
 msgstr "Ülevaatus kinnitatud"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:141
+#: lib/phoenix_kit_ai/web/reviews.ex:145
 #, elixir-autogen, elixir-format
 msgid "Review rejected"
 msgstr "Ülevaatus tagasi lükatud"
@@ -4549,28 +4549,28 @@ msgstr "Ülevaatus tagasi lükatud"
 msgid "Reviews"
 msgstr "Ülevaatused"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:307
+#: lib/phoenix_kit_ai/web/reviews.ex:322
 #, elixir-autogen, elixir-format
 msgid "Show every kind"
 msgstr "Näita kõiki liike"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:151
+#: lib/phoenix_kit_ai/web/reviews.ex:155
 #, elixir-autogen, elixir-format
 msgid "The app could not apply this decision; the review is still pending"
 msgstr "Rakendus ei saanud seda otsust rakendada; ülevaatus on endiselt ootel"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:158
+#: lib/phoenix_kit_ai/web/reviews.ex:162
 #, elixir-autogen, elixir-format
 msgid "The review could not be decided"
 msgstr "Ülevaatust ei õnnestunud otsustada"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:144
+#: lib/phoenix_kit_ai/web/reviews.ex:148
 #, elixir-autogen, elixir-format
 msgid "This review has already been decided"
 msgstr "See ülevaatus on juba otsustatud"
 
 #: lib/phoenix_kit_ai/web/reviews.ex:101
-#: lib/phoenix_kit_ai/web/reviews.ex:155
+#: lib/phoenix_kit_ai/web/reviews.ex:159
 #, elixir-autogen, elixir-format
 msgid "You may not decide AI reviews"
 msgstr "Sa ei tohi tehisintellekti ülevaatusi otsustada"
@@ -4585,7 +4585,7 @@ msgstr "Kinnita või lükka tagasi tehisintellekti tulemused, mis ootavad lehel 
 msgid "Decide AI reviews"
 msgstr "Tehisintellekti ülevaatuste otsustamine"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:312
+#: lib/phoenix_kit_ai/web/reviews.ex:327
 #, elixir-autogen, elixir-format
 msgid "You can see the reviews; deciding them needs the permission to decide AI reviews."
 msgstr "Sa näed ülevaatusi; nende otsustamiseks on vaja tehisintellekti ülevaatuste otsustamise õigust."
@@ -5691,17 +5691,17 @@ msgstr "Kahel kriteeriumil on sama võti"
 msgid "e.g. NextBit, Novita"
 msgstr "nt NextBit, Novita"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:340
+#: lib/phoenix_kit_ai/web/reviews.ex:355
 #, elixir-autogen, elixir-format
 msgid "Payload"
 msgstr "Sisu"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:377
+#: lib/phoenix_kit_ai/web/reviews.ex:392
 #, elixir-autogen, elixir-format
 msgid "reviews"
 msgstr "ülevaatust"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:248
+#: lib/phoenix_kit_ai/web/reviews.ex:259
 #, elixir-autogen, elixir-format
 msgid "…and %{count} more field"
 msgid_plural "…and %{count} more fields"

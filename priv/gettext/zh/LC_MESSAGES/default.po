@@ -4458,57 +4458,57 @@ msgid "AI results waiting for a person to confirm or reject them"
 msgstr "等待人工确认或拒绝的 AI 结果"
 
 #: lib/phoenix_kit_ai/web/lab.ex:218
-#: lib/phoenix_kit_ai/web/reviews.ex:201
+#: lib/phoenix_kit_ai/web/reviews.ex:211
 #, elixir-autogen, elixir-format
 msgid "All"
 msgstr "全部"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:364
+#: lib/phoenix_kit_ai/web/reviews.ex:379
 #, elixir-autogen, elixir-format
 msgid "Confirm"
 msgstr "确认"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:199
+#: lib/phoenix_kit_ai/web/reviews.ex:209
 #, elixir-autogen, elixir-format
 msgid "Confirmed"
 msgstr "已确认"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:345
+#: lib/phoenix_kit_ai/web/reviews.ex:360
 #, elixir-autogen, elixir-format
 msgid "Decided %{at}"
 msgstr "决定于 %{at}"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:316
+#: lib/phoenix_kit_ai/web/reviews.ex:331
 #, elixir-autogen, elixir-format
 msgid "No reviews here."
 msgstr "这里没有审核。"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:361
+#: lib/phoenix_kit_ai/web/reviews.ex:376
 #, elixir-autogen, elixir-format
 msgid "Note (optional)"
 msgstr "备注（可选）"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:198
+#: lib/phoenix_kit_ai/web/reviews.ex:208
 #, elixir-autogen, elixir-format
 msgid "Pending"
 msgstr "待处理"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:367
+#: lib/phoenix_kit_ai/web/reviews.ex:382
 #, elixir-autogen, elixir-format
 msgid "Reject"
 msgstr "拒绝"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:200
+#: lib/phoenix_kit_ai/web/reviews.ex:210
 #, elixir-autogen, elixir-format
 msgid "Rejected"
 msgstr "已拒绝"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:138
+#: lib/phoenix_kit_ai/web/reviews.ex:142
 #, elixir-autogen, elixir-format
 msgid "Review confirmed"
 msgstr "审核已确认"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:141
+#: lib/phoenix_kit_ai/web/reviews.ex:145
 #, elixir-autogen, elixir-format
 msgid "Review rejected"
 msgstr "审核已拒绝"
@@ -4519,28 +4519,28 @@ msgstr "审核已拒绝"
 msgid "Reviews"
 msgstr "审核"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:307
+#: lib/phoenix_kit_ai/web/reviews.ex:322
 #, elixir-autogen, elixir-format
 msgid "Show every kind"
 msgstr "显示所有类型"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:151
+#: lib/phoenix_kit_ai/web/reviews.ex:155
 #, elixir-autogen, elixir-format
 msgid "The app could not apply this decision; the review is still pending"
 msgstr "应用无法执行此决定；审核仍待处理"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:158
+#: lib/phoenix_kit_ai/web/reviews.ex:162
 #, elixir-autogen, elixir-format
 msgid "The review could not be decided"
 msgstr "无法对该审核作出决定"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:144
+#: lib/phoenix_kit_ai/web/reviews.ex:148
 #, elixir-autogen, elixir-format
 msgid "This review has already been decided"
 msgstr "该审核已作出决定"
 
 #: lib/phoenix_kit_ai/web/reviews.ex:101
-#: lib/phoenix_kit_ai/web/reviews.ex:155
+#: lib/phoenix_kit_ai/web/reviews.ex:159
 #, elixir-autogen, elixir-format
 msgid "You may not decide AI reviews"
 msgstr "您无权对 AI 审核作出决定"
@@ -4555,7 +4555,7 @@ msgstr "确认或拒绝在 AI → 审核 中等待的 AI 结果"
 msgid "Decide AI reviews"
 msgstr "决定 AI 审核"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:312
+#: lib/phoenix_kit_ai/web/reviews.ex:327
 #, elixir-autogen, elixir-format
 msgid "You can see the reviews; deciding them needs the permission to decide AI reviews."
 msgstr "您可以查看审核；要对其作出决定，需要“决定 AI 审核”权限。"
@@ -5659,17 +5659,17 @@ msgstr "两个标准的键相同"
 msgid "e.g. NextBit, Novita"
 msgstr "例如 NextBit, Novita"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:340
+#: lib/phoenix_kit_ai/web/reviews.ex:355
 #, elixir-autogen, elixir-format
 msgid "Payload"
 msgstr "内容"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:377
+#: lib/phoenix_kit_ai/web/reviews.ex:392
 #, elixir-autogen, elixir-format
 msgid "reviews"
 msgstr "条审核"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:248
+#: lib/phoenix_kit_ai/web/reviews.ex:259
 #, elixir-autogen, elixir-format
 msgid "…and %{count} more field"
 msgid_plural "…and %{count} more fields"

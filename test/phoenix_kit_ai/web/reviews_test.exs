@@ -176,7 +176,7 @@ defmodule PhoenixKitAI.Web.ReviewsTest do
 
       view |> element("#ai-reviews-load-more button") |> render_click()
 
-      assert has_element?(view, "#ai-review-#{List.last(reviews).uuid}")
+      for r <- reviews, do: assert(has_element?(view, "#ai-review-#{r.uuid}"))
       assert has_element?(view, "#ai-reviews-load-more", "Showing 55 of 55 reviews")
       refute has_element?(view, "#ai-reviews-load-more button")
     end
@@ -199,9 +199,7 @@ defmodule PhoenixKitAI.Web.ReviewsTest do
       view = open(conn, owner)
 
       summary = view |> element("#ai-review-#{r.uuid} [data-summary]") |> render()
-      assert summary =~ "n: 3"
-      assert summary =~ "tags: [&quot;a&quot;,&quot;b&quot;]"
-      assert summary =~ "title: Blue chair"
+      assert summary =~ "n: 3\ntags: [&quot;a&quot;,&quot;b&quot;]\ntitle: Blue chair"
       assert has_element?(view, "#ai-review-#{r.uuid} details[data-payload] pre", "Blue chair")
     end
 
@@ -221,6 +219,9 @@ defmodule PhoenixKitAI.Web.ReviewsTest do
       assert hd(lines) == "k01: 1"
       assert List.last(lines) == "…and 2 more fields"
 
+      # Shapes a stored (JSON) payload never has still render, not crash.
+      assert Page.payload_summary(%{{:a, :b} => 1}) == "{:a, :b}: 1"
+      assert Page.payload_summary(~D[2026-01-01]) == ~s("2026-01-01")
       assert Page.payload_summary(nil) == ""
       assert Page.payload_summary(%{}) == ""
       assert Page.payload_json(%{}) == nil

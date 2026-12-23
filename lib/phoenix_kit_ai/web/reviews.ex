@@ -105,10 +105,14 @@ defmodule PhoenixKitAI.Web.Reviews do
   def handle_event("decide", _params, socket), do: {:noreply, socket}
 
   # The next page: the list is read again with a larger limit, so rows
-  # decided or added meanwhile are neither skipped nor shown twice.
+  # decided or added meanwhile are neither skipped nor shown twice. The
+  # limit grows from what is shown, so a review added between the list and
+  # its count cannot leave the button doing nothing.
   def handle_event("load_more", _params, socket) do
-    if socket.assigns.limit < socket.assigns.total do
-      {:noreply, socket |> assign(:limit, socket.assigns.limit + @page_size) |> load()}
+    shown = length(socket.assigns.reviews)
+
+    if shown < socket.assigns.total do
+      {:noreply, socket |> assign(:limit, shown + @page_size) |> load()}
     else
       {:noreply, socket}
     end
@@ -165,7 +169,13 @@ defmodule PhoenixKitAI.Web.Reviews do
       end)
 
     socket
-    |> assign(:reviews, list(filters, socket.assigns.limit, list_order(socket.assigns.status)))
+    |> assign(
+      :reviews,
+      filters
+      |> list(socket.assigns.limit, list_order(socket.assigns.status))
+      # A row that moved between two chunks would otherwise show twice.
+      |> Enum.uniq_by(& &1.uuid)
+    )
     |> assign(:total, Reviews.count(filters))
     |> assign(:pending_count, Reviews.count(status: "pending"))
   rescue
@@ -236,11 +246,12 @@ defmodule PhoenixKitAI.Web.Reviews do
   # order, a nested value as compact JSON, each cut; past the first
   # `@summary_fields` fields, a line says how many more there are.
   @spec payload_summary(term()) :: String.t()
-  def payload_summary(payload) when is_map(payload) and map_size(payload) > 0 do
-    fields = payload |> Enum.sort_by(fn {key, _} -> to_string(key) end)
+  def payload_summary(payload)
+      when is_map(payload) and not is_struct(payload) and map_size(payload) > 0 do
+    fields = Enum.sort_by(payload, fn {key, _} -> key_text(key) end)
     {shown, rest} = Enum.split(fields, @summary_fields)
 
-    lines = Enum.map(shown, fn {key, value} -> "#{key}: #{field_text(value)}" end)
+    lines = Enum.map(shown, fn {key, value} -> "#{key_text(key)}: #{field_text(value)}" end)
 
     more =
       if rest == [],
@@ -252,6 +263,10 @@ defmodule PhoenixKitAI.Web.Reviews do
 
   def payload_summary(payload) when payload in [nil, %{}], do: ""
   def payload_summary(payload), do: field_text(payload)
+
+  defp key_text(key) when is_binary(key), do: key
+  defp key_text(key) when is_atom(key) or is_number(key), do: to_string(key)
+  defp key_text(key), do: inspect(key)
 
   defp field_text(value) when is_binary(value), do: cut(value)
   defp field_text(nil), do: "—"
@@ -336,7 +351,7 @@ defmodule PhoenixKitAI.Web.Reviews do
 
           <p class="text-sm break-words whitespace-pre-line" data-summary>{summary(review)}</p>
 
-          <details :if={payload_json(review.payload)} class="text-xs" data-payload>
+          <details :if={review.payload not in [nil, %{}]} class="text-xs" data-payload>
             <summary class="cursor-pointer text-base-content/60">{gettext("Payload")}</summary>
             <pre class="mt-1 max-h-96 overflow-auto rounded bg-base-200 p-2 whitespace-pre-wrap break-all">{payload_json(review.payload)}</pre>
           </details>
