@@ -105,8 +105,8 @@ defmodule PhoenixKitAI.AutomationNodes do
 
   defp result_fields("ai.video_frames"),
     do: [
-      {"frames", "list of JPEG frames, for Describe's Image(s)"},
-      {"audio", "the soundtrack (MP3), for Transcribe; empty without sound"},
+      {"frames", "list of JPEG frames (file ids, or data), for Describe's Image(s)"},
+      {"audio", "the soundtrack (MP3, a file id or data), for Transcribe; empty without sound"},
       {"duration", "seconds"}
     ]
 
@@ -123,6 +123,7 @@ defmodule PhoenixKitAI.AutomationNodes do
       {"count", "how many vectors (sentences or entries)"},
       {"dimensions", "how many numbers in each"},
       {"space", "model:dimensions, which vectors compare"},
+      {"normalized", "true when scaled to length 1"},
       {"model", "the model"}
     ]
 
@@ -315,7 +316,8 @@ defmodule PhoenixKitAI.AutomationNodes do
             type: :boolean,
             default: true
           },
-          %{key: "reasoning_off", label: "Reasoning off", type: :boolean, default: false}
+          %{key: "reasoning_off", label: "Reasoning off", type: :boolean, default: false},
+          @fallbacks
         ],
         sample: %{"text" => "…"}
       },
@@ -363,6 +365,14 @@ defmodule PhoenixKitAI.AutomationNodes do
             type: :select,
             default: "document",
             options: [{"Document", "document"}, {"Query", "query"}]
+          },
+          %{
+            key: "normalize",
+            label: "Normalise vectors (length 1)",
+            type: :boolean,
+            default: true,
+            help:
+              "Scales each vector to length 1, so a dot product is the cosine similarity. Most models already answer so; for one that does not, vectors saved before and after a change of this setting do not compare."
           }
         ],
         sample: %{"dimensions" => 1536, "model" => "openai/text-embedding-3-small"}
@@ -373,7 +383,7 @@ defmodule PhoenixKitAI.AutomationNodes do
         description:
           "Evenly spaced frames of a video, and its soundtrack, for models that don't take video.",
         details:
-          "Takes a video (a Media library file, a URL or a data URL), and with ffmpeg on the server cuts N evenly spaced frames (JPEG) and the soundtrack (MP3, empty when the video has none). Put frames into Describe's Image(s) to have a vision model look at the video, and audio into Transcribe for what is said. Nothing is stored and no AI is called; the frames travel with the item, so keep them few and small. Needs ffmpeg and ffprobe installed on the server.",
+          "Takes a video (a Media library file, a URL or a data URL), and with ffmpeg on the server cuts N evenly spaced frames (JPEG) and the soundtrack (MP3, empty when the video has none). Put frames into Describe's Image(s) to have a vision model look at the video, and audio into Transcribe for what is said. The frames and sound are kept as files in a hidden media library and the item carries their ids (or, if you choose, the data itself, for short clips). No AI is called. Needs ffmpeg and ffprobe installed on the server.",
         category: "AI",
         icon: "hero-film",
         run: {__MODULE__, :run_video_frames},
@@ -389,9 +399,21 @@ defmodule PhoenixKitAI.AutomationNodes do
           },
           %{key: "frames", label: "Frames", type: :integer, default: 8},
           %{key: "width", label: "Frame width (pixels)", type: :integer, default: 640},
-          %{key: "audio", label: "Also the sound", type: :boolean, default: true}
+          %{key: "audio", label: "Also the sound", type: :boolean, default: true},
+          %{
+            key: "keep",
+            label: "Keep frames and sound as",
+            type: :select,
+            default: "files",
+            options: [
+              {"Files in the media library (the item carries their ids)", "files"},
+              {"Data in the item (short clips only)", "inline"}
+            ],
+            help:
+              "Files keep the item small: every later step copies the item, so frames carried inline cost megabytes per step. They go to a hidden library, \"AI automation media\", and need storage set up."
+          }
         ],
-        sample: %{"frames" => ["data:image/jpeg;base64,…"], "duration" => 12.4}
+        sample: %{"frames" => ["01a2…-uuid"], "duration" => 12.4}
       },
       %{
         key: "ai.transcribe",
@@ -436,6 +458,7 @@ defmodule PhoenixKitAI.AutomationNodes do
              s["endpoint"],
              images,
              common(s, ctx) ++
+               vision_retry() ++
                opt(:prompt, blank(prompt)) ++ opt(:schema, schema) ++ fallbacks(s)
            ) do
       with :ok <- fits_schema(r[:json], schema) do
@@ -542,6 +565,7 @@ defmodule PhoenixKitAI.AutomationNodes do
              subject,
              criteria,
              common(s, ctx) ++
+               vision_retry() ++
                opt(:instructions, blank(s["instructions"])) ++ [reasons: s["reasons"] != false]
            ) do
       scores =
@@ -571,6 +595,7 @@ defmodule PhoenixKitAI.AutomationNodes do
              subject,
              List.wrap(s["labels"]),
              common(s, ctx) ++
+               vision_retry() ++
                [multi: s["multi"] == true, min_confidence: s["min_confidence"] || 0] ++
                opt(:instructions, blank(s["instructions"]))
            ) do
@@ -606,7 +631,7 @@ defmodule PhoenixKitAI.AutomationNodes do
            PhoenixKitAI.describe_image(
              s["endpoint"],
              images,
-             common(s, ctx) ++ [prompt: prompt, schema: schema]
+             common(s, ctx) ++ vision_retry() ++ [prompt: prompt, schema: schema]
            ),
          {:ok, raw} <- tag_list(r[:json]) do
       tags =
@@ -651,7 +676,8 @@ defmodule PhoenixKitAI.AutomationNodes do
         if(s["reasoning_off"] == true, do: [reasoning_enabled: false], else: [])
 
     with :ok <- schema_given(s, schema, ctx),
-         {:ok, response} <- PhoenixKitAI.complete(s["endpoint"], messages, opts),
+         {:ok, response} <-
+           complete_trying(s["endpoint"], messages, opts, fallback_models(s)),
          :ok <- fits_schema(response["json"], schema) do
       text =
         case PhoenixKitAI.Completion.extract_content(response) do
@@ -662,6 +688,28 @@ defmodule PhoenixKitAI.AutomationNodes do
       done(answer(text, response["json"], response["model"], schema), response_cost(response))
     end
     |> settle()
+  end
+
+  # "Fallback models" on a chat: the call again with the next model when
+  # the error is one another model could avoid (`fallback_reason?/1`, as the
+  # vision verbs' `fallback_models:`), never on a refusal or a spending limit.
+  defp complete_trying(endpoint, messages, opts, models) do
+    case {PhoenixKitAI.complete(endpoint, messages, opts), models} do
+      {{:error, reason} = error, [next | rest]} ->
+        if PhoenixKitAI.fallback_reason?(reason),
+          do: complete_trying(endpoint, messages, Keyword.put(opts, :model, next), rest),
+          else: error
+
+      {result, _models} ->
+        result
+    end
+  end
+
+  defp fallback_models(s) do
+    case fallbacks(s) do
+      [fallback_models: models] -> models
+      [] -> []
+    end
   end
 
   # The usage row's cost (priced whatever the provider reported), else the
@@ -675,7 +723,8 @@ defmodule PhoenixKitAI.AutomationNodes do
     opts =
       common(s, ctx) ++
         opt(:dimensions, s["dimensions"]) ++
-        [role: if(s["role"] == "query", do: :query, else: :document)]
+        [role: if(s["role"] == "query", do: :query, else: :document)] ++
+        if(normalize?(s, ctx), do: [normalize: true], else: [])
 
     case s["input"] do
       many when many in ["sentences", "list"] ->
@@ -692,6 +741,7 @@ defmodule PhoenixKitAI.AutomationNodes do
               "vector" => vector,
               "dimensions" => if(is_list(vector), do: length(vector)),
               "space" => response["space"],
+              "normalized" => Keyword.get(opts, :normalize, false),
               "model" => response["model"]
             },
             response_cost(response)
@@ -699,6 +749,15 @@ defmodule PhoenixKitAI.AutomationNodes do
         end
     end
     |> settle()
+  end
+
+  # A node saved before "Normalise vectors" existed keeps its vectors as
+  # the model gives them, so an index it fills does not change scale.
+  defp normalize?(s, ctx) do
+    case ctx[:stored] do
+      %{} = stored when not is_map_key(stored, "normalize") -> false
+      _ -> s["normalize"] != false
+    end
   end
 
   defp one_text(v) do
@@ -736,6 +795,7 @@ defmodule PhoenixKitAI.AutomationNodes do
           "count" => length(pairs),
           "dimensions" => if(is_list(first), do: length(first)),
           "space" => response["space"],
+          "normalized" => Keyword.get(opts, :normalize, false),
           "model" => response["model"]
         },
         response_cost(response)
@@ -775,17 +835,72 @@ defmodule PhoenixKitAI.AutomationNodes do
     |> Enum.reject(&(&1 == ""))
   end
 
-  def run_video_frames(_input, s, _ctx) do
+  def run_video_frames(_input, s, ctx) do
     with {:ok, bytes} <- video_bytes(s["video"]),
          {:ok, r} <-
            PhoenixKitAI.Video.split(bytes,
              frames: s["frames"],
              width: s["width"],
              audio: s["audio"] != false
-           ) do
-      {:ok, %{"frames" => r.frames, "audio" => r.audio, "duration" => Float.round(r.duration, 2)}}
+           ),
+         {:ok, frames, audio} <- keep_media(keep(s, ctx), r, ctx) do
+      {:ok, %{"frames" => frames, "audio" => audio, "duration" => Float.round(r.duration, 2)}}
     end
     |> settle()
+  end
+
+  # A node saved before "Keep frames and sound as" existed goes on carrying
+  # the data in the item, as it did (whatever reads its frames expects it).
+  defp keep(s, ctx) do
+    case ctx[:stored] do
+      %{} = stored when not is_map_key(stored, "keep") -> "inline"
+      _ -> if s["keep"] == "inline", do: "inline", else: "files"
+    end
+  end
+
+  defp keep_media("inline", r, _ctx), do: {:ok, r.frames, r.audio}
+
+  defp keep_media("files", r, ctx) do
+    stem = media_stem(ctx)
+
+    with {:ok, frames} <- store_frames(r.frames, stem),
+         {:ok, audio} <- store_data_url(r.audio, stem <> "-sound.mp3") do
+      {:ok, frames, audio}
+    end
+  end
+
+  defp store_frames(frames, stem) do
+    frames
+    |> Enum.with_index(1)
+    |> Enum.reduce_while({:ok, []}, fn {frame, i}, {:ok, acc} ->
+      case store_data_url(frame, "#{stem}-frame-#{i}.jpg") do
+        {:ok, uuid} -> {:cont, {:ok, [uuid | acc]}}
+        error -> {:halt, error}
+      end
+    end)
+    |> case do
+      {:ok, uuids} -> {:ok, Enum.reverse(uuids)}
+      error -> error
+    end
+  end
+
+  defp store_data_url(nil, _name), do: {:ok, nil}
+
+  defp store_data_url("data:" <> rest, name) do
+    with [meta, data] <- String.split(rest, ",", parts: 2),
+         {:ok, bytes} <- Base.decode64(data) do
+      PhoenixKitAI.AutomationMedia.store(bytes, name, meta |> String.split(";") |> hd())
+    else
+      _ -> {:error, {:fatal, :not_a_video}}
+    end
+  end
+
+  # Names the files by the run and step, for a person browsing the library.
+  defp media_stem(ctx) do
+    case ctx[:run_uuid] do
+      run when is_binary(run) -> "run-#{String.slice(run, -12, 12)}-#{ctx[:node_id] || "video"}"
+      _ -> "video"
+    end
   end
 
   defp video_bytes(value) do
@@ -887,20 +1002,33 @@ defmodule PhoenixKitAI.AutomationNodes do
       else: endpoint_options(page + 1, total, acc)
   end
 
+  # A step's second attempt skips the request cache: the first attempt's
+  # answer is cached (a JSON object missing a field the schema requires is
+  # a success to the cache), and asking again would only replay it.
   defp common(_s, ctx) do
-    [run: ctx.cost_tag, step: ctx.node_id, source: "automation"] ++ budget(ctx)
+    [run: ctx.cost_tag, step: ctx.node_id, source: "automation"] ++
+      budget(ctx) ++ if(retry_attempt?(ctx), do: [cache: false], else: [])
   end
 
-  # The run's budget, as the AI module's own ceiling for its calls; with
-  # the run's start, so the check reads only the run's own rows.
-  defp budget(%{budget_left: %Decimal{} = left} = ctx) do
+  defp retry_attempt?(%{attempt: attempt}) when is_integer(attempt), do: attempt > 1
+  defp retry_attempt?(_ctx), do: false
+
+  # Vision calls: an empty answer is asked again from another provider.
+  defp vision_retry, do: [retry_on: [:empty]]
+
+  # The run's whole budget, as the AI module's own ceiling for its calls;
+  # with the run's start, so the check reads only the run's own rows. The
+  # ceiling is compared with everything the run has spent, so it takes the
+  # whole budget, never what is left of it (`budget_left`): the remainder
+  # would count the spend twice and stop a $1 run at $0.50.
+  defp budget(%{budget: %Decimal{} = limit} = ctx) do
     since =
       case ctx[:run_started_at] do
         %DateTime{} = at -> [run_since: at]
         _ -> []
       end
 
-    [run_budget: Decimal.max(left, Decimal.new(0))] ++ since
+    [run_budget: Decimal.max(limit, Decimal.new(0))] ++ since
   end
 
   defp budget(_), do: []
@@ -1010,7 +1138,17 @@ defmodule PhoenixKitAI.AutomationNodes do
     :not_a_video,
     :model_not_found,
     :invalid_api_key,
-    :insufficient_credits
+    :insufficient_credits,
+    :money_migration_required,
+    :invalid_fallback_models,
+    :run_budget_without_run,
+    :endpoint_no_model,
+    :missing_api_key,
+    :integration_not_configured,
+    :integration_deleted,
+    :labels_look_like_options,
+    :invalid_subject,
+    :no_uploader
   ]
   @final_tags [
     :unsafe_url,
@@ -1028,7 +1166,13 @@ defmodule PhoenixKitAI.AutomationNodes do
     :unpriced_model,
     :content_policy,
     :frame_failed,
-    :audio_failed
+    :audio_failed,
+    :invalid_criteria,
+    :invalid_labels,
+    :invalid_run_budget,
+    :invalid_run_since,
+    :budget_unmigrated,
+    :task_limit_unmigrated
   ]
 
   defp settle({:error, {:fatal, _}} = e), do: e
@@ -1043,10 +1187,22 @@ defmodule PhoenixKitAI.AutomationNodes do
 
   defp settle(other), do: other
 
+  # The answer's cost plus what the step's billed but unusable answers came
+  # to (an empty answer asked again, a model that fell back): the node runs
+  # in a process of its own, so the sum is this step's.
   defp done(result, cost) do
+    cost = add_cost(cost, PhoenixKitAI.take_unparsed_cost())
     meta = if cost, do: %{cost: cost}, else: %{}
     if meta == %{}, do: {:ok, result}, else: {:ok, result, meta}
   end
+
+  defp add_cost(nil, extra), do: extra
+  defp add_cost(cost, nil), do: cost
+  defp add_cost(cost, extra), do: Decimal.add(to_decimal(cost), extra)
+
+  defp to_decimal(%Decimal{} = d), do: d
+  defp to_decimal(n) when is_integer(n), do: Decimal.new(n)
+  defp to_decimal(n) when is_float(n), do: Decimal.from_float(n)
 
   defp opt(_key, nil), do: []
   defp opt(_key, ""), do: []
