@@ -225,6 +225,11 @@ defmodule PhoenixKitAI.Web.ReviewsTest do
       assert Page.payload_summary(nil) == ""
       assert Page.payload_summary(%{}) == ""
       assert Page.payload_json(%{}) == nil
+
+      # A payload of megabytes (frames kept as data) shows its start only.
+      big = Page.payload_json(%{"frame" => String.duplicate("A", 100_000)})
+      assert String.length(big) < 20_100
+      assert String.ends_with?(big, "…")
     end
   end
 end

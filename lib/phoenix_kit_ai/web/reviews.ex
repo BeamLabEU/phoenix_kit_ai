@@ -35,6 +35,8 @@ defmodule PhoenixKitAI.Web.Reviews do
   # cut to this many characters.
   @summary_fields 8
   @summary_value_chars 200
+  # The most of a payload's JSON one row shows.
+  @payload_max 20_000
   @reload_delay_ms 500
 
   @impl true
@@ -291,9 +293,18 @@ defmodule PhoenixKitAI.Web.Reviews do
   def payload_json(payload) when payload in [nil, %{}], do: nil
 
   def payload_json(payload) do
-    PhoenixKitAI.Json.encode_pretty!(payload)
+    payload |> PhoenixKitAI.Json.encode_pretty!() |> cut_payload()
   rescue
-    _ -> inspect(payload, pretty: true)
+    _ ->
+      payload |> inspect(pretty: true, limit: 200, printable_limit: @payload_max) |> cut_payload()
+  end
+
+  # Fifty rows a page, and a payload can carry megabytes (frames kept as data): what the
+  # page shows of each is cut.
+  defp cut_payload(text) do
+    if byte_size(text) > @payload_max,
+      do: String.slice(text, 0, @payload_max) <> "\n…",
+      else: text
   end
 
   @impl true
