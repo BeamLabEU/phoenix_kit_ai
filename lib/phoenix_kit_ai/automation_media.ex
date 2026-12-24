@@ -142,7 +142,7 @@ defmodule PhoenixKitAI.AutomationMedia do
   # A library made before it was listed in Media gets the listing once; a
   # choice already made (any `media_listing` setting) is left alone.
   defp listed(%{settings: settings} = library) do
-    if Map.has_key?(settings || %{}, "media_listing") do
+    if Map.has_key?(settings, "media_listing") do
       library
     else
       case Libraries.update_system_library_listing(library, media_listing: :admins) do
@@ -151,8 +151,6 @@ defmodule PhoenixKitAI.AutomationMedia do
       end
     end
   end
-
-  defp listed(library), do: library
 
   defp lookup_again do
     case Libraries.get_hidden_library_by_slug(@slug) do
