@@ -133,6 +133,44 @@ defmodule PhoenixKitAI.AutomationFitTest do
     end
   end
 
+  describe "the run's ceiling with an Automation that passes only budget_left" do
+    test "the remainder is the ceiling for what is spent from now on" do
+      ep = endpoint()
+      started = DateTime.utc_now() |> DateTime.add(-5) |> DateTime.truncate(:second)
+      stub_sequence([answer("first", %{"usage" => Map.put(@tokens, "cost", 0.6)})])
+
+      assert {:ok, _} =
+               PhoenixKitAI.complete(ep.uuid, [%{role: "user", content: "x"}],
+                 run: "automation:left-run",
+                 cache: false
+               )
+
+      # Spent by an earlier step, seconds ago.
+      for row <- rows(ep) do
+        row
+        |> Ecto.Changeset.change(inserted_at: DateTime.add(row.inserted_at, -10))
+        |> TestRepo.update!()
+      end
+
+      stub_sequence([answer("second")])
+      ctx = %{cost_tag: "automation:left-run", node_id: "chat", run_started_at: started}
+
+      assert {:ok, %{"text" => "second"}, _} =
+               AutomationNodes.run_chat(
+                 %{},
+                 %{"endpoint" => ep.uuid, "prompt" => "hi"},
+                 Map.put(ctx, :budget_left, Decimal.new("0.40"))
+               )
+
+      assert {:error, {:fatal, {:run_budget_reached, _}}} =
+               AutomationNodes.run_chat(
+                 %{},
+                 %{"endpoint" => ep.uuid, "prompt" => "hi"},
+                 Map.put(ctx, :budget_left, Decimal.new("-0.20"))
+               )
+    end
+  end
+
   describe "an endpoint's excluded providers" do
     test "are joined with a call's, never replaced" do
       ep = %PhoenixKitAI.Endpoint{
@@ -405,7 +443,7 @@ defmodule PhoenixKitAI.AutomationFitTest do
       assert {:ok, %{"vector" => [x, y], "normalized" => true}} =
                AutomationNodes.run_embed(
                  %{},
-                 %{"endpoint" => ep.uuid, "text" => "hello", "normalize" => true},
+                 %{"endpoint" => ep.uuid, "text" => "hello"},
                  %{cost_tag: "automation:r", node_id: "e"}
                )
 

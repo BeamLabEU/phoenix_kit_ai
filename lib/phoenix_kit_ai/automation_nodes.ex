@@ -156,7 +156,7 @@ defmodule PhoenixKitAI.AutomationNodes do
         description:
           "A vision model describes the image(s): as text, as JSON fields, or in your format.",
         details:
-          "Sends the picture(s) to the AI endpoint you choose, with your prompt; the endpoint decides the model. Answer as: Text (the description, as text), JSON (each field of your schema becomes a field of the result, e.g. describe.mood) or a format you describe in words. The result's text is always the answer as written. The picture is usually {{ file_uuid }} from the trigger: a file in the Media library, read and sent as bytes. Costs one AI call per item, counted in the run's cost.",
+          "Sends the picture(s) to the AI endpoint you choose, with your prompt; the endpoint decides the model. Answer as: Text (the description, as text), JSON (each field of your schema becomes a field of the result, e.g. describe.mood) or a format you describe in words. The result's text is always the answer as written. The picture is usually {{ file_uuid }} from the trigger: a file in the Media library, read and sent as bytes. Costs one AI call per item (one more when a provider answers empty and another is asked), counted in the run's cost.",
         category: "AI",
         icon: "hero-eye",
         run: {__MODULE__, :run_describe},
@@ -1031,6 +1031,11 @@ defmodule PhoenixKitAI.AutomationNodes do
 
     [run_budget: Decimal.max(limit, Decimal.new(0))] ++ since
   end
+
+  # An Automation release that passes only what is left (`budget_left`): that remainder
+  # is the ceiling for what is spent from now on, so the check counts from now.
+  defp budget(%{budget_left: %Decimal{} = left}),
+    do: [run_budget: Decimal.max(left, Decimal.new(0)), run_since: DateTime.utc_now()]
 
   defp budget(_), do: []
 
