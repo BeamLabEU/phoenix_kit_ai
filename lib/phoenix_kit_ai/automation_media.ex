@@ -7,13 +7,16 @@ defmodule PhoenixKitAI.AutomationMedia do
   item into its rows; a few uuids cost nothing there, inline frames cost
   megabytes per step.
 
-  The library is hidden: its files are private, listed nowhere but where
-  this module names the library, and the nodes read them back by uuid
-  (`Storage.retrieve_file/1`). Files are owned by the site's first Owner
-  (by uuid, so the same one every time and identical bytes are stored
-  once). Nothing deletes them: the run's records may still point at them
-  after the run is gone, and a site that keeps many videos sets a cleanup
-  for the library itself.
+  The library is hidden: its files are private and the nodes read them back
+  by uuid (`Storage.retrieve_file/1`). Files are owned by the site's first
+  Owner (by uuid, so the same one every time and identical bytes are stored
+  once). Nothing deletes them on a schedule: identical bytes come back as the
+  file stored the first time, however long ago, so an age says nothing about
+  whether a run still needs it, and the run's records point at the uuids.
+  Instead the library is listed in Media for an Owner or Admin
+  (`media_listing: :admins`, not managed), who sees what it holds and deletes
+  what is no longer wanted through Media, as with any file. A library made
+  before it was listed is listed the next time it is used.
 
   The app env `:automation_media` names another module with `store/3`
   (tests use a stand-in, where no bucket is configured).
@@ -117,13 +120,14 @@ defmodule PhoenixKitAI.AutomationMedia do
   defp error_tag({tag, _}) when is_atom(tag), do: tag
   defp error_tag(_reason), do: :failed
 
-  @doc "The library, created the first time it is needed."
+  @doc "The library, created the first time it is needed, listed in Media for Owner/Admin."
   def library do
     case Libraries.get_hidden_library_by_slug(@slug) do
       nil ->
         case Libraries.create_system_library(
                %{"name" => "AI automation media", "slug" => @slug},
-               hidden: true
+               hidden: true,
+               media_listing: :admins
              ) do
           {:ok, library} -> {:ok, library}
           # Created by a concurrent step meanwhile.
@@ -131,9 +135,24 @@ defmodule PhoenixKitAI.AutomationMedia do
         end
 
       library ->
-        {:ok, library}
+        {:ok, listed(library)}
     end
   end
+
+  # A library made before it was listed in Media gets the listing once; a
+  # choice already made (any `media_listing` setting) is left alone.
+  defp listed(%{settings: settings} = library) do
+    if Map.has_key?(settings || %{}, "media_listing") do
+      library
+    else
+      case Libraries.update_system_library_listing(library, media_listing: :admins) do
+        {:ok, updated} -> updated
+        _ -> library
+      end
+    end
+  end
+
+  defp listed(library), do: library
 
   defp lookup_again do
     case Libraries.get_hidden_library_by_slug(@slug) do
