@@ -85,10 +85,19 @@ host supplies endpoint and router (`config/` exists only for tests).
   "AI automation media" (`phoenix-kit-ai-automation`,
   `PhoenixKitAI.AutomationMedia`, owned by the site's first Owner by uuid)
   so an item carries file uuids, not megabytes; a node saved before its
-  "Keep frames and sound as" setting existed keeps the data inline, and
-  nothing deletes the files. Only the request row
+  "Keep frames and sound as" setting existed keeps the data inline. Nothing
+  deletes the files on a schedule (identical bytes come back as the file
+  stored first, so its age says nothing about whether a run needs it); the
+  library is listed in Media for Owner/Admin (`media_listing: :admins`, not
+  managed), who delete what is no longer wanted there. Only the request row
   is kept, and never the image or audio bytes — a chat message's media
   parts are stored as placeholders with their size (`PhoenixKitAI.MessageParts`).
+- ⚠️ **The Automation nodes read any Storage file by uuid** (every node that takes a picture, an audio file or a
+  video: `AutomationNodes.media/2`), hidden libraries included, with no
+  owner or library check: a run has no actor to check against (a triggered run
+  is started by nobody), and whoever edits a workflow or a step's input decides
+  what it sends to a provider. So `automation.edit` and `automation.operate`
+  are trusted-staff permissions; their descriptions say so.
 - **No `gun` dependency, on purpose** (see Depends-on: cowlib's CVE
   surface). The `:gun.*` compile warnings a host may see come from the
   optional WebSocket adapter inside the `xai` package; they are harmless

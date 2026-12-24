@@ -1101,8 +1101,12 @@ defmodule PhoenixKitAI.AutomationNodes do
   defp one_media(other, _max), do: {:error, {:fatal, {:not_media, inspect(other, limit: 3)}}}
 
   # A workflow reads any library's files, hidden ones included (the
-  # Instagram library is): who may edit workflows decides what they send to
-  # a provider. A file over the node's limit is refused before it is read.
+  # Instagram library is): who may edit workflows (or a step's input) decides
+  # what they send to a provider. Deliberate: a run has no actor to check
+  # (a triggered run is started by nobody), so `automation.edit` and
+  # `automation.operate` are trusted-staff permissions, and their
+  # descriptions say so. A file over the node's limit is refused before it
+  # is read.
   defp storage_file(uuid, max) do
     storage = PhoenixKit.Modules.Storage
 
