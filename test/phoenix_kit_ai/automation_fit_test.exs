@@ -145,13 +145,8 @@ defmodule PhoenixKitAI.AutomationFitTest do
                  cache: false
                )
 
-      # Spent by an earlier step, seconds ago.
-      for row <- rows(ep) do
-        row
-        |> Ecto.Changeset.change(inserted_at: DateTime.add(row.inserted_at, -10))
-        |> TestRepo.update!()
-      end
-
+      # Spent by an earlier step a moment ago, most likely in this same second: not
+      # counted against the remainder again.
       stub_sequence([answer("second")])
       ctx = %{cost_tag: "automation:left-run", node_id: "chat", run_started_at: started}
 

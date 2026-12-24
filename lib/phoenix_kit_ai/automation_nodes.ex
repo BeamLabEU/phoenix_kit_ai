@@ -1033,9 +1033,13 @@ defmodule PhoenixKitAI.AutomationNodes do
   end
 
   # An Automation release that passes only what is left (`budget_left`): that remainder
-  # is the ceiling for what is spent from now on, so the check counts from now.
-  defp budget(%{budget_left: %Decimal{} = left}),
-    do: [run_budget: Decimal.max(left, Decimal.new(0)), run_since: DateTime.utc_now()]
+  # is the ceiling for what is spent from now on, so the check counts from the next whole
+  # second. Rows are stamped to the second and `Runs` counts the whole second `since`
+  # falls in, which would add a step that ended a moment ago to the remainder twice.
+  defp budget(%{budget_left: %Decimal{} = left}) do
+    since = DateTime.utc_now() |> DateTime.add(1, :second) |> DateTime.truncate(:second)
+    [run_budget: Decimal.max(left, Decimal.new(0)), run_since: since]
+  end
 
   defp budget(_), do: []
 
