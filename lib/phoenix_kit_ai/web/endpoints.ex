@@ -100,6 +100,8 @@ defmodule PhoenixKitAI.Web.Endpoints do
   end
 
   @page_size 20
+  # `PhoenixKit.Utils.Reorder`'s cap on one drag's payload.
+  @manual_page_size 500
 
   @manage_endpoints "ai.manage_endpoints"
   @view_usage "ai.view_usage"
@@ -176,8 +178,7 @@ defmodule PhoenixKitAI.Web.Endpoints do
       # Build locale-aware redirect path from the current URI
       base_path = URI.parse(uri).path |> String.trim_trailing("/")
 
-      {:noreply,
-       push_navigate(socket, to: base_path <> "/endpoints?sort=id&dir=asc", replace: true)}
+      {:noreply, push_navigate(socket, to: base_path <> "/endpoints", replace: true)}
     else
       # Determine active tab from live_action
       tab =
@@ -212,7 +213,7 @@ defmodule PhoenixKitAI.Web.Endpoints do
 
             socket
             |> assign(:sort_by, sort_by)
-            |> assign(:sort_dir, sort_dir)
+            |> assign(:sort_dir, manual_dir(sort_by, sort_dir))
             |> assign(:endpoints_page, page)
             |> maybe_reload_endpoints(tab)
             |> JournalRetention.assign_retained_since()
@@ -251,6 +252,12 @@ defmodule PhoenixKitAI.Web.Endpoints do
       default_dir: :desc
     )
   end
+
+  # Manual order has one direction. The selector hides its direction
+  # button there, and a drag writes positions 1..N in the order shown, so
+  # a list shown descending would save the reverse of what was dropped.
+  defp manual_dir(:sort_order, _dir), do: :asc
+  defp manual_dir(_sort_by, dir), do: dir
 
   defp parse_usage_params(params) do
     sort_by =
@@ -386,7 +393,7 @@ defmodule PhoenixKitAI.Web.Endpoints do
     field_str = params["sort_by"] || Atom.to_string(socket.assigns.sort_by)
     dir_str = params["sort_dir"] || Atom.to_string(socket.assigns.sort_dir)
     field = SortHelpers.parse_sort_field(field_str, @valid_sort_fields, socket.assigns.sort_by)
-    dir = SortHelpers.parse_sort_dir(dir_str, socket.assigns.sort_dir)
+    dir = manual_dir(field, SortHelpers.parse_sort_dir(dir_str, socket.assigns.sort_dir))
     path = PhoenixKitAI.Routes.ai_path() <> "/endpoints?sort=#{field}&dir=#{dir}"
     {:noreply, push_patch(socket, to: path)}
   end
@@ -522,7 +529,10 @@ defmodule PhoenixKitAI.Web.Endpoints do
         {:noreply, leave_usage(socket)}
 
       true ->
-        {:noreply, socket |> reload_usage_requests() |> update_usage_stats()}
+        {:noreply,
+         socket
+         |> reload_usage_requests(max(socket.assigns.usage_page, 1))
+         |> update_usage_stats()}
     end
   end
 
@@ -588,8 +598,14 @@ defmodule PhoenixKitAI.Web.Endpoints do
   defp reload_endpoints(socket) do
     sort_by = socket.assigns.sort_by
     sort_dir = socket.assigns.sort_dir
-    page = socket.assigns.endpoints_page
-    page_size = socket.assigns.page_size
+
+    # Manual order shows every endpoint on one page: a drag rewrites the
+    # positions of the rows shown to 1..N, which on a later page would tie
+    # with the first page's.
+    {page, page_size} =
+      if sort_by == :sort_order,
+        do: {1, @manual_page_size},
+        else: {socket.assigns.endpoints_page, @page_size}
 
     {endpoints, total} =
       AI.list_endpoints(
@@ -620,6 +636,8 @@ defmodule PhoenixKitAI.Web.Endpoints do
     |> assign(:endpoint_stats, endpoint_stats)
     |> assign(:integrations_by_uuid, integrations_by_uuid)
     |> assign(:total_endpoints, total)
+    |> assign(:endpoints_page, page)
+    |> assign(:page_size, page_size)
     |> assign(:has_endpoints, total > 0)
   end
 
@@ -652,11 +670,14 @@ defmodule PhoenixKitAI.Web.Endpoints do
     reload_usage_requests(socket)
   end
 
-  defp reload_usage_requests(socket) do
+  # `pages` is how many pages of 20 to load as the first page: 1 after a
+  # filter or sort change, and the number already loaded on a live refresh,
+  # so rows brought in with "Load more" stay on screen.
+  defp reload_usage_requests(socket, pages \\ 1) do
     opts =
       [
         page: 1,
-        page_size: 20,
+        page_size: 20 * pages,
         sort_by: socket.assigns.usage_sort_by,
         sort_dir: socket.assigns.usage_sort_dir,
         preload: [:prompt]
@@ -678,7 +699,7 @@ defmodule PhoenixKitAI.Web.Endpoints do
     socket
     |> assign(:usage_requests, requests)
     |> assign(:usage_total_requests, total)
-    |> assign(:usage_page, 1)
+    |> assign(:usage_page, pages)
   end
 
   defp update_usage_stats(socket) do

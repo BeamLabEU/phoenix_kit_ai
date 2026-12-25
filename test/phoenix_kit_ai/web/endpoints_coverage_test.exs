@@ -74,9 +74,12 @@ defmodule PhoenixKitAI.Web.EndpointsCoverageTest do
       end
     end
 
-    test "/admin/ai (without /endpoints) redirects with default sort/dir", %{conn: conn} do
+    test "/admin/ai (without /endpoints) redirects to the list in its own default order",
+         %{conn: conn} do
+      # No sort params: `sort=id&dir=asc` named no sort field, so the list
+      # fell back to its default field but kept `asc`, oldest first.
       assert {:error, {:live_redirect, %{to: target}}} = live(conn, "/en/admin/ai")
-      assert target =~ "/endpoints?sort=id&dir=asc"
+      assert String.ends_with?(target, "/endpoints")
     end
 
     test "an unknown sort field in the URL falls back to the default field", %{conn: conn} do
