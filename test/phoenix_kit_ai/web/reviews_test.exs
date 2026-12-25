@@ -165,6 +165,13 @@ defmodule PhoenixKitAI.Web.ReviewsTest do
     refute has_element?(view, "#ai-review-#{a.uuid}")
   end
 
+  defp cursor_of(html) do
+    case Regex.run(~r/data-cursor="([^"]*)"/, html) do
+      [_, cursor] -> cursor
+      _ -> nil
+    end
+  end
+
   describe "past the first page" do
     test "Load more shows the next reviews, and the count follows", %{conn: conn, owner: owner} do
       reviews = for i <- 1..55, do: review(%{subject_id: "s#{i}"})
@@ -189,6 +196,20 @@ defmodule PhoenixKitAI.Web.ReviewsTest do
 
       view |> element("#ai-reviews-filter-all") |> render_click()
       assert has_element?(view, "#ai-reviews-load-more", "Showing 50 of 55")
+    end
+
+    test "the scroll cursor changes with the filter, so the next list loads on its own", %{
+      conn: conn,
+      owner: owner
+    } do
+      for i <- 1..55, do: review(%{subject_id: "s#{i}"})
+      view = open(conn, owner)
+      cursor = fn -> view |> element("#ai-reviews-load-more") |> render() |> cursor_of() end
+      pending = cursor.()
+      assert is_binary(pending)
+
+      view |> element("#ai-reviews-filter-all") |> render_click()
+      assert cursor.() != pending
     end
   end
 
@@ -230,6 +251,12 @@ defmodule PhoenixKitAI.Web.ReviewsTest do
       big = Page.payload_json(%{"frame" => String.duplicate("A", 100_000)})
       assert String.length(big) < 20_100
       assert String.ends_with?(big, "…")
+
+      # Counted in characters, as it is cut: text of more bytes than
+      # characters that fits is shown whole, with no mark of a cut.
+      whole = Page.payload_json(%{"t" => String.duplicate("ж", 15_000)})
+      assert whole =~ String.duplicate("ж", 15_000)
+      refute String.ends_with?(whole, "…")
     end
   end
 end

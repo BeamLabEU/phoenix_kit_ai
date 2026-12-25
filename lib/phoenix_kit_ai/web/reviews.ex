@@ -301,8 +301,10 @@ defmodule PhoenixKitAI.Web.Reviews do
 
   # Fifty rows a page, and a payload can carry megabytes (frames kept as data): what the
   # page shows of each is cut.
+  # Counted in characters, as it is cut (bytes first: the cheap check that
+  # settles most payloads).
   defp cut_payload(text) do
-    if byte_size(text) > @payload_max,
+    if byte_size(text) > @payload_max and String.length(text) > @payload_max,
       do: String.slice(text, 0, @payload_max) <> "\n…",
       else: text
   end
