@@ -1536,9 +1536,14 @@ defmodule PhoenixKitAI do
     from(e in query,
       left_join: s in subquery(stats_subquery),
       on: s.endpoint_uuid == e.uuid,
-      order_by: [{^dir, s.last_used}, asc: e.uuid]
+      order_by: [{^nulls_last(dir), s.last_used}, asc: e.uuid]
     )
   end
+
+  # A row never used has no "last used" time. Postgres puts NULLs first on
+  # DESC, which would open a "most recently used" list with the unused rows.
+  defp nulls_last(:desc), do: :desc_nulls_last
+  defp nulls_last(_asc), do: :asc_nulls_last
 
   defp apply_endpoint_sorting(query, field, dir)
        when field in [:name, :enabled, :model, :sort_order, :inserted_at] do
@@ -2006,7 +2011,8 @@ defmodule PhoenixKitAI do
 
     # Stable tiebreaker on :uuid so tied sort-field values get deterministic
     # ordering (otherwise pagination + refresh can subtly reshuffle rows).
-    query = order_by(query, [p], [{^sort_dir, field(p, ^sort_by)}, asc: p.uuid])
+    order_dir = if sort_by == :last_used_at, do: nulls_last(sort_dir), else: sort_dir
+    query = order_by(query, [p], [{^order_dir, field(p, ^sort_by)}, asc: p.uuid])
 
     # If page is provided, return paginated results with total count
     if page do
@@ -2154,12 +2160,35 @@ defmodule PhoenixKitAI do
 
   @doc """
   Increments the usage count for a prompt and updates last_used_at.
+
+  The count is raised in the database (`usage_count + 1`), not written from
+  the struct passed in, so parallel calls each count and a stale struct does
+  no harm. Returns the row as stored, or
+  `{:error, {:prompt_error, :not_found}}` when the prompt was deleted in the
+  meantime.
   """
-  @spec record_prompt_usage(Prompt.t()) :: {:ok, Prompt.t()} | {:error, Ecto.Changeset.t()}
-  def record_prompt_usage(%Prompt{} = prompt) do
-    prompt
-    |> Prompt.usage_changeset()
-    |> repo().update()
+  @spec record_prompt_usage(Prompt.t()) ::
+          {:ok, Prompt.t()} | {:error, {:prompt_error, :not_found}}
+  def record_prompt_usage(%Prompt{uuid: uuid}) do
+    now = UtilsDate.utc_now()
+
+    query =
+      from(p in Prompt,
+        where: p.uuid == ^uuid,
+        select: p,
+        update: [
+          set: [
+            usage_count: fragment("COALESCE(?, 0) + 1", p.usage_count),
+            last_used_at: ^now,
+            updated_at: ^now
+          ]
+        ]
+      )
+
+    case repo().update_all(query, []) do
+      {1, [prompt]} -> {:ok, prompt}
+      _ -> {:error, {:prompt_error, :not_found}}
+    end
   end
 
   @doc """
@@ -2276,7 +2305,7 @@ defmodule PhoenixKitAI do
       case ask(endpoint_uuid, rendered, opts_with_prompt) do
         {:ok, response} ->
           # Only increment usage on successful completion
-          increment_prompt_usage(prompt_uuid)
+          _ = record_prompt_usage(prompt)
           {:ok, response}
 
         error ->
@@ -2356,7 +2385,7 @@ defmodule PhoenixKitAI do
       case complete(endpoint_uuid, messages, opts_with_prompt) do
         {:ok, response} ->
           # Only increment usage on successful completion
-          increment_prompt_usage(prompt_uuid)
+          _ = record_prompt_usage(prompt)
           {:ok, response}
 
         error ->
