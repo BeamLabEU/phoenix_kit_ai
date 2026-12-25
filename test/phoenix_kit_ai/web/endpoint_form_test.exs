@@ -29,6 +29,122 @@ defmodule PhoenixKitAI.Web.EndpointFormTest do
     end
   end
 
+  describe "OpenRouter routing fields" do
+    # The fields are shown once an OpenRouter integration is picked.
+    defp routing_endpoint(preferences) do
+      %{uuid: integration_uuid} =
+        seed_openrouter_connection("routing-#{System.unique_integer([:positive])}")
+
+      fixture_endpoint(
+        integration_uuid: integration_uuid,
+        provider_settings: %{"provider_preferences" => preferences}
+      )
+    end
+
+    defp save_routing(view, endpoint, fields) do
+      view
+      |> form("#ai-endpoint-form",
+        endpoint: %{name: endpoint.name, provider_settings: fields}
+      )
+      |> render_submit()
+    end
+
+    defp stored_preferences(endpoint),
+      do: PhoenixKitAI.get_endpoint!(endpoint.uuid).provider_settings["provider_preferences"]
+
+    test "are saved beside the preferences the form does not show", %{conn: conn} do
+      endpoint = routing_endpoint(%{"sort" => "price"})
+      {:ok, view, _html} = live(conn, "/en/admin/ai/endpoints/#{endpoint.uuid}/edit")
+
+      save_routing(view, endpoint, %{
+        "routing_ignore" => "A, B",
+        "routing_require_parameters" => "true"
+      })
+
+      assert stored_preferences(endpoint) == %{
+               "sort" => "price",
+               "ignore" => ["A", "B"],
+               "require_parameters" => true
+             }
+
+      # The helper fields themselves are not stored.
+      settings = PhoenixKitAI.get_endpoint!(endpoint.uuid).provider_settings
+
+      for key <- ~w(routing_submitted routing_ignore routing_require_parameters),
+          do: refute(Map.has_key?(settings, key), key)
+    end
+
+    test "are shown as stored, and emptied they leave the other preferences", %{conn: conn} do
+      endpoint =
+        routing_endpoint(%{
+          "sort" => "price",
+          "ignore" => ["A", "B"],
+          "require_parameters" => true
+        })
+
+      {:ok, view, _html} = live(conn, "/en/admin/ai/endpoints/#{endpoint.uuid}/edit")
+
+      assert has_element?(
+               view,
+               "input[name='endpoint[provider_settings][routing_ignore]'][value='A, B']"
+             )
+
+      assert has_element?(
+               view,
+               "input[type=checkbox][name='endpoint[provider_settings][routing_require_parameters]'][checked]"
+             )
+
+      save_routing(view, endpoint, %{
+        "routing_ignore" => "",
+        "routing_require_parameters" => "false"
+      })
+
+      assert stored_preferences(endpoint) == %{"sort" => "price"}
+    end
+
+    test "a refused save shows the providers as typed", %{conn: conn} do
+      endpoint = routing_endpoint(%{"ignore" => ["A"]})
+      {:ok, view, _html} = live(conn, "/en/admin/ai/endpoints/#{endpoint.uuid}/edit")
+
+      view
+      |> form("#ai-endpoint-form",
+        endpoint: %{name: "", provider_settings: %{"routing_ignore" => "X, Y"}}
+      )
+      |> render_submit()
+
+      assert has_element?(
+               view,
+               "input[name='endpoint[provider_settings][routing_ignore]'][value='X, Y']"
+             )
+
+      assert stored_preferences(endpoint) == %{"ignore" => ["A"]}
+    end
+
+    test "a form without the fields leaves the stored preferences alone", %{conn: conn} do
+      %{uuid: integration_uuid} =
+        seed_mistral_connection("routing-#{System.unique_integer([:positive])}")
+
+      endpoint =
+        fixture_endpoint(
+          provider: "mistral",
+          base_url: "https://api.mistral.ai/v1",
+          model: "mistral-small",
+          integration_uuid: integration_uuid,
+          provider_settings: %{"provider_preferences" => %{"ignore" => ["A"]}}
+        )
+
+      {:ok, view, html} = live(conn, "/en/admin/ai/endpoints/#{endpoint.uuid}/edit")
+      refute html =~ "routing_submitted"
+
+      view
+      |> form("#ai-endpoint-form", endpoint: %{name: "Renamed #{endpoint.name}"})
+      |> render_submit()
+
+      assert %{name: "Renamed " <> _} = PhoenixKitAI.get_endpoint!(endpoint.uuid)
+      assert stored_preferences(endpoint) == %{"ignore" => ["A"]}
+    end
+  end
+
   describe "new with a model to start from" do
     test "keeps the recommendation's custom base URL", %{conn: conn} do
       connection = seed_openrouter_connection("prefill-proxy")

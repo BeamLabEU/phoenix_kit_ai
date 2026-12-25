@@ -41,4 +41,11 @@ defmodule PhoenixKitAI.AutomationMediaLibraryTest do
     assert {:ok, _} = AutomationMedia.library()
     assert Libraries.media_listing(Libraries.get_library(old.uuid)) == :none
   end
+
+  describe "store/3" do
+    test "with no Owner to file it under, nothing is stored" do
+      assert PhoenixKit.Users.Roles.users_with_role("Owner") == []
+      assert {:error, :no_uploader} = AutomationMedia.store(<<1, 2>>, "a.jpg", "image/jpeg")
+    end
+  end
 end
