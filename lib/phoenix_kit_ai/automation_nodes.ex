@@ -1191,8 +1191,15 @@ defmodule PhoenixKitAI.AutomationNodes do
 
   defp settle({:error, {:fatal, _}} = e), do: e
 
+  # A download that may go better next time: a status that says so, or the
+  # network's trouble (an exception from the HTTP client). `is_integer` is
+  # load-bearing: by term order every atom is `>= 500`, and a redirect with
+  # no Location (an atom here) fails the same way on every retry.
   defp settle({:error, {:fetch_failed, _, status}} = e)
-       when status in [408, 429] or status >= 500, do: e
+       when is_integer(status) and (status in [408, 429] or status >= 500),
+       do: e
+
+  defp settle({:error, {:fetch_failed, _, reason}} = e) when is_exception(reason), do: e
 
   defp settle({:error, r}) when r in @final, do: {:error, {:fatal, r}}
 
