@@ -497,20 +497,17 @@ defmodule PhoenixKitAI.Web.Experiments do
     data = clip[:data]
 
     store_async(socket, fn ->
-      path =
-        Path.join(
-          System.tmp_dir!(),
-          "pk-ai-voice-#{System.unique_integer([:positive])}.#{format}"
-        )
+      path = PhoenixKitAI.TempFile.path("pk-ai-voice-", "." <> format)
 
       name =
         "Voice note #{Dates.clock(DateTime.utc_now(), socket.assigns[:phoenix_kit_current_scope])}.#{format}"
 
-      try do
-        File.write!(path, data)
-        Files.store_upload(path, name, "audio/" <> audio_subtype(format), user)
-      after
-        File.rm(path)
+      with :ok <- PhoenixKitAI.TempFile.write(path, data) do
+        try do
+          Files.store_upload(path, name, "audio/" <> audio_subtype(format), user)
+        after
+          File.rm(path)
+        end
       end
     end)
 

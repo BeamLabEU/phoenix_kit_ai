@@ -28,6 +28,7 @@ defmodule PhoenixKitAI.AutomationMedia do
   alias PhoenixKit.Modules.Storage.Libraries
   alias PhoenixKit.Users.Roles
   alias PhoenixKit.Utils.FileHash
+  alias PhoenixKitAI.TempFile
 
   @slug "phoenix-kit-ai-automation"
 
@@ -54,12 +55,11 @@ defmodule PhoenixKitAI.AutomationMedia do
          {:ok, library} <- library() do
       # A random name, created exclusively and readable by this user only:
       # two nodes on one host must not share (or delete) each other's file.
-      suffix = Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)
       # The video node's prefix, so its sweep removes a file left behind by
       # a step killed mid-upload.
-      path = Path.join(System.tmp_dir!(), "pk_ai_video_media_" <> suffix)
+      path = TempFile.path("pk_ai_video_media_")
 
-      with :ok <- write_private(path, bytes) do
+      with :ok <- write_temp(path, bytes) do
         try do
           put_file(path, name, content_type, uploader, library)
         after
@@ -74,21 +74,12 @@ defmodule PhoenixKitAI.AutomationMedia do
       {:error, {:storage_write, e.__struct__}}
   end
 
-  defp write_private(path, bytes) do
-    case File.open(path, [:write, :exclusive, :binary]) do
-      {:ok, io} ->
-        File.chmod(path, 0o600)
-
-        # A failed write raises (rescued by `store_here/3`); the file left
-        # behind carries the video node's prefix, which its sweep removes.
-        try do
-          IO.binwrite(io, bytes)
-        after
-          File.close(io)
-        end
-
-      {:error, reason} ->
-        {:error, {:storage_write, reason}}
+  # A failed write does not raise, so `store_here/3`'s rescue never sees it:
+  # it is logged here and answered in the documented shape.
+  defp write_temp(path, bytes) do
+    with {:error, {:storage_write, reason}} = error <- TempFile.write(path, bytes) do
+      Logger.warning("[PhoenixKitAI] automation media not stored: #{inspect(reason)}")
+      error
     end
   end
 

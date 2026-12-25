@@ -456,6 +456,7 @@ lib/phoenix_kit_ai/
   reservations.ex                PhoenixKitAI.Reservations — what calls in flight are expected to cost, counted by the caps and task limits; the per-person admission lock
   call_policy.ex                 PhoenixKitAI.CallPolicy — the host's own check before a call that spends (`:call_policy`)
   cache.ex                       PhoenixKitAI.Cache — short-lived endpoint + credential lookup cache, dropped on change broadcasts
+  temp_file.ex                   PhoenixKitAI.TempFile — a temporary file for bytes a tool reads from a path: random name, created exclusively, 0600, a failed write is `{:storage_write, reason}`
   request_log.ex                 PhoenixKitAI.RequestLog — writes usage rows off the caller (request_log_mode: :async)
   provider.ex                    PhoenixKitAI.Provider behaviour + adapter resolution by provider key
   providers/                     adapters: openrouter (unified /images), xai, openai (multipart), openai_compatible (chat parts), http (shared Req door);

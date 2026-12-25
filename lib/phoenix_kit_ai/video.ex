@@ -24,6 +24,7 @@ defmodule PhoenixKitAI.Video do
   """
 
   alias PhoenixKitAI.Json
+  alias PhoenixKitAI.TempFile
 
   @doc "Whether ffmpeg and ffprobe are on the PATH."
   def available?, do: ffmpeg() != nil and ffprobe() != nil
@@ -44,9 +45,12 @@ defmodule PhoenixKitAI.Video do
       # one node restarted inside the sweep window) would otherwise pick the
       # same name — and the removal below would then delete the other call's
       # live file.
-      path = Path.join(System.tmp_dir!(), "pk_ai_video_#{random_suffix()}")
+      path = TempFile.path("pk_ai_video_")
 
-      with :ok <- write_private(path, bytes) do
+      # A write that failed (a full disk) answers `{:storage_write, reason}`,
+      # which the step retries: probing the cut file would call a good video
+      # `:not_a_video`, for good.
+      with :ok <- TempFile.write(path, bytes) do
         try do
           with {:ok, info} <- probe(path, opts),
                {:ok, frames} <- frames(path, info.duration, opts),
@@ -61,21 +65,6 @@ defmodule PhoenixKitAI.Video do
       end
     else
       {:error, :ffmpeg_missing}
-    end
-  end
-
-  defp random_suffix, do: Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)
-
-  # Readable by this user only, created anew (never an existing file).
-  defp write_private(path, bytes) do
-    with {:ok, io} <- File.open(path, [:write, :exclusive, :binary]) do
-      try do
-        File.chmod(path, 0o600)
-        IO.binwrite(io, bytes)
-        :ok
-      after
-        File.close(io)
-      end
     end
   end
 
