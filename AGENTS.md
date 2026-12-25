@@ -902,7 +902,16 @@ provided the API exposes `<base_url>/chat/completions` and `/models`.
   too, rotating through the whole gate. A billed but unusable chat JSON
   answer joins `take_unparsed_cost/0`'s sum, unless a rotation already put
   it into `"attempts_cost"`; the Automation nodes add that sum to a step's
-  cost.
+  cost. `require_content: true` books the empty answer it turns into
+  `:empty_response` (and the attempts before it) into the same sum. A retry
+  that fails at the provider hands back the attempt before it; a retry the
+  gate refuses (a run's ceiling, a cap, a limit, the balance) returns that
+  refusal.
+- **Automation node defaults**: a new `ai.embed` node L2-normalises
+  ("Normalise vectors", on; the result says `normalized`), where `embed/3`
+  itself does not unless asked; a node saved before the setting existed
+  keeps the model's own vectors. `ai.chat` takes "Fallback models", tried
+  in turn on an error another model could avoid (`fallback_reason?/1`).
 - **`translate_query/3`**: one cached chat call translating a search query
   (default into English, skipping printable ASCII for English); returns
   the query unchanged on any failure and never raises.

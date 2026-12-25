@@ -4477,7 +4477,8 @@ defmodule PhoenixKitAI do
   # A JSON request answered with nothing (`{:no_json_in_response, blank}`)
   # is an empty answer too, under `:empty`. A retry that fails outright
   # (another provider refused, none left to route to) hands back the answer
-  # before it, which says more about the call.
+  # before it, which says more about the call; a retry the gate refused
+  # (the run's ceiling, a cap, the balance) hands back that refusal.
   defp complete_rotating(
          endpoint_uuid,
          messages,
@@ -4514,15 +4515,31 @@ defmodule PhoenixKitAI do
     end
   end
 
-  # Asked again and the retry failed outright: the answer before it, with
-  # what the attempts cost.
-  defp finish_rotation({:error, _}, {:ok, _} = previous, spent),
-    do: put_attempts_cost(previous, spent, nil)
+  # Asked again and the retry failed outright at the provider: the answer
+  # before it, with what the attempts cost. A refusal of the gate (the run's
+  # ceiling, a spend cap, a limit, the balance) is not such a failure and is
+  # returned itself, below: a caller must see why the calls stopped.
+  defp finish_rotation({:error, reason} = result, {:ok, _} = previous, spent) do
+    if provider_failure?(reason),
+      do: put_attempts_cost(previous, spent, nil),
+      else: finish_on_error(result, previous, spent)
+  end
+
+  defp finish_rotation({:error, _} = result, previous, spent),
+    do: finish_on_error(result, previous, spent)
+
+  defp finish_rotation(result, _previous, spent),
+    do: put_attempts_cost(result, spent, result_cost(result))
+
+  # The provider's or the network's own trouble (any status it answered with
+  # but a bad key or an empty balance), as opposed to a refusal before the call.
+  defp provider_failure?({:api_error, _status}), do: true
+  defp provider_failure?(reason), do: fallback_reason?(reason)
 
   # Ended on an error: the earlier attempts' cost goes back into
   # `take_unparsed_cost/0`'s sum (an unparsed last answer is there already),
   # so a caller booking that sum still counts every paid attempt.
-  defp finish_rotation({:error, reason} = result, previous, spent) do
+  defp finish_on_error({:error, reason} = result, previous, spent) do
     book_unparsed(spent)
 
     case {reason, previous} do
@@ -4531,15 +4548,12 @@ defmodule PhoenixKitAI do
         result
 
       {_, {:error, _}} ->
-        previous
+        if provider_failure?(reason), do: previous, else: result
 
       _ ->
         result
     end
   end
-
-  defp finish_rotation(result, _previous, spent),
-    do: put_attempts_cost(result, spent, result_cost(result))
 
   defp rotation({:ok, response}, _unparsed, conditions, opts) do
     if bad_answer(response, conditions, opts),
@@ -4634,8 +4648,15 @@ defmodule PhoenixKitAI do
 
   # `require_content: true` — an empty answer is `{:error, :empty_response}`
   # instead of `{:ok, response}` (its usage row is written either way).
+  # The empty answer was billed (and any attempts before it): the error has
+  # no room for the money, so it goes into `take_unparsed_cost/0`'s sum.
   defp require_content({:ok, response} = result, true) do
-    if Completion.empty_answer?(response), do: {:error, :empty_response}, else: result
+    if Completion.empty_answer?(response) do
+      book_unparsed(response["attempts_cost"] || response["cost"])
+      {:error, :empty_response}
+    else
+      result
+    end
   end
 
   defp require_content(result, _required), do: result

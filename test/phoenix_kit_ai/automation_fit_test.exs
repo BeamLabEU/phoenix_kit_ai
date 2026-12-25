@@ -81,6 +81,13 @@ defmodule PhoenixKitAI.AutomationFitTest do
         from(r in Request, where: r.endpoint_uuid == ^ep.uuid, order_by: r.inserted_at)
       )
 
+  # Moves the endpoint's usage rows to `at`.
+  defp stamp(ep, at),
+    do:
+      TestRepo.update_all(from(r in Request, where: r.endpoint_uuid == ^ep.uuid),
+        set: [inserted_at: at]
+      )
+
   describe "the run's ceiling" do
     test "is the run's whole budget: a $1 run that spent $0.60 still calls" do
       ep = endpoint()
@@ -120,11 +127,13 @@ defmodule PhoenixKitAI.AutomationFitTest do
                  cache: false
                )
 
+      # `budget_left` says there is room (a stale figure): the refusal has to
+      # come from the whole budget against what the run's rows add up to.
       ctx = %{
         cost_tag: "automation:spent-run",
         node_id: "chat",
         budget: Decimal.new("1.00"),
-        budget_left: Decimal.new("-0.20"),
+        budget_left: Decimal.new("0.40"),
         run_started_at: started
       }
 
@@ -145,10 +154,11 @@ defmodule PhoenixKitAI.AutomationFitTest do
                  cache: false
                )
 
-      # Spent by an earlier step a moment ago, most likely in this same second: not
+      # Spent by an earlier step a moment ago, in this same second: not
       # counted against the remainder again.
       stub_sequence([answer("second")])
       ctx = %{cost_tag: "automation:left-run", node_id: "chat", run_started_at: started}
+      stamp(ep, DateTime.truncate(DateTime.utc_now(), :second))
 
       assert {:ok, %{"text" => "second"}, _} =
                AutomationNodes.run_chat(
@@ -162,6 +172,37 @@ defmodule PhoenixKitAI.AutomationFitTest do
                  %{},
                  %{"endpoint" => ep.uuid, "prompt" => "hi"},
                  Map.put(ctx, :budget_left, Decimal.new("-0.20"))
+               )
+    end
+
+    test "what is spent after the step began counts against the remainder" do
+      ep = endpoint()
+      stub_sequence([answer("first", %{"usage" => Map.put(@tokens, "cost", 0.5)})])
+
+      assert {:ok, _} =
+               PhoenixKitAI.complete(ep.uuid, [%{role: "user", content: "x"}],
+                 run: "automation:later-run",
+                 cache: false
+               )
+
+      # As if a call of this step had been logged a few seconds from now.
+      stamp(ep, DateTime.utc_now() |> DateTime.add(5) |> DateTime.truncate(:second))
+      stub_sequence([answer("second")])
+      ctx = %{cost_tag: "automation:later-run", node_id: "chat"}
+      settings = %{"endpoint" => ep.uuid, "prompt" => "hi"}
+
+      assert {:error, {:fatal, {:run_budget_reached, _}}} =
+               AutomationNodes.run_chat(
+                 %{},
+                 settings,
+                 Map.put(ctx, :budget_left, Decimal.new("0.40"))
+               )
+
+      assert {:ok, %{"text" => "second"}, _} =
+               AutomationNodes.run_chat(
+                 %{},
+                 settings,
+                 Map.put(ctx, :budget_left, Decimal.new("0.60"))
                )
     end
   end
@@ -261,6 +302,83 @@ defmodule PhoenixKitAI.AutomationFitTest do
                )
 
       assert Decimal.equal?(PhoenixKitAI.take_unparsed_cost(), Decimal.new("0.03"))
+    end
+
+    test "a retry the run's ceiling refuses returns the refusal, not the empty answer" do
+      ep = endpoint()
+
+      stub_sequence([
+        answer("", %{"provider" => "Blank", "usage" => Map.put(@tokens, "cost", 0.01)})
+      ])
+
+      # The first attempt spends the run's whole ceiling.
+      assert {:error, {:run_budget_reached, "automation:capped"}} =
+               PhoenixKitAI.complete(ep.uuid, [%{role: "user", content: "x"}],
+                 retry_on: [:empty],
+                 run: "automation:capped",
+                 run_budget: Decimal.new("0.005")
+               )
+
+      # one call reached the provider; the refused retry cost nothing
+      assert [%{status: "success"}] = Enum.filter(rows(ep), &(&1.status == "success"))
+      assert_received {:body, _first}
+      refute_received {:body, _second}
+      # the paid empty attempt is still there for a caller that books costs
+      assert Decimal.equal?(PhoenixKitAI.take_unparsed_cost(), Decimal.new("0.01"))
+    end
+
+    test "a retry that fails at the provider still hands back the answer before it" do
+      ep = endpoint()
+      test = self()
+      {:ok, calls} = Agent.start_link(fn -> 0 end)
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        {:ok, _raw, conn} = Plug.Conn.read_body(conn)
+        send(test, :called)
+
+        if Agent.get_and_update(calls, &{&1, &1 + 1}) == 0,
+          do: Req.Test.json(conn, answer("", %{"provider" => "Blank"})),
+          else:
+            conn
+            |> Plug.Conn.put_status(503)
+            |> Req.Test.json(%{"error" => %{"message" => "down"}})
+      end)
+
+      assert {:ok, response} =
+               PhoenixKitAI.complete(ep.uuid, [%{role: "user", content: "x"}],
+                 retry_on: [:empty],
+                 retry_on_attempts: 1
+               )
+
+      assert Completion.empty_answer?(response)
+      assert_received :called
+      assert_received :called
+    end
+
+    test "the chat node counts the first model's empty answers when a fallback answers" do
+      ep = endpoint()
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+
+        if JSON.decode!(raw)["model"] == @model,
+          do:
+            Req.Test.json(
+              conn,
+              answer("", %{"provider" => "Blank", "usage" => Map.put(@tokens, "cost", 0.01)})
+            ),
+          else: Req.Test.json(conn, answer("from the fallback", %{"model" => "other/model"}))
+      end)
+
+      assert {:ok, %{"text" => "from the fallback"}, %{cost: cost}} =
+               AutomationNodes.run_chat(
+                 %{},
+                 %{"endpoint" => ep.uuid, "prompt" => "hi", "fallback_models" => "other/model"},
+                 %{cost_tag: "automation:r", node_id: "c"}
+               )
+
+      # three empty answers of the first model (0.01 each) and the fallback's 0.002
+      assert Decimal.equal?(cost, Decimal.new("0.032"))
     end
 
     test "a vision call with retry_on: [:empty] is asked again too" do
@@ -372,7 +490,18 @@ defmodule PhoenixKitAI.AutomationFitTest do
 
   describe "error messages" do
     test "judging errors read as words" do
-      assert PhoenixKitAI.Errors.message({:invalid_judgement, [{"beauty", :missing}]}) =~ "beauty"
+      missing = PhoenixKitAI.Errors.message({:invalid_judgement, [{"beauty", :missing}]})
+      assert missing =~ "beauty"
+      refute missing =~ "Unexpected error"
+
+      mixed =
+        PhoenixKitAI.Errors.message(
+          {:invalid_judgement, [{"beauty", :missing}, {"light", {:out_of_range, 0.4}}]}
+        )
+
+      assert mixed =~ "beauty"
+      assert mixed =~ "light"
+      refute mixed =~ "Unexpected error"
 
       assert PhoenixKitAI.Errors.message({:invalid_judgement, [{"light", {:out_of_range, 0.4}}]}) =~
                "outside the scale"
@@ -380,6 +509,7 @@ defmodule PhoenixKitAI.AutomationFitTest do
       for reason <- [
             {:invalid_judgement, :no_json},
             {:invalid_criteria, [{:error, {:bad_scale, "x"}}]},
+            {:invalid_criteria, :duplicate_keys},
             {:invalid_labels, :empty},
             {:invalid_classification, :no_labels},
             :invalid_subject,
@@ -518,6 +648,22 @@ defmodule PhoenixKitAI.AutomationFitTest do
       end
     end
 
+    defmodule NoOwnerMedia do
+      @moduledoc false
+      def store(_bytes, _name, _type), do: {:error, :no_uploader}
+    end
+
+    @tag :ffmpeg
+    test "a file that cannot be stored for want of an Owner ends the step for good" do
+      if PhoenixKitAI.Video.available?() do
+        Application.put_env(:phoenix_kit_ai, :automation_media, NoOwnerMedia)
+        settings = %{"video" => sample_video(), "frames" => 1, "width" => 160, "audio" => false}
+
+        assert {:error, {:fatal, :no_uploader}} =
+                 AutomationNodes.run_video_frames(%{}, settings, %{node_id: "video"})
+      end
+    end
+
     @tag :ffmpeg
     test "a node saved before the setting keeps the data in the item" do
       if PhoenixKitAI.Video.available?() do
@@ -567,5 +713,30 @@ defmodule PhoenixKitAI.AutomationFitTest do
     assert prefs["data_collection"] == "deny"
     assert prefs["require_parameters"] == true
     assert prefs["allow_fallbacks"] == false
+
+    # No provider both allow: the endpoint's list, never the call's.
+    assert Completion.provider_preferences(ep, provider: %{only: ["C"]})["only"] == ["A", "B"]
+  end
+
+  test "an endpoint's zdr and price ceiling hold; its empty `only` says nothing" do
+    ep = %PhoenixKitAI.Endpoint{
+      provider: "openrouter",
+      provider_settings: %{
+        "provider_preferences" => %{
+          "only" => [],
+          "zdr" => true,
+          "max_price" => %{"prompt" => 1, "completion" => 5}
+        }
+      }
+    }
+
+    prefs =
+      Completion.provider_preferences(ep,
+        provider: %{only: ["C"], zdr: false, max_price: %{prompt: 2, completion: 3}}
+      )
+
+    assert prefs["only"] == ["C"]
+    assert prefs["zdr"] == true
+    assert prefs["max_price"] == %{"prompt" => 1, "completion" => 3}
   end
 end
