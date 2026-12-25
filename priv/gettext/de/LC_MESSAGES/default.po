@@ -49,7 +49,7 @@ msgstr "Zugriff mit API-Schlüssel verweigert"
 
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:254
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:692
-#: lib/phoenix_kit_ai/web/prompts.html.heex:151
+#: lib/phoenix_kit_ai/web/prompts.html.heex:153
 #, elixir-autogen, elixir-format
 msgid "Actions"
 msgstr "Aktionen"
@@ -95,8 +95,8 @@ msgstr "Alle Nicht-Hauptsprachen (%{count}, überschreibt vorhandene)"
 msgid "Are you sure you want to delete this endpoint?"
 msgstr "Möchten Sie diesen Endpunkt wirklich löschen?"
 
-#: lib/phoenix_kit_ai/web/prompts.html.heex:123
-#: lib/phoenix_kit_ai/web/prompts.html.heex:205
+#: lib/phoenix_kit_ai/web/prompts.html.heex:125
+#: lib/phoenix_kit_ai/web/prompts.html.heex:207
 #, elixir-autogen, elixir-format
 msgid "Are you sure you want to delete this prompt?"
 msgstr "Möchten Sie diesen Prompt wirklich löschen?"
@@ -126,7 +126,7 @@ msgstr "Grundinformationen"
 msgid "Brief description of what this prompt does..."
 msgstr "Kurze Beschreibung, was dieser Prompt tut…"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:291
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:298
 #, elixir-autogen, elixir-format
 msgid "Can't translate the source language."
 msgstr "Die Ausgangssprache kann nicht übersetzt werden."
@@ -154,7 +154,7 @@ msgstr "Wählen Sie ein Modell aus der Liste unten"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.html.heex:719
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:613
-#: lib/phoenix_kit_ai/web/experiments.ex:1398
+#: lib/phoenix_kit_ai/web/experiments.ex:1393
 #, elixir-autogen, elixir-format
 msgid "Clear"
 msgstr "Leeren"
@@ -169,7 +169,7 @@ msgstr "Modell entfernen"
 
 #: lib/phoenix_kit_ai/components/ai_translate.ex:122
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:1103
-#: lib/phoenix_kit_ai/web/experiments.ex:1383
+#: lib/phoenix_kit_ai/web/experiments.ex:1378
 #: lib/phoenix_kit_ai/web/lab.ex:735
 #: lib/phoenix_kit_ai/web/lab.ex:741
 #, elixir-autogen, elixir-format
@@ -218,8 +218,8 @@ msgstr "Kosten"
 msgid "Could not generate the default translation prompt."
 msgstr "Der Standard-Übersetzungsprompt konnte nicht erstellt werden."
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:329
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:358
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:346
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:375
 #, elixir-autogen, elixir-format
 msgid "Could not start translation."
 msgstr "Die Übersetzung konnte nicht gestartet werden."
@@ -234,7 +234,7 @@ msgstr "Endpunkt erstellen"
 msgid "Create First Endpoint"
 msgstr "Ersten Endpunkt erstellen"
 
-#: lib/phoenix_kit_ai/web/prompts.html.heex:17
+#: lib/phoenix_kit_ai/web/prompts.html.heex:19
 #, elixir-autogen, elixir-format
 msgid "Create First Prompt"
 msgstr "Ersten Prompt erstellen"
@@ -249,7 +249,7 @@ msgstr "Prompt erstellen"
 msgid "Create a new AI endpoint with provider credentials, model selection, and parameters"
 msgstr "Erstellen Sie einen neuen KI-Endpunkt mit Anmeldedaten des Anbieters, Modellauswahl und Parametern"
 
-#: lib/phoenix_kit_ai/web/prompts.html.heex:9
+#: lib/phoenix_kit_ai/web/prompts.html.heex:11
 #, elixir-autogen, elixir-format
 msgid "Create reusable prompt templates with variable substitution."
 msgstr "Erstellen Sie wiederverwendbare Prompt-Vorlagen mit Variablenersetzung."
@@ -267,8 +267,8 @@ msgstr "Erstellen Sie Ihren ersten KI-Endpunkt, um loszulegen."
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:349
 #: lib/phoenix_kit_ai/web/endpoints.ex:76
 #: lib/phoenix_kit_ai/web/prompts.ex:43
-#: lib/phoenix_kit_ai/web/prompts.html.heex:93
-#: lib/phoenix_kit_ai/web/prompts.html.heex:148
+#: lib/phoenix_kit_ai/web/prompts.html.heex:95
+#: lib/phoenix_kit_ai/web/prompts.html.heex:150
 #, elixir-autogen, elixir-format
 msgid "Created"
 msgstr "Erstellt"
@@ -343,8 +343,8 @@ msgstr "Standardwert ist site_url aus den"
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:216
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:379
 #: lib/phoenix_kit_ai/web/lab_chat.ex:731
-#: lib/phoenix_kit_ai/web/prompts.html.heex:125
-#: lib/phoenix_kit_ai/web/prompts.html.heex:207
+#: lib/phoenix_kit_ai/web/prompts.html.heex:127
+#: lib/phoenix_kit_ai/web/prompts.html.heex:209
 #, elixir-autogen, elixir-format
 msgid "Delete"
 msgstr "Löschen"
@@ -356,8 +356,8 @@ msgstr "Gelöscht"
 
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:213
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:376
-#: lib/phoenix_kit_ai/web/prompts.html.heex:122
-#: lib/phoenix_kit_ai/web/prompts.html.heex:204
+#: lib/phoenix_kit_ai/web/prompts.html.heex:124
+#: lib/phoenix_kit_ai/web/prompts.html.heex:206
 #, elixir-autogen, elixir-format
 msgid "Deleting…"
 msgstr "Wird gelöscht…"
@@ -379,8 +379,8 @@ msgstr "Erkannte Variablen"
 
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:207
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:370
-#: lib/phoenix_kit_ai/web/prompts.html.heex:116
-#: lib/phoenix_kit_ai/web/prompts.html.heex:198
+#: lib/phoenix_kit_ai/web/prompts.html.heex:118
+#: lib/phoenix_kit_ai/web/prompts.html.heex:200
 #, elixir-autogen, elixir-format
 msgid "Disable"
 msgstr "Deaktivieren"
@@ -402,8 +402,8 @@ msgstr "Jede Sprache wird automatisch gespeichert, sobald sie fertig ist. Sie k�
 
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:200
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:363
-#: lib/phoenix_kit_ai/web/prompts.html.heex:109
-#: lib/phoenix_kit_ai/web/prompts.html.heex:191
+#: lib/phoenix_kit_ai/web/prompts.html.heex:111
+#: lib/phoenix_kit_ai/web/prompts.html.heex:193
 #, elixir-autogen, elixir-format
 msgid "Edit"
 msgstr "Bearbeiten"
@@ -421,8 +421,8 @@ msgstr "Embedding-Modell"
 
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:207
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:370
-#: lib/phoenix_kit_ai/web/prompts.html.heex:116
-#: lib/phoenix_kit_ai/web/prompts.html.heex:198
+#: lib/phoenix_kit_ai/web/prompts.html.heex:118
+#: lib/phoenix_kit_ai/web/prompts.html.heex:200
 #, elixir-autogen, elixir-format
 msgid "Enable"
 msgstr "Aktivieren"
@@ -445,17 +445,17 @@ msgstr "Aktiviert"
 msgid "Endpoint"
 msgstr "Endpunkt"
 
-#: lib/phoenix_kit_ai/web/endpoints.ex:793
+#: lib/phoenix_kit_ai/web/endpoints.ex:814
 #, elixir-autogen, elixir-format
 msgid "Endpoint deleted"
 msgstr "Endpunkt gelöscht"
 
-#: lib/phoenix_kit_ai/web/endpoints.ex:767
+#: lib/phoenix_kit_ai/web/endpoints.ex:788
 #, elixir-autogen, elixir-format
 msgid "Endpoint disabled"
 msgstr "Endpunkt deaktiviert"
 
-#: lib/phoenix_kit_ai/web/endpoints.ex:766
+#: lib/phoenix_kit_ai/web/endpoints.ex:787
 #, elixir-autogen, elixir-format
 msgid "Endpoint enabled"
 msgstr "Endpunkt aktiviert"
@@ -472,8 +472,8 @@ msgstr "Endpunkt ist deaktiviert"
 
 #: lib/phoenix_kit_ai/errors.ex:36
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:729
-#: lib/phoenix_kit_ai/web/endpoints.ex:778
 #: lib/phoenix_kit_ai/web/endpoints.ex:799
+#: lib/phoenix_kit_ai/web/endpoints.ex:820
 #, elixir-autogen, elixir-format
 msgid "Endpoint not found"
 msgstr "Endpunkt nicht gefunden"
@@ -488,7 +488,7 @@ msgstr "Modell-ID eingeben (z. B. anthropic/claude-3-haiku)"
 msgid "Enter your prompt template...\n\nUse {{VariableName}} for dynamic content.\n\nExample:\nTranslate the following text to {{Language}}:\n\n{{Text}}"
 msgstr "Prompt-Vorlage eingeben…\n\nVerwenden Sie {{VariableName}} für dynamische Inhalte.\n\nBeispiel:\nÜbersetze den folgenden Text nach {{Language}}:\n\n{{Text}}"
 
-#: lib/phoenix_kit_ai/request.ex:232
+#: lib/phoenix_kit_ai/request.ex:238
 #, elixir-autogen, elixir-format
 msgid "Error"
 msgstr "Fehler"
@@ -498,7 +498,7 @@ msgstr "Fehler"
 msgid "Existing translations in every non-primary language will be overwritten on completion."
 msgstr "Vorhandene Übersetzungen in allen Nicht-Hauptsprachen werden nach Abschluss überschrieben."
 
-#: lib/phoenix_kit_ai/web/endpoints.ex:802
+#: lib/phoenix_kit_ai/web/endpoints.ex:823
 #, elixir-autogen, elixir-format
 msgid "Failed to delete endpoint"
 msgstr "Endpunkt konnte nicht gelöscht werden"
@@ -508,7 +508,7 @@ msgstr "Endpunkt konnte nicht gelöscht werden"
 msgid "Failed to delete prompt"
 msgstr "Prompt konnte nicht gelöscht werden"
 
-#: lib/phoenix_kit_ai/web/endpoints.ex:781
+#: lib/phoenix_kit_ai/web/endpoints.ex:802
 #, elixir-autogen, elixir-format
 msgid "Failed to update endpoint"
 msgstr "Endpunkt konnte nicht aktualisiert werden"
@@ -647,7 +647,7 @@ msgid "Last 7 Days"
 msgstr "Letzte 7 Tage"
 
 #: lib/phoenix_kit_ai/web/prompts.ex:42
-#: lib/phoenix_kit_ai/web/prompts.html.heex:145
+#: lib/phoenix_kit_ai/web/prompts.html.heex:147
 #, elixir-autogen, elixir-format
 msgid "Last Used"
 msgstr "Zuletzt verwendet"
@@ -705,7 +705,7 @@ msgstr "Fehlende Variablen:"
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:239
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:659
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:874
-#: lib/phoenix_kit_ai/web/experiments.ex:1325
+#: lib/phoenix_kit_ai/web/experiments.ex:1320
 #: lib/phoenix_kit_ai/web/lab.ex:544
 #: lib/phoenix_kit_ai/web/lab.ex:818
 #: lib/phoenix_kit_ai/web/lab_chat.ex:743
@@ -745,7 +745,7 @@ msgstr "Stimmung"
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:232
 #: lib/phoenix_kit_ai/web/prompt_form.html.heex:15
 #: lib/phoenix_kit_ai/web/prompts.ex:40
-#: lib/phoenix_kit_ai/web/prompts.html.heex:137
+#: lib/phoenix_kit_ai/web/prompts.html.heex:139
 #, elixir-autogen, elixir-format
 msgid "Name"
 msgstr "Name"
@@ -756,13 +756,13 @@ msgid "Naming rules:"
 msgstr "Benennungsregeln:"
 
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:351
-#: lib/phoenix_kit_ai/web/prompts.html.heex:180
+#: lib/phoenix_kit_ai/web/prompts.html.heex:182
 #, elixir-autogen, elixir-format
 msgid "Never"
 msgstr "Nie"
 
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:180
-#: lib/phoenix_kit_ai/web/prompts.html.heex:89
+#: lib/phoenix_kit_ai/web/prompts.html.heex:91
 #, elixir-autogen, elixir-format
 msgid "Never used"
 msgstr "Nie verwendet"
@@ -772,7 +772,7 @@ msgstr "Nie verwendet"
 msgid "New Endpoint"
 msgstr "Neuer Endpunkt"
 
-#: lib/phoenix_kit_ai/web/prompts.html.heex:45
+#: lib/phoenix_kit_ai/web/prompts.html.heex:47
 #, elixir-autogen, elixir-format
 msgid "New Prompt"
 msgstr "Neuer Prompt"
@@ -782,7 +782,7 @@ msgstr "Neuer Prompt"
 msgid "No Endpoints Yet"
 msgstr "Noch keine Endpunkte"
 
-#: lib/phoenix_kit_ai/web/prompts.html.heex:7
+#: lib/phoenix_kit_ai/web/prompts.html.heex:9
 #, elixir-autogen, elixir-format
 msgid "No Prompts Yet"
 msgstr "Noch keine Prompts"
@@ -836,13 +836,13 @@ msgstr "Nicht verbunden"
 msgid "Not in current model list"
 msgstr "Nicht in der aktuellen Modellliste"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:396
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:413
 #, elixir-autogen, elixir-format
 msgid "Nothing to translate yet — fill in the primary-language fields first."
 msgstr "Noch nichts zu übersetzen – füllen Sie zuerst die Felder in der Hauptsprache aus."
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:326
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:373
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:343
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:390
 #, elixir-autogen, elixir-format
 msgid "Nothing to translate."
 msgstr "Nichts zu übersetzen."
@@ -1135,12 +1135,12 @@ msgstr "Wird gestartet…"
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:235
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:686
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:824
-#: lib/phoenix_kit_ai/web/prompts.html.heex:139
+#: lib/phoenix_kit_ai/web/prompts.html.heex:141
 #, elixir-autogen, elixir-format
 msgid "Status"
 msgstr "Status"
 
-#: lib/phoenix_kit_ai/request.ex:231
+#: lib/phoenix_kit_ai/request.ex:237
 #, elixir-autogen, elixir-format
 msgid "Success"
 msgstr "Erfolgreich"
@@ -1226,7 +1226,7 @@ msgstr "Das dauert länger als üblich. Übersetzungen laufen im Hintergrund wei
 msgid "Time"
 msgstr "Zeit"
 
-#: lib/phoenix_kit_ai/request.ex:233
+#: lib/phoenix_kit_ai/request.ex:239
 #, elixir-autogen, elixir-format
 msgid "Timeout"
 msgstr "Zeitüberschreitung"
@@ -1249,7 +1249,7 @@ msgstr "Token-Limit"
 msgid "Tokens"
 msgstr "Token"
 
-#: lib/phoenix_kit_ai/web/endpoints.ex:820
+#: lib/phoenix_kit_ai/web/endpoints.ex:841
 #, elixir-autogen, elixir-format
 msgid "Too many endpoints to reorder at once."
 msgstr "Zu viele Endpunkte, um sie auf einmal neu anzuordnen."
@@ -1264,15 +1264,15 @@ msgstr "Übersetzen"
 msgid "Translate to %{lang}"
 msgstr "In %{lang} übersetzen"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:562
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:579
 #, elixir-autogen, elixir-format
 msgid "Translating %{count} language; some could not start."
 msgid_plural "Translating %{count} languages; some could not start."
 msgstr[0] "Übersetzung in %{count} Sprache läuft; einige konnten nicht gestartet werden."
 msgstr[1] "Übersetzung in %{count} Sprachen läuft; einige konnten nicht gestartet werden."
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:385
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:573
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:402
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:590
 #, elixir-autogen, elixir-format
 msgid "Translating %{count} language…"
 msgid_plural "Translating %{count} languages…"
@@ -1284,27 +1284,28 @@ msgstr[1] "Übersetzung in %{count} Sprachen läuft…"
 msgid "Translating to %{langs}…"
 msgstr "Übersetzung in %{langs}…"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:351
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:368
 #, elixir-autogen, elixir-format
 msgid "Translating to %{lang}…"
 msgstr "Übersetzung in %{lang}…"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:355
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:372
 #, elixir-autogen, elixir-format
 msgid "Translation already in progress."
 msgstr "Übersetzung läuft bereits."
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:556
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:301
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:573
 #, elixir-autogen, elixir-format
 msgid "Translation could not be started."
 msgstr "Die Übersetzung konnte nicht gestartet werden."
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:693
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:710
 #, elixir-autogen, elixir-format
 msgid "Translation failed for %{lang}."
 msgstr "Übersetzung in %{lang} fehlgeschlagen."
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:695
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:712
 #, elixir-autogen, elixir-format
 msgid "Translation failed."
 msgstr "Übersetzung fehlgeschlagen."
@@ -1319,7 +1320,7 @@ msgstr "Typ"
 msgid "Unexpected error: %{reason}"
 msgstr "Unerwarteter Fehler: %{reason}"
 
-#: lib/phoenix_kit_ai/request.ex:235
+#: lib/phoenix_kit_ai/request.ex:241
 #, elixir-autogen, elixir-format
 msgid "Unknown"
 msgstr "Unbekannt"
@@ -1341,8 +1342,8 @@ msgstr "Aktualisieren Sie die Konfiguration Ihres KI-Endpunkts"
 
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:205
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:368
-#: lib/phoenix_kit_ai/web/prompts.html.heex:114
-#: lib/phoenix_kit_ai/web/prompts.html.heex:196
+#: lib/phoenix_kit_ai/web/prompts.html.heex:116
+#: lib/phoenix_kit_ai/web/prompts.html.heex:198
 #, elixir-autogen, elixir-format
 msgid "Updating…"
 msgstr "Wird aktualisiert…"
@@ -1364,7 +1365,7 @@ msgstr "Verwenden Sie für Variablen doppelte geschweifte Klammern:"
 msgid "Use letters, numbers, and underscores only —"
 msgstr "Verwenden Sie nur Buchstaben, Ziffern und Unterstriche –"
 
-#: lib/phoenix_kit_ai/web/prompts.html.heex:10
+#: lib/phoenix_kit_ai/web/prompts.html.heex:12
 #, elixir-autogen, elixir-format
 msgid "Use the {{VariableName}} syntax for dynamic content."
 msgstr "Verwenden Sie die Syntax {{VariableName}} für dynamische Inhalte."
@@ -1384,7 +1385,7 @@ msgstr "Wird verwendet, wenn generate_image/3 ohne explizites :size/:quality auf
 msgid "Used when speak/3 is called without an explicit voice."
 msgstr "Wird verwendet, wenn speak/3 ohne explizite Stimme aufgerufen wird."
 
-#: lib/phoenix_kit_ai/web/prompts.html.heex:142
+#: lib/phoenix_kit_ai/web/prompts.html.heex:144
 #, elixir-autogen, elixir-format
 msgid "Uses"
 msgstr "Verwendungen"
@@ -1394,7 +1395,7 @@ msgstr "Verwendungen"
 msgid "Variable Syntax"
 msgstr "Variablensyntax"
 
-#: lib/phoenix_kit_ai/web/prompts.html.heex:140
+#: lib/phoenix_kit_ai/web/prompts.html.heex:142
 #, elixir-autogen, elixir-format
 msgid "Variables"
 msgstr "Variablen"
@@ -1545,7 +1546,7 @@ msgid_plural "%{count} requests"
 msgstr[0] "%{count} Anfrage"
 msgstr[1] "%{count} Anfragen"
 
-#: lib/phoenix_kit_ai/web/prompts.html.heex:81
+#: lib/phoenix_kit_ai/web/prompts.html.heex:83
 #, elixir-autogen, elixir-format
 msgid "%{count} use"
 msgid_plural "%{count} uses"
@@ -1555,7 +1556,7 @@ msgstr[1] "%{count} Verwendungen"
 #: lib/phoenix_kit_ai/web/endpoints.ex:83
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:174
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:251
-#: lib/phoenix_kit_ai/web/prompts.html.heex:83
+#: lib/phoenix_kit_ai/web/prompts.html.heex:85
 #, elixir-autogen, elixir-format
 msgid "Last used"
 msgstr "Zuletzt verwendet"
@@ -1585,7 +1586,7 @@ msgstr "Anfragen gesamt"
 msgid "Total tokens"
 msgstr "Token gesamt"
 
-#: lib/phoenix_kit_ai/web/prompts.html.heex:79
+#: lib/phoenix_kit_ai/web/prompts.html.heex:81
 #, elixir-autogen, elixir-format
 msgid "Usage count"
 msgstr "Anzahl Verwendungen"
@@ -1599,13 +1600,13 @@ msgstr[1] "Token"
 
 #: lib/phoenix_kit_ai.ex:1257
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:679
-#: lib/phoenix_kit_ai/web/endpoints.ex:131
-#: lib/phoenix_kit_ai/web/experiments.ex:54
+#: lib/phoenix_kit_ai/web/endpoints.ex:133
+#: lib/phoenix_kit_ai/web/experiments.ex:55
 #: lib/phoenix_kit_ai/web/lab_chat.ex:40
 #: lib/phoenix_kit_ai/web/lab_live.ex:25
 #: lib/phoenix_kit_ai/web/prompt_form.ex:36
 #: lib/phoenix_kit_ai/web/prompts.ex:62
-#: lib/phoenix_kit_ai/web/reviews.ex:48
+#: lib/phoenix_kit_ai/web/reviews.ex:50
 #: lib/phoenix_kit_ai/web/tasks.ex:63
 #, elixir-autogen, elixir-format
 msgid "AI"
@@ -1637,8 +1638,8 @@ msgstr "Prompts"
 msgid "Invalid image input"
 msgstr "Ungültiges Eingabebild"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1144
-#: lib/phoenix_kit_ai/web/experiments.ex:1268
+#: lib/phoenix_kit_ai/web/experiments.ex:1139
+#: lib/phoenix_kit_ai/web/experiments.ex:1263
 #: lib/phoenix_kit_ai/web/lab_chat.ex:872
 #: lib/phoenix_kit_ai/web/lab_chat.ex:878
 #: lib/phoenix_kit_ai/web/tasks.ex:806
@@ -1891,7 +1892,7 @@ msgstr "Zeitstempel"
 msgid "Total Tokens"
 msgstr "Token gesamt"
 
-#: lib/phoenix_kit_ai/web/prompts.html.heex:65
+#: lib/phoenix_kit_ai/web/prompts.html.heex:67
 #, elixir-autogen, elixir-format
 msgid "Variables:"
 msgstr "Variablen:"
@@ -1934,62 +1935,62 @@ msgid_plural "— Select provider (%{count} available) —"
 msgstr[0] "— Anbieter auswählen (%{count} verfügbar) —"
 msgstr[1] "— Anbieter auswählen (%{count} verfügbar) —"
 
-#: lib/phoenix_kit_ai/endpoint.ex:575
+#: lib/phoenix_kit_ai/endpoint.ex:581
 #, elixir-autogen, elixir-format
 msgid "1024x1024 (Square)"
 msgstr "1024x1024 (quadratisch)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:577
+#: lib/phoenix_kit_ai/endpoint.ex:583
 #, elixir-autogen, elixir-format
 msgid "1024x1792 (Portrait)"
 msgstr "1024x1792 (Hochformat)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:601
+#: lib/phoenix_kit_ai/endpoint.ex:607
 #, elixir-autogen, elixir-format
 msgid "16:9 (Landscape)"
 msgstr "16:9 (Querformat)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:576
+#: lib/phoenix_kit_ai/endpoint.ex:582
 #, elixir-autogen, elixir-format
 msgid "1792x1024 (Landscape)"
 msgstr "1792x1024 (Querformat)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:600
+#: lib/phoenix_kit_ai/endpoint.ex:606
 #, elixir-autogen, elixir-format
 msgid "1:1 (Square)"
 msgstr "1:1 (quadratisch)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:602
+#: lib/phoenix_kit_ai/endpoint.ex:608
 #, elixir-autogen, elixir-format
 msgid "9:16 (Portrait)"
 msgstr "9:16 (Hochformat)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:633
+#: lib/phoenix_kit_ai/endpoint.ex:639
 #, elixir-autogen, elixir-format
 msgid "Extra High (~95%)"
 msgstr "Sehr hoch (~95%)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:588
+#: lib/phoenix_kit_ai/endpoint.ex:594
 #, elixir-autogen, elixir-format
 msgid "HD"
 msgstr "HD"
 
-#: lib/phoenix_kit_ai/endpoint.ex:632
+#: lib/phoenix_kit_ai/endpoint.ex:638
 #, elixir-autogen, elixir-format
 msgid "High (~80%)"
 msgstr "Hoch (~80%)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:630
+#: lib/phoenix_kit_ai/endpoint.ex:636
 #, elixir-autogen, elixir-format
 msgid "Low (~20%)"
 msgstr "Niedrig (~20%)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:631
+#: lib/phoenix_kit_ai/endpoint.ex:637
 #, elixir-autogen, elixir-format
 msgid "Medium (~50%)"
 msgstr "Mittel (~50%)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:629
+#: lib/phoenix_kit_ai/endpoint.ex:635
 #, elixir-autogen, elixir-format
 msgid "Minimal (~10%)"
 msgstr "Minimal (~10%)"
@@ -2000,19 +2001,19 @@ msgstr "Minimal (~10%)"
 msgid "No API key configured"
 msgstr "Kein API-Schlüssel konfiguriert"
 
-#: lib/phoenix_kit_ai/endpoint.ex:628
+#: lib/phoenix_kit_ai/endpoint.ex:634
 #, elixir-autogen, elixir-format
 msgid "None (disabled)"
 msgstr "Keine (deaktiviert)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:394
-#: lib/phoenix_kit_ai/endpoint.ex:395
-#: lib/phoenix_kit_ai/endpoint.ex:405
+#: lib/phoenix_kit_ai/endpoint.ex:400
+#: lib/phoenix_kit_ai/endpoint.ex:401
+#: lib/phoenix_kit_ai/endpoint.ex:411
 #, elixir-autogen, elixir-format
 msgid "Not set"
 msgstr "Nicht festgelegt"
 
-#: lib/phoenix_kit_ai/endpoint.ex:587
+#: lib/phoenix_kit_ai/endpoint.ex:593
 #, elixir-autogen, elixir-format
 msgid "Standard"
 msgstr "Standard"
@@ -2092,8 +2093,8 @@ msgstr "Es ist nicht bekannt, ob das Modell des Endpunkts kann, was diese Aufgab
 
 #: lib/phoenix_kit_ai/tasks.ex:625
 #: lib/phoenix_kit_ai/web/components/capability_badges.ex:84
-#: lib/phoenix_kit_ai/web/experiments.ex:852
-#: lib/phoenix_kit_ai/web/experiments.ex:1203
+#: lib/phoenix_kit_ai/web/experiments.ex:850
+#: lib/phoenix_kit_ai/web/experiments.ex:1198
 #, elixir-autogen, elixir-format
 msgid "JSON"
 msgstr "JSON"
@@ -2192,7 +2193,7 @@ msgstr "Werkzeuge"
 msgid "No provider of this model accepts all the request's parameters. Remove the ones it does not support from the endpoint."
 msgstr "Kein Anbieter dieses Modells akzeptiert alle Parameter der Anfrage. Entfernen Sie die nicht unterstützten aus dem Endpunkt."
 
-#: lib/phoenix_kit_ai/request.ex:234
+#: lib/phoenix_kit_ai/request.ex:240
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:751
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:834
 #, elixir-autogen, elixir-format
@@ -2320,7 +2321,7 @@ msgstr "≈ Preis pro Aufruf"
 msgid "free — the operator's limits and terms apply"
 msgstr "kostenlos – es gelten die Limits und Bedingungen des Betreibers"
 
-#: lib/phoenix_kit_ai/guard_events.ex:761
+#: lib/phoenix_kit_ai/guard_events.ex:762
 #, elixir-autogen, elixir-format
 msgid "%{email} has reached the %{name} (%{limit}) in the AI task %{task}."
 msgstr "%{email} hat das %{name} (%{limit}) in der KI-Aufgabe %{task} erreicht."
@@ -2335,7 +2336,7 @@ msgstr "Ein Aufruf wird abgelehnt, wenn niemand weiß, ob das Modell kann, was s
 msgid "A limit must be a whole number, or dollars for money"
 msgstr "Ein Limit muss eine ganze Zahl sein, bei Kosten ein Dollarbetrag"
 
-#: lib/phoenix_kit_ai/guard_events.ex:685
+#: lib/phoenix_kit_ai/guard_events.ex:686
 #, elixir-autogen, elixir-format
 msgid "A user"
 msgstr "Ein Benutzer"
@@ -2350,7 +2351,7 @@ msgstr "KI-Aufgabenwache"
 msgid "Add a person…"
 msgstr "Person hinzufügen…"
 
-#: lib/phoenix_kit_ai/guard_events.ex:788
+#: lib/phoenix_kit_ai/guard_events.ex:789
 #, elixir-autogen, elixir-format
 msgid "An AI spending cap (%{cap}) refused a call. Calls are refused until spending is below it."
 msgstr "Ein KI-Ausgabenlimit (%{cap}) hat einen Aufruf abgelehnt. Aufrufe werden abgelehnt, bis die Ausgaben darunter liegen."
@@ -2461,7 +2462,7 @@ msgid "Reached: %{limit}"
 msgstr "Erreicht: %{limit}"
 
 #: lib/phoenix_kit_ai/web/components/journal_retention_card.ex:132
-#: lib/phoenix_kit_ai/web/experiments.ex:1317
+#: lib/phoenix_kit_ai/web/experiments.ex:1312
 #: lib/phoenix_kit_ai/web/tasks.ex:1036
 #, elixir-autogen, elixir-format
 msgid "Save"
@@ -2498,17 +2499,17 @@ msgstr "Aufgabe, pro Tag"
 msgid "Task, a month"
 msgstr "Aufgabe, pro Monat"
 
-#: lib/phoenix_kit_ai/guard_events.ex:754
+#: lib/phoenix_kit_ai/guard_events.ex:755
 #, elixir-autogen, elixir-format
 msgid "The AI task %{task} has reached its %{name} (%{limit})."
 msgstr "Die KI-Aufgabe %{task} hat ihr %{name} (%{limit}) erreicht."
 
-#: lib/phoenix_kit_ai/guard_events.ex:747
+#: lib/phoenix_kit_ai/guard_events.ex:748
 #, elixir-autogen, elixir-format
 msgid "The AI task %{task} has used %{used} of its %{name} (%{limit})."
 msgstr "Die KI-Aufgabe %{task} hat %{used} von ihrem %{name} (%{limit}) verbraucht."
 
-#: lib/phoenix_kit_ai/guard_events.ex:802
+#: lib/phoenix_kit_ai/guard_events.ex:803
 #, elixir-autogen, elixir-format
 msgid "The AI task %{task} uses the endpoint %{endpoint}, whose model now lacks: %{needs}."
 msgstr "Die KI-Aufgabe %{task} verwendet den Endpunkt %{endpoint}, dessen Modell jetzt Folgendes fehlt: %{needs}."
@@ -2553,7 +2554,7 @@ msgstr "Warnen bei, %"
 msgid "Watchers saved"
 msgstr "Beobachter gespeichert"
 
-#: lib/phoenix_kit_ai/guard_events.ex:740
+#: lib/phoenix_kit_ai/guard_events.ex:741
 #, elixir-autogen, elixir-format
 msgid "You have reached your %{name} (%{limit}) in the AI task %{task}."
 msgstr "Sie haben Ihr %{name} (%{limit}) in der KI-Aufgabe %{task} erreicht."
@@ -2563,7 +2564,7 @@ msgstr "Sie haben Ihr %{name} (%{limit}) in der KI-Aufgabe %{task} erreicht."
 msgid "You have reached your %{name} in this AI task"
 msgstr "Sie haben Ihr %{name} in dieser KI-Aufgabe erreicht"
 
-#: lib/phoenix_kit_ai/guard_events.ex:733
+#: lib/phoenix_kit_ai/guard_events.ex:734
 #, elixir-autogen, elixir-format
 msgid "You have used %{used} of your %{name} (%{limit}) in the AI task %{task}."
 msgstr "Sie haben %{used} von Ihrem %{name} (%{limit}) in der KI-Aufgabe %{task} verbraucht."
@@ -2574,57 +2575,57 @@ msgstr "Sie haben %{used} von Ihrem %{name} (%{limit}) in der KI-Aufgabe %{task}
 msgid "You may not change the AI task guard"
 msgstr "Sie dürfen die KI-Aufgabenwache nicht ändern"
 
-#: lib/phoenix_kit_ai/guard_events.ex:708
+#: lib/phoenix_kit_ai/guard_events.ex:709
 #, elixir-autogen, elixir-format
 msgid "daily request limit"
 msgstr "Tageslimit für Anfragen"
 
-#: lib/phoenix_kit_ai/guard_events.ex:706
+#: lib/phoenix_kit_ai/guard_events.ex:707
 #, elixir-autogen, elixir-format
 msgid "daily spending limit"
 msgstr "Tageslimit für Kosten"
 
-#: lib/phoenix_kit_ai/guard_events.ex:710
+#: lib/phoenix_kit_ai/guard_events.ex:711
 #, elixir-autogen, elixir-format
 msgid "daily token limit"
 msgstr "Tageslimit für Token"
 
-#: lib/phoenix_kit_ai/guard_events.ex:709
+#: lib/phoenix_kit_ai/guard_events.ex:710
 #, elixir-autogen, elixir-format
 msgid "monthly request limit"
 msgstr "Monatslimit für Anfragen"
 
-#: lib/phoenix_kit_ai/guard_events.ex:707
+#: lib/phoenix_kit_ai/guard_events.ex:708
 #, elixir-autogen, elixir-format
 msgid "monthly spending limit"
 msgstr "Monatslimit für Kosten"
 
-#: lib/phoenix_kit_ai/guard_events.ex:711
+#: lib/phoenix_kit_ai/guard_events.ex:712
 #, elixir-autogen, elixir-format
 msgid "monthly token limit"
 msgstr "Monatslimit für Token"
 
-#: lib/phoenix_kit_ai/guard_events.ex:796
+#: lib/phoenix_kit_ai/guard_events.ex:797
 #, elixir-autogen, elixir-format
 msgid "one endpoint"
 msgstr "ein Endpunkt"
 
-#: lib/phoenix_kit_ai/guard_events.ex:798
+#: lib/phoenix_kit_ai/guard_events.ex:799
 #, elixir-autogen, elixir-format
 msgid "one user's calls"
 msgstr "Aufrufe eines Benutzers"
 
-#: lib/phoenix_kit_ai/guard_events.ex:797
+#: lib/phoenix_kit_ai/guard_events.ex:798
 #, elixir-autogen, elixir-format
 msgid "one user's spending"
 msgstr "Ausgaben eines Benutzers"
 
-#: lib/phoenix_kit_ai.ex:1869
+#: lib/phoenix_kit_ai.ex:1874
 #, elixir-autogen, elixir-format
 msgid "only a holder of ai.manage may declare capabilities while only verified models are allowed"
 msgstr "solange nur geprüfte Modelle erlaubt sind, darf nur, wer ai.manage hat, Fähigkeiten angeben"
 
-#: lib/phoenix_kit_ai/guard_events.ex:794
+#: lib/phoenix_kit_ai/guard_events.ex:795
 #, elixir-autogen, elixir-format
 msgid "the whole site"
 msgstr "gesamte Website"
@@ -2694,17 +2695,17 @@ msgstr "Nicht geprüft"
 msgid "Without a catalogue (OpenAI, xAI, Z.ai) the capabilities have to be marked on the endpoint, or the calls are refused."
 msgstr "Ohne Katalog (OpenAI, xAI, Z.ai) müssen die Fähigkeiten am Endpunkt angegeben werden, sonst werden die Aufrufe abgelehnt."
 
-#: lib/phoenix_kit_ai/guard_events.ex:817
+#: lib/phoenix_kit_ai/guard_events.ex:818
 #, elixir-autogen, elixir-format
 msgid "%{email} asked the AI task %{task} for something outside its purpose. The flags are on the AI tasks page."
 msgstr "%{email} hat die KI-Aufgabe %{task} um etwas außerhalb ihres Zwecks gebeten. Die Markierungen stehen auf der Seite der KI-Aufgaben."
 
-#: lib/phoenix_kit_ai/guard_events.ex:852
+#: lib/phoenix_kit_ai/guard_events.ex:853
 #, elixir-autogen, elixir-format
 msgid "%{email} is blocked from the AI task %{task}."
 msgstr "%{email} ist für die KI-Aufgabe %{task} gesperrt."
 
-#: lib/phoenix_kit_ai/guard_events.ex:856
+#: lib/phoenix_kit_ai/guard_events.ex:857
 #, elixir-autogen, elixir-format
 msgid "%{email} is no longer blocked from the AI task %{task}."
 msgstr "%{email} ist für die KI-Aufgabe %{task} nicht mehr gesperrt."
@@ -2788,7 +2789,7 @@ msgstr "Niemand"
 msgid "Nobody but an Owner lifts their own block"
 msgstr "Nur ein Eigentümer kann seine eigene Sperre aufheben"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1316
+#: lib/phoenix_kit_ai/web/experiments.ex:1311
 #: lib/phoenix_kit_ai/web/tasks.ex:1288
 #, elixir-autogen, elixir-format
 msgid "Note"
@@ -2832,7 +2833,7 @@ msgstr "Diese Sperre wurde bereits aufgehoben"
 msgid "That person is blocked from this task already"
 msgstr "Diese Person ist für diese Aufgabe bereits gesperrt"
 
-#: lib/phoenix_kit_ai/guard_events.ex:810
+#: lib/phoenix_kit_ai/guard_events.ex:811
 #, elixir-autogen, elixir-format
 msgid "The AI task %{task} was asked for something outside its purpose. The flags are on the AI tasks page."
 msgstr "Die KI-Aufgabe %{task} wurde um etwas außerhalb ihres Zwecks gebeten. Die Markierungen stehen auf der Seite der KI-Aufgaben."
@@ -2842,12 +2843,12 @@ msgstr "Die KI-Aufgabe %{task} wurde um etwas außerhalb ihres Zwecks gebeten. D
 msgid "The person cannot use the tasks of the group %{group} until the block is lifted."
 msgstr "Die Person kann die Aufgaben der Gruppe %{group} nicht nutzen, bis die Sperre aufgehoben wird."
 
-#: lib/phoenix_kit_ai/guard_events.ex:832
+#: lib/phoenix_kit_ai/guard_events.ex:833
 #, elixir-autogen, elixir-format
 msgid "Unusual use of the AI task %{task} by %{email}: %{rule}."
 msgstr "Ungewöhnliche Nutzung der KI-Aufgabe %{task} durch %{email}: %{rule}."
 
-#: lib/phoenix_kit_ai/guard_events.ex:825
+#: lib/phoenix_kit_ai/guard_events.ex:826
 #, elixir-autogen, elixir-format
 msgid "Unusual use of the AI task %{task}: %{rule}."
 msgstr "Ungewöhnliche Nutzung der KI-Aufgabe %{task}: %{rule}."
@@ -2862,7 +2863,7 @@ msgstr "Wann"
 msgid "Why (seen by those who manage the guard)"
 msgstr "Grund (sichtbar für alle, die die Aufgabenwache verwalten)"
 
-#: lib/phoenix_kit_ai/guard_events.ex:859
+#: lib/phoenix_kit_ai/guard_events.ex:860
 #, elixir-autogen, elixir-format
 msgid "You are blocked from the AI task %{task} until an administrator lifts the block."
 msgstr "Sie sind für die KI-Aufgabe %{task} gesperrt, bis ein Administrator die Sperre aufhebt."
@@ -2872,22 +2873,22 @@ msgstr "Sie sind für die KI-Aufgabe %{task} gesperrt, bis ein Administrator die
 msgid "You are blocked from this AI task until an administrator lifts the block"
 msgstr "Sie sind für diese KI-Aufgabe gesperrt, bis ein Administrator die Sperre aufhebt"
 
-#: lib/phoenix_kit_ai/guard_events.ex:865
+#: lib/phoenix_kit_ai/guard_events.ex:866
 #, elixir-autogen, elixir-format
 msgid "You are no longer blocked from the AI task %{task}."
 msgstr "Sie sind für die KI-Aufgabe %{task} nicht mehr gesperrt."
 
-#: lib/phoenix_kit_ai/guard_events.ex:841
+#: lib/phoenix_kit_ai/guard_events.ex:842
 #, elixir-autogen, elixir-format
 msgid "a call from a place the task does not expect"
 msgstr "ein Aufruf von einer Stelle, die die Aufgabe nicht erwartet"
 
-#: lib/phoenix_kit_ai/guard_events.ex:847
+#: lib/phoenix_kit_ai/guard_events.ex:848
 #, elixir-autogen, elixir-format
 msgid "a call of more than %{limit} tokens"
 msgstr "ein Aufruf mit mehr als %{limit} Token"
 
-#: lib/phoenix_kit_ai/guard_events.ex:844
+#: lib/phoenix_kit_ai/guard_events.ex:845
 #, elixir-autogen, elixir-format
 msgid "more than %{limit} calls in an hour"
 msgstr "mehr als %{limit} Aufrufe in einer Stunde"
@@ -3169,7 +3170,7 @@ msgstr "„image“ oder „imagine“ im Namen bedeutet meist, dass das Modell 
 msgid "the operator does not report capabilities"
 msgstr "der Betreiber gibt keine Fähigkeiten an"
 
-#: lib/phoenix_kit_ai/web/endpoints.ex:738
+#: lib/phoenix_kit_ai/web/endpoints.ex:759
 #, elixir-autogen, elixir-format
 msgid "Counted from the price entered by hand on the endpoint"
 msgstr "Berechnet aus dem am Endpunkt von Hand eingegebenen Preis"
@@ -3196,7 +3197,7 @@ msgstr "Von Hand eingegebener Preis"
 msgid "The provider does not give this model's price, so the cost of its calls is not counted. Enter the price per 1M tokens in dollars and each call's cost is counted from its tokens; a cost the provider reports is used instead."
 msgstr "Der Anbieter nennt den Preis dieses Modells nicht, daher werden die Kosten seiner Aufrufe nicht gezählt. Geben Sie den Preis pro 1 Mio. Token in Dollar ein, dann werden die Kosten jedes Aufrufs aus seinen Token berechnet; meldet der Anbieter Kosten, werden stattdessen diese verwendet."
 
-#: lib/phoenix_kit_ai/web/endpoints.ex:740
+#: lib/phoenix_kit_ai/web/endpoints.ex:761
 #, elixir-autogen, elixir-format
 msgid "entered by hand"
 msgstr "von Hand eingegeben"
@@ -3228,12 +3229,12 @@ msgstr "Fehlt"
 msgid "Anthropic: on, the model thinks as it does by default (Claude 5 models think); off, thinking is turned off where the model allows it (not on Claude Opus 5.5 or Fable). Anthropic's OpenAI-compatible API ignores the effort level; a token limit is sent only to a model that takes a thinking budget."
 msgstr "Anthropic: An – das Modell denkt wie standardmäßig (Claude-5-Modelle denken); Aus – das Denken wird abgeschaltet, wo das Modell es zulässt (nicht bei Claude Opus 5.5 oder Fable). Die OpenAI-kompatible API von Anthropic ignoriert die Aufwandsstufe; ein Token-Limit wird nur an ein Modell gesendet, das ein Denkbudget annimmt."
 
-#: lib/phoenix_kit_ai/web/endpoints.ex:750
+#: lib/phoenix_kit_ai/web/endpoints.ex:771
 #, elixir-autogen, elixir-format
 msgid "Counted from the built-in list price, which may be out of date"
 msgstr "Berechnet aus dem integrierten Listenpreis, der veraltet sein kann"
 
-#: lib/phoenix_kit_ai/web/endpoints.ex:752
+#: lib/phoenix_kit_ai/web/endpoints.ex:773
 #, elixir-autogen, elixir-format
 msgid "list price"
 msgstr "Listenpreis"
@@ -3263,7 +3264,7 @@ msgstr "Der Katalog nennt einen Preis für dieses Modell, der zuerst verwendet w
 msgid "Setting a price needs the “Manage the AI task guard” permission: it decides what the money limits count."
 msgstr "Zum Festlegen eines Preises ist die Berechtigung „KI-Aufgabenwache verwalten“ erforderlich: Er entscheidet, was die Kostenlimits zählen."
 
-#: lib/phoenix_kit_ai.ex:1892
+#: lib/phoenix_kit_ai.ex:1897
 #, elixir-autogen, elixir-format
 msgid "only a holder of ai.manage may set or change a manual price"
 msgstr "nur wer ai.manage hat, darf einen manuellen Preis festlegen oder ändern"
@@ -3319,7 +3320,7 @@ msgstr "KI-Ausgabenlimits müssen aktualisiert werden, bevor KI-Anfragen wieder 
 msgid "This task's spending limit needs an update before it can run again"
 msgstr "Das Kostenlimit dieser Aufgabe muss aktualisiert werden, bevor sie wieder laufen kann"
 
-#: lib/phoenix_kit_ai/guard_events.ex:717
+#: lib/phoenix_kit_ai/guard_events.ex:718
 #, elixir-autogen, elixir-format
 msgid "needs to be set again in dollars"
 msgstr "muss erneut in Dollar festgelegt werden"
@@ -3349,7 +3350,7 @@ msgstr "KI-Nutzung ansehen"
 msgid "This endpoint still uses an API key stored from before the Integrations system. Add an Integration with this provider's key and pick it above; saving then removes the stored key."
 msgstr "Dieser Endpunkt verwendet noch einen API-Schlüssel, der vor dem Integrationssystem gespeichert wurde. Fügen Sie eine Integration mit dem Schlüssel dieses Anbieters hinzu und wählen Sie sie oben aus; beim Speichern wird der gespeicherte Schlüssel dann entfernt."
 
-#: lib/phoenix_kit_ai/web/endpoints.ex:909
+#: lib/phoenix_kit_ai/web/endpoints.ex:930
 #, elixir-autogen, elixir-format
 msgid "You don't have permission to do that."
 msgstr "Dazu haben Sie keine Berechtigung."
@@ -3361,7 +3362,7 @@ msgstr "Dazu haben Sie keine Berechtigung."
 msgid "You don't have permission to manage AI endpoints."
 msgstr "Sie haben keine Berechtigung, KI-Endpunkte zu verwalten."
 
-#: lib/phoenix_kit_ai/web/endpoints.ex:904
+#: lib/phoenix_kit_ai/web/endpoints.ex:925
 #, elixir-autogen, elixir-format
 msgid "You don't have permission to see AI usage."
 msgstr "Sie haben keine Berechtigung, die KI-Nutzung anzusehen."
@@ -4081,7 +4082,7 @@ msgstr "Labels müssen eine Liste von Wörtern sein; übergeben Sie Optionen als
 msgid "confirm: must be true or a list of images"
 msgstr "confirm: muss true oder eine Liste von Bildern sein"
 
-#: lib/phoenix_kit_ai/guard_events.ex:781
+#: lib/phoenix_kit_ai/guard_events.ex:782
 #, elixir-autogen, elixir-format
 msgid "An AI spending cap (%{cap}) refused a call. Calls are refused until the month turns or the cap is raised."
 msgstr "Ein KI-Ausgabenlimit (%{cap}) hat einen Aufruf abgelehnt. Aufrufe werden abgelehnt, bis der neue Monat beginnt oder das Limit erhöht wird."
@@ -4091,25 +4092,25 @@ msgstr "Ein KI-Ausgabenlimit (%{cap}) hat einen Aufruf abgelehnt. Aufrufe werden
 msgid "The AI budget for this month has been used up"
 msgstr "Das KI-Budget für diesen Monat ist aufgebraucht"
 
-#: lib/phoenix_kit_ai/guard_events.ex:795
+#: lib/phoenix_kit_ai/guard_events.ex:796
 #, elixir-autogen, elixir-format
 msgid "the whole site, per month"
 msgstr "gesamte Website, pro Monat"
 
-#: lib/phoenix_kit_ai/web/components/message_content.ex:131
+#: lib/phoenix_kit_ai/web/components/message_content.ex:132
 #, elixir-autogen, elixir-format
 msgid "%{kind} (%{facts}), not stored"
 msgstr "%{kind} (%{facts}), nicht gespeichert"
 
-#: lib/phoenix_kit_ai/web/components/message_content.ex:128
+#: lib/phoenix_kit_ai/web/components/message_content.ex:129
 #, elixir-autogen, elixir-format
 msgid "%{kind}, not stored"
 msgstr "%{kind}, nicht gespeichert"
 
 #: lib/phoenix_kit_ai/web/components/capability_badges.ex:79
-#: lib/phoenix_kit_ai/web/components/message_content.ex:114
-#: lib/phoenix_kit_ai/web/experiments.ex:801
-#: lib/phoenix_kit_ai/web/experiments.ex:1239
+#: lib/phoenix_kit_ai/web/components/message_content.ex:115
+#: lib/phoenix_kit_ai/web/experiments.ex:799
+#: lib/phoenix_kit_ai/web/experiments.ex:1234
 #: lib/phoenix_kit_ai/web/lab_chat.ex:927
 #, elixir-autogen, elixir-format
 msgid "Audio"
@@ -4120,7 +4121,7 @@ msgstr "Audio"
 msgid "Audio: the model can listen to a recording sent with the request — a voice message, a call."
 msgstr "Audio: Das Modell kann eine mit der Anfrage gesendete Aufnahme anhören – eine Sprachnachricht, ein Gespräch."
 
-#: lib/phoenix_kit_ai/web/components/message_content.ex:116
+#: lib/phoenix_kit_ai/web/components/message_content.ex:117
 #, elixir-autogen, elixir-format
 msgid "File"
 msgstr "Datei"
@@ -4130,10 +4131,10 @@ msgstr "Datei"
 msgid "How to tell: the model card at the operator or on OpenRouter lists audio input; or send a test request with a recording."
 msgstr "So erkennen Sie es: Die Modellkarte beim Betreiber oder auf OpenRouter nennt Audioeingabe; oder senden Sie eine Testanfrage mit einer Aufnahme."
 
-#: lib/phoenix_kit_ai/web/components/message_content.ex:90
-#: lib/phoenix_kit_ai/web/components/message_content.ex:115
-#: lib/phoenix_kit_ai/web/experiments.ex:800
-#: lib/phoenix_kit_ai/web/experiments.ex:1228
+#: lib/phoenix_kit_ai/web/components/message_content.ex:91
+#: lib/phoenix_kit_ai/web/components/message_content.ex:116
+#: lib/phoenix_kit_ai/web/experiments.ex:798
+#: lib/phoenix_kit_ai/web/experiments.ex:1223
 #: lib/phoenix_kit_ai/web/lab_chat.ex:582
 #: lib/phoenix_kit_ai/web/lab_chat.ex:926
 #, elixir-autogen, elixir-format
@@ -4327,7 +4328,7 @@ msgstr "Deutsch"
 msgid "Italian"
 msgstr "Italienisch"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1219
+#: lib/phoenix_kit_ai/web/experiments.ex:1214
 #, elixir-autogen, elixir-format
 msgid "Language (optional)"
 msgstr "Sprache (optional)"
@@ -4408,7 +4409,7 @@ msgid "Stop Sequences"
 msgstr "Stoppsequenzen"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:2354
-#: lib/phoenix_kit_ai/web/experiments.ex:1277
+#: lib/phoenix_kit_ai/web/experiments.ex:1272
 #, elixir-autogen, elixir-format
 msgid "Temperature"
 msgstr "Temperatur"
@@ -4482,95 +4483,95 @@ msgstr "Das Laufbudget muss ein Betrag in Dollar sein"
 msgid "This run has spent its budget; it stops here for now"
 msgstr "Dieser Lauf hat sein Budget ausgeschöpft; er endet vorerst hier"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:54
+#: lib/phoenix_kit_ai/web/reviews.ex:56
 #, elixir-autogen, elixir-format
 msgid "AI results waiting for a person to confirm or reject them"
 msgstr "KI-Ergebnisse, die darauf warten, dass jemand sie bestätigt oder ablehnt"
 
 #: lib/phoenix_kit_ai/web/lab.ex:218
-#: lib/phoenix_kit_ai/web/reviews.ex:211
+#: lib/phoenix_kit_ai/web/reviews.ex:216
 #, elixir-autogen, elixir-format
 msgid "All"
 msgstr "Alle"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:379
+#: lib/phoenix_kit_ai/web/reviews.ex:403
 #, elixir-autogen, elixir-format
 msgid "Confirm"
 msgstr "Bestätigen"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:209
+#: lib/phoenix_kit_ai/web/reviews.ex:214
 #, elixir-autogen, elixir-format
 msgid "Confirmed"
 msgstr "Bestätigt"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:360
+#: lib/phoenix_kit_ai/web/reviews.ex:380
 #, elixir-autogen, elixir-format
 msgid "Decided %{at}"
 msgstr "Entschieden %{at}"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:331
+#: lib/phoenix_kit_ai/web/reviews.ex:351
 #, elixir-autogen, elixir-format
 msgid "No reviews here."
 msgstr "Hier gibt es keine Prüfungen."
 
-#: lib/phoenix_kit_ai/web/reviews.ex:376
+#: lib/phoenix_kit_ai/web/reviews.ex:400
 #, elixir-autogen, elixir-format
 msgid "Note (optional)"
 msgstr "Notiz (optional)"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:208
+#: lib/phoenix_kit_ai/web/reviews.ex:213
 #, elixir-autogen, elixir-format
 msgid "Pending"
 msgstr "Offen"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:382
+#: lib/phoenix_kit_ai/web/reviews.ex:406
 #, elixir-autogen, elixir-format
 msgid "Reject"
 msgstr "Ablehnen"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:210
+#: lib/phoenix_kit_ai/web/reviews.ex:215
 #, elixir-autogen, elixir-format
 msgid "Rejected"
 msgstr "Abgelehnt"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:142
+#: lib/phoenix_kit_ai/web/reviews.ex:145
 #, elixir-autogen, elixir-format
 msgid "Review confirmed"
 msgstr "Prüfung bestätigt"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:145
+#: lib/phoenix_kit_ai/web/reviews.ex:148
 #, elixir-autogen, elixir-format
 msgid "Review rejected"
 msgstr "Prüfung abgelehnt"
 
 #: lib/phoenix_kit_ai.ex:1264
-#: lib/phoenix_kit_ai/web/reviews.ex:51
+#: lib/phoenix_kit_ai/web/reviews.ex:53
 #, elixir-autogen, elixir-format
 msgid "Reviews"
 msgstr "Prüfungen"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:322
+#: lib/phoenix_kit_ai/web/reviews.ex:338
 #, elixir-autogen, elixir-format
 msgid "Show every kind"
 msgstr "Alle Arten anzeigen"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:155
+#: lib/phoenix_kit_ai/web/reviews.ex:158
 #, elixir-autogen, elixir-format
 msgid "The app could not apply this decision; the review is still pending"
 msgstr "Die App konnte diese Entscheidung nicht umsetzen; die Prüfung ist weiterhin offen"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:162
+#: lib/phoenix_kit_ai/web/reviews.ex:165
 #, elixir-autogen, elixir-format
 msgid "The review could not be decided"
 msgstr "Über die Prüfung konnte nicht entschieden werden"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:148
+#: lib/phoenix_kit_ai/web/reviews.ex:151
 #, elixir-autogen, elixir-format
 msgid "This review has already been decided"
 msgstr "Über diese Prüfung wurde bereits entschieden"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:101
-#: lib/phoenix_kit_ai/web/reviews.ex:159
+#: lib/phoenix_kit_ai/web/reviews.ex:104
+#: lib/phoenix_kit_ai/web/reviews.ex:162
 #, elixir-autogen, elixir-format
 msgid "You may not decide AI reviews"
 msgstr "Sie dürfen nicht über KI-Prüfungen entscheiden"
@@ -4585,7 +4586,7 @@ msgstr "Die KI-Ergebnisse bestätigen oder ablehnen, die unter KI → Prüfungen
 msgid "Decide AI reviews"
 msgstr "Über KI-Prüfungen entscheiden"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:327
+#: lib/phoenix_kit_ai/web/reviews.ex:343
 #, elixir-autogen, elixir-format
 msgid "You can see the reviews; deciding them needs the permission to decide AI reviews."
 msgstr "Sie können die Prüfungen sehen; um über sie zu entscheiden, brauchen Sie die Berechtigung, über KI-Prüfungen zu entscheiden."
@@ -4690,54 +4691,54 @@ msgstr "Video"
 msgid "(files only)"
 msgstr "(nur Dateien)"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:615
+#: lib/phoenix_kit_ai/web/experiments.ex:613
 #: lib/phoenix_kit_ai/web/lab_chat.ex:528
 #, elixir-autogen, elixir-format
 msgid "A file could not be stored in the AI Playground library."
 msgstr "Eine Datei konnte nicht in der Bibliothek „AI Playground“ gespeichert werden."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1260
+#: lib/phoenix_kit_ai/web/experiments.ex:1255
 #, elixir-autogen, elixir-format
 msgid "Add a model"
 msgstr "Modell hinzufügen"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1104
+#: lib/phoenix_kit_ai/web/experiments.ex:1099
 #: lib/phoenix_kit_ai/web/lab_chat.ex:887
 #, elixir-autogen, elixir-format
 msgid "Add files"
 msgstr "Dateien hinzufügen"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1413
+#: lib/phoenix_kit_ai/web/experiments.ex:1408
 #, elixir-autogen, elixir-format
 msgid "Add from the media library"
 msgstr "Aus der Medienbibliothek hinzufügen"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1300
+#: lib/phoenix_kit_ai/web/experiments.ex:1295
 #, elixir-autogen, elixir-format
 msgid "Answers"
 msgstr "Antworten"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1368
+#: lib/phoenix_kit_ai/web/experiments.ex:1363
 #, elixir-autogen, elixir-format
 msgid "Earlier answer"
 msgstr "Frühere Antwort"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1108
+#: lib/phoenix_kit_ai/web/experiments.ex:1103
 #, elixir-autogen, elixir-format
 msgid "From the media library"
 msgstr "Aus der Medienbibliothek"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1281
+#: lib/phoenix_kit_ai/web/experiments.ex:1276
 #, elixir-autogen, elixir-format
 msgid "Max tokens"
 msgstr "Max. Tokens"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1257
+#: lib/phoenix_kit_ai/web/experiments.ex:1252
 #, elixir-autogen, elixir-format
 msgid "Models"
 msgstr "Modelle"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1274
+#: lib/phoenix_kit_ai/web/experiments.ex:1269
 #, elixir-autogen, elixir-format
 msgid "More"
 msgstr "Mehr"
@@ -4747,29 +4748,29 @@ msgstr "Mehr"
 msgid "Nothing kept yet."
 msgstr "Noch nichts gespeichert."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1303
+#: lib/phoenix_kit_ai/web/experiments.ex:1298
 #, elixir-autogen, elixir-format
 msgid "Open the earlier run"
 msgstr "Früheren Lauf öffnen"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:427
-#: lib/phoenix_kit_ai/web/experiments.ex:430
+#: lib/phoenix_kit_ai/web/experiments.ex:428
+#: lib/phoenix_kit_ai/web/experiments.ex:431
 #: lib/phoenix_kit_ai/web/lab_chat.ex:246
 #, elixir-autogen, elixir-format
 msgid "Pick at least one model."
 msgstr "Wählen Sie mindestens ein Modell."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1291
+#: lib/phoenix_kit_ai/web/experiments.ex:1286
 #, elixir-autogen, elixir-format
 msgid "Run"
 msgstr "Ausführen"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1291
+#: lib/phoenix_kit_ai/web/experiments.ex:1286
 #, elixir-autogen, elixir-format
 msgid "Run again"
 msgstr "Erneut ausführen"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1069
+#: lib/phoenix_kit_ai/web/experiments.ex:1064
 #, elixir-autogen, elixir-format
 msgid "Running it again keeps the earlier answers to compare."
 msgstr "Beim erneuten Ausführen bleiben die früheren Antworten zum Vergleich erhalten."
@@ -4785,13 +4786,13 @@ msgstr "Markieren"
 msgid "Starred only"
 msgstr "Nur markierte"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1123
+#: lib/phoenix_kit_ai/web/experiments.ex:1118
 #: lib/phoenix_kit_ai/web/lab_chat.ex:903
 #, elixir-autogen, elixir-format
 msgid "Storing…"
 msgstr "Wird gespeichert…"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1081
+#: lib/phoenix_kit_ai/web/experiments.ex:1076
 #: lib/phoenix_kit_ai/web/lab_chat.ex:721
 #: lib/phoenix_kit_ai/web/lab_chat.ex:722
 #: lib/phoenix_kit_ai/web/lab_chat.ex:749
@@ -4802,24 +4803,24 @@ msgstr "Wird gespeichert…"
 msgid "System prompt"
 msgstr "System-Prompt"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:799
+#: lib/phoenix_kit_ai/web/experiments.ex:797
 #: lib/phoenix_kit_ai/web/lab_chat.ex:581
 #: lib/phoenix_kit_ai/web/lab_chat.ex:928
 #, elixir-autogen, elixir-format
 msgid "Text"
 msgstr "Text"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:908
+#: lib/phoenix_kit_ai/web/experiments.ex:903
 #, elixir-autogen, elixir-format
 msgid "The JSON schema isn't valid JSON."
 msgstr "Das JSON-Schema ist kein gültiges JSON."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:988
+#: lib/phoenix_kit_ai/web/experiments.ex:983
 #, elixir-autogen, elixir-format
 msgid "The label or note is too long."
 msgstr "Bezeichnung oder Notiz ist zu lang."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1302
+#: lib/phoenix_kit_ai/web/experiments.ex:1297
 #: lib/phoenix_kit_ai/web/lab_chat.ex:717
 #: lib/phoenix_kit_ai/web/live_talk.ex:729
 #, elixir-autogen, elixir-format
@@ -4832,13 +4833,13 @@ msgstr "Gesamt"
 msgid "Unstar"
 msgstr "Markierung entfernen"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:424
+#: lib/phoenix_kit_ai/web/experiments.ex:425
 #: lib/phoenix_kit_ai/web/lab_chat.ex:243
 #, elixir-autogen, elixir-format
 msgid "Write a message or add a file."
 msgstr "Schreiben Sie eine Nachricht oder fügen Sie eine Datei hinzu."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1088
+#: lib/phoenix_kit_ai/web/experiments.ex:1083
 #, elixir-autogen, elixir-format
 msgid "Your message, e.g. Rate the artistic value of this photo"
 msgstr "Ihre Nachricht, z. B. Bewerten Sie den künstlerischen Wert dieses Fotos"
@@ -4848,17 +4849,17 @@ msgstr "Ihre Nachricht, z. B. Bewerten Sie den künstlerischen Wert dieses Fotos
 msgid "rerun"
 msgstr "erneut"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1075
+#: lib/phoenix_kit_ai/web/experiments.ex:1070
 #, elixir-autogen, elixir-format
 msgid "None (write your own)"
 msgstr "Keine (selbst schreiben)"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1073
+#: lib/phoenix_kit_ai/web/experiments.ex:1068
 #, elixir-autogen, elixir-format
 msgid "Start from a saved prompt"
 msgstr "Mit einem gespeicherten Prompt beginnen"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1230
+#: lib/phoenix_kit_ai/web/experiments.ex:1225
 #, elixir-autogen, elixir-format
 msgid "With images attached, each model edits them as the message says; without, it makes a new one. Pick image models (e.g. google/gemini-2.5-flash-image). The pictures are kept in the AI Playground library."
 msgstr "Mit angehängten Bildern bearbeitet jedes Modell sie wie in der Nachricht beschrieben; ohne erstellt es ein neues. Wählen Sie Bildmodelle (z. B. google/gemini-2.5-flash-image). Die Bilder werden in der Bibliothek „AI Playground“ aufbewahrt."
@@ -4884,18 +4885,18 @@ msgstr[1] "%{count} Modelle"
 msgid "(new chat)"
 msgstr "(neuer Chat)"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1204
+#: lib/phoenix_kit_ai/web/experiments.ex:1199
 #, elixir-autogen, elixir-format
 msgid "A JSON schema: edit the example or empty it for any JSON object. The answers line up as a table, one column per key."
 msgstr "Ein JSON-Schema: Bearbeiten Sie das Beispiel oder leeren Sie es für ein beliebiges JSON-Objekt. Die Antworten stehen als Tabelle nebeneinander, eine Spalte je Schlüssel."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1114
+#: lib/phoenix_kit_ai/web/experiments.ex:1109
 #, elixir-autogen, elixir-format
 msgid "Attach a recording"
 msgstr "Aufnahme anhängen"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:854
-#: lib/phoenix_kit_ai/web/experiments.ex:1196
+#: lib/phoenix_kit_ai/web/experiments.ex:852
+#: lib/phoenix_kit_ai/web/experiments.ex:1191
 #, elixir-autogen, elixir-format
 msgid "Custom"
 msgstr "Eigenes"
@@ -4905,33 +4906,33 @@ msgstr "Eigenes"
 msgid "Delete this chat? Its files stay in the library."
 msgstr "Diesen Chat löschen? Seine Dateien bleiben in der Bibliothek."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1309
+#: lib/phoenix_kit_ai/web/experiments.ex:1304
 #, elixir-autogen, elixir-format
 msgid "Delete this run and its answers? Its files stay in the library."
 msgstr "Diesen Lauf und seine Antworten löschen? Seine Dateien bleiben in der Bibliothek."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:786
+#: lib/phoenix_kit_ai/web/experiments.ex:784
 #, elixir-autogen, elixir-format
 msgid "Describe the answer format, or pick another answer type."
 msgstr "Beschreiben Sie das Antwortformat oder wählen Sie eine andere Antwortart."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1197
+#: lib/phoenix_kit_ai/web/experiments.ex:1192
 #, elixir-autogen, elixir-format
 msgid "Describe the answer, e.g. Answer only in Morse code, or A table with three columns: object, colour, count"
 msgstr "Beschreiben Sie die Antwort, z. B. Antworte nur in Morsecode, oder Eine Tabelle mit drei Spalten: Gegenstand, Farbe, Anzahl"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1191
+#: lib/phoenix_kit_ai/web/experiments.ex:1186
 #, elixir-autogen, elixir-format
 msgid "Each model answers in its own words."
 msgstr "Jedes Modell antwortet in eigenen Worten."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1126
+#: lib/phoenix_kit_ai/web/experiments.ex:1121
 #, elixir-autogen, elixir-format
 msgid "Images, video, audio and documents, mixed; a recording is sent to the models as audio. Each file is kept in the AI Playground library so the run can be repeated."
 msgstr "Bilder, Video, Audio und Dokumente, gemischt; eine Aufnahme geht als Audio an die Modelle. Jede Datei wird in der Bibliothek „AI Playground“ aufbewahrt, damit der Lauf wiederholt werden kann."
 
 #: lib/phoenix_kit_ai.ex:1260
-#: lib/phoenix_kit_ai/web/experiments.ex:53
+#: lib/phoenix_kit_ai/web/experiments.ex:54
 #: lib/phoenix_kit_ai/web/lab_chat.ex:39
 #: lib/phoenix_kit_ai/web/lab_live.ex:24
 #, elixir-autogen, elixir-format
@@ -4948,7 +4949,7 @@ msgstr "Neuer Chat"
 msgid "New run"
 msgstr "Neuer Lauf"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1210
+#: lib/phoenix_kit_ai/web/experiments.ex:1205
 #, elixir-autogen, elixir-format
 msgid "One criterion per line, as Name: what it means. Each gets a score from 1 to 10 with a reason; the scores line up as a table."
 msgstr "Ein Kriterium pro Zeile, als Name: was es bedeutet. Jedes erhält eine Bewertung von 1 bis 10 mit Begründung; die Bewertungen stehen als Tabelle nebeneinander."
@@ -4968,7 +4969,7 @@ msgstr "Titel, Notizen und Nachrichten durchsuchen"
 msgid "Send"
 msgstr "Senden"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1198
+#: lib/phoenix_kit_ai/web/experiments.ex:1193
 #, elixir-autogen, elixir-format
 msgid "Sent after the system prompt as the answer format."
 msgstr "Wird nach dem Systemprompt als Antwortformat gesendet."
@@ -4978,8 +4979,8 @@ msgstr "Wird nach dem Systemprompt als Antwortformat gesendet."
 msgid "That chat no longer exists."
 msgstr "Diesen Chat gibt es nicht mehr."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:96
-#: lib/phoenix_kit_ai/web/experiments.ex:108
+#: lib/phoenix_kit_ai/web/experiments.ex:97
+#: lib/phoenix_kit_ai/web/experiments.ex:109
 #, elixir-autogen, elixir-format
 msgid "That run no longer exists."
 msgstr "Diesen Lauf gibt es nicht mehr."
@@ -4989,20 +4990,20 @@ msgstr "Diesen Lauf gibt es nicht mehr."
 msgid "The message could not be sent."
 msgstr "Die Nachricht konnte nicht gesendet werden."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1065
-#: lib/phoenix_kit_ai/web/experiments.ex:1315
+#: lib/phoenix_kit_ai/web/experiments.ex:1060
+#: lib/phoenix_kit_ai/web/experiments.ex:1310
 #: lib/phoenix_kit_ai/web/lab_chat.ex:675
 #: lib/phoenix_kit_ai/web/live_talk.ex:708
 #, elixir-autogen, elixir-format
 msgid "Title"
 msgstr "Titel"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1064
+#: lib/phoenix_kit_ai/web/experiments.ex:1059
 #, elixir-autogen, elixir-format
 msgid "Title (optional)"
 msgstr "Titel (optional)"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:855
+#: lib/phoenix_kit_ai/web/experiments.ex:853
 #, elixir-autogen, elixir-format
 msgid "Transcript"
 msgstr "Transkript"
@@ -5018,69 +5019,69 @@ msgstr "Warten Sie auf die Antworten zur letzten Nachricht."
 msgid "Your message"
 msgstr "Ihre Nachricht"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1395
+#: lib/phoenix_kit_ai/web/experiments.ex:1390
 #, elixir-autogen, elixir-format
 msgid "Arrow"
 msgstr "Pfeil"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1394
+#: lib/phoenix_kit_ai/web/experiments.ex:1389
 #, elixir-autogen, elixir-format
 msgid "Box"
 msgstr "Rahmen"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1387
+#: lib/phoenix_kit_ai/web/experiments.ex:1382
 #, elixir-autogen, elixir-format
 msgid "Drag to draw. The marked copy is stored beside the original and sent in its place."
 msgstr "Ziehen Sie, um zu zeichnen. Die markierte Kopie wird neben dem Original gespeichert und an seiner Stelle gesendet."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1141
+#: lib/phoenix_kit_ai/web/experiments.ex:1136
 #, elixir-autogen, elixir-format
 msgid "Draw boxes, arrows or lines on it; the marked copy is sent"
 msgstr "Rahmen, Pfeile oder Linien darauf zeichnen; die markierte Kopie wird gesendet"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1142
-#: lib/phoenix_kit_ai/web/experiments.ex:1382
+#: lib/phoenix_kit_ai/web/experiments.ex:1137
+#: lib/phoenix_kit_ai/web/experiments.ex:1377
 #, elixir-autogen, elixir-format
 msgid "Mark up"
 msgstr "Markieren"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1396
+#: lib/phoenix_kit_ai/web/experiments.ex:1391
 #, elixir-autogen, elixir-format
 msgid "Pen"
 msgstr "Stift"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:330
+#: lib/phoenix_kit_ai/web/experiments.ex:331
 #, elixir-autogen, elixir-format
 msgid "This image is too large to mark up here."
 msgstr "Dieses Bild ist zu groß, um es hier zu markieren."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1397
+#: lib/phoenix_kit_ai/web/experiments.ex:1392
 #, elixir-autogen, elixir-format
 msgid "Undo"
 msgstr "Rückgängig"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1399
+#: lib/phoenix_kit_ai/web/experiments.ex:1394
 #, elixir-autogen, elixir-format
 msgid "Use the marked copy"
 msgstr "Markierte Kopie verwenden"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1139
+#: lib/phoenix_kit_ai/web/experiments.ex:1134
 #, elixir-autogen, elixir-format
 msgid "marked"
 msgstr "markiert"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1174
+#: lib/phoenix_kit_ai/web/experiments.ex:1169
 #, elixir-autogen, elixir-format
 msgid "Format"
 msgstr "Format"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:851
+#: lib/phoenix_kit_ai/web/experiments.ex:849
 #, elixir-autogen, elixir-format
 msgid "Free text"
 msgstr "Freier Text"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:853
-#: lib/phoenix_kit_ai/web/experiments.ex:1209
+#: lib/phoenix_kit_ai/web/experiments.ex:851
+#: lib/phoenix_kit_ai/web/experiments.ex:1204
 #, elixir-autogen, elixir-format
 msgid "Scores per criterion"
 msgstr "Bewertung je Kriterium"
@@ -5196,49 +5197,49 @@ msgstr "Wer der Agent ist und wie er spricht, z. B. Ein freundlicher Führer dur
 msgid "not spoken: %{reason}"
 msgstr "nicht gesprochen: %{reason}"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1153
-#: lib/phoenix_kit_ai/web/experiments.ex:1154
+#: lib/phoenix_kit_ai/web/experiments.ex:1148
+#: lib/phoenix_kit_ai/web/experiments.ex:1149
 #, elixir-autogen, elixir-format
 msgid "Answer with"
 msgstr "Antwort als"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1241
+#: lib/phoenix_kit_ai/web/experiments.ex:1236
 #, elixir-autogen, elixir-format
 msgid "Each model's answer, spoken. A speaking model (openai/gpt-audio or gpt-audio-mini) answers in its own voice; any other model writes its answer and the speaking model below reads it aloud. The clips are kept in the AI Playground library."
 msgstr "Die Antwort jedes Modells, gesprochen. Ein sprechendes Modell (openai/gpt-audio oder gpt-audio-mini) antwortet mit eigener Stimme; jedes andere Modell schreibt seine Antwort, und das sprechende Modell unten liest sie vor. Die Aufnahmen werden in der Bibliothek „AI Playground“ aufbewahrt."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1359
+#: lib/phoenix_kit_ai/web/experiments.ex:1354
 #, elixir-autogen, elixir-format
 msgid "Not spoken: %{reason}"
 msgstr "Nicht gesprochen: %{reason}"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1249
+#: lib/phoenix_kit_ai/web/experiments.ex:1244
 #, elixir-autogen, elixir-format
 msgid "Speaking model (reads written answers aloud)"
 msgstr "Sprechendes Modell (liest geschriebene Antworten vor)"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1168
+#: lib/phoenix_kit_ai/web/experiments.ex:1163
 #, elixir-autogen, elixir-format
 msgid "Switch on any mix."
 msgstr "Beliebig kombinierbar."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1175
+#: lib/phoenix_kit_ai/web/experiments.ex:1170
 #, elixir-autogen, elixir-format
 msgid "Text format"
 msgstr "Textformat"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1233
+#: lib/phoenix_kit_ai/web/experiments.ex:1228
 #, elixir-autogen, elixir-format
 msgid "With Text on too, models that can (Gemini's image models on OpenRouter) also write about what they made."
 msgstr "Ist auch Text eingeschaltet, schreiben Modelle, die das können (Geminis Bildmodelle auf OpenRouter), auch etwas über das Erstellte."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1115
+#: lib/phoenix_kit_ai/web/experiments.ex:1110
 #: lib/phoenix_kit_ai/web/lab_chat.ex:895
 #, elixir-autogen, elixir-format
 msgid "Attach"
 msgstr "Anhängen"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1117
+#: lib/phoenix_kit_ai/web/experiments.ex:1112
 #: lib/phoenix_kit_ai/web/lab_chat.ex:897
 #, elixir-autogen, elixir-format
 msgid "Attaching…"
@@ -5254,12 +5255,12 @@ msgstr "Standard (alloy)"
 msgid "Its own model: %{model}"
 msgstr "Eigenes Modell: %{model}"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1214
+#: lib/phoenix_kit_ai/web/experiments.ex:1209
 #, elixir-autogen, elixir-format
 msgid "JSON and scores come as text alone, so they don't mix with Image or Audio."
 msgstr "JSON und Bewertungen gibt es nur als Text, daher lassen sie sich nicht mit Bild oder Audio kombinieren."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1162
+#: lib/phoenix_kit_ai/web/experiments.ex:1157
 #, elixir-autogen, elixir-format
 msgid "Not with JSON or scores: those are text alone."
 msgstr "Nicht mit JSON oder Bewertungen: Diese sind nur Text."
@@ -5269,7 +5270,7 @@ msgstr "Nicht mit JSON oder Bewertungen: Diese sind nur Text."
 msgid "One model per chat. To compare models on the same message, use One-shot."
 msgstr "Ein Modell pro Chat. Um Modelle mit derselben Nachricht zu vergleichen, nutzen Sie One-shot."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1183
+#: lib/phoenix_kit_ai/web/experiments.ex:1178
 #, elixir-autogen, elixir-format
 msgid "Text alone: switch Image and Audio off to use it."
 msgstr "Nur Text: Schalten Sie Bild und Audio aus, um es zu nutzen."
@@ -5279,13 +5280,13 @@ msgstr "Nur Text: Schalten Sie Bild und Audio aus, um es zu nutzen."
 msgid "default"
 msgstr "Standard"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1264
+#: lib/phoenix_kit_ai/web/experiments.ex:1259
 #: lib/phoenix_kit_ai/web/lab_chat.ex:744
 #, elixir-autogen, elixir-format
 msgid "No endpoint is set up yet: add one with New endpoint."
 msgstr "Noch kein Endpunkt eingerichtet: Legen Sie einen mit „Neuer Endpunkt“ an."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1270
+#: lib/phoenix_kit_ai/web/experiments.ex:1265
 #, elixir-autogen, elixir-format
 msgid "Pick the endpoint (the connection) on the left. Leave the model empty for the endpoint's own, or pick another from the list to try it through the same connection."
 msgstr "Wählen Sie links den Endpunkt (die Verbindung). Lassen Sie das Modell leer für das des Endpunkts, oder wählen Sie ein anderes aus der Liste, um es über dieselbe Verbindung zu testen."
@@ -5691,19 +5692,24 @@ msgstr "Zwei Kriterien haben denselben Schlüssel"
 msgid "e.g. NextBit, Novita"
 msgstr "z. B. NextBit, Novita"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:355
+#: lib/phoenix_kit_ai/web/reviews.ex:375
 #, elixir-autogen, elixir-format
 msgid "Payload"
 msgstr "Payload"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:392
+#: lib/phoenix_kit_ai/web/reviews.ex:416
 #, elixir-autogen, elixir-format
 msgid "reviews"
 msgstr "Prüfungen"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:259
+#: lib/phoenix_kit_ai/web/reviews.ex:264
 #, elixir-autogen, elixir-format
 msgid "…and %{count} more field"
 msgid_plural "…and %{count} more fields"
 msgstr[0] "…und %{count} weiteres Feld"
 msgstr[1] "…und %{count} weitere Felder"
+
+#: lib/phoenix_kit_ai/web/reviews.ex:347
+#, elixir-autogen, elixir-format
+msgid "The reviews could not be loaded."
+msgstr "Die Prüfungen konnten nicht geladen werden."

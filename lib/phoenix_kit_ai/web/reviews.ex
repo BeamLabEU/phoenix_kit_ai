@@ -63,6 +63,7 @@ defmodule PhoenixKitAI.Web.Reviews do
       |> assign(:limit, @page_size)
       |> assign(:total, 0)
       |> assign(:pending_count, 0)
+      |> assign(:load_error, false)
       |> assign(:reload_scheduled, false)
 
     {:ok, socket}
@@ -180,13 +181,15 @@ defmodule PhoenixKitAI.Web.Reviews do
     )
     |> assign(:total, Reviews.count(filters))
     |> assign(:pending_count, Reviews.count(status: "pending"))
+    |> assign(:load_error, false)
   rescue
     error ->
       Logger.warning(
         "[PhoenixKitAI.Web.Reviews] reviews not loaded: #{inspect(error.__struct__)}"
       )
 
-      socket |> assign(:reviews, []) |> assign(:total, 0)
+      # Said on the page: an empty list alone would read as an empty queue.
+      socket |> assign(:reviews, []) |> assign(:total, 0) |> assign(:load_error, true)
   end
 
   # `Reviews.list/1` returns at most 500 rows a call, so a longer list is
@@ -340,7 +343,11 @@ defmodule PhoenixKitAI.Web.Reviews do
         {gettext("You can see the reviews; deciding them needs the permission to decide AI reviews.")}
       </p>
 
-      <p :if={@reviews == []} id="ai-reviews-empty" class="text-base-content/70">
+      <div :if={@load_error} id="ai-reviews-load-error" role="alert" class="alert alert-error">
+        {gettext("The reviews could not be loaded.")}
+      </div>
+
+      <p :if={@reviews == [] and not @load_error} id="ai-reviews-empty" class="text-base-content/70">
         {gettext("No reviews here.")}
       </p>
 
@@ -380,6 +387,10 @@ defmodule PhoenixKitAI.Web.Reviews do
             class="flex flex-wrap items-center gap-2"
             id={"ai-review-form-#{review.uuid}"}
           >
+            <%!-- Enter in the note field submits a form with its first submit
+                 button; a disabled one makes the browser do nothing, so a
+                 decision (which cannot be changed) takes a click on its button. --%>
+            <button type="submit" disabled hidden tabindex="-1" aria-hidden="true"></button>
             <input type="hidden" name="uuid" value={review.uuid} />
             <input
               type="text"
