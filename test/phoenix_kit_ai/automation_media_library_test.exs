@@ -7,6 +7,7 @@ defmodule PhoenixKitAI.AutomationMediaLibraryTest do
   use PhoenixKitAI.DataCase, async: false
 
   alias PhoenixKit.Modules.Storage.Libraries
+  alias PhoenixKit.Users.Roles
   alias PhoenixKitAI.AutomationMedia
 
   test "the library is created listed in Media for Owner/Admin, and not managed" do
@@ -44,7 +45,7 @@ defmodule PhoenixKitAI.AutomationMediaLibraryTest do
 
   describe "store/3" do
     test "with no Owner to file it under, nothing is stored" do
-      assert PhoenixKit.Users.Roles.users_with_role("Owner") == []
+      assert Roles.users_with_role("Owner") == []
       assert {:error, :no_uploader} = AutomationMedia.store(<<1, 2>>, "a.jpg", "image/jpeg")
     end
   end
