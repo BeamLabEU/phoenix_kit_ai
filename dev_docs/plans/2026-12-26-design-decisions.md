@@ -68,3 +68,14 @@ keeps, while a load still reads its 500-row chunks whole for a moment.
 ## Escalated to Max
 
 Nothing from this repo.
+
+
+## Final round (2026-12-26): items escalated to Max, decided with the panel
+
+Max delegated these to the panel (codex, agy, grok, kimi, vibe). His fixed rule: no deletion is on by default; any automatic delete is opted into.
+
+| # | Question | Decision | Why | Built |
+|---|---|---|---|---|
+| AU1 | Legacy `ai.video_frames` nodes (saved before `keep` existed) showed the new `files` default in the editor and switched to it on the next edit | A node field may declare `absent:`, the value for an existing node with nothing stored under the key; `Graph.settings/2` (editor, run page, engine, triggers) uses it, `Editing.add_node/4` still writes `default`. phoenix_kit_ai declares `absent: "inline"` on `keep` | All five seats agreed: the runtime already treats a missing `keep` as inline, so the editor contradicted what runs; a silent switch on rename changes what later nodes receive. `keep` is a storage mode, not a deletion. Automation needs nothing from AI (plain-map contract; older Automation ignores the key) | 0a76f5d (`absent: "inline"` on `keep`, spec test); Automation side phoenix_kit_automation 80da467 |
+
+DEL9 (Automation run history deletion made opt-in) is Automation-only; nothing in this repo.
