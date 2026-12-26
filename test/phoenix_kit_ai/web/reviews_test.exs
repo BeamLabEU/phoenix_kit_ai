@@ -188,6 +188,43 @@ defmodule PhoenixKitAI.Web.ReviewsTest do
       refute has_element?(view, "#ai-reviews-load-more button")
     end
 
+    # Every reload reads the list again from the top: the page keeps what a
+    # row shows, never the payload itself (which can carry megabytes).
+    test "the page does not keep the payloads it shows", %{conn: conn, owner: owner} do
+      r = review(%{payload: %{"a" => "Blue chair", "frames" => String.duplicate("x", 50_000)}})
+      view = open(conn, owner)
+
+      assert has_element?(view, "#ai-review-#{r.uuid} details[data-payload] pre", "Blue chair")
+      %{socket: %{assigns: %{reviews: rows}}} = :sys.get_state(view.pid)
+      assert [%{review: %Review{payload: nil, metadata: nil}}] = rows
+    end
+
+    test "the list stops at its ceiling and says so", %{conn: conn, owner: owner} do
+      now = DateTime.utc_now()
+
+      rows =
+        for i <- 1..1001 do
+          %{
+            uuid: UUIDv7.generate(),
+            kind: "listing_text",
+            subject_id: "c#{i}",
+            payload: %{"t" => "Hi"},
+            status: "pending",
+            metadata: %{},
+            inserted_at: now,
+            updated_at: now
+          }
+        end
+
+      {1001, _} = TestRepo.insert_all(Review, rows)
+      view = open(conn, owner)
+      for _ <- 1..25, do: render_hook(view, "load_more", %{})
+
+      %{socket: %{assigns: %{reviews: shown}}} = :sys.get_state(view.pid)
+      assert length(shown) == 1000
+      assert has_element?(view, "#ai-reviews-capped", "1000 of 1001")
+    end
+
     test "a filter change starts again at the first page", %{conn: conn, owner: owner} do
       for i <- 1..55, do: review(%{subject_id: "s#{i}"})
       view = open(conn, owner)
@@ -222,6 +259,19 @@ defmodule PhoenixKitAI.Web.ReviewsTest do
       summary = view |> element("#ai-review-#{r.uuid} [data-summary]") |> render()
       assert summary =~ "n: 3\ntags: [&quot;a&quot;,&quot;b&quot;]\ntitle: Blue chair"
       assert has_element?(view, "#ai-review-#{r.uuid} details[data-payload] pre", "Blue chair")
+    end
+
+    # A re-render (a new review, the next page, a decision) must leave an
+    # opened payload open: the browser keeps `open`, the patch ignores it.
+    test "the payload disclosure keeps its open state across re-renders",
+         %{conn: conn, owner: owner} do
+      r = review(%{payload: %{"title" => "Blue chair"}})
+      view = open(conn, owner)
+
+      html = view |> element("#ai-review-payload-#{r.uuid}") |> render()
+      assert html =~ "phx-mounted"
+      assert html =~ "ignore_attrs"
+      assert html =~ "&quot;open&quot;"
     end
 
     test "payload_summary/1 cuts long values and counts the fields it leaves out" do

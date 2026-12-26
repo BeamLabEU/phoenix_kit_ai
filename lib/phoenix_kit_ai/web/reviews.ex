@@ -37,6 +37,11 @@ defmodule PhoenixKitAI.Web.Reviews do
   @summary_value_chars 200
   # The most of a payload's JSON one row shows.
   @payload_max 20_000
+  # The most rows the page holds. Each reload reads the list again from the
+  # top, so without a ceiling a long scroll kept growing every reload.
+  @max_shown 1000
+  # A handler's summary is cut to this many characters.
+  @summary_max 2_000
   @reload_delay_ms 500
 
   @impl true
@@ -114,8 +119,8 @@ defmodule PhoenixKitAI.Web.Reviews do
   def handle_event("load_more", _params, socket) do
     shown = length(socket.assigns.reviews)
 
-    if shown < socket.assigns.total do
-      {:noreply, socket |> assign(:limit, shown + @page_size) |> load()}
+    if shown < socket.assigns.total and shown < @max_shown do
+      {:noreply, socket |> assign(:limit, min(shown + @page_size, @max_shown)) |> load()}
     else
       {:noreply, socket}
     end
@@ -177,7 +182,7 @@ defmodule PhoenixKitAI.Web.Reviews do
       filters
       |> list(socket.assigns.limit, list_order(socket.assigns.status))
       # A row that moved between two chunks would otherwise show twice.
-      |> Enum.uniq_by(& &1.uuid)
+      |> Enum.uniq_by(& &1.review.uuid)
     )
     |> assign(:total, Reviews.count(filters))
     |> assign(:pending_count, Reviews.count(status: "pending"))
@@ -198,11 +203,28 @@ defmodule PhoenixKitAI.Web.Reviews do
 
   defp list(filters, limit, order, offset \\ 0) do
     size = min(limit - offset, @list_chunk)
-    rows = Reviews.list(filters ++ [limit: size, offset: offset, order: order])
+    rows = filters |> Kernel.++(limit: size, offset: offset, order: order) |> Reviews.list()
+    count = length(rows)
+    rows = Enum.map(rows, &shown_row/1)
 
-    if length(rows) == size and offset + size < limit,
+    if count == size and offset + size < limit,
       do: rows ++ list(filters, limit, order, offset + size),
       else: rows
+  end
+
+  # What a row shows, worked out once when it is read: the payload (which can
+  # carry megabytes) and the metadata are not kept in the page's memory, only
+  # the summary and the payload's cut JSON.
+  defp shown_row(%Review{} = review) do
+    %{
+      review: %{review | payload: nil, metadata: nil},
+      summary: review |> summary() |> cut_text(@summary_max),
+      payload_json: payload_json(review.payload)
+    }
+  end
+
+  defp cut_text(text, max) do
+    if String.length(text) > max, do: String.slice(text, 0, max) <> "…", else: text
   end
 
   # The pending ones are a queue: the oldest first, so none waits unseen
@@ -314,7 +336,7 @@ defmodule PhoenixKitAI.Web.Reviews do
 
   @impl true
   def render(assigns) do
-    assigns = assign(assigns, :statuses, @statuses)
+    assigns = assigns |> assign(:statuses, @statuses) |> assign(:max_shown, @max_shown)
 
     ~H"""
     <div class="flex flex-col gap-4" id="ai-reviews">
@@ -352,7 +374,7 @@ defmodule PhoenixKitAI.Web.Reviews do
       </p>
 
       <div
-        :for={review <- @reviews}
+        :for={%{review: review, summary: summary, payload_json: payload_json} <- @reviews}
         id={"ai-review-#{review.uuid}"}
         data-status={review.status}
         class="card bg-base-100 shadow-sm"
@@ -369,11 +391,19 @@ defmodule PhoenixKitAI.Web.Reviews do
             <span class="ml-auto text-base-content/60">{PhoenixKitAI.Web.Dates.datetime(review.inserted_at, @phoenix_kit_current_scope)}</span>
           </div>
 
-          <p class="text-sm break-words whitespace-pre-line" data-summary>{summary(review)}</p>
+          <p class="text-sm break-words whitespace-pre-line" data-summary>{summary}</p>
 
-          <details :if={review.payload not in [nil, %{}]} class="text-xs" data-payload>
+          <%!-- Its open state is the browser's: a re-render (a new review, the
+               next page, a decision) would otherwise close it. --%>
+          <details
+            :if={payload_json}
+            id={"ai-review-payload-#{review.uuid}"}
+            class="text-xs"
+            data-payload
+            phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+          >
             <summary class="cursor-pointer text-base-content/60">{gettext("Payload")}</summary>
-            <pre class="mt-1 max-h-96 overflow-auto rounded bg-base-200 p-2 whitespace-pre-wrap break-all">{payload_json(review.payload)}</pre>
+            <pre class="mt-1 max-h-96 overflow-auto rounded bg-base-200 p-2 whitespace-pre-wrap break-all">{payload_json}</pre>
           </details>
 
           <p :if={review.status != "pending"} class="text-xs text-base-content/60">
@@ -409,10 +439,21 @@ defmodule PhoenixKitAI.Web.Reviews do
         </div>
       </div>
 
+      <p
+        :if={@total > length(@reviews) and length(@reviews) >= @max_shown}
+        id="ai-reviews-capped"
+        class="text-sm text-base-content/70"
+      >
+        {gettext("Showing the first %{shown} of %{total}. Decide some, or pick a kind, to see the rest.",
+          shown: length(@reviews),
+          total: @total
+        )}
+      </p>
+
       <.load_more
         id="ai-reviews-load-more"
         loaded={length(@reviews)}
-        total={@total}
+        total={min(@total, @max_shown)}
         noun_plural={gettext("reviews")}
         cursor={"reviews-#{@status}-#{@kind}-#{@limit}"}
         infinite
