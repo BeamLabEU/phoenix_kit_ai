@@ -656,6 +656,14 @@ defmodule PhoenixKitAI.AutomationFitTest do
       "data:video/mp4;base64," <> Base.encode64(bytes)
     end
 
+    test "keep declares inline as the value of a node saved before it existed" do
+      %{settings: fields} = Enum.find(AutomationNodes.nodes(), &(&1.key == "ai.video_frames"))
+      keep = Enum.find(fields, &(&1.key == "keep"))
+
+      assert keep.default == "files"
+      assert keep.absent == "inline"
+    end
+
     @tag :ffmpeg
     test "keeps the frames and the sound as files; the item carries their ids" do
       if PhoenixKitAI.Video.available?() do

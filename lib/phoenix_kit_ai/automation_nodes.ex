@@ -410,6 +410,10 @@ defmodule PhoenixKitAI.AutomationNodes do
             label: "Keep frames and sound as",
             type: :select,
             default: "files",
+            # A node saved before this setting existed carried the data in
+            # the item (see keep/2): Automation shows and saves that for it
+            # (older Automation ignores the key).
+            absent: "inline",
             options: [
               {"Files in the media library (the item carries their ids)", "files"},
               {"Data in the item (short clips only)", "inline"}
