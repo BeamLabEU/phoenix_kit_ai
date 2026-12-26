@@ -12,6 +12,7 @@ defmodule PhoenixKitAI.GeneralReviewFixesTest do
 
   import Ecto.Query
 
+  alias Ecto.Adapters.SQL.Sandbox
   alias PhoenixKitAI.{AutomationNodes, Prompt, Request, RequestLog, Reservations, TempFile}
   alias PhoenixKitAI.Test.Repo, as: TestRepo
   alias PhoenixKitAI.TranslateWorker
@@ -130,7 +131,7 @@ defmodule PhoenixKitAI.GeneralReviewFixesTest do
 
     test "a queued row reaches the writer" do
       start_supervised!(RequestLog)
-      Ecto.Adapters.SQL.Sandbox.allow(TestRepo, self(), Process.whereis(RequestLog))
+      Sandbox.allow(TestRepo, self(), Process.whereis(RequestLog))
       ep = endpoint()
       uuid = UUIDv7.generate()
 
