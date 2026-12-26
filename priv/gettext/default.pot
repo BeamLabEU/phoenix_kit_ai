@@ -239,7 +239,7 @@ msgstr ""
 msgid "Create First Prompt"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:108
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:130
 #, elixir-autogen, elixir-format
 msgid "Create Prompt"
 msgstr ""
@@ -372,7 +372,7 @@ msgstr ""
 msgid "Description (Optional)"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:84
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:106
 #, elixir-autogen, elixir-format
 msgid "Detected Variables"
 msgstr ""
@@ -433,7 +433,7 @@ msgid "Enable Thinking"
 msgstr ""
 
 #: lib/phoenix_kit_ai/web/endpoint_form.html.heex:44
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:98
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:120
 #, elixir-autogen, elixir-format
 msgid "Enabled"
 msgstr ""
@@ -569,7 +569,7 @@ msgstr ""
 msgid "Hide from response"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:152
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:174
 #, elixir-autogen, elixir-format
 msgid "If a variable isn't provided when the prompt is used, it stays as-is in the output (e.g.,"
 msgstr ""
@@ -694,7 +694,7 @@ msgstr ""
 msgid "Missing prompt variables: %{vars}"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:150
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:172
 #, elixir-autogen, elixir-format
 msgid "Missing variables:"
 msgstr ""
@@ -750,7 +750,7 @@ msgstr ""
 msgid "Name"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:130
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:152
 #, elixir-autogen, elixir-format
 msgid "Naming rules:"
 msgstr ""
@@ -903,7 +903,7 @@ msgstr ""
 msgid "Prompt"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/prompt_form.ex:165
+#: lib/phoenix_kit_ai/web/prompt_form.ex:175
 #, elixir-autogen, elixir-format
 msgid "Prompt created successfully"
 msgstr ""
@@ -946,7 +946,7 @@ msgstr ""
 msgid "Prompt not found"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/prompt_form.ex:164
+#: lib/phoenix_kit_ai/web/prompt_form.ex:174
 #, elixir-autogen, elixir-format
 msgid "Prompt updated successfully"
 msgstr ""
@@ -1105,7 +1105,7 @@ msgstr ""
 
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:1766
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:2021
-#: lib/phoenix_kit_ai/web/prompt_form.ex:182
+#: lib/phoenix_kit_ai/web/prompt_form.ex:192
 #, elixir-autogen, elixir-format
 msgid "Something went wrong. Please try again."
 msgstr ""
@@ -1330,7 +1330,7 @@ msgstr ""
 msgid "Update Endpoint"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:108
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:130
 #, elixir-autogen, elixir-format
 msgid "Update Prompt"
 msgstr ""
@@ -1355,12 +1355,12 @@ msgstr ""
 msgid "Usage"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:122
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:144
 #, elixir-autogen, elixir-format
 msgid "Use double curly braces for variables:"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:133
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:155
 #, elixir-autogen, elixir-format
 msgid "Use letters, numbers, and underscores only —"
 msgstr ""
@@ -1390,7 +1390,7 @@ msgstr ""
 msgid "Uses"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:116
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:138
 #, elixir-autogen, elixir-format
 msgid "Variable Syntax"
 msgstr ""
@@ -1452,7 +1452,7 @@ msgstr ""
 msgid "e.g., Translator, Code Reviewer"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:134
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:156
 #, elixir-autogen, elixir-format
 msgid "no spaces"
 msgstr ""
@@ -1462,12 +1462,12 @@ msgstr ""
 msgid "none"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:138
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:160
 #, elixir-autogen, elixir-format
 msgid "or"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:154
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:176
 #, elixir-autogen, elixir-format
 msgid "remains unchanged)."
 msgstr ""
@@ -1500,12 +1500,12 @@ msgstr ""
 msgid "— Select —"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:140
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:162
 #, elixir-autogen, elixir-format
 msgid "— both work"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:144
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:166
 #, elixir-autogen, elixir-format
 msgid "— won't be detected as a variable"
 msgstr ""
@@ -1606,7 +1606,7 @@ msgstr[1] ""
 #: lib/phoenix_kit_ai/web/lab_live.ex:25
 #: lib/phoenix_kit_ai/web/prompt_form.ex:36
 #: lib/phoenix_kit_ai/web/prompts.ex:62
-#: lib/phoenix_kit_ai/web/reviews.ex:50
+#: lib/phoenix_kit_ai/web/reviews.ex:55
 #: lib/phoenix_kit_ai/web/tasks.ex:63
 #, elixir-autogen, elixir-format
 msgid "AI"
@@ -4288,7 +4288,7 @@ msgid_plural "Context: %{tokens} tokens"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:100
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:122
 #, elixir-autogen, elixir-format
 msgid "Disabled prompts cannot be used for AI calls"
 msgstr ""
@@ -4443,7 +4443,7 @@ msgid_plural "Translate %{count} missing languages"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:124
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:146
 #, elixir-autogen, elixir-format
 msgid "Translate to %{variable}:"
 msgstr ""
@@ -4483,95 +4483,95 @@ msgstr ""
 msgid "This run has spent its budget; it stops here for now"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/reviews.ex:56
+#: lib/phoenix_kit_ai/web/reviews.ex:61
 #, elixir-autogen, elixir-format
 msgid "AI results waiting for a person to confirm or reject them"
 msgstr ""
 
 #: lib/phoenix_kit_ai/web/lab.ex:218
-#: lib/phoenix_kit_ai/web/reviews.ex:216
+#: lib/phoenix_kit_ai/web/reviews.ex:238
 #, elixir-autogen, elixir-format
 msgid "All"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/reviews.ex:403
+#: lib/phoenix_kit_ai/web/reviews.ex:433
 #, elixir-autogen, elixir-format
 msgid "Confirm"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/reviews.ex:214
+#: lib/phoenix_kit_ai/web/reviews.ex:236
 #, elixir-autogen, elixir-format
 msgid "Confirmed"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/reviews.ex:380
+#: lib/phoenix_kit_ai/web/reviews.ex:410
 #, elixir-autogen, elixir-format
 msgid "Decided %{at}"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/reviews.ex:351
+#: lib/phoenix_kit_ai/web/reviews.ex:373
 #, elixir-autogen, elixir-format
 msgid "No reviews here."
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/reviews.ex:400
+#: lib/phoenix_kit_ai/web/reviews.ex:430
 #, elixir-autogen, elixir-format
 msgid "Note (optional)"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/reviews.ex:213
+#: lib/phoenix_kit_ai/web/reviews.ex:235
 #, elixir-autogen, elixir-format
 msgid "Pending"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/reviews.ex:406
+#: lib/phoenix_kit_ai/web/reviews.ex:436
 #, elixir-autogen, elixir-format
 msgid "Reject"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/reviews.ex:215
+#: lib/phoenix_kit_ai/web/reviews.ex:237
 #, elixir-autogen, elixir-format
 msgid "Rejected"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/reviews.ex:145
+#: lib/phoenix_kit_ai/web/reviews.ex:150
 #, elixir-autogen, elixir-format
 msgid "Review confirmed"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/reviews.ex:148
+#: lib/phoenix_kit_ai/web/reviews.ex:153
 #, elixir-autogen, elixir-format
 msgid "Review rejected"
 msgstr ""
 
 #: lib/phoenix_kit_ai.ex:1264
-#: lib/phoenix_kit_ai/web/reviews.ex:53
+#: lib/phoenix_kit_ai/web/reviews.ex:58
 #, elixir-autogen, elixir-format
 msgid "Reviews"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/reviews.ex:338
+#: lib/phoenix_kit_ai/web/reviews.ex:360
 #, elixir-autogen, elixir-format
 msgid "Show every kind"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/reviews.ex:158
+#: lib/phoenix_kit_ai/web/reviews.ex:163
 #, elixir-autogen, elixir-format
 msgid "The app could not apply this decision; the review is still pending"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/reviews.ex:165
+#: lib/phoenix_kit_ai/web/reviews.ex:170
 #, elixir-autogen, elixir-format
 msgid "The review could not be decided"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/reviews.ex:151
+#: lib/phoenix_kit_ai/web/reviews.ex:156
 #, elixir-autogen, elixir-format
 msgid "This review has already been decided"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/reviews.ex:104
-#: lib/phoenix_kit_ai/web/reviews.ex:162
+#: lib/phoenix_kit_ai/web/reviews.ex:109
+#: lib/phoenix_kit_ai/web/reviews.ex:167
 #, elixir-autogen, elixir-format
 msgid "You may not decide AI reviews"
 msgstr ""
@@ -4586,7 +4586,7 @@ msgstr ""
 msgid "Decide AI reviews"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/reviews.ex:343
+#: lib/phoenix_kit_ai/web/reviews.ex:365
 #, elixir-autogen, elixir-format
 msgid "You can see the reviews; deciding them needs the permission to decide AI reviews."
 msgstr ""
@@ -5692,24 +5692,39 @@ msgstr ""
 msgid "e.g. NextBit, Novita"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/reviews.ex:375
+#: lib/phoenix_kit_ai/web/reviews.ex:405
 #, elixir-autogen, elixir-format
 msgid "Payload"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/reviews.ex:416
+#: lib/phoenix_kit_ai/web/reviews.ex:457
 #, elixir-autogen, elixir-format
 msgid "reviews"
 msgstr ""
 
-#: lib/phoenix_kit_ai/web/reviews.ex:264
+#: lib/phoenix_kit_ai/web/reviews.ex:286
 #, elixir-autogen, elixir-format
 msgid "…and %{count} more field"
 msgid_plural "…and %{count} more fields"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/phoenix_kit_ai/web/reviews.ex:347
+#: lib/phoenix_kit_ai/web/reviews.ex:369
 #, elixir-autogen, elixir-format
 msgid "The reviews could not be loaded."
+msgstr ""
+
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:87
+#, elixir-autogen, elixir-format
+msgid "Not read as variables"
+msgstr ""
+
+#: lib/phoenix_kit_ai/web/reviews.ex:447
+#, elixir-autogen, elixir-format
+msgid "Showing the first %{shown} of %{total}. Decide some, or pick a kind, to see the rest."
+msgstr ""
+
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:89
+#, elixir-autogen, elixir-format
+msgid "These are sent to the model as written. A variable name uses only letters, digits and underscores, e.g. {{TargetLanguage}}."
 msgstr ""

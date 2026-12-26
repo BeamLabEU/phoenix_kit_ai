@@ -239,7 +239,7 @@ msgstr "创建第一个端点"
 msgid "Create First Prompt"
 msgstr "创建第一个提示词"
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:108
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:130
 #, elixir-autogen, elixir-format
 msgid "Create Prompt"
 msgstr "创建提示词"
@@ -372,7 +372,7 @@ msgstr "描述"
 msgid "Description (Optional)"
 msgstr "描述（可选）"
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:84
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:106
 #, elixir-autogen, elixir-format
 msgid "Detected Variables"
 msgstr "检测到的变量"
@@ -433,7 +433,7 @@ msgid "Enable Thinking"
 msgstr "启用思考"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.html.heex:44
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:98
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:120
 #, elixir-autogen, elixir-format
 msgid "Enabled"
 msgstr "已启用"
@@ -569,7 +569,7 @@ msgstr "HTTP Referer"
 msgid "Hide from response"
 msgstr "从响应中隐藏"
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:152
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:174
 #, elixir-autogen, elixir-format
 msgid "If a variable isn't provided when the prompt is used, it stays as-is in the output (e.g.,"
 msgstr "如果使用提示词时未提供某个变量，它会原样保留在输出中（例如"
@@ -694,7 +694,7 @@ msgstr "手动"
 msgid "Missing prompt variables: %{vars}"
 msgstr "缺少提示词变量：%{vars}"
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:150
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:172
 #, elixir-autogen, elixir-format
 msgid "Missing variables:"
 msgstr "缺少的变量："
@@ -750,7 +750,7 @@ msgstr "情绪"
 msgid "Name"
 msgstr "名称"
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:130
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:152
 #, elixir-autogen, elixir-format
 msgid "Naming rules:"
 msgstr "命名规则："
@@ -903,7 +903,7 @@ msgstr "价格"
 msgid "Prompt"
 msgstr "提示词"
 
-#: lib/phoenix_kit_ai/web/prompt_form.ex:165
+#: lib/phoenix_kit_ai/web/prompt_form.ex:175
 #, elixir-autogen, elixir-format
 msgid "Prompt created successfully"
 msgstr "提示词已创建"
@@ -946,7 +946,7 @@ msgstr "提示词已停用"
 msgid "Prompt not found"
 msgstr "未找到提示词"
 
-#: lib/phoenix_kit_ai/web/prompt_form.ex:164
+#: lib/phoenix_kit_ai/web/prompt_form.ex:174
 #, elixir-autogen, elixir-format
 msgid "Prompt updated successfully"
 msgstr "提示词已更新"
@@ -1105,7 +1105,7 @@ msgstr "Slug"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:1766
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:2021
-#: lib/phoenix_kit_ai/web/prompt_form.ex:182
+#: lib/phoenix_kit_ai/web/prompt_form.ex:192
 #, elixir-autogen, elixir-format
 msgid "Something went wrong. Please try again."
 msgstr "出错了，请重试。"
@@ -1328,7 +1328,7 @@ msgstr "未知"
 msgid "Update Endpoint"
 msgstr "更新端点"
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:108
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:130
 #, elixir-autogen, elixir-format
 msgid "Update Prompt"
 msgstr "更新提示词"
@@ -1353,12 +1353,12 @@ msgstr "正在更新…"
 msgid "Usage"
 msgstr "用量"
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:122
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:144
 #, elixir-autogen, elixir-format
 msgid "Use double curly braces for variables:"
 msgstr "变量使用双花括号："
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:133
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:155
 #, elixir-autogen, elixir-format
 msgid "Use letters, numbers, and underscores only —"
 msgstr "只能使用字母、数字和下划线——"
@@ -1388,7 +1388,7 @@ msgstr "调用 speak/3 时未明确指定语音则使用此值。"
 msgid "Uses"
 msgstr "使用次数"
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:116
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:138
 #, elixir-autogen, elixir-format
 msgid "Variable Syntax"
 msgstr "变量语法"
@@ -1450,7 +1450,7 @@ msgstr "例如 Claude Fast"
 msgid "e.g., Translator, Code Reviewer"
 msgstr "例如：翻译员、代码审查员"
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:134
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:156
 #, elixir-autogen, elixir-format
 msgid "no spaces"
 msgstr "不含空格"
@@ -1460,12 +1460,12 @@ msgstr "不含空格"
 msgid "none"
 msgstr "无"
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:138
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:160
 #, elixir-autogen, elixir-format
 msgid "or"
 msgstr "或"
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:154
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:176
 #, elixir-autogen, elixir-format
 msgid "remains unchanged)."
 msgstr "保持不变）。"
@@ -1498,12 +1498,12 @@ msgstr "— 提供商默认 —"
 msgid "— Select —"
 msgstr "— 请选择 —"
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:140
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:162
 #, elixir-autogen, elixir-format
 msgid "— both work"
 msgstr "——两种写法都可以"
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:144
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:166
 #, elixir-autogen, elixir-format
 msgid "— won't be detected as a variable"
 msgstr "——不会被识别为变量"
@@ -1600,7 +1600,7 @@ msgstr[0] "token"
 #: lib/phoenix_kit_ai/web/lab_live.ex:25
 #: lib/phoenix_kit_ai/web/prompt_form.ex:36
 #: lib/phoenix_kit_ai/web/prompts.ex:62
-#: lib/phoenix_kit_ai/web/reviews.ex:50
+#: lib/phoenix_kit_ai/web/reviews.ex:55
 #: lib/phoenix_kit_ai/web/tasks.ex:63
 #, elixir-autogen, elixir-format
 msgid "AI"
@@ -4262,7 +4262,7 @@ msgid "Context: %{tokens} token"
 msgid_plural "Context: %{tokens} tokens"
 msgstr[0] "上下文：%{tokens} token"
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:100
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:122
 #, elixir-autogen, elixir-format
 msgid "Disabled prompts cannot be used for AI calls"
 msgstr "已停用的提示词无法用于 AI 调用"
@@ -4413,7 +4413,7 @@ msgid "Translate %{count} missing language"
 msgid_plural "Translate %{count} missing languages"
 msgstr[0] "翻译缺失的 %{count} 种语言"
 
-#: lib/phoenix_kit_ai/web/prompt_form.html.heex:124
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:146
 #, elixir-autogen, elixir-format
 msgid "Translate to %{variable}:"
 msgstr "翻译成 %{variable}："
@@ -4453,95 +4453,95 @@ msgstr "运行预算必须是以美元计的金额"
 msgid "This run has spent its budget; it stops here for now"
 msgstr "此次运行已用完其预算，暂时到此为止"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:56
+#: lib/phoenix_kit_ai/web/reviews.ex:61
 #, elixir-autogen, elixir-format
 msgid "AI results waiting for a person to confirm or reject them"
 msgstr "等待人工确认或拒绝的 AI 结果"
 
 #: lib/phoenix_kit_ai/web/lab.ex:218
-#: lib/phoenix_kit_ai/web/reviews.ex:216
+#: lib/phoenix_kit_ai/web/reviews.ex:238
 #, elixir-autogen, elixir-format
 msgid "All"
 msgstr "全部"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:403
+#: lib/phoenix_kit_ai/web/reviews.ex:433
 #, elixir-autogen, elixir-format
 msgid "Confirm"
 msgstr "确认"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:214
+#: lib/phoenix_kit_ai/web/reviews.ex:236
 #, elixir-autogen, elixir-format
 msgid "Confirmed"
 msgstr "已确认"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:380
+#: lib/phoenix_kit_ai/web/reviews.ex:410
 #, elixir-autogen, elixir-format
 msgid "Decided %{at}"
 msgstr "决定于 %{at}"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:351
+#: lib/phoenix_kit_ai/web/reviews.ex:373
 #, elixir-autogen, elixir-format
 msgid "No reviews here."
 msgstr "这里没有审核。"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:400
+#: lib/phoenix_kit_ai/web/reviews.ex:430
 #, elixir-autogen, elixir-format
 msgid "Note (optional)"
 msgstr "备注（可选）"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:213
+#: lib/phoenix_kit_ai/web/reviews.ex:235
 #, elixir-autogen, elixir-format
 msgid "Pending"
 msgstr "待处理"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:406
+#: lib/phoenix_kit_ai/web/reviews.ex:436
 #, elixir-autogen, elixir-format
 msgid "Reject"
 msgstr "拒绝"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:215
+#: lib/phoenix_kit_ai/web/reviews.ex:237
 #, elixir-autogen, elixir-format
 msgid "Rejected"
 msgstr "已拒绝"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:145
+#: lib/phoenix_kit_ai/web/reviews.ex:150
 #, elixir-autogen, elixir-format
 msgid "Review confirmed"
 msgstr "审核已确认"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:148
+#: lib/phoenix_kit_ai/web/reviews.ex:153
 #, elixir-autogen, elixir-format
 msgid "Review rejected"
 msgstr "审核已拒绝"
 
 #: lib/phoenix_kit_ai.ex:1264
-#: lib/phoenix_kit_ai/web/reviews.ex:53
+#: lib/phoenix_kit_ai/web/reviews.ex:58
 #, elixir-autogen, elixir-format
 msgid "Reviews"
 msgstr "审核"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:338
+#: lib/phoenix_kit_ai/web/reviews.ex:360
 #, elixir-autogen, elixir-format
 msgid "Show every kind"
 msgstr "显示所有类型"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:158
+#: lib/phoenix_kit_ai/web/reviews.ex:163
 #, elixir-autogen, elixir-format
 msgid "The app could not apply this decision; the review is still pending"
 msgstr "应用无法执行此决定；审核仍待处理"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:165
+#: lib/phoenix_kit_ai/web/reviews.ex:170
 #, elixir-autogen, elixir-format
 msgid "The review could not be decided"
 msgstr "无法对该审核作出决定"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:151
+#: lib/phoenix_kit_ai/web/reviews.ex:156
 #, elixir-autogen, elixir-format
 msgid "This review has already been decided"
 msgstr "该审核已作出决定"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:104
-#: lib/phoenix_kit_ai/web/reviews.ex:162
+#: lib/phoenix_kit_ai/web/reviews.ex:109
+#: lib/phoenix_kit_ai/web/reviews.ex:167
 #, elixir-autogen, elixir-format
 msgid "You may not decide AI reviews"
 msgstr "您无权对 AI 审核作出决定"
@@ -4556,7 +4556,7 @@ msgstr "确认或拒绝在 AI → 审核 中等待的 AI 结果"
 msgid "Decide AI reviews"
 msgstr "决定 AI 审核"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:343
+#: lib/phoenix_kit_ai/web/reviews.ex:365
 #, elixir-autogen, elixir-format
 msgid "You can see the reviews; deciding them needs the permission to decide AI reviews."
 msgstr "您可以查看审核；要对其作出决定，需要“决定 AI 审核”权限。"
@@ -5660,23 +5660,38 @@ msgstr "两个标准的键相同"
 msgid "e.g. NextBit, Novita"
 msgstr "例如 NextBit, Novita"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:375
+#: lib/phoenix_kit_ai/web/reviews.ex:405
 #, elixir-autogen, elixir-format
 msgid "Payload"
 msgstr "内容"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:416
+#: lib/phoenix_kit_ai/web/reviews.ex:457
 #, elixir-autogen, elixir-format
 msgid "reviews"
 msgstr "条审核"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:264
+#: lib/phoenix_kit_ai/web/reviews.ex:286
 #, elixir-autogen, elixir-format
 msgid "…and %{count} more field"
 msgid_plural "…and %{count} more fields"
 msgstr[0] "…另有 %{count} 个字段"
 
-#: lib/phoenix_kit_ai/web/reviews.ex:347
+#: lib/phoenix_kit_ai/web/reviews.ex:369
 #, elixir-autogen, elixir-format
 msgid "The reviews could not be loaded."
 msgstr "无法加载审核。"
+
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:87
+#, elixir-autogen, elixir-format
+msgid "Not read as variables"
+msgstr "未识别为变量"
+
+#: lib/phoenix_kit_ai/web/reviews.ex:447
+#, elixir-autogen, elixir-format
+msgid "Showing the first %{shown} of %{total}. Decide some, or pick a kind, to see the rest."
+msgstr "显示前 %{shown} 条，共 %{total} 条。请先处理一些，或选择一种类型，以查看其余内容。"
+
+#: lib/phoenix_kit_ai/web/prompt_form.html.heex:89
+#, elixir-autogen, elixir-format
+msgid "These are sent to the model as written. A variable name uses only letters, digits and underscores, e.g. {{TargetLanguage}}."
+msgstr "这些内容会按原样发送给模型。变量名只能包含字母、数字和下划线，例如 {{TargetLanguage}}。"
