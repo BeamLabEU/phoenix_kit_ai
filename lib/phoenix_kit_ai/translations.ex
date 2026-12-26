@@ -111,20 +111,18 @@ defmodule PhoenixKitAI.Translations do
       list_endpoints() != []
   end
 
-  @doc "Configured AI endpoints as `[{uuid, name}]`. Empty when unavailable."
+  @doc """
+  Configured AI endpoints as `[{uuid, name}]`, those of a speech-only provider
+  left out. Empty when unavailable.
+  """
   @spec list_endpoints() :: [{String.t(), String.t()}]
   def list_endpoints do
-    safe_ai(
-      fn ->
-        if PhoenixKitAI.enabled?() do
-          {endpoints, _} = PhoenixKitAI.list_endpoints(enabled: true)
-          Enum.map(endpoints, &{&1.uuid, &1.name})
-        else
-          []
-        end
-      end,
-      []
-    )
+    safe_ai(fn -> if PhoenixKitAI.enabled?(), do: endpoint_options(), else: [] end, [])
+  end
+
+  defp endpoint_options do
+    {endpoints, _} = PhoenixKitAI.list_endpoints(enabled: true)
+    for e <- endpoints, not Endpoint.speech_only?(e.provider), do: {e.uuid, e.name}
   end
 
   @doc "Configured AI prompts as `[{uuid, name}]`. Empty when unavailable."
@@ -242,7 +240,7 @@ defmodule PhoenixKitAI.Translations do
   # A standard (non-reasoning) chat endpoint. Reasoning ("thinking") models break
   # the `---FIELD---` structured-response parser, so they're skipped here.
   defp standard_chat_endpoint?(endpoint),
-    do: Endpoint.kind(endpoint.model) == :chat and not reasoning_model?(endpoint)
+    do: Endpoint.kind(endpoint) == :chat and not reasoning_model?(endpoint)
 
   defp reasoning_model?(%{reasoning_enabled: true}), do: true
   defp reasoning_model?(_), do: false

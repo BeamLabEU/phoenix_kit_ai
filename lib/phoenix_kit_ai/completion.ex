@@ -35,7 +35,7 @@ defmodule PhoenixKitAI.Completion do
     ProviderError
   }
 
-  alias PhoenixKitAI.Providers.{BedrockConverse, HTTP}
+  alias PhoenixKitAI.Providers.{BedrockConverse, ElevenLabs, HTTP}
 
   @timeout 120_000
   @retry_statuses [408, 429, 500, 502, 503, 504]
@@ -338,6 +338,9 @@ defmodule PhoenixKitAI.Completion do
   # rate limit, a bad key, an unknown model), which `generic_error_status/3`
   # does not log: the status, the provider's code and the class, never its
   # words.
+  defp log_classified({:error, {:missing_permission, _name}}, status, error, label),
+    do: log_classified({:error, :missing_permission}, status, error, label)
+
   defp log_classified({:error, reason}, status, error, label) when is_atom(reason) do
     case ProviderError.code(status, error) do
       nil -> Logger.warning("#{label} failed: #{status}, read as #{reason}")
@@ -488,10 +491,11 @@ defmodule PhoenixKitAI.Completion do
 
   @doc """
   Synthesizes speech from text via the provider's `/audio/speech` endpoint
-  (OpenAI-compatible providers), or xAI's own `POST /v1/tts` (a completely
-  different request/response shape — see `xai_text_to_speech/3`).
+  (OpenAI-compatible providers), xAI's own `POST /v1/tts` (a completely
+  different request/response shape — see `xai_text_to_speech/3`), or
+  ElevenLabs' `POST /v1/text-to-speech/{voice_id}`.
 
-  This is xAI's **batch** REST endpoint — a single request, a complete
+  xAI's is its **batch** REST endpoint — a single request, a complete
   audio file back in the response, no persistent connection. Suited to
   "generate once, cache, serve from your own storage" use cases (e.g. a
   language-learning app pre-rendering vocabulary audio). For live,
@@ -511,7 +515,9 @@ defmodule PhoenixKitAI.Completion do
   - `:voice` - Preset voice identifier (OpenRouter / OSS vLLM shape)
   - `:voice_id` - Saved/cloned voice id (Mistral hosted shape; also xAI's
     voice field — see `fetch_xai_voices/2` in `OpenRouterClient` for the
-    list, e.g. `"eve"`)
+    list, e.g. `"eve"`). ElevenLabs requires a voice and takes either
+    option: with none the answer is `{:error, :voice_required}` and nothing
+    is sent
   - `:instructions` - Steering text for models that support it (e.g.
     `gpt-4o-mini-tts`'s accent/tone/pacing/language control). Only sent
     to models known to support it (the `gpt-4o*-tts` family); silently
@@ -519,17 +525,21 @@ defmodule PhoenixKitAI.Completion do
     some providers (Mistral's `voxtral-*-tts`) hard-fail the whole
     request with HTTP 422 on an unrecognized `instructions` field
     rather than ignoring it, so the module must not send it blindly.
-  - `:language` - **xAI only**, ignored by other providers. BCP-47 code
-    (`"en"`, `"pt-BR"`, ...) or `"auto"` for automatic detection.
-    Defaults to `"auto"`.
-  - `:sample_rate`, `:bit_rate`, `:speed` - **xAI only**, passed through
-    to its `output_format` / `speed` fields when present.
-  - `:with_timestamps` - **xAI only**, ignored by other providers (neither
-    Mistral's Voxtral TTS nor OpenAI's `/audio/speech` offer anything
-    equivalent). When `true`, xAI returns character-level timing data
-    alongside the audio (see `Returns` below) — no cost difference, per
-    xAI's pricing page; adds latency for the post-synthesis alignment
-    pass on xAI's side.
+  - `:language` - **xAI and ElevenLabs**, ignored by other providers. BCP-47
+    code (`"en"`, `"pt-BR"`, ...) or `"auto"` for automatic detection.
+    Defaults to `"auto"`. ElevenLabs is sent the language alone (`"pt"`),
+    and nothing for its multilingual v2 models, which do not take one.
+  - `:speed` - **xAI and ElevenLabs** (there `voice_settings.speed`,
+    0.7 to 1.2).
+  - `:sample_rate`, `:bit_rate` - **xAI only**, passed through to its
+    `output_format` when present.
+  - `:voice_settings` - **ElevenLabs only**: a map of `stability`,
+    `similarity_boost`, `style`, `speed`, `use_speaker_boost`.
+  - `:seed` - **ElevenLabs only**: the same seed asks for the same reading.
+  - `:with_timestamps` - **xAI and ElevenLabs**, ignored by other providers
+    (neither Mistral's Voxtral TTS nor OpenAI's `/audio/speech` offer
+    anything equivalent). When `true`, character-level timing data comes
+    alongside the audio (see `Returns` below), at no extra cost.
 
   Only the voice option that is present is sent; the module stays
   provider-neutral and does not assume a field name.
@@ -538,8 +548,8 @@ defmodule PhoenixKitAI.Completion do
 
   - `{:ok, %{audio: binary(), format: String.t(), latency_ms: integer(),
     timestamps: [%{char:, start:, end:}] | nil}}` - `timestamps` is `nil`
-    unless `:with_timestamps` was passed to an xAI endpoint and the
-    response actually included them; `char` is a single input character,
+    unless `:with_timestamps` was passed to an xAI or ElevenLabs endpoint and
+    the response actually included them; `char` is a single input character,
     `start`/`end` its position in seconds as floats. Word boundaries
     aren't provided directly — derive them by splitting on whitespace.
   - `{:error, reason}` - Error atom or tagged tuple. See
@@ -549,6 +559,7 @@ defmodule PhoenixKitAI.Completion do
     cond do
       xai_provider?(endpoint.provider) -> xai_text_to_speech(endpoint, text, opts)
       openrouter_provider?(endpoint.provider) -> openrouter_text_to_speech(endpoint, text, opts)
+      ElevenLabs.provider?(endpoint.provider) -> elevenlabs_text_to_speech(endpoint, text, opts)
       true -> generic_text_to_speech(endpoint, text, opts)
     end
   end
@@ -783,6 +794,52 @@ defmodule PhoenixKitAI.Completion do
       {:error, reason} ->
         Logger.warning("xAI TTS transport error: #{inspect(reason)}")
         {:error, {:connection_error, reason}}
+    end
+  end
+
+  # ElevenLabs: the voice in the path, the key in `xi-api-key`, the audio back
+  # as raw bytes — or, with timestamps, base64 in JSON from an endpoint of its
+  # own. What is sent and how it is read: `Providers.ElevenLabs`.
+  defp elevenlabs_text_to_speech(endpoint, text, opts) do
+    with {:ok, request} <- ElevenLabs.speech_request(endpoint, text, opts),
+         do: post_elevenlabs_speech(endpoint, request, opts)
+  end
+
+  defp post_elevenlabs_speech(endpoint, request, opts) do
+    url = build_url(endpoint, request.path)
+    headers = endpoint |> OpenRouterClient.resolve_api_key() |> ElevenLabs.headers()
+    start_time = System.monotonic_time(:millisecond)
+
+    case Limiter.run(endpoint, opts, fn -> http_post(url, headers, request.body, opts) end) do
+      {:ok, %{status_code: 200, body: body} = response} ->
+        elevenlabs_result(body, response[:headers], request.format, opts, start_time)
+
+      {:ok, %{status_code: status, body: body}} ->
+        handle_error_status(status, body, call_label(endpoint, "speech"))
+
+      {:error, reason} when reason in [:concurrency_limit_timeout, :concurrency_queue_full] ->
+        {:error, reason}
+
+      {:error, :timeout} ->
+        {:error, :request_timeout}
+
+      {:error, reason} ->
+        Logger.warning("ElevenLabs TTS transport error: #{inspect(reason)}")
+        {:error, {:connection_error, reason}}
+    end
+  end
+
+  defp elevenlabs_result(body, headers, format, opts, start_time) do
+    with {:ok, audio, timestamps} <-
+           ElevenLabs.decode_speech(body, ElevenLabs.timestamps?(opts)) do
+      {:ok,
+       %{
+         audio: audio,
+         format: format,
+         latency_ms: System.monotonic_time(:millisecond) - start_time,
+         timestamps: timestamps,
+         credits: ElevenLabs.credits(headers)
+       }}
     end
   end
 
@@ -1899,7 +1956,13 @@ defmodule PhoenixKitAI.Completion do
             to_string(response_body)
           end
 
-        {:ok, %{status_code: status, body: body_string, retry_after: retry_after_s(response)}}
+        {:ok,
+         %{
+           status_code: status,
+           body: body_string,
+           headers: response.headers,
+           retry_after: retry_after_s(response)
+         }}
 
       {:error, %Req.TransportError{reason: :timeout}} ->
         {:error, :timeout}

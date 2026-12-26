@@ -85,6 +85,7 @@ defmodule PhoenixKitAI.Endpoint do
 
   alias PhoenixKit.Integrations.Providers
   alias PhoenixKit.Utils.Date, as: UtilsDate
+  alias PhoenixKitAI.Providers.ElevenLabs
   alias PhoenixKitAI.Providers.HTTP
 
   @type t :: %__MODULE__{}
@@ -95,6 +96,10 @@ defmodule PhoenixKitAI.Endpoint do
   # not hardcoded: any provider declaring this capability (built-in or
   # contributed by an external module) is a valid AI endpoint provider.
   @ai_capability :ai_completions
+
+  # A provider that speaks and does not chat (ElevenLabs) is offered too, for
+  # speech only (`speech_only?/1`).
+  @speech_capability :text_to_speech
 
   @json_fields [
     :uuid,
@@ -351,13 +356,45 @@ defmodule PhoenixKitAI.Endpoint do
 
   Discovered from the Integrations registry — every provider declaring the
   `:ai_completions` capability (built-in, or contributed by an external
-  module via `integration_providers/0`). Adding a chat provider to the
-  registry makes it valid here automatically; nothing is hardcoded.
+  module via `integration_providers/0`), then those that only speak
+  (`speech_only?/1`). Adding a provider to the registry makes it valid here
+  automatically; nothing is hardcoded.
   """
   @spec valid_providers() :: [String.t()]
-  def valid_providers do
-    Enum.map(Providers.with_capability(@ai_capability), & &1.key)
+  def valid_providers, do: Enum.map(offered_providers(), & &1.key)
+
+  @doc "The providers that chat: `valid_providers/0` without the speech-only ones."
+  @spec chat_providers() :: [String.t()]
+  def chat_providers, do: Enum.map(Providers.with_capability(@ai_capability), & &1.key)
+
+  # A speech provider is offered only with an address to call: without one an
+  # endpoint on it could be saved and never used.
+  defp offered_providers do
+    speech =
+      for provider <- Providers.with_capability(@speech_capability),
+          @ai_capability not in provider.capabilities,
+          is_binary(default_base_url(provider.key)),
+          do: provider
+
+    Providers.with_capability(@ai_capability) ++ speech
   end
+
+  @doc """
+  Whether a provider (bare key or a named connection, `"elevenlabs:work"`)
+  speaks and does not chat: its endpoints serve `PhoenixKitAI.speak/3` alone.
+  """
+  @spec speech_only?(String.t() | nil) :: boolean()
+  def speech_only?(provider) when is_binary(provider) do
+    case Providers.get(base_provider(provider)) do
+      %{capabilities: capabilities} ->
+        @speech_capability in capabilities and @ai_capability not in capabilities
+
+      _ ->
+        false
+    end
+  end
+
+  def speech_only?(_provider), do: false
 
   @doc """
   Returns provider options (`{label, key}`) for form selects.
@@ -367,9 +404,7 @@ defmodule PhoenixKitAI.Endpoint do
   """
   @spec provider_options() :: [{String.t(), String.t()}]
   def provider_options do
-    Enum.map(Providers.with_capability(@ai_capability), fn provider ->
-      {provider.name, provider.key}
-    end)
+    Enum.map(offered_providers(), fn provider -> {provider.name, provider.key} end)
   end
 
   @doc """
@@ -383,7 +418,12 @@ defmodule PhoenixKitAI.Endpoint do
   can still set `base_url` manually on the endpoint.
   """
   @spec default_base_url(String.t()) :: String.t() | nil
-  def default_base_url(provider) when is_binary(provider), do: Providers.base_url(provider)
+  def default_base_url(provider) when is_binary(provider) do
+    # Core up to 3.13.0 lists ElevenLabs without an address.
+    Providers.base_url(provider) ||
+      if(ElevenLabs.provider?(provider), do: ElevenLabs.default_base_url())
+  end
+
   def default_base_url(_), do: nil
 
   @doc """
@@ -545,10 +585,13 @@ defmodule PhoenixKitAI.Endpoint do
   `dall-e`/`image` marks image generation (`gpt-image-1`,
   `grok-imagine-image[-quality]`, `google/gemini-2.5-flash-image`, ...),
   and everything else is treated as chat/completion. Used to badge rows
-  in the admin UI.
+  in the admin UI. An endpoint (not a bare model id) on a speech-only
+  provider is always text-to-speech, whatever its model is called
+  (`eleven_v4`).
   """
   @spec kind(t() | String.t() | nil) :: :chat | :tts | :embedding | :image_gen
-  def kind(%__MODULE__{model: model}), do: kind(model)
+  def kind(%__MODULE__{provider: provider, model: model}),
+    do: if(speech_only?(provider), do: :tts, else: kind(model))
 
   def kind(model) when is_binary(model) do
     downcased = String.downcase(model)

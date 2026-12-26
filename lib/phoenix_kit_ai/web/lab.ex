@@ -531,7 +531,7 @@ defmodule PhoenixKitAI.Web.Lab do
 
     ~H"""
     <div class="flex flex-wrap gap-2 items-center flex-1 min-w-0">
-      <.source_select name={@name <> "[source]"} value={@value} endpoints={@endpoints} connections={@connections}
+      <.source_select name={@name <> "[source]"} value={@value} endpoints={answering_endpoints(@endpoints)} connections={@connections}
         disabled={@disabled} class="select select-sm select-bordered w-56" />
       <.model_input
         :if={@connection?}
@@ -825,6 +825,10 @@ defmodule PhoenixKitAI.Web.Lab do
     {endpoints, _} = PhoenixKitAI.list_endpoints(enabled: true, page: 1, page_size: 100)
     endpoints
   end
+
+  @doc "Those of the endpoints that can answer: a speech-only provider's only read aloud."
+  def answering_endpoints(endpoints),
+    do: Enum.reject(endpoints, &PhoenixKitAI.Endpoint.speech_only?(&1.provider))
 
   attr(:prefix, :string, required: true, doc: "The form's name prefix: f or s.")
   attr(:form, :map, required: true)

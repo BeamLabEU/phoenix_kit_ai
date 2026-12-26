@@ -202,7 +202,10 @@
               <label class="label">
                 <span class="fieldset-legend font-medium">{gettext("Default Voice")}</span>
               </label>
-              <%= if @voices != [] do %>
+              <%= cond do %>
+              <% ElevenLabs.provider?(@current_provider) and @voices != [] -> %>
+                <.elevenlabs_voice_picker voices={@voices} value={current_voice} language={@voice_language} />
+              <% @voices != [] -> %>
                 <%!-- Two-level picker (Mistral Studio style): choose a
                      speaker, then a mood. Each "name" is "Speaker - Mood";
                      the resolved slug is what gets submitted/stored. The
@@ -245,15 +248,21 @@
                 <p :if={current_voice != ""} class="fieldset-label text-base-content/50 mt-1">
                   {gettext("Used when speak/3 is called without an explicit voice.")}
                 </p>
-              <% else %>
+              <% true -> %>
+                <% elevenlabs? = ElevenLabs.provider?(@current_provider) %>
                 <input
                   type="text"
                   name="endpoint[provider_settings][voice]"
                   value={current_voice}
                   class="input w-full max-w-md"
-                  placeholder={gettext("e.g. casual_male")}
+                  placeholder={if elevenlabs?, do: "EXAVITQu4vr4xnSDxMaL", else: gettext("e.g. casual_male")}
                 />
-                <p class="fieldset-label text-base-content/50 mt-1">
+                <p :if={elevenlabs?} class="fieldset-label text-base-content/50 mt-1">
+                  {gettext(
+                    "The voice's ID, from its page at ElevenLabs. Needed for speech, unless every call passes its own."
+                  )}
+                </p>
+                <p :if={!elevenlabs?} class="fieldset-label text-base-content/50 mt-1">
                   {gettext(
                     "Optional provider-specific voice id. Used when speak/3 is called without an explicit voice."
                   )}
@@ -410,6 +419,9 @@
                    declaration the catalogue contradicts is shown, and the
                    catalogue's answer is the one used. The hidden input ties
                    the checkboxes to the model they were shown for. --%>
+              <%!-- Nothing to declare, and no token price, on a provider that
+                   only speaks. --%>
+              <% speech_only? = Endpoint.speech_only?(@current_provider) %>
               <% panel =
                 PhoenixKitAI.Web.EndpointForm.capability_panel(
                   has_model && current_model_id,
@@ -419,14 +431,14 @@
                   @current_provider
                 ) %>
               <input
-                :if={(panel.open != [] or panel.conflicts != []) and @may_declare}
+                :if={(panel.open != [] or panel.conflicts != []) and @may_declare and not speech_only?}
                 type="hidden"
                 name="endpoint[provider_settings][capabilities][model]"
                 value={current_model_id}
               />
 
               <div
-                :if={panel.open != []}
+                :if={panel.open != [] and not speech_only?}
                 id="endpoint-declared-capabilities"
                 class="rounded-lg border border-base-300 p-3 mt-3"
               >
@@ -534,7 +546,7 @@
               stored_price =
                 has_model && PhoenixKitAI.Web.EndpointForm.stored_price(@endpoint, current_model_id) %>
               <div
-                :if={has_model && (!catalogue_priced || stored_price)}
+                :if={has_model && !speech_only? && (!catalogue_priced || stored_price)}
                 id="endpoint-manual-price"
                 class="rounded-lg border border-base-300 p-3 mt-3"
               >

@@ -13,7 +13,8 @@ defmodule PhoenixKitAI.Errors do
 
     * plain atoms — `:endpoint_not_found`, `:invalid_api_key`, etc.
     * tagged tuples — `{:api_error, status}`, `{:connection_error, reason}`,
-      `{:prompt_error, :not_found | :disabled | :missing_variables}`
+      `{:prompt_error, :not_found | :disabled | :missing_variables}`,
+      `{:missing_permission, permission | nil}` (a restricted ElevenLabs key)
     * unknown reasons — rendered as `"Unexpected error: <inspect>"` via
       gettext so nothing ever silently surfaces a raw struct
 
@@ -40,6 +41,24 @@ defmodule PhoenixKitAI.Errors do
   def message(:invalid_api_key), do: gettext("Invalid API key")
   def message(:api_key_forbidden), do: gettext("API key forbidden")
   def message(:model_not_found), do: gettext("Model not found")
+  def message(:voice_not_found), do: gettext("Voice not found")
+
+  def message(:voice_required),
+    do:
+      gettext("This provider needs a voice: pass voice_id:, or set the endpoint's default voice")
+
+  def message(:speech_only_provider),
+    do: gettext("This endpoint's provider only turns text into speech")
+
+  def message({:missing_permission, permission}) when is_binary(permission),
+    do:
+      gettext("The API key is valid but lacks the permission %{permission}",
+        permission: permission
+      )
+
+  def message({:missing_permission, _unnamed}),
+    do: gettext("The API key is valid but lacks a permission this needs")
+
   def message(:insufficient_credits), do: gettext("Insufficient credits")
   def message(:rate_limited), do: gettext("Rate limited")
   def message(:request_timeout), do: gettext("Request timeout")

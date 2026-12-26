@@ -109,8 +109,10 @@ defmodule PhoenixKitAI.Web.LabChat do
     end
   end
 
-  defp default_targets([e | _]), do: [%{"endpoint_uuid" => e.uuid, "model" => ""}]
-  defp default_targets([]), do: []
+  defp default_targets(endpoints) do
+    for e <- Enum.take(Lab.answering_endpoints(endpoints), 1),
+        do: %{"endpoint_uuid" => e.uuid, "model" => ""}
+  end
 
   defp watch(socket, uuid) do
     if connected?(socket) and socket.assigns.watching != uuid do

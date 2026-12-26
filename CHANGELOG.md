@@ -1,3 +1,12 @@
+## Unreleased
+
+### Added
+
+- **ElevenLabs in `speak/3`.** An endpoint can use an ElevenLabs connection, and `PhoenixKitAI.speak/3` answers as it does for the other providers: audio, format and, with `with_timestamps: true`, the time of every character. New options `:voice_settings` and `:seed`; `:language` and `:speed` work here too. The endpoint form lists the models that speak and the account's voices, by language, with accent, gender and a sample; a key that may not read them leaves text fields. Cost is estimated per model, and the credits charged are kept in the request row. Works with core 3.13.0. See "ElevenLabs speech" in the README.
+- `Endpoint.speech_only?/1` and `Endpoint.chat_providers/0`. **`Endpoint.valid_providers/0` and `provider_options/0` now include providers that only speak**: a host that lists chat providers from them should call `chat_providers/0`.
+- New errors: `:voice_required`, `:voice_not_found`, `:speech_only_provider` (any verb but `speak/3` on such an endpoint) and `{:missing_permission, name}`.
+- `TtsPricing.cost/4` and `priced?/2` take the model.
+
 ## 0.33.0 - 2026-12-12
 
 Requires PhoenixKit core 3.12.0 or later: update the two together (`mix deps.update phoenix_kit phoenix_kit_ai`, then `mix phoenix_kit.update` for core's own migration). No migration in this module.

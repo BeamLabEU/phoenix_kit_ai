@@ -233,11 +233,11 @@ defmodule PhoenixKitAI.Experiments do
 
   @doc """
   The AI connections a model can be asked through without an endpoint
-  (core's Integrations, the providers endpoints can use), as
+  (core's Integrations, the providers that chat), as
   `%{uuid, name, provider}` by name.
   """
   def connections do
-    Endpoint.valid_providers()
+    Endpoint.chat_providers()
     |> Enum.flat_map(&PhoenixKit.Integrations.list_connections/1)
     |> Enum.map(&%{uuid: &1.uuid, name: &1.name, provider: &1.data["provider"]})
     |> Enum.uniq_by(& &1.uuid)

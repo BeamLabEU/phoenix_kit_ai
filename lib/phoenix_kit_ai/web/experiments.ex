@@ -137,8 +137,10 @@ defmodule PhoenixKitAI.Web.Experiments do
     }
   end
 
-  defp default_targets([e | _]), do: [%{"endpoint_uuid" => e.uuid, "model" => ""}]
-  defp default_targets([]), do: []
+  defp default_targets(endpoints) do
+    for e <- Enum.take(Lab.answering_endpoints(endpoints), 1),
+        do: %{"endpoint_uuid" => e.uuid, "model" => ""}
+  end
 
   # One experiment's topic at a time.
   defp watch(socket, uuid) do

@@ -998,6 +998,49 @@ ships with `:ai_completions`:
 | **Z.ai** | `https://api.z.ai/api/paas/v4` | OpenAI-compatible |
 | **Amazon Bedrock** | `https://bedrock-runtime.<region>.amazonaws.com/openai/v1` | `openai.gpt-oss-*` models on the OpenAI-compatible URL; every other model (e.g. `eu.anthropic.*` inference profiles) goes through the native Converse API (`PhoenixKitAI.Providers.BedrockConverse`). Converse reports no cost — set a manual price before relying on a spend cap |
 
+A provider with `:text_to_speech` and no `:ai_completions` is offered for
+speech only (`Endpoint.speech_only?/1`): its endpoints have the one model type,
+and every verb but `speak/3` answers `{:error, :speech_only_provider}`.
+
+| Provider | Default base URL | Notes |
+|---|---|---|
+| **ElevenLabs** | `https://api.elevenlabs.io/v1` | Text to speech; see "ElevenLabs speech" below |
+
+#### ElevenLabs speech
+
+```elixir
+{:ok, %{audio: mp3, format: "mp3", timestamps: chars}} =
+  PhoenixKitAI.speak(endpoint_uuid, "vingt-deux",
+    voice_id: "EXAVITQu4vr4xnSDxMaL",
+    language: "fr",
+    voice_settings: %{stability: 0.5, speed: 0.9},
+    seed: 1,
+    with_timestamps: true
+  )
+```
+
+- **A voice is required**: `:voice_id`, else `:voice`, else the endpoint's
+  default voice, else `{:error, :voice_required}` with nothing sent.
+- **`:language`** is sent as its language alone (`"fr-FR"` as `"fr"`). A
+  language the model does not know is refused by ElevenLabs. The multilingual
+  v2 models take none and are sent none: they guess it from the text, so for
+  single words prefer `eleven_v4` or `eleven_flash_v2_5`.
+- **The key** needs Text to Speech, and read access to Voices and Models for
+  the form's lists. Without those two the form takes a typed model and voice
+  id. A missing permission is `{:error, {:missing_permission, "voices_read"}}`;
+  a spent quota (the account's or the key's own) is
+  `{:error, :insufficient_credits}`.
+- **Cost** is ElevenLabs' published rate per character, by model
+  (`TtsPricing`); a model it does not list has none. The credits the call was
+  charged are in the request row's metadata.
+- **Calls at once**: a plan allows only a few, and more are refused
+  (`:rate_limited`). Hold them back with
+  `config :phoenix_kit_ai, concurrency: %{"endpoint:My voice" => 2}`.
+- **Voice samples** in the form play from ElevenLabs' storage. Under a
+  Content-Security-Policy, allow `https://storage.googleapis.com` and
+  `https://api.us.elevenlabs.io` in `media-src`, or the sample stays silent
+  (nothing else is affected).
+
 All OpenAI-compatible providers share the same `Completion.chat_completion/3`
 HTTP path; the form's provider dropdown drives the picker filter, default
 base URL, and model-list fetcher. Image verbs pick an adapter by provider
