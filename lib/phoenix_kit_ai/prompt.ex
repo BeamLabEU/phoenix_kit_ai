@@ -10,7 +10,7 @@ defmodule PhoenixKitAI.Prompt do
 
   ### Identity
   - `name`: Display name for the prompt (unique)
-  - `slug`: URL-friendly identifier (auto-generated from name, unique)
+  - `slug`: URL-friendly identifier (made from the name on create, unique; kept on rename)
   - `description`: Optional description of the prompt's purpose
 
   ### Content
@@ -556,20 +556,21 @@ defmodule PhoenixKitAI.Prompt do
 
   # Private functions
 
+  # A prompt's slug is its identity for callers (`ask_with_prompt/4` by slug,
+  # the shared translation prompt found by its fixed slug), so it is made from
+  # the name while the prompt has none (on create) and then never rewritten:
+  # renaming the prompt keeps it. The slug field is read-only in the UI, and a
+  # passed `:slug` never wins over the name (the form posts the slug it showed
+  # for an earlier name).
   defp maybe_generate_slug(changeset) do
-    # Always regenerate slug from name when name changes
-    # (slug field is readonly in the UI, so users can't manually set it)
-    case get_change(changeset, :name) do
-      nil ->
-        # Name didn't change, keep existing slug
-        changeset
+    case {changeset.data.slug, get_field(changeset, :name)} do
+      {stored, _name} when is_binary(stored) and stored != "" ->
+        delete_change(changeset, :slug)
 
-      name when is_binary(name) and name != "" ->
-        # Name changed, regenerate slug
+      {_none, name} when is_binary(name) and name != "" ->
         put_change(changeset, :slug, Slug.slugify(name))
 
       _ ->
-        # Name cleared, clear slug too
         put_change(changeset, :slug, nil)
     end
   end
