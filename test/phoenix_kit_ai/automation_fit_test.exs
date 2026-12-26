@@ -143,7 +143,7 @@ defmodule PhoenixKitAI.AutomationFitTest do
   end
 
   describe "the run's ceiling with an Automation that passes only budget_left" do
-    test "the remainder is the ceiling for what is spent from now on" do
+    test "a call made earlier in this second counts against the remainder" do
       ep = endpoint()
       started = DateTime.utc_now() |> DateTime.add(-5) |> DateTime.truncate(:second)
       stub_sequence([answer("first", %{"usage" => Map.put(@tokens, "cost", 0.6)})])
@@ -154,24 +154,26 @@ defmodule PhoenixKitAI.AutomationFitTest do
                  cache: false
                )
 
-      # Spent by an earlier step a moment ago, in this same second: not
-      # counted against the remainder again.
-      stub_sequence([answer("second")])
+      # Logged in this same second: this step's own retry or fallback, which
+      # the remainder must cover. (A previous step that ended in this second
+      # counts too: the run then stops early, never overspends.)
       ctx = %{cost_tag: "automation:left-run", node_id: "chat", run_started_at: started}
       stamp(ep, DateTime.truncate(DateTime.utc_now(), :second))
 
-      assert {:ok, %{"text" => "second"}, _} =
+      assert {:error, {:fatal, {:run_budget_reached, _}}} =
                AutomationNodes.run_chat(
                  %{},
                  %{"endpoint" => ep.uuid, "prompt" => "hi"},
                  Map.put(ctx, :budget_left, Decimal.new("0.40"))
                )
 
-      assert {:error, {:fatal, {:run_budget_reached, _}}} =
+      stub_sequence([answer("second")])
+
+      assert {:ok, %{"text" => "second"}, _} =
                AutomationNodes.run_chat(
                  %{},
                  %{"endpoint" => ep.uuid, "prompt" => "hi"},
-                 Map.put(ctx, :budget_left, Decimal.new("-0.20"))
+                 Map.put(ctx, :budget_left, Decimal.new("0.70"))
                )
     end
 
