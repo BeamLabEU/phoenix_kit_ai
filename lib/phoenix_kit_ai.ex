@@ -1540,11 +1540,6 @@ defmodule PhoenixKitAI do
     )
   end
 
-  # A row never used has no "last used" time. Postgres puts NULLs first on
-  # DESC, which would open a "most recently used" list with the unused rows.
-  defp nulls_last(:desc), do: :desc_nulls_last
-  defp nulls_last(_asc), do: :asc_nulls_last
-
   defp apply_endpoint_sorting(query, field, dir)
        when field in [:name, :enabled, :model, :sort_order, :inserted_at] do
     order_by(query, [e], [{^dir, field(e, ^field)}, asc: e.uuid])
@@ -1554,6 +1549,11 @@ defmodule PhoenixKitAI do
     # Default sorting
     order_by(query, [e], asc: e.sort_order, desc: e.inserted_at, asc: e.uuid)
   end
+
+  # A row never used has no "last used" time. Postgres puts NULLs first on
+  # DESC, which would open a "most recently used" list with the unused rows.
+  defp nulls_last(:desc), do: :desc_nulls_last
+  defp nulls_last(_asc), do: :asc_nulls_last
 
   @doc """
   Returns usage statistics for each endpoint.
