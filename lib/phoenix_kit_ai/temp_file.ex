@@ -21,8 +21,10 @@ defmodule PhoenixKitAI.TempFile do
 
   `{:error, {:storage_write, reason}}` when the file cannot be created (it
   exists: the path is another call's) or the write fails (a full disk).
-  `IO.binwrite/2` answers `{:error, reason}`, it does not raise, so its
-  result is the answer; a file the failed write left behind is removed.
+  The write is `:file.write/2`, which answers `{:error, reason}` on every
+  Elixir version (`IO.binwrite/2` raises on a failed write in current
+  Elixir and returned the error in older ones); a file the failed write
+  left behind is removed.
   """
   @spec write(String.t(), iodata()) :: :ok | {:error, {:storage_write, term()}}
   def write(path, bytes) do
@@ -31,7 +33,7 @@ defmodule PhoenixKitAI.TempFile do
         result =
           try do
             _ = File.chmod(path, 0o600)
-            IO.binwrite(io, bytes)
+            :file.write(io, bytes)
           after
             File.close(io)
           end
