@@ -561,14 +561,26 @@ defmodule PhoenixKitAI.AutomationFitTest do
       end)
     end
 
-    test "normalises by default and says so" do
+    test "keeps the model's vectors by default and says so" do
+      ep = endpoint(%{model: "openai/text-embedding-3-small"})
+      embed_stub(self())
+
+      assert {:ok, %{"vector" => [3.0, 4.0], "normalized" => false}} =
+               AutomationNodes.run_embed(
+                 %{},
+                 %{"endpoint" => ep.uuid, "text" => "hello"},
+                 %{cost_tag: "automation:r", node_id: "e"}
+               )
+    end
+
+    test "normalises when the node asks" do
       ep = endpoint(%{model: "openai/text-embedding-3-small"})
       embed_stub(self())
 
       assert {:ok, %{"vector" => [x, y], "normalized" => true}} =
                AutomationNodes.run_embed(
                  %{},
-                 %{"endpoint" => ep.uuid, "text" => "hello"},
+                 %{"endpoint" => ep.uuid, "text" => "hello", "normalize" => true},
                  %{cost_tag: "automation:r", node_id: "e"}
                )
 
@@ -581,6 +593,19 @@ defmodule PhoenixKitAI.AutomationFitTest do
       embed_stub(self())
 
       assert {:ok, %{"vector" => [3.0, 4.0], "normalized" => false}} =
+               AutomationNodes.run_embed(
+                 %{},
+                 %{"endpoint" => ep.uuid, "text" => "hello", "normalize" => false},
+                 %{cost_tag: "automation:r", node_id: "e", stored: %{"text" => "hello"}}
+               )
+    end
+
+    # The stored node predates the setting; a step's override still counts.
+    test "a step's override on a node saved before the setting is honoured" do
+      ep = endpoint(%{model: "openai/text-embedding-3-small"})
+      embed_stub(self())
+
+      assert {:ok, %{"normalized" => true}} =
                AutomationNodes.run_embed(
                  %{},
                  %{"endpoint" => ep.uuid, "text" => "hello", "normalize" => true},

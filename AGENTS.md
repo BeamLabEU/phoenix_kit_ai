@@ -908,10 +908,12 @@ provided the API exposes `<base_url>/chat/completions` and `/models`.
   that fails at the provider hands back the attempt before it; a retry the
   gate refuses (a run's ceiling, a cap, a limit, the balance) returns that
   refusal.
-- **Automation node defaults**: a new `ai.embed` node L2-normalises
-  ("Normalise vectors", on; the result says `normalized`), where `embed/3`
-  itself does not unless asked; a node saved before the setting existed
-  keeps the model's own vectors. `ai.chat` takes "Fallback models", tried
+- **Automation node defaults**: `ai.embed`'s "Normalise vectors" is off by
+  default, like `embed/3` (the result says `normalized`): a node saved before
+  the setting existed has no value, and Automation's editor shows and stores
+  the declared default, so a default of on would switch such a node's index to
+  unit vectors on its next edit. The node reads only the effective setting,
+  so a step's override counts. `ai.chat` takes "Fallback models", tried
   in turn on an error another model could avoid (`fallback_reason?/1`).
 - **`translate_query/3`**: one cached chat call translating a search query
   (default into English, skipping printable ASCII for English); returns

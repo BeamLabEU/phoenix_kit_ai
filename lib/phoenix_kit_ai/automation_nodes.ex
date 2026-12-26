@@ -371,7 +371,11 @@ defmodule PhoenixKitAI.AutomationNodes do
             key: "normalize",
             label: "Normalise vectors (length 1)",
             type: :boolean,
-            default: true,
+            # Off: a node saved before this setting existed has no value for it,
+            # and the editor shows (and on the next edit stores) the default, so
+            # a default of on would silently switch an index it fills to unit
+            # vectors.
+            default: false,
             help:
               "Scales each vector to length 1, so a dot product is the cosine similarity. Most models already answer so; for one that does not, vectors saved before and after a change of this setting do not compare."
           }
@@ -725,7 +729,7 @@ defmodule PhoenixKitAI.AutomationNodes do
       common(s, ctx) ++
         opt(:dimensions, s["dimensions"]) ++
         [role: if(s["role"] == "query", do: :query, else: :document)] ++
-        if(normalize?(s, ctx), do: [normalize: true], else: [])
+        if(normalize?(s), do: [normalize: true], else: [])
 
     case s["input"] do
       many when many in ["sentences", "list"] ->
@@ -752,14 +756,10 @@ defmodule PhoenixKitAI.AutomationNodes do
     |> settle()
   end
 
-  # A node saved before "Normalise vectors" existed keeps its vectors as
-  # the model gives them, so an index it fills does not change scale.
-  defp normalize?(s, ctx) do
-    case ctx[:stored] do
-      %{} = stored when not is_map_key(stored, "normalize") -> false
-      _ -> s["normalize"] != false
-    end
-  end
+  # Only when asked: a node saved before "Normalise vectors" existed has no
+  # value and keeps its vectors as the model gives them, so an index it fills
+  # does not change scale; a step's own override is honoured either way.
+  defp normalize?(s), do: s["normalize"] == true
 
   defp one_text(v) do
     case String.trim(text_of(v)) do
