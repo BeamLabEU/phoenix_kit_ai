@@ -1536,7 +1536,7 @@ defmodule PhoenixKitAI do
     from(e in query,
       left_join: s in subquery(stats_subquery),
       on: s.endpoint_uuid == e.uuid,
-      order_by: [{^dir, s.last_used}, asc: e.uuid]
+      order_by: [{^nulls_last(dir), s.last_used}, asc: e.uuid]
     )
   end
 
@@ -1549,6 +1549,11 @@ defmodule PhoenixKitAI do
     # Default sorting
     order_by(query, [e], asc: e.sort_order, desc: e.inserted_at, asc: e.uuid)
   end
+
+  # A row never used has no "last used" time. Postgres puts NULLs first on
+  # DESC, which would open a "most recently used" list with the unused rows.
+  defp nulls_last(:desc), do: :desc_nulls_last
+  defp nulls_last(_asc), do: :asc_nulls_last
 
   @doc """
   Returns usage statistics for each endpoint.
@@ -2006,7 +2011,8 @@ defmodule PhoenixKitAI do
 
     # Stable tiebreaker on :uuid so tied sort-field values get deterministic
     # ordering (otherwise pagination + refresh can subtly reshuffle rows).
-    query = order_by(query, [p], [{^sort_dir, field(p, ^sort_by)}, asc: p.uuid])
+    order_dir = if sort_by == :last_used_at, do: nulls_last(sort_dir), else: sort_dir
+    query = order_by(query, [p], [{^order_dir, field(p, ^sort_by)}, asc: p.uuid])
 
     # If page is provided, return paginated results with total count
     if page do
@@ -2154,12 +2160,35 @@ defmodule PhoenixKitAI do
 
   @doc """
   Increments the usage count for a prompt and updates last_used_at.
+
+  The count is raised in the database (`usage_count + 1`), not written from
+  the struct passed in, so parallel calls each count and a stale struct does
+  no harm. Returns the row as stored, or
+  `{:error, {:prompt_error, :not_found}}` when the prompt was deleted in the
+  meantime.
   """
-  @spec record_prompt_usage(Prompt.t()) :: {:ok, Prompt.t()} | {:error, Ecto.Changeset.t()}
-  def record_prompt_usage(%Prompt{} = prompt) do
-    prompt
-    |> Prompt.usage_changeset()
-    |> repo().update()
+  @spec record_prompt_usage(Prompt.t()) ::
+          {:ok, Prompt.t()} | {:error, {:prompt_error, :not_found}}
+  def record_prompt_usage(%Prompt{uuid: uuid}) do
+    now = UtilsDate.utc_now()
+
+    query =
+      from(p in Prompt,
+        where: p.uuid == ^uuid,
+        select: p,
+        update: [
+          set: [
+            usage_count: fragment("COALESCE(?, 0) + 1", p.usage_count),
+            last_used_at: ^now,
+            updated_at: ^now
+          ]
+        ]
+      )
+
+    case repo().update_all(query, []) do
+      {1, [prompt]} -> {:ok, prompt}
+      _ -> {:error, {:prompt_error, :not_found}}
+    end
   end
 
   @doc """
@@ -2276,7 +2305,7 @@ defmodule PhoenixKitAI do
       case ask(endpoint_uuid, rendered, opts_with_prompt) do
         {:ok, response} ->
           # Only increment usage on successful completion
-          increment_prompt_usage(prompt_uuid)
+          _ = record_prompt_usage(prompt)
           {:ok, response}
 
         error ->
@@ -2356,7 +2385,7 @@ defmodule PhoenixKitAI do
       case complete(endpoint_uuid, messages, opts_with_prompt) do
         {:ok, response} ->
           # Only increment usage on successful completion
-          increment_prompt_usage(prompt_uuid)
+          _ = record_prompt_usage(prompt)
           {:ok, response}
 
         error ->
@@ -3169,8 +3198,36 @@ defmodule PhoenixKitAI do
       |> Map.put("cost", logged_cost(logged))
       |> put_request_uuid("request_uuid", logged)
       |> attach_json(format != nil)
+      |> note_unparsed_answer(response, logged)
     end
   end
+
+  # A JSON request whose answer did not parse: the error has no room for
+  # who answered or what it cost, and `complete_rotating/6` (same process)
+  # needs both to ask another provider and to count the attempt.
+  @unparsed_answer_key {__MODULE__, :last_unparsed_answer}
+  # The per-process sum of billed but unusable answers (see
+  # `take_unparsed_cost/0`), and who gave the last unusable vision answer.
+  @unparsed_cost_key {__MODULE__, :last_unparsed_cost}
+  @unparsed_provider_key {__MODULE__, :last_unparsed_provider}
+
+  defp note_unparsed_answer({:error, {tag, _}} = error, response, logged)
+       when tag in [:no_json_in_response, :output_truncated] do
+    cost = logged_cost(logged)
+
+    Process.put(@unparsed_answer_key, %{
+      provider: PhoenixKitAI.Completion.answered_provider(response),
+      cost: cost
+    })
+
+    # Billed but unusable, as a vision answer of the kind is: counted in
+    # `take_unparsed_cost/0`'s sum for a caller that books what a step cost.
+    if cost, do: Process.put(@unparsed_cost_key, add_costs(Process.get(@unparsed_cost_key), cost))
+
+    error
+  end
+
+  defp note_unparsed_answer(result, _response, _logged), do: result
 
   # No structured output asked for → the caller's own `response_format:`
   # (if any) passes through untouched; a retry after 400/422 drops it.
@@ -3607,10 +3664,6 @@ defmodule PhoenixKitAI do
     end
   end
 
-  # The per-process sum of billed but unusable vision answers (see
-  # `take_unparsed_cost/0`).
-  @unparsed_cost_key {__MODULE__, :last_unparsed_cost}
-
   # `fallback_models: [model, ...]` on a vision verb: when a call fails for a
   # reason another model could fix — a safety block, an answer that is not the
   # JSON asked for or was cut off, a provider outage, a model or parameters
@@ -3742,8 +3795,8 @@ defmodule PhoenixKitAI do
   defp fallback_tag(_reason), do: :error
 
   @doc false
-  # The summed cost of the vision answers in this process that were billed
-  # but unusable (not the JSON asked for, or cut off) since the last take,
+  # The summed cost of the vision (and JSON chat) answers in this process
+  # that were billed but unusable (not the JSON asked for, or cut off) since the last take,
   # and clears it: see `log_unparsed_answer/5`. `vision_batch/3` reads it
   # per item; an error tuple has no room for the money it ran up.
   @spec take_unparsed_cost() :: Decimal.t() | nil
@@ -3802,6 +3855,9 @@ defmodule PhoenixKitAI do
       # this same process, reads it to keep its budget honest.
       with {:ok, %Request{cost: %Decimal{} = cost}} <- logged,
            do: Process.put(@unparsed_cost_key, add_costs(Process.get(@unparsed_cost_key), cost))
+
+      # Nor for who answered: `describe_rotating/5` routes a retry elsewhere.
+      Process.put(@unparsed_provider_key, raw[:provider])
 
       logged
     end)
@@ -4340,7 +4396,8 @@ defmodule PhoenixKitAI do
     model that answered is recorded as the row's `answered_model`. Each is
     checked by the guard like `:model`; one that does not fit refuses the call.
   - `:retry_on` - `[:empty]` and/or `[:unexpected_reasoning]`: an answer that
-    came back but is empty (no text, no tool calls), or that reasoned although
+    came back but is empty (no text, no tool calls; with `schema:` / `json:`
+    also the `{:no_json_in_response, ""}` of an empty answer), or that reasoned although
     `reasoning_enabled: false` was sent, is asked again with the upstream
     provider that gave it added to `provider.ignore` (OpenRouter), up to
     `:retry_on_attempts` more times (default 2). Every attempt writes its own
@@ -4352,7 +4409,8 @@ defmodule PhoenixKitAI do
   - `:provider` - OpenRouter only: provider preferences sent as the request's
     `provider` object, e.g. `%{sort: "price", quantizations: ["fp8"],
     ignore: ["SomeHost"]}` or `%{order: ["deepinfra"], allow_fallbacks:
-    false}`, merged over the endpoint's `provider_settings["provider_preferences"]`;
+    false}`, merged over the endpoint's `provider_settings["provider_preferences"]`
+    (the endpoint's restrictions hold: see `Completion.provider_preferences/2`);
     the guard's `require_parameters` is added on top. A value that is not
     JSON is left out with a warning, never raised. See
     `PhoenixKitAI.Completion.provider_preferences/2`.
@@ -4444,30 +4502,143 @@ defmodule PhoenixKitAI do
   #
   # `"cost"` stays the answering row's; `"attempts_cost"` is what all the
   # attempts cost together, on an answer that took more than one.
-  defp complete_rotating(endpoint_uuid, messages, opts, conditions, attempts_left, spent \\ nil) do
-    result = endpoint_uuid |> do_complete(messages, opts) |> put_attempts_cost(spent)
+  #
+  # A JSON request answered with nothing (`{:no_json_in_response, blank}`)
+  # is an empty answer too, under `:empty`. A retry that fails outright
+  # (another provider refused, none left to route to) hands back the answer
+  # before it, which says more about the call; a retry the gate refused
+  # (the run's ceiling, a cap, the balance) hands back that refusal.
+  defp complete_rotating(
+         endpoint_uuid,
+         messages,
+         opts,
+         conditions,
+         attempts_left,
+         spent \\ nil,
+         previous \\ nil
+       ) do
+    Process.delete(@unparsed_answer_key)
+    result = do_complete(endpoint_uuid, messages, opts)
+    unparsed = Process.delete(@unparsed_answer_key)
 
-    with {:ok, response} <- result,
-         reason when reason != nil <- bad_answer(response, conditions, opts),
-         true <- attempts_left > 0 do
-      next_opts =
-        opts
-        |> Keyword.put(:cache, false)
-        |> ignore_provider(Completion.answered_provider(response))
+    case rotation(result, unparsed, conditions, opts) do
+      {:again, provider, cost} when attempts_left > 0 ->
+        # Counted in the answer's `attempts_cost` (or booked back by
+        # `finish_rotation/3`) from here on, not twice.
+        if match?({:error, _}, result), do: unbook_unparsed(cost)
+        next_opts = opts |> Keyword.put(:cache, false) |> ignore_provider(provider)
+        spent = add_costs(spent || Decimal.new(0), cost)
 
-      spent = response["attempts_cost"] || response["cost"] || Decimal.new(0)
-      complete_rotating(endpoint_uuid, messages, next_opts, conditions, attempts_left - 1, spent)
-    else
-      _ -> result
+        complete_rotating(
+          endpoint_uuid,
+          messages,
+          next_opts,
+          conditions,
+          attempts_left - 1,
+          spent,
+          result
+        )
+
+      _last ->
+        finish_rotation(result, previous, spent)
     end
   end
 
-  defp put_attempts_cost({:ok, response}, %Decimal{} = spent) do
-    total = Decimal.add(spent, response["cost"] || Decimal.new(0))
+  # Asked again and the retry failed outright at the provider: the answer
+  # before it, with what the attempts cost. A refusal of the gate (the run's
+  # ceiling, a spend cap, a limit, the balance) is not such a failure and is
+  # returned itself, below: a caller must see why the calls stopped.
+  defp finish_rotation({:error, reason} = result, {:ok, _} = previous, spent) do
+    if provider_failure?(reason),
+      do: put_attempts_cost(previous, spent, nil),
+      else: finish_on_error(result, previous, spent)
+  end
+
+  defp finish_rotation({:error, _} = result, previous, spent),
+    do: finish_on_error(result, previous, spent)
+
+  defp finish_rotation(result, _previous, spent),
+    do: put_attempts_cost(result, spent, result_cost(result))
+
+  # The provider's or the network's own trouble (any status it answered with
+  # but a bad key or an empty balance), as opposed to a refusal before the call.
+  defp provider_failure?({:api_error, _status}), do: true
+  defp provider_failure?(reason), do: fallback_reason?(reason)
+
+  # Ended on an error: the earlier attempts' cost goes back into
+  # `take_unparsed_cost/0`'s sum (an unparsed last answer is there already),
+  # so a caller booking that sum still counts every paid attempt.
+  defp finish_on_error({:error, reason} = result, previous, spent) do
+    book_unparsed(spent)
+
+    case {reason, previous} do
+      # A paid answer of its own says more than the empty one before it.
+      {{tag, _}, _} when tag in [:no_json_in_response, :output_truncated, :content_policy] ->
+        result
+
+      {_, {:error, _}} ->
+        if provider_failure?(reason), do: previous, else: result
+
+      _ ->
+        result
+    end
+  end
+
+  defp rotation({:ok, response}, _unparsed, conditions, opts) do
+    if bad_answer(response, conditions, opts),
+      do: {:again, Completion.answered_provider(response), response["cost"]},
+      else: :done
+  end
+
+  defp rotation({:error, {:no_json_in_response, text}}, %{} = unparsed, conditions, _opts) do
+    if :empty in conditions and blank_text?(text),
+      do: {:again, unparsed.provider, unparsed.cost},
+      else: :done
+  end
+
+  defp rotation(_result, _unparsed, _conditions, _opts), do: :done
+
+  defp book_unparsed(%Decimal{} = cost) do
+    if Decimal.positive?(cost) do
+      sum = Process.get(@unparsed_cost_key) || Decimal.new(0)
+      Process.put(@unparsed_cost_key, Decimal.add(sum, cost))
+    end
+
+    :ok
+  end
+
+  defp book_unparsed(_cost), do: :ok
+
+  defp unbook_unparsed(%Decimal{} = cost) do
+    case Process.get(@unparsed_cost_key) do
+      %Decimal{} = sum ->
+        left = Decimal.sub(sum, cost)
+
+        if Decimal.positive?(left),
+          do: Process.put(@unparsed_cost_key, left),
+          else: Process.delete(@unparsed_cost_key)
+
+      _ ->
+        :ok
+    end
+  end
+
+  defp unbook_unparsed(_cost), do: :ok
+
+  defp blank_text?(nil), do: true
+  defp blank_text?(text) when is_binary(text), do: String.trim(text) == ""
+  defp blank_text?(_text), do: false
+
+  defp result_cost({:ok, response}), do: response["cost"]
+
+  # `"attempts_cost"`: what the earlier attempts (`spent`) and this one
+  # (`cost`) came to, on an answer that took more than one.
+  defp put_attempts_cost({:ok, response}, %Decimal{} = spent, cost) do
+    total = Decimal.add(spent, cost || Decimal.new(0))
     {:ok, Map.put(response, "attempts_cost", total)}
   end
 
-  defp put_attempts_cost(result, _spent), do: result
+  defp put_attempts_cost(result, _spent, _cost), do: result
 
   defp bad_answer(response, conditions, opts) do
     cond do
@@ -4491,6 +4662,8 @@ defmodule PhoenixKitAI do
         nil -> %{}
         list when is_list(list) -> Map.new(list)
         map when is_map(map) -> map
+        # Not preferences (ignored by the request too): only the exclusion.
+        _other -> %{}
       end
 
     {key, ignored} =
@@ -4504,8 +4677,15 @@ defmodule PhoenixKitAI do
 
   # `require_content: true` — an empty answer is `{:error, :empty_response}`
   # instead of `{:ok, response}` (its usage row is written either way).
+  # The empty answer was billed (and any attempts before it): the error has
+  # no room for the money, so it goes into `take_unparsed_cost/0`'s sum.
   defp require_content({:ok, response} = result, true) do
-    if Completion.empty_answer?(response), do: {:error, :empty_response}, else: result
+    if Completion.empty_answer?(response) do
+      book_unparsed(response["attempts_cost"] || response["cost"])
+      {:error, :empty_response}
+    else
+      result
+    end
   end
 
   defp require_content(result, _required), do: result
@@ -5771,6 +5951,13 @@ defmodule PhoenixKitAI do
   key or balance, or a caller's input error never falls back. The answer
   lists the failed attempts in `:fallbacks` (`[%{model, error}]`, the error
   as its tag only).
+
+  `retry_on: [:empty]` (with `retry_on_attempts:`, default 2) asks again
+  when the answer is empty (`:empty_response`, or a JSON request's
+  `{:no_json_in_response, ""}`), with the provider that gave it added to
+  `provider.ignore` on OpenRouter, as `complete/3` does; each attempt goes
+  through the gate and writes its row (the empty ones as unparsed, their
+  cost in `take_unparsed_cost/0`).
   """
   @spec describe_image(
           String.t() | Endpoint.t(),
@@ -5790,8 +5977,38 @@ defmodule PhoenixKitAI do
              optional(:fallbacks) => [%{model: String.t() | nil, error: atom()}]
            }}
           | {:error, term()}
-  def describe_image(endpoint_uuid, images, opts \\ []),
-    do: with_fallback_models(endpoint_uuid, opts, &do_describe_image(endpoint_uuid, images, &1))
+  def describe_image(endpoint_uuid, images, opts \\ []) do
+    {retry_on, opts} = Keyword.pop(opts, :retry_on)
+    {attempts, opts} = Keyword.pop(opts, :retry_on_attempts, 2)
+    conditions = List.wrap(retry_on)
+
+    with_fallback_models(endpoint_uuid, opts, fn opts ->
+      describe_rotating(endpoint_uuid, images, opts, conditions, max(attempts, 0))
+    end)
+  end
+
+  # `retry_on: [:empty]` on a vision verb: an answer with nothing in it
+  # (`:empty_response`, or a JSON request's `{:no_json_in_response, ""}`)
+  # is asked again, through the whole gate, with the provider that gave it
+  # added to `provider.ignore` (OpenRouter), as `complete/3` does. The empty
+  # attempt was billed and logged already (`:on_no_json`); its cost is in
+  # `take_unparsed_cost/0`'s sum.
+  defp describe_rotating(endpoint_uuid, images, opts, conditions, attempts_left) do
+    Process.delete(@unparsed_provider_key)
+    result = do_describe_image(endpoint_uuid, images, opts)
+    provider = Process.delete(@unparsed_provider_key)
+
+    if attempts_left > 0 and :empty in conditions and empty_vision_answer?(result) do
+      opts = opts |> Keyword.put(:cache, false) |> ignore_provider(provider)
+      describe_rotating(endpoint_uuid, images, opts, conditions, attempts_left - 1)
+    else
+      result
+    end
+  end
+
+  defp empty_vision_answer?({:error, :empty_response}), do: true
+  defp empty_vision_answer?({:error, {:no_json_in_response, text}}), do: blank_text?(text)
+  defp empty_vision_answer?(_result), do: false
 
   defp do_describe_image(endpoint_uuid, images, opts) do
     images = List.wrap(images)

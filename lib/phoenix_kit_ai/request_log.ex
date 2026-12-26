@@ -62,9 +62,17 @@ defmodule PhoenixKitAI.RequestLog do
   the call's reservation to end once the row is written (`nil` for a row that
   reserved nothing — a refusal). The reservation is ended here, not at
   enqueue, so a parallel call counts the call in flight until its row lands.
+
+  Raises `ArgumentError` when the writer is not running, so the caller can
+  write the row itself. That is why this is a plain `send/2` of the cast
+  message: `GenServer.cast/2` to a name answers `:ok` whether or not a
+  process holds it, and the row would be lost without a trace.
   """
   @spec enqueue({Ecto.UUID.t(), map(), reference() | nil}) :: :ok
-  def enqueue({uuid, attrs, ref}), do: GenServer.cast(__MODULE__, {:write, uuid, attrs, ref})
+  def enqueue({uuid, attrs, ref}) do
+    send(__MODULE__, {:"$gen_cast", {:write, uuid, attrs, ref}})
+    :ok
+  end
 
   @doc """
   Wait until every row queued so far is written (tests, graceful shutdown, and

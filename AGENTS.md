@@ -80,9 +80,24 @@ host supplies endpoint and router (`config/` exists only for tests).
   `PhoenixKitAI.Experiments.Files`): an upload is stored there and a file
   picked from another library is copied in, so the experiment can be run
   again after the original is edited or deleted; an image answer's pictures
-  are kept there too. Only the request row
+  are kept there too. The other is the Automation node `ai.video_frames`,
+  which keeps the frames and soundtrack it cuts in a hidden system library
+  "AI automation media" (`phoenix-kit-ai-automation`,
+  `PhoenixKitAI.AutomationMedia`, owned by the site's first Owner by uuid)
+  so an item carries file uuids, not megabytes; a node saved before its
+  "Keep frames and sound as" setting existed keeps the data inline. Nothing
+  deletes the files on a schedule (identical bytes come back as the file
+  stored first, so its age says nothing about whether a run needs it); the
+  library is listed in Media for Owner/Admin (`media_listing: :admins`, not
+  managed), who delete what is no longer wanted there. Only the request row
   is kept, and never the image or audio bytes — a chat message's media
   parts are stored as placeholders with their size (`PhoenixKitAI.MessageParts`).
+- ⚠️ **The Automation nodes read any Storage file by uuid** (every node that takes a picture, an audio file or a
+  video: `AutomationNodes.media/2`), hidden libraries included, with no
+  owner or library check: a run has no actor to check against (a triggered run
+  is started by nobody), and whoever edits a workflow or a step's input decides
+  what it sends to a provider. So `automation.edit` and `automation.operate`
+  are trusted-staff permissions; their descriptions say so.
 - **No `gun` dependency, on purpose** (see Depends-on: cowlib's CVE
   surface). The `:gun.*` compile warnings a host may see come from the
   optional WebSocket adapter inside the `xai` package; they are harmless
@@ -441,6 +456,7 @@ lib/phoenix_kit_ai/
   reservations.ex                PhoenixKitAI.Reservations — what calls in flight are expected to cost, counted by the caps and task limits; the per-person admission lock
   call_policy.ex                 PhoenixKitAI.CallPolicy — the host's own check before a call that spends (`:call_policy`)
   cache.ex                       PhoenixKitAI.Cache — short-lived endpoint + credential lookup cache, dropped on change broadcasts
+  temp_file.ex                   PhoenixKitAI.TempFile — a temporary file for bytes a tool reads from a path: random name, created exclusively, 0600, a failed write is `{:storage_write, reason}`
   request_log.ex                 PhoenixKitAI.RequestLog — writes usage rows off the caller (request_log_mode: :async)
   provider.ex                    PhoenixKitAI.Provider behaviour + adapter resolution by provider key
   providers/                     adapters: openrouter (unified /images), xai, openai (multipart), openai_compatible (chat parts), http (shared Req door);
@@ -870,7 +886,35 @@ provided the API exposes `<base_url>/chat/completions` and `/models`.
   OpenRouter's `provider` object for chat and embeddings: the endpoint's
   `provider_settings["provider_preferences"]`, the call's `provider:` over
   it (OpenRouter endpoints only; non-JSON values dropped with a warning),
-  and the guard's `require_parameters: true` over both.
+  and the guard's `require_parameters: true` over both. A call cannot lift
+  the endpoint's restrictions: `ignore` lists are joined (so a `retry_on:`
+  retry keeps the endpoint's exclusions), `only` is the providers both
+  allow, and the endpoint's `data_collection: "deny"`, `allow_fallbacks:
+  false`, `require_parameters: true` and lower `max_price` prices hold. The
+  endpoint form edits `ignore` ("Never route to these providers") and
+  `require_parameters` on an OpenRouter endpoint; an endpoint's own
+  `require_parameters` makes the guard leave out the parameters the
+  model's list lacks, as a hard need does. Image generation and editing
+  do not send these preferences.
+- **`retry_on: [:empty]`** on `complete/3` also asks again after a JSON
+  request's empty answer (`{:no_json_in_response, ""}`; who answered and
+  its cost come from the process dictionary, same process), and
+  `describe_image/3` (and the verbs on it: judge, classify, tags) takes it
+  too, rotating through the whole gate. A billed but unusable chat JSON
+  answer joins `take_unparsed_cost/0`'s sum, unless a rotation already put
+  it into `"attempts_cost"`; the Automation nodes add that sum to a step's
+  cost. `require_content: true` books the empty answer it turns into
+  `:empty_response` (and the attempts before it) into the same sum. A retry
+  that fails at the provider hands back the attempt before it; a retry the
+  gate refuses (a run's ceiling, a cap, a limit, the balance) returns that
+  refusal.
+- **Automation node defaults**: `ai.embed`'s "Normalise vectors" is off by
+  default, like `embed/3` (the result says `normalized`): a node saved before
+  the setting existed has no value, and Automation's editor shows and stores
+  the declared default, so a default of on would switch such a node's index to
+  unit vectors on its next edit. The node reads only the effective setting,
+  so a step's override counts. `ai.chat` takes "Fallback models", tried
+  in turn on an error another model could avoid (`fallback_reason?/1`).
 - **`translate_query/3`**: one cached chat call translating a search query
   (default into English, skipping printable ASCII for English); returns
   the query unchanged on any failure and never raises.

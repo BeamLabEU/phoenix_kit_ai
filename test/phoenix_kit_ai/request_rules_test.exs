@@ -465,6 +465,40 @@ defmodule PhoenixKitAI.RequestRulesTest do
       assert body["top_k"] == 40
     end
 
+    test "an endpoint set to require every parameter leaves out what its model lacks" do
+      stub()
+
+      ep =
+        endpoint(%{
+          top_k: 40,
+          provider_settings: %{"provider_preferences" => %{"require_parameters" => true}}
+        })
+
+      start_catalogue()
+
+      # No tools, no schema: the endpoint's own setting is the only reason.
+      assert {:ok, _} = PhoenixKitAI.ask(ep.uuid, "hi")
+      body = sent_body()
+      assert body["provider"] == %{"require_parameters" => true}
+      assert body["temperature"] == 0.7
+      refute Map.has_key?(body, "top_k")
+    end
+
+    test "such an endpoint without the model's parameter list sends everything" do
+      stub()
+
+      ep =
+        endpoint(%{
+          top_k: 40,
+          provider_settings: %{"provider_preferences" => %{"require_parameters" => true}}
+        })
+
+      assert {:ok, _} = PhoenixKitAI.ask(ep.uuid, "hi")
+      body = sent_body()
+      assert body["provider"] == %{"require_parameters" => true}
+      assert body["top_k"] == 40
+    end
+
     test "a vision call with a json_schema task asks for it too" do
       stub(200, answer(~s({"items": []})))
       ep = endpoint(%{})

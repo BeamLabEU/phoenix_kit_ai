@@ -1013,6 +1013,53 @@
                   </.pk_link>. {gettext("Leave blank to inherit.")}
                 </p>
               </div>
+
+              <input type="hidden" name="endpoint[provider_settings][routing_submitted]" value="1" />
+              <div>
+                <.input
+                  type="text"
+                  name="endpoint[provider_settings][routing_ignore]"
+                  label={gettext("Never route to these providers")}
+                  value={
+                    get_in(@form.params, ["provider_settings", "routing_ignore"]) ||
+                      routing_ignore_text(@endpoint)
+                  }
+                  placeholder={gettext("e.g. NextBit, Novita")}
+                />
+                <p class="fieldset-label text-base-content/50 mt-1">
+                  {gettext(
+                    "OpenRouter's provider names, separated by commas. Chat, image-reading and embedding calls of this endpoint never go to them, retries included."
+                  )}
+                </p>
+              </div>
+
+              <div>
+                <input
+                  type="hidden"
+                  name="endpoint[provider_settings][routing_require_parameters]"
+                  value="false"
+                />
+                <label class="label cursor-pointer justify-start gap-2 mt-6">
+                  <input
+                    type="checkbox"
+                    class="checkbox checkbox-sm"
+                    name="endpoint[provider_settings][routing_require_parameters]"
+                    value="true"
+                    checked={
+                      case get_in(@form.params, ["provider_settings", "routing_require_parameters"]) do
+                        nil -> routing_require_parameters?(@endpoint)
+                        value -> value == "true"
+                      end
+                    }
+                  />
+                  <span>{gettext("Only providers that support every parameter")}</span>
+                </label>
+                <p class="fieldset-label text-base-content/50 mt-1">
+                  {gettext(
+                    "Routes only to providers that take every parameter of the request (a JSON schema, tools), instead of ones that would ignore some."
+                  )}
+                </p>
+              </div>
             </div>
           <% end %>
         </.form_section>

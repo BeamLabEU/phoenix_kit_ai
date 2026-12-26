@@ -76,17 +76,16 @@ defmodule PhoenixKitAI.Experiments.Files do
   experiment's answer stays viewable after the run.
   """
   def store_bytes(bytes, name, content_type, user_uuid) when is_binary(bytes) do
-    path =
-      Path.join(
-        System.tmp_dir!(),
-        "pk-ai-answer-" <> Integer.to_string(System.unique_integer([:positive]))
-      )
+    path = PhoenixKitAI.TempFile.path("pk-ai-answer-")
 
-    try do
-      File.write!(path, bytes)
-      store_upload(path, name, content_type, user_uuid)
-    after
-      File.rm(path)
+    # Only a file this call created is removed: when the write refused, the
+    # path is not ours.
+    with :ok <- PhoenixKitAI.TempFile.write(path, bytes) do
+      try do
+        store_upload(path, name, content_type, user_uuid)
+      after
+        File.rm(path)
+      end
     end
   end
 

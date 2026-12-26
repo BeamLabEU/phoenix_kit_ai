@@ -286,13 +286,30 @@ defmodule PhoenixKitAI.Components.AITranslate.FormGlue do
        do: socket
 
   # Single language (current tab). Refuse to translate INTO the source.
+  #
+  # The language comes from the browser. A value that is not a language code
+  # (not a string at all, or free text) is refused here: it would crash the
+  # form further on, or be paid for and stored under a key no page reads.
+  # Whether the code is one of the site's languages is the host form's to
+  # say; its tabs are the only source of this value in the shipped UI.
   defp do_dispatch_ai(socket, lang, endpoint, prompt) do
-    if lang == Multilang.primary_language() do
-      flash_error(socket, gettext("Can't translate the source language."))
-    else
-      do_dispatch_single(socket, lang, endpoint, prompt)
+    cond do
+      lang == Multilang.primary_language() ->
+        flash_error(socket, gettext("Can't translate the source language."))
+
+      not language_code?(lang) ->
+        flash_error(socket, gettext("Translation could not be started."))
+
+      true ->
+        do_dispatch_single(socket, lang, endpoint, prompt)
     end
   end
+
+  # "de", "pt-BR", "zh-Hans-CN": letters, then dash-separated subtags.
+  defp language_code?(lang) when is_binary(lang),
+    do: Regex.match?(~r/\A[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}\z/, lang)
+
+  defp language_code?(_lang), do: false
 
   defp do_dispatch_single(socket, lang, endpoint, prompt) do
     if socket.assigns[:ai_value_mode?] do

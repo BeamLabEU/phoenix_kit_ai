@@ -1,6 +1,8 @@
 <div class="flex flex-col w-full px-4 py-6">
     <%!-- Content --%>
-    <%= if Enum.empty?(@prompts) do %>
+    <%!-- The first-run state is for a site with no prompts at all, not for
+         a page of the list that happens to have no rows. --%>
+    <%= if @total_prompts == 0 do %>
       <.empty_state
         variant="featured"
         icon="hero-document-text"

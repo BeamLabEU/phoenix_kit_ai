@@ -153,6 +153,21 @@ defmodule PhoenixKitAI.Components.AITranslateEmbedAuthorizeTest do
     assert jobs(session["resource_uuid"]) == 1
   end
 
+  test "a language that is no language code is refused: nothing enqueued, no crash",
+       %{conn: conn, session: session} do
+    {:ok, view, _html} = live_isolated(conn, UngatedForm, session: session)
+
+    for lang <- [%{"a" => "b"}, "not a language", String.duplicate("x", 300)] do
+      html = render_click(view, "ai_translate_lang", %{"lang" => lang})
+      assert html =~ "Translation could not be started."
+    end
+
+    assert jobs(session["resource_uuid"]) == 0
+
+    render_click(view, "ai_translate_lang", %{"lang" => "pt-BR"})
+    assert jobs(session["resource_uuid"]) == 1
+  end
+
   test "an authorize that is not a function or MFA is refused at mount" do
     assert_raise ArgumentError, ~r/:authorize must be/, fn ->
       Embed.on_mount(

@@ -240,17 +240,26 @@ defmodule PhoenixKitAI.Web.Prompts do
     page = socket.assigns.prompts_page
     page_size = socket.assigns.page_size
 
-    {prompts, total} =
-      AI.list_prompts(
-        sort_by: sort_by,
-        sort_dir: sort_dir,
-        page: page,
-        page_size: page_size
-      )
+    list = fn page ->
+      AI.list_prompts(sort_by: sort_by, sort_dir: sort_dir, page: page, page_size: page_size)
+    end
+
+    # A page past the end (its last row was just deleted, or an old link)
+    # shows the last page that has rows instead of an empty list.
+    {page, {prompts, total}} =
+      case list.(page) do
+        {[], total} when total > 0 and page > 1 ->
+          last = ceil(total / page_size)
+          {last, list.(last)}
+
+        result ->
+          {page, result}
+      end
 
     socket
     |> assign(:prompts, prompts)
     |> assign(:total_prompts, total)
+    |> assign(:prompts_page, page)
   end
 
   defp build_prompts_url(sort_by, sort_dir, page) do
