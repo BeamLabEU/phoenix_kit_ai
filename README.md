@@ -41,7 +41,7 @@ auto-discovery by a parent Phoenix application.
 
 ## Quick start
 
-PhoenixKitAI requires PhoenixKit `>= 3.13.0 and < 4.0.0`.
+PhoenixKitAI requires PhoenixKit `>= 3.14.0 and < 4.0.0`.
 Add the Hex dependency to your Phoenix app's `mix.exs`.
 
 ```elixir
