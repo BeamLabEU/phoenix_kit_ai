@@ -12,8 +12,9 @@ defmodule PhoenixKitAI.ReviewHandler do
   `:ok` / `{:ok, _}` commits the decision with what the handler wrote,
   `{:error, reason}` or a raise rolls both back and the review stays pending.
 
-  `summary/1` (optional) is the one line the admin list shows for a review
-  of the kind instead of its payload — the app knows what matters in it.
+  `summary/1` (optional) is the text the admin list shows for a review of
+  the kind — the app knows what matters in it. Without it the list shows
+  the payload's top-level fields, one `key: value` line each.
   """
 
   @callback on_decide(PhoenixKitAI.Review.t()) :: :ok | {:ok, term()} | {:error, term()}
