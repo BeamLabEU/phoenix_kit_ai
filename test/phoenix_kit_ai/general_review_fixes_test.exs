@@ -179,6 +179,10 @@ defmodule PhoenixKitAI.GeneralReviewFixesTest do
       mon = Process.monitor(pid)
       assert_receive :reserved
       assert_receive {:DOWN, ^mon, :process, ^pid, _}
+      # The first sync lets the server handle the `{:watch, pid}` cast; when
+      # the caller is already gone, the monitor it sets up queues a :DOWN
+      # behind that sync, so a second one waits for the :DOWN to be handled.
+      _ = :sys.get_state(Reservations)
       _ = :sys.get_state(Reservations)
 
       assert Reservations.in_flight(key).requests == 0
