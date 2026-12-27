@@ -27,7 +27,7 @@ auto-discovery by a parent Phoenix application.
 - **Usage Tracking** — Every API call logged with tokens, cost
   (US dollars), latency, status, and full caller context
 - **Admin UI** — one `AI` tab with six subtabs: Endpoints, Prompts,
-  Playground, Usage (journal + retention), Tasks (limits, guard, blocks),
+  Lab, Usage (journal + retention), Tasks (limits, guard, blocks),
   and Reviews (AI results waiting for a person to confirm or reject)
 - **Dynamic model selector** — Models auto-load from each provider's
   `/models` endpoint when an integration is picked, with a 10-second
@@ -54,7 +54,7 @@ In either case, run `mix phoenix_kit.update` and apply the migrations
 before starting the server. PhoenixKitAI owns its database tables.
 The AI schema stays at V7 for this upgrade.
 
-- **Admin sidebar** — AI with subtabs for Endpoints, Prompts, Playground,
+- **Admin sidebar** — AI with subtabs for Endpoints, Prompts, Lab,
   Usage, Tasks, and Reviews
 - **Admin → Modules** — toggle on/off
 - **Admin → Roles** — grant/revoke access per role
@@ -973,7 +973,7 @@ For a large journal, measure the build time and update in a quiet window.
 | Endpoint form | `/admin/ai/endpoints/new`, `.../edit` | Create/edit with model selection |
 | Prompts | `/admin/ai/prompts` | List, create, edit, delete, reorder |
 | Prompt form | `/admin/ai/prompts/new`, `.../edit` | Create/edit with variable extraction |
-| Playground | `/admin/ai/playground` | Interactive testing with live variables |
+| Lab | `/admin/ai/lab` | Interactive testing: One-shot (one message to several models), Conversation (`/admin/ai/lab/chat`, one model per chat) and its Live mode (`/admin/ai/lab/live`, a voice call). `/admin/ai/playground` is the old address and still opens it |
 | Usage | `/admin/ai/usage` | Dashboard stats and request history |
 | Tasks | `/admin/ai/tasks` | Declared AI tasks, their needs, endpoints and fitness; limits, use, watchers; off-purpose flags and blocks (changes need `ai.manage`) |
 | Reviews | `/admin/ai/reviews` | AI results apps put up for review (`PhoenixKitAI.Reviews`), by status and kind; confirming or rejecting needs `ai.review` or `ai.manage` |
@@ -1050,7 +1050,7 @@ the right one manually. DeepSeek currently exposes chat models only.
 | `enable_system/0` / `disable_system/0` | Persist via Settings API |
 | `version/0` | current package version |
 | `permission_metadata/0` | key `"ai"`, icon `hero-sparkles` |
-| `admin_tabs/0` | Parent + 5 subtabs (endpoints, prompts, playground, usage, tasks) |
+| `admin_tabs/0` | Parent + 6 subtabs (endpoints, prompts, lab, usage, tasks, reviews) |
 | `css_sources/0` | `[:phoenix_kit_ai]` |
 | `route_module/0` | `PhoenixKitAI.Routes` |
 | `required_integrations/0` | `["openrouter"]` |
