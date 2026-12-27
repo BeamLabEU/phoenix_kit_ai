@@ -19,10 +19,16 @@ defmodule PhoenixKitAI.TtsPricing do
     shipped as $4.20/1M in 0.15.0, sourced from an OpenRouter resale listing rather
     than xAI's own direct-API rate — this module only ever calls xAI's own API, so
     that number was never the applicable one)
+  - ElevenLabs, by model: $80 / 1M characters for
+    v4, v3 and multilingual v2, $40 / 1M for v4 turbo, v3 conversational, flash and
+    turbo — https://elevenlabs.io/pricing/api (read 2026-12-26). A model it does not
+    list has no cost. The credits its `character-cost` header reports are kept in the
+    request row's metadata, not used as the cost: what a credit is worth depends on
+    the plan
   - OpenAI (`gpt-4o-mini-tts`): $0.60 / 1M input text tokens + $12 / 1M audio output
     tokens — https://developers.openai.com/api/docs/models/gpt-4o-mini-tts
 
-  Mistral and xAI bill per character, and `input_chars` is exact (`String.length/1`
+  Mistral, xAI and ElevenLabs bill per character, and `input_chars` is exact (`String.length/1`
   on the request text), so their cost is exact given the rate is current. OpenAI bills
   per token on both legs, but `/audio/speech` returns no token counts to read back —
   estimating a token count from characters (further split into an input-text leg and
@@ -33,6 +39,7 @@ defmodule PhoenixKitAI.TtsPricing do
   """
 
   alias PhoenixKitAI.{Endpoint, Money}
+  alias PhoenixKitAI.Providers.ElevenLabs
 
   # Dollars per 1M characters.
   @per_million_chars_by_provider %{
@@ -57,10 +64,15 @@ defmodule PhoenixKitAI.TtsPricing do
   `audio_bytes` are exactly what `PhoenixKitAI.speak/3` already records in the
   request's metadata.
   """
-  @spec cost(String.t(), non_neg_integer(), non_neg_integer()) :: Decimal.t() | nil
-  def cost(provider, input_chars, audio_bytes)
+  @spec cost(String.t() | nil, non_neg_integer(), non_neg_integer()) :: Decimal.t() | nil
+  def cost(provider, input_chars, audio_bytes), do: cost(provider, nil, input_chars, audio_bytes)
+
+  @doc "`cost/3` for a provider whose rate depends on the model (ElevenLabs)."
+  @spec cost(String.t() | nil, String.t() | nil, non_neg_integer(), non_neg_integer()) ::
+          Decimal.t() | nil
+  def cost(provider, model, input_chars, audio_bytes)
       when is_binary(provider) and is_integer(input_chars) and is_integer(audio_bytes) do
-    case Map.get(@per_million_chars_by_provider, Endpoint.base_provider(provider)) do
+    case per_million_chars(provider, model) do
       nil ->
         openai_cost(provider, audio_bytes)
 
@@ -73,11 +85,17 @@ defmodule PhoenixKitAI.TtsPricing do
     end
   end
 
-  def cost(_provider, _input_chars, _audio_bytes), do: nil
+  def cost(_provider, _model, _input_chars, _audio_bytes), do: nil
 
-  @doc "Whether `cost/3` has a rate for the provider."
-  @spec priced?(String.t() | nil) :: boolean()
-  def priced?(provider), do: cost(provider, 1_000, 1_000) != nil
+  @doc "Whether `cost/4` has a rate for the provider and model."
+  @spec priced?(String.t() | nil, String.t() | nil) :: boolean()
+  def priced?(provider, model \\ nil), do: cost(provider, model, 1_000, 1_000) != nil
+
+  defp per_million_chars(provider, model) do
+    if ElevenLabs.provider?(provider),
+      do: ElevenLabs.rate_per_million_chars(model),
+      else: Map.get(@per_million_chars_by_provider, Endpoint.base_provider(provider))
+  end
 
   # minutes = bytes × 8 / bits per second / 60
   defp openai_cost(provider, audio_bytes) do

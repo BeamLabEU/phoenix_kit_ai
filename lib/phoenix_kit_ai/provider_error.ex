@@ -45,6 +45,12 @@ defmodule PhoenixKitAI.ProviderError do
   #    * Mistral (https://docs.mistral.ai/admin/billing-usage/usage-limits)
   #      and xAI (https://docs.x.ai/developers/debugging) document no money
   #      error body: their 402 and 429 go by the status.
+  #    * ElevenLabs — https://elevenlabs.io/docs/eleven-api/resources/errors:
+  #      the error is under `detail`, not `error`, with the reason in `code`
+  #      and an older name of it in `status`. The status misleads both ways:
+  #      a wrong key is a 400, and a spent quota (`quota_exceeded`) and a
+  #      missing permission of a good key (`missing_permissions`) are 401s.
+  #      A 422 has a list there: `[%{loc, msg, type}]` (Mistral's too).
   #
   # 2. A note of the provider's own words for the request row: its status,
   #    code and message — the message trimmed, key-shaped words taken out,
@@ -96,17 +102,52 @@ defmodule PhoenixKitAI.ProviderError do
     case Json.decode(body) do
       {:ok, %{"error" => %{} = error}} -> error
       {:ok, %{"error" => message}} when is_binary(message) -> %{"message" => message}
+      {:ok, %{"detail" => detail}} -> parse_detail(detail)
       _ -> nil
     end
   end
 
   def parse(_body), do: nil
 
+  # Given the shape of the others, plus `reasons`: every name the body has for
+  # what went wrong, which only this shape is judged by (`detail_class/1`).
+  defp parse_detail(%{} = detail) do
+    reasons = Enum.filter([detail["code"], detail["status"]], &is_binary/1)
+
+    if reasons == [] and not is_binary(detail["message"]),
+      do: nil,
+      else: Map.merge(detail, %{"code" => List.first(reasons), "reasons" => reasons})
+  end
+
+  # Validation errors: where and what, never `input`, which repeats the request.
+  defp parse_detail([_ | _] = errors) do
+    lines =
+      for %{"msg" => msg} = error when is_binary(msg) <- errors do
+        case Enum.filter(List.wrap(error["loc"]), &(is_binary(&1) or is_integer(&1))) do
+          [] -> msg
+          loc -> "#{Enum.join(loc, ".")}: #{msg}"
+        end
+      end
+
+    if lines != [], do: %{"type" => "validation_error", "message" => Enum.join(lines, "; ")}
+  end
+
+  defp parse_detail(_other), do: nil
+
   @doc false
   # The class a parsed error body names, or nil to go by the status.
   @spec class(integer(), map() | nil) ::
-          :insufficient_credits | :rate_limited | :model_not_found | nil
+          :insufficient_credits
+          | :rate_limited
+          | :model_not_found
+          | :invalid_api_key
+          | :voice_not_found
+          | {:missing_permission, String.t() | nil}
+          | nil
   def class(_status, nil), do: nil
+
+  def class(status, %{"reasons" => reasons} = error) when is_list(reasons),
+    do: detail_class(error) || if(unknown_model?(status, error), do: :model_not_found)
 
   def class(status, error) do
     cond do
@@ -116,6 +157,30 @@ defmodule PhoenixKitAI.ProviderError do
       true -> nil
     end
   end
+
+  @detail_classes %{
+    "quota_exceeded" => :insufficient_credits,
+    "insufficient_credits" => :insufficient_credits,
+    "invalid_api_key" => :invalid_api_key,
+    "voice_not_found" => :voice_not_found,
+    "model_not_found" => :model_not_found
+  }
+
+  defp detail_class(%{"reasons" => reasons} = error) do
+    if Enum.any?(reasons, &(&1 in ["missing_permissions", "insufficient_permissions"])),
+      do: {:missing_permission, permission(error["message"])},
+      else: Enum.find_value(reasons, &@detail_classes[&1])
+  end
+
+  # "… is missing the permission user_read to execute this operation."
+  defp permission(message) when is_binary(message) do
+    case Regex.run(~r/\bpermissions? [`'"]?([a-z]+(?:_[a-z]+)+)\b/, message) do
+      [_, name] -> name
+      nil -> nil
+    end
+  end
+
+  defp permission(_none), do: nil
 
   # A model id the provider does not serve (misspelled, or retired since the
   # endpoint was set up): OpenRouter answers 400 "… is not a valid model ID",

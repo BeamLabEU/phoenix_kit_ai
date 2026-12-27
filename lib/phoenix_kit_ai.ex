@@ -148,6 +148,7 @@ defmodule PhoenixKitAI do
   alias PhoenixKitAI.Money
   alias PhoenixKitAI.ProviderError
   alias PhoenixKitAI.Providers.BedrockConverse
+  alias PhoenixKitAI.Providers.ElevenLabs
   alias PhoenixKitAI.Request
   alias PhoenixKitAI.Reservations
   alias PhoenixKitAI.Runs
@@ -5433,18 +5434,31 @@ defmodule PhoenixKitAI do
   ## Options
 
   - `:voice` - Preset voice identifier (e.g. `"casual_male"`)
-  - `:voice_id` - Saved/cloned voice id (Mistral hosted)
+  - `:voice_id` - Saved/cloned voice id (Mistral hosted, xAI, ElevenLabs).
+    ElevenLabs requires a voice: `:voice_id`, else `:voice`, else the
+    endpoint's default voice, else `{:error, :voice_required}` with nothing
+    sent
   - `:instructions` - Steering text for models that support it (e.g.
     `gpt-4o-mini-tts`'s accent/tone/pacing/language control). Only sent
     to models known to support it; silently dropped otherwise so a
     provider that hard-rejects an unrecognized field (Mistral) never
     sees it
-  - `:with_timestamps` - **xAI only**, ignored elsewhere (no other
+  - `:language` - The language of the text (`"fr"`, `"fr-FR"`, or `"auto"`,
+    the default). Read by xAI and by ElevenLabs, except its multilingual v2
+    models, which take none; ignored elsewhere
+  - `:speed` - Speaking speed, `1.0` normal: xAI and ElevenLabs (0.7–1.2)
+  - `:voice_settings` - **ElevenLabs only**: a map of `stability`,
+    `similarity_boost`, `style`, `speed` and `use_speaker_boost`; a `speed`
+    in it wins over `:speed`
+  - `:seed` - **ElevenLabs only**: the same seed asks for the same reading
+    (best effort)
+  - `:with_timestamps` - **xAI and ElevenLabs**, ignored elsewhere (no other
     provider offers anything equivalent). When `true`, the result
     includes character-level timing data — see `Returns` below. No
-    price difference; adds latency for xAI's post-synthesis alignment
-    pass.
-  - `:response_format` - Audio format (default `"mp3"`)
+    price difference; adds some latency.
+  - `:response_format` - Audio format (default `"mp3"`). ElevenLabs takes
+    `"mp3"`, `"opus"`, `"wav"` and `"pcm"`, or one of its own names
+    (`"mp3_44100_192"`, which hands back `format: "mp3"`)
   - `:source` - Request-tracking label (defaults to auto-detected caller)
 
   Only the voice option that is present is sent to the provider.
@@ -5461,8 +5475,8 @@ defmodule PhoenixKitAI do
 
   - `{:ok, %{audio: binary(), format: String.t(), timestamps: [%{char:
     String.t(), start: float(), end: float()}] | nil}}` - `timestamps`
-    is `nil` unless `:with_timestamps` was passed to an xAI endpoint and
-    the response actually included them. Word boundaries aren't given
+    is `nil` unless `:with_timestamps` was passed to an xAI or ElevenLabs
+    endpoint and the response actually included them. Word boundaries aren't given
     directly — split on whitespace to derive them.
   - `{:error, reason}` - Error atom or tagged tuple.
   """
@@ -6962,6 +6976,7 @@ defmodule PhoenixKitAI do
     :ok = ProviderError.clear()
 
     with {:ok, endpoint} <- validate_endpoint(endpoint),
+         :ok <- serves(endpoint, verb),
          :ok <- Runs.validate_ceiling(opts) do
       # The model checked (and named on a refusal row) is the one the verb
       # sends: speech always sends the endpoint's; chat, embeddings and the
@@ -6976,6 +6991,14 @@ defmodule PhoenixKitAI do
       end
     end
   end
+
+  # A speech-only provider has no address for anything else: said here, not
+  # left to a 404 of the provider's.
+  defp serves(_endpoint, :speak), do: :ok
+
+  defp serves(endpoint, _verb),
+    do:
+      if(Endpoint.speech_only?(endpoint.provider), do: {:error, :speech_only_provider}, else: :ok)
 
   # The checks and the reservation are one step per person: two calls of
   # one person cannot both pass on the same spend.
@@ -7021,7 +7044,7 @@ defmodule PhoenixKitAI do
 
   # Speech: OpenRouter reports its cost, `TtsPricing` knows some of the others.
   defp price_known?(endpoint, _opts, :speak, _implied),
-    do: Endpoint.openrouter?(endpoint) or TtsPricing.priced?(endpoint.provider)
+    do: Endpoint.openrouter?(endpoint) or TtsPricing.priced?(endpoint.provider, endpoint.model)
 
   # As the row will be priced (`CallCost`): by the call's own model, else by
   # the endpoint's.
@@ -7735,6 +7758,8 @@ defmodule PhoenixKitAI do
       audio_format: result[:format],
       audio_bytes: audio_bytes,
       has_timestamps: is_list(result[:timestamps]),
+      # What ElevenLabs says it charged, in its credits; nil elsewhere.
+      credits: result[:credits],
       # Debug context (source tracking)
       source: source,
       stacktrace: stacktrace,
@@ -7771,14 +7796,14 @@ defmodule PhoenixKitAI do
   defp tts_cost(%{cost: %Decimal{} = cost}, _endpoint, _chars, _bytes), do: cost
 
   defp tts_cost(_result, endpoint, chars, bytes),
-    do: TtsPricing.cost(endpoint.provider, chars, bytes)
+    do: TtsPricing.cost(endpoint.provider, endpoint.model, chars, bytes)
 
   # When the caller passed neither :voice nor :voice_id, fall back to a
   # per-endpoint default voice persisted in provider_settings["voice"].
   # An explicit caller value always wins, and a blank/absent default is
   # a no-op (Completion sends no voice field at all in that case).
   defp maybe_put_default_voice(endpoint, opts) do
-    if Keyword.has_key?(opts, :voice) or Keyword.has_key?(opts, :voice_id) do
+    if voice_given?(endpoint, opts) do
       opts
     else
       case endpoint.provider_settings || %{} do
@@ -7789,6 +7814,14 @@ defmodule PhoenixKitAI do
           opts
       end
     end
+  end
+
+  # ElevenLabs cannot speak without a voice, so there a nil or blank one (a
+  # caller forwarding its own option) is no voice, and the default is used.
+  defp voice_given?(endpoint, opts) do
+    if ElevenLabs.provider?(endpoint.provider),
+      do: ElevenLabs.voice(opts) != nil,
+      else: Keyword.has_key?(opts, :voice) or Keyword.has_key?(opts, :voice_id)
   end
 
   # Which request field carries the stored default voice. Mistral's
@@ -7807,6 +7840,7 @@ defmodule PhoenixKitAI do
     case Endpoint.base_provider(provider) do
       "mistral" -> :voice_id
       "xai" -> :voice_id
+      "elevenlabs" -> :voice_id
       _ -> :voice
     end
   end

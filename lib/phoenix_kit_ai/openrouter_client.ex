@@ -28,6 +28,7 @@ defmodule PhoenixKitAI.OpenRouterClient do
   alias PhoenixKit.Utils.Values
   alias PhoenixKitAI.AIModel
   alias PhoenixKitAI.Capabilities
+  alias PhoenixKitAI.Completion
   alias PhoenixKitAI.Endpoint
   alias PhoenixKitAI.Json
   alias PhoenixKitAI.Web.MessageShape
@@ -1133,6 +1134,27 @@ defmodule PhoenixKitAI.OpenRouterClient do
   def extract_model_name(_), do: "Unknown"
 
   # Private functions
+
+  @doc false
+  # A provider's list read whole, for an adapter that parses it itself: the
+  # body of a 200, or the refusal read as a call's would be
+  # (`Completion.handle_error_status/3`), so a restricted key's missing
+  # permission is named.
+  @spec get_raw(String.t(), [{String.t(), String.t()}], String.t()) ::
+          {:ok, String.t()} | {:error, term()}
+  def get_raw(url, headers, label) do
+    case http_get(url, headers) do
+      {:ok, %{status_code: 200, body: body}} ->
+        {:ok, body}
+
+      {:ok, %{status_code: status, body: body}} ->
+        Completion.handle_error_status(status, body, label)
+
+      {:error, reason} ->
+        Logger.warning("#{label} transport error: #{MessageShape.describe(reason)}")
+        {:error, {:connection_error, reason}}
+    end
+  end
 
   defp http_get(url, headers) do
     # Convert headers list to map format for Req

@@ -459,7 +459,7 @@ lib/phoenix_kit_ai/
   temp_file.ex                   PhoenixKitAI.TempFile — a temporary file for bytes a tool reads from a path: random name, created exclusively, 0600, a failed write is `{:storage_write, reason}`
   request_log.ex                 PhoenixKitAI.RequestLog — writes usage rows off the caller (request_log_mode: :async)
   provider.ex                    PhoenixKitAI.Provider behaviour + adapter resolution by provider key
-  providers/                     adapters: openrouter (unified /images), xai, openai (multipart), openai_compatible (chat parts), http (shared Req door);
+  providers/                     adapters: openrouter (unified /images), xai, openai (multipart), openai_compatible (chat parts), http (shared Req door), elevenlabs (speech);
                                  bedrock_converse.ex — chat on Amazon Bedrock's Converse API (Claude), request and answer translated from and into the chat shape
   images.ex images/              generic image layer: operations → prompt, option fitting, describe/compare, model-capability cache;
                                  images/regions.ex — schemas, prompts and parsing of located answers (regions, text boxes, statements)
@@ -955,6 +955,12 @@ provided the API exposes `<base_url>/chat/completions` and `/models`.
   `image_size` / `image_quality` columns and `provider_settings["aspect_ratio"]`
   / `["resolution"]` — but only the ones the adapter can send (xAI takes no
   `size`).
+- **ElevenLabs** (`Providers.ElevenLabs`) is speech only: no `:ai_completions`,
+  so `Endpoint.speech_only?/1` is true, `kind/1` of its endpoints is `:tts`
+  whatever the model is called, and `authorize` refuses every other verb. Pick
+  an endpoint for chat from `chat_providers/0` or past `speech_only?/1`, never
+  from `valid_providers/0`. Its errors are under `detail` with misleading
+  statuses (a wrong key is 400, a spent quota 401): `ProviderError` reads them.
 - **TTS**: `speak/3` posts to `<base_url>/audio/speech` and decodes both
   Mistral's base64 JSON and raw binary, returning `{:ok, %{audio, format}}`.
   OpenRouter has no `/audio/speech`: on an OpenRouter endpoint `speak/3`

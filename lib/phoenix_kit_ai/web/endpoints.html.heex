@@ -57,7 +57,7 @@
                   <span
                     class="text-base-content/50 shrink-0"
                     title={
-                      case PhoenixKitAI.Endpoint.kind(endpoint.model) do
+                      case PhoenixKitAI.Endpoint.kind(endpoint) do
                         :tts -> gettext("Text-to-Speech model")
                         :embedding -> gettext("Embedding model")
                         _ -> gettext("Chat / completion model")
@@ -65,7 +65,7 @@
                     }
                   >
                     <.icon
-                      name={PhoenixKitAI.Endpoint.kind_icon(PhoenixKitAI.Endpoint.kind(endpoint.model))}
+                      name={PhoenixKitAI.Endpoint.kind_icon(PhoenixKitAI.Endpoint.kind(endpoint))}
                       class="w-5 h-5"
                     />
                   </span>
@@ -272,7 +272,7 @@
                     }) %>
                   <% integration = Map.get(@integrations_by_uuid, endpoint.integration_uuid) %>
                   <% integration_status = integration && integration.data["status"] %>
-                  <% endpoint_kind = PhoenixKitAI.Endpoint.kind(endpoint.model) %>
+                  <% endpoint_kind = PhoenixKitAI.Endpoint.kind(endpoint) %>
                   <.table_default_row
                     class={
                       [

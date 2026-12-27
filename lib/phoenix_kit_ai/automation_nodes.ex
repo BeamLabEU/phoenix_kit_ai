@@ -988,23 +988,29 @@ defmodule PhoenixKitAI.AutomationNodes do
 
   # ── helpers ──
 
-  @doc "Endpoints as `{name, uuid}` for the node settings."
+  @doc """
+  Endpoints as `{name, uuid}` for the node settings; no node speaks, so a
+  speech-only provider's are left out.
+  """
   def endpoint_options do
     {endpoints, total} = PhoenixKitAI.list_endpoints(enabled: true, page_size: 200)
-    endpoint_options(2, total, Enum.map(endpoints, &{&1.name, &1.uuid}))
+
+    for e <- all_endpoints(2, total, endpoints),
+        not PhoenixKitAI.Endpoint.speech_only?(e.provider),
+        do: {e.name, e.uuid}
   rescue
     _ -> []
   end
 
   # Every page, not just the first: an install with more enabled endpoints
   # than one page holds would otherwise lose the rest from the dropdown.
-  defp endpoint_options(page, total, acc) do
+  defp all_endpoints(page, total, acc) do
     {endpoints, _} = PhoenixKitAI.list_endpoints(enabled: true, page: page, page_size: 200)
-    acc = acc ++ Enum.map(endpoints, &{&1.name, &1.uuid})
+    acc = acc ++ endpoints
 
     if endpoints == [] or length(acc) >= total,
       do: acc,
-      else: endpoint_options(page + 1, total, acc)
+      else: all_endpoints(page + 1, total, acc)
   end
 
   # A step's second attempt skips the request cache: the first attempt's

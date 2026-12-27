@@ -14,6 +14,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
   alias PhoenixKit.Integrations
   alias PhoenixKit.Integrations.Events, as: IntegrationEvents
   alias PhoenixKit.Integrations.Providers
+  alias PhoenixKit.Modules.Languages
   alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitAI, as: AI
@@ -24,6 +25,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
   alias PhoenixKitAI.ManualPrice
   alias PhoenixKitAI.Money
   alias PhoenixKitAI.OpenRouterClient
+  alias PhoenixKitAI.Providers.ElevenLabs
   alias PhoenixKitAI.Web.Access
   alias PhoenixKitAI.Web.AuthHelpers
   alias PhoenixKitAI.Web.Components.CapabilityBadges
@@ -210,6 +212,10 @@ defmodule PhoenixKitAI.Web.EndpointForm do
               title={CapabilityBadges.explain_text(:context)}
             >
               {gettext("%{tokens} ctx", tokens: format_number(@model.context_length))}
+            </span>
+
+            <span :if={@model.architecture["max_characters"]} class="badge badge-outline badge-xs h-auto">
+              {gettext("up to %{count} characters", count: format_number(@model.architecture["max_characters"]))}
             </span>
 
             <span :if={@model.max_completion_tokens} class="badge badge-outline badge-xs h-auto">
@@ -713,7 +719,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
     |> assign(:page_subtitle, new_endpoint_subtitle())
     |> assign(:endpoint, nil)
     |> assign(:model_source_endpoint, source)
-    |> assign(:model_type, model_type_for(attrs["model"]))
+    |> assign(:model_type, model_type_for(attrs["model"], provider))
     |> assign(:form, to_form(AI.change_endpoint(%Endpoint{}, attrs)))
     |> assign(:active_connection, active)
     |> assign(:selected_uuids, List.wrap(active))
@@ -750,7 +756,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
         |> assign(:selected_uuids, selected_uuids)
         |> assign(:integration_connected, connected)
         |> assign(:current_provider, endpoint.provider)
-        |> assign(:model_type, model_type_for(endpoint.model))
+        |> assign(:model_type, model_type_for(endpoint.model, endpoint.provider))
         |> maybe_fetch_models_on_load(connected)
     end
   end
@@ -882,6 +888,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
     |> assign(:provider_models, [])
     |> assign(:voices, [])
     |> assign(:selected_speaker, nil)
+    |> assign(:voice_language, "")
   end
 
   defp maybe_fetch_models_on_load(socket, connected) when connected in [nil, false], do: socket
@@ -1216,6 +1223,10 @@ defmodule PhoenixKitAI.Web.EndpointForm do
      |> put_voice_param(slug)}
   end
 
+  # Narrows the ElevenLabs voice list; the picked voice stays listed.
+  def handle_event("filter_voices", %{"voice_language" => language}, socket),
+    do: {:noreply, assign(socket, :voice_language, language)}
+
   @impl true
   def handle_event("save", %{"endpoint" => params}, socket) do
     if Access.can?(socket, @manage_endpoints) do
@@ -1526,7 +1537,14 @@ defmodule PhoenixKitAI.Web.EndpointForm do
   # picker's hidden `<option>` still assigned, with the select showing
   # no visible selection at all. Reset to the always-available "Chat /
   # Completion" type instead.
+  # A provider that only speaks has the one type.
   defp maybe_reset_tts_model_type(socket, new_provider) do
+    if Endpoint.speech_only?(new_provider),
+      do: assign(socket, :model_type, :tts),
+      else: reset_unoffered_model_type(socket, new_provider)
+  end
+
+  defp reset_unoffered_model_type(socket, new_provider) do
     case socket.assigns.model_type do
       :tts ->
         if Endpoint.tts_model_picker?(new_provider),
@@ -2063,9 +2081,9 @@ defmodule PhoenixKitAI.Web.EndpointForm do
         {:error, :no_api_key}
 
       api_key ->
-        with {:ok, grouped} <- OpenRouterClient.fetch_models_grouped(api_key, fetch_opts) do
-          {:ok, grouped, fetch_voices(api_key, model_type, base_url)}
-        end
+        if ElevenLabs.provider?(fetch_opts[:fallback_provider]),
+          do: fetch_elevenlabs(api_key, base_url),
+          else: fetch_openai_shaped(api_key, model_type, base_url, fetch_opts)
     end
   rescue
     # Catch before the task terminates: OTP's crash report would include
@@ -2073,6 +2091,28 @@ defmodule PhoenixKitAI.Web.EndpointForm do
     _ -> {:error, :request_failed}
   catch
     _kind, _reason -> {:error, :request_failed}
+  end
+
+  defp fetch_openai_shaped(api_key, model_type, base_url, fetch_opts) do
+    with {:ok, grouped} <- OpenRouterClient.fetch_models_grouped(api_key, fetch_opts) do
+      {:ok, grouped, fetch_voices(api_key, model_type, base_url)}
+    end
+  end
+
+  # Two lists under two permissions of the key: one refused leaves the other.
+  # Without the voices the form has a text field for the voice id; without
+  # the models it says what is missing and takes a typed model id.
+  defp fetch_elevenlabs(api_key, base_url) do
+    voices =
+      case ElevenLabs.fetch_voices(api_key, base_url) do
+        {:ok, voices} -> voices
+        {:error, _reason} -> []
+      end
+
+    case ElevenLabs.fetch_models(api_key, base_url) do
+      {:ok, models} -> {:ok, [{"elevenlabs", models}], voices}
+      {:error, reason} -> {:error, reason, voices}
+    end
   end
 
   # For TTS endpoints, also fetch the provider's voice catalogue so the
@@ -2132,6 +2172,9 @@ defmodule PhoenixKitAI.Web.EndpointForm do
     |> assign(:voices, voices)
   end
 
+  defp apply_model_fetch(socket, {:error, reason, voices}),
+    do: socket |> apply_model_fetch({:error, reason}) |> assign(:voices, voices)
+
   defp apply_model_fetch(socket, {:error, :no_api_key}) do
     socket
     |> stop_model_fetch_indicators()
@@ -2171,10 +2214,121 @@ defmodule PhoenixKitAI.Web.EndpointForm do
   # Infer an existing endpoint's type from its saved model id so editing
   # a TTS/image-gen endpoint opens on the right filter (and shows the
   # voice / size+quality fields). Mirrors Endpoint.kind/1's heuristic.
-  defp model_type_for(model) do
-    case Endpoint.kind(model) do
+  defp model_type_for(model, provider) do
+    case Endpoint.kind(%Endpoint{model: model, provider: provider}) do
       type when type in [:tts, :image_gen] -> type
       _ -> :text
+    end
+  end
+
+  # --- ElevenLabs voices ------------------------------------------------
+
+  attr(:voices, :list, required: true)
+  attr(:value, :string, required: true)
+  attr(:language, :string, default: "", doc: "The language the list is narrowed to.")
+
+  @doc """
+  The default voice of an ElevenLabs endpoint: the account's voices with their
+  accent, gender and age, narrowed by language, and a sample of the picked one.
+  A stored voice the list lacks stays selectable, so a save never drops it.
+  """
+  def elevenlabs_voice_picker(assigns) do
+    picked = Enum.find(assigns.voices, &(&1.voice_id == assigns.value))
+
+    shown =
+      Enum.filter(
+        assigns.voices,
+        &(assigns.language == "" or assigns.language in spoken_languages(&1) or &1 == picked)
+      )
+
+    # Each name once, however many voices share it.
+    names =
+      assigns.voices
+      |> Enum.flat_map(&spoken_languages/1)
+      |> Enum.uniq()
+      |> Map.new(&{&1, language_label(&1)})
+
+    options = Enum.map(shown, &{voice_label(&1, names), &1.voice_id})
+
+    unlisted =
+      if picked == nil and assigns.value != "", do: [{assigns.value, assigns.value}], else: []
+
+    assigns =
+      assign(assigns,
+        picked: picked,
+        options: unlisted ++ options,
+        languages: names |> Enum.map(fn {code, name} -> {name, code} end) |> Enum.sort()
+      )
+
+    ~H"""
+    <div id="endpoint-elevenlabs-voice" class="flex flex-wrap items-end gap-3">
+      <div :if={length(@languages) > 1} class="min-w-40">
+        <.select
+          id="endpoint-voice-language"
+          name="voice_language"
+          label={gettext("Language")}
+          value={@language}
+          options={[{gettext("All languages"), ""} | @languages]}
+          phx-change="filter_voices"
+        />
+      </div>
+      <div class="min-w-64 flex-1 max-w-xl">
+        <.select
+          id="endpoint-voice"
+          name="endpoint[provider_settings][voice]"
+          label={gettext("Voice")}
+          value={@value}
+          prompt={gettext("— Select —")}
+          options={@options}
+        />
+      </div>
+      <%!-- keyed by the voice, so another one loads its own sample --%>
+      <audio
+        :if={@picked && @picked.preview_url}
+        id={"endpoint-voice-sample-" <> @picked.voice_id}
+        src={@picked.preview_url}
+        controls
+        preload="none"
+        aria-label={gettext("Sample of the voice")}
+        class="h-10"
+      >
+      </audio>
+    </div>
+    <p :if={@value == ""} class="fieldset-label text-warning mt-1">
+      {gettext("Pick a voice — this provider can't generate speech without one.")}
+    </p>
+    <p :if={@value != ""} class="fieldset-label text-base-content/50 mt-1">
+      {gettext("Used when speak/3 is called without an explicit voice.")}
+    </p>
+    """
+  end
+
+  # The language a voice is labelled with, and those it is verified for.
+  defp spoken_languages(voice) do
+    [voice.labels["language"] | Enum.map(voice.verified_languages, & &1["language"])]
+    |> Enum.filter(&(is_binary(&1) and &1 != ""))
+    |> Enum.uniq()
+  end
+
+  # "Sarah - Mature, Reassuring — English, american, female"
+  defp voice_label(voice, language_names) do
+    [
+      language_names[voice.labels["language"]],
+      voice.labels["accent"],
+      voice.labels["gender"]
+    ]
+    |> Enum.filter(&(is_binary(&1) and &1 != ""))
+    |> case do
+      [] -> voice.name
+      about -> "#{voice.name} — #{Enum.join(about, ", ")}"
+    end
+  end
+
+  # Core's name of the language (its region dropped: a voice's label has none).
+  defp language_label(code) do
+    case Languages.display_name(code) do
+      name when is_binary(name) and name != "" -> name |> String.split(" (") |> hd()
+      _ -> code
     end
   end
 
@@ -2541,6 +2695,12 @@ defmodule PhoenixKitAI.Web.EndpointForm do
   # The model types the provider can serve; chat always, speech and image
   # generation only where the provider has a model picker for them.
   defp model_type_options(provider) do
+    if Endpoint.speech_only?(provider),
+      do: [{gettext("Text-to-Speech"), "tts"}],
+      else: chat_model_type_options(provider)
+  end
+
+  defp chat_model_type_options(provider) do
     [{gettext("Chat / Completion"), "text"}] ++
       if(PhoenixKitAI.Endpoint.tts_model_picker?(provider),
         do: [{gettext("Text-to-Speech"), "tts"}],
