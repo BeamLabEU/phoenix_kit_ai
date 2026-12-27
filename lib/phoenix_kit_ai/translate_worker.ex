@@ -70,7 +70,7 @@ defmodule PhoenixKitAI.TranslateWorker do
          {:ok, target} <- fetch_arg(args, "target_lang"),
          {:ok, adapter} <- resolve_adapter(type),
          scope = Map.get(args, "resource_scope"),
-         {:ok, resource} <- load_resource(adapter, type, uuid, scope) do
+         {:ok, resource} <- load_resource(adapter, type, uuid, scope, last_attempt?(job)) do
       do_translate(%{
         type: type,
         uuid: uuid,
@@ -315,7 +315,12 @@ defmodule PhoenixKitAI.TranslateWorker do
   # slice the `resource_scope` names); otherwise fall back to `fetch/2`. Guard
   # `function_exported?/3` with `ensure_loaded?/1` — it returns false for a
   # not-yet-loaded module, which would silently drop the scope.
-  defp load_resource(adapter, type, uuid, scope) do
+  #
+  # A raise in the adapter (a database error, a clause that does not match
+  # the scope) is retried like any crash, but on the last attempt it becomes
+  # an ordinary failure: Oban would otherwise discard the job with no
+  # terminal event, and the form's language would stay in flight.
+  defp load_resource(adapter, type, uuid, scope, last_attempt?) do
     result =
       if Code.ensure_loaded?(adapter) and function_exported?(adapter, :fetch, 3) do
         adapter.fetch(type, uuid, scope)
@@ -328,7 +333,18 @@ defmodule PhoenixKitAI.TranslateWorker do
       {:error, reason} -> {:error, reason}
       other -> {:error, {:bad_adapter_fetch, other}}
     end
+  rescue
+    e ->
+      if last_attempt?,
+        do: {:error, {:adapter_error, {:exception, Exception.message(e)}}},
+        else: reraise(e, __STACKTRACE__)
   end
+
+  defp last_attempt?(%Oban.Job{attempt: attempt, max_attempts: max})
+       when is_integer(attempt) and is_integer(max),
+       do: attempt >= max
+
+  defp last_attempt?(_job), do: true
 
   # ── Broadcast + activity ─────────────────────────────────────────
 

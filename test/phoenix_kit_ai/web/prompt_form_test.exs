@@ -25,6 +25,25 @@ defmodule PhoenixKitAI.Web.PromptFormTest do
     end
   end
 
+  describe "malformed placeholders" do
+    test "a placeholder that is not a variable name is flagged, and the prompt still saves",
+         %{conn: conn} do
+      prompt = fixture_prompt(content: "Translate to {{Language}}")
+      {:ok, view, html} = live(conn, "/en/admin/ai/prompts/#{prompt.uuid}/edit")
+      refute html =~ "prompt-invalid-variables"
+
+      params = %{"content" => "Translate to {{Target Language}}", "system_prompt" => "{{ok}}"}
+      html = render_change(view, "validate", %{"prompt" => params})
+
+      assert has_element?(view, "#prompt-invalid-variables", "{{Target Language}}")
+      refute has_element?(view, "#prompt-invalid-variables", "{{ok}}")
+      refute html =~ "can&#39;t be blank"
+
+      render_submit(view, "save", %{"prompt" => params})
+      assert PhoenixKitAI.get_prompt(prompt.uuid).content == "Translate to {{Target Language}}"
+    end
+  end
+
   describe "edit" do
     test "clearing both fields removes all detected variables", %{conn: conn} do
       prompt = fixture_prompt(system_prompt: "{{Role}}")

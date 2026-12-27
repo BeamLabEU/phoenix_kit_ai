@@ -77,10 +77,11 @@ defmodule PhoenixKitAI.Translations do
   @endpoint_setting_key "ai_translation_endpoint_uuid"
   @prompt_setting_key "ai_translation_prompt_uuid"
   @glossary_setting_key "ai_translation_glossary"
-  # `PhoenixKitAI` derives a prompt's slug from its name (`Slug.slugify/1`,
-  # overriding any passed `:slug`), so the slug here MUST equal
-  # `slugify(@prompt_name)` or the idempotency lookup never matches and every
-  # `ensure_default_prompt/0` re-attempts the create.
+  # `PhoenixKitAI` derives a prompt's slug from its name on create
+  # (`Slug.slugify/1`, overriding any passed `:slug`) and keeps it on a rename,
+  # so the slug here MUST equal `slugify(@prompt_name)` or the idempotency
+  # lookup never matches and every `ensure_default_prompt/0` re-attempts the
+  # create. An admin who renames the shared prompt keeps it found.
   @prompt_name "PhoenixKit Translate Content"
   @prompt_slug "phoenixkit-translate-content"
   @topic "phoenix_kit:ai_translation"
