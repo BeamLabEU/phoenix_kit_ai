@@ -76,6 +76,28 @@
               required
             />
 
+            <div
+              :if={@invalid_variables != []}
+              id="prompt-invalid-variables"
+              role="status"
+              class="alert alert-warning"
+            >
+              <.icon name="hero-exclamation-triangle" class="w-5 h-5" />
+              <div>
+                <div class="font-medium">{gettext("Not read as variables")}</div>
+                <p class="text-sm">
+                  {gettext(
+                    "These are sent to the model as written. A variable name uses only letters, digits and underscores, e.g. {{TargetLanguage}}."
+                  )}
+                </p>
+                <div class="flex flex-wrap gap-2 mt-1">
+                  <span :for={var <- @invalid_variables} class="badge badge-warning badge-outline font-mono">
+                    {"{{#{var}}}"}
+                  </span>
+                </div>
+              </div>
+            </div>
+
             <%!-- Extracted Variables Preview --%>
             <%= if length(@extracted_variables) > 0 do %>
               <div class="alert">

@@ -157,6 +157,30 @@ defmodule PhoenixKitAI.PromptChangesetTest do
       assert found.uuid == prompt.uuid
     end
 
+    # The slug is the prompt's identity for callers: a rename keeps it, so a
+    # caller asking by the old slug still finds the prompt.
+    test "renaming a prompt keeps its slug" do
+      name = "Slug Kept On Rename #{System.unique_integer([:positive])}"
+      {:ok, prompt} = PhoenixKitAI.create_prompt(%{name: name, content: "Hi"})
+      slug = prompt.slug
+
+      {:ok, renamed} =
+        PhoenixKitAI.update_prompt(prompt, %{name: "Renamed #{name}", slug: "something-else"})
+
+      assert renamed.slug == slug
+      assert {:ok, found} = PhoenixKitAI.resolve_prompt(slug)
+      assert found.uuid == prompt.uuid
+    end
+
+    test "the shared translation prompt stays found after an admin renames it" do
+      {:ok, shared} = PhoenixKitAI.Translations.ensure_default_prompt()
+      {:ok, _} = PhoenixKitAI.update_prompt(shared, %{name: "Our translator"})
+
+      assert {:ok, again} = PhoenixKitAI.Translations.ensure_default_prompt()
+      assert again.uuid == shared.uuid
+      assert again.name == "Our translator"
+    end
+
     test "resolve_prompt treats a 16-char slug as a slug (regression)" do
       # A 16-byte slug would otherwise be mis-cast as a UUID by
       # Ecto.UUID.cast/1. The fixture name is picked so slugify yields

@@ -145,6 +145,16 @@ defmodule PhoenixKitAI.Web.PromptForm do
     socket
     |> assign(:form, to_form(changeset))
     |> assign(:extracted_variables, Ecto.Changeset.get_field(changeset, :variables, []))
+    |> assign(:invalid_variables, invalid_variables(changeset))
+  end
+
+  # `{{Target Language}}` is not a variable (a name is letters, digits and
+  # underscores) and goes to the model as written: said under the fields,
+  # without blocking the save — a prompt may mean the braces literally.
+  defp invalid_variables(changeset) do
+    [:content, :system_prompt]
+    |> Enum.flat_map(&Prompt.invalid_variables(Ecto.Changeset.get_field(changeset, &1)))
+    |> Enum.uniq()
   end
 
   defp save_prompt(socket, params) do

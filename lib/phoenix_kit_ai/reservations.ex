@@ -97,12 +97,18 @@ defmodule PhoenixKitAI.Reservations do
   which ends it once the row is written — releasing at enqueue would leave
   the call counted neither in flight nor in the journal for the queue delay.
   `nil` when the process holds none.
+
+  The row stops belonging to the calling process: a short-lived caller (a
+  Task, an Oban job) can exit before the writer reaches its row, and the
+  sweep of a dead process's reservations would end this one early. From here
+  it ends with `release/1` or its time limit.
   """
   @spec take_current() :: reference() | nil
   def take_current do
     case Process.get(@stack, []) do
       [ref | rest] ->
         Process.put(@stack, rest)
+        if running?(), do: :ets.update_element(@table, ref, {2, :handed_over})
         ref
 
       [] ->
