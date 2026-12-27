@@ -119,6 +119,14 @@ defmodule PhoenixKitAI.GeneralReviewFixesTest do
     end
   end
 
+  defp eventually(fun, tries \\ 200) do
+    cond do
+      fun.() -> true
+      tries == 0 -> false
+      true -> Process.sleep(10) && eventually(fun, tries - 1)
+    end
+  end
+
   describe "the asynchronous usage log" do
     test "queueing a row for a writer that is not running raises, so the caller writes it" do
       # Not started here: the writer runs only where a test starts it.
@@ -179,13 +187,9 @@ defmodule PhoenixKitAI.GeneralReviewFixesTest do
       mon = Process.monitor(pid)
       assert_receive :reserved
       assert_receive {:DOWN, ^mon, :process, ^pid, _}
-      # The first sync lets the server handle the `{:watch, pid}` cast; when
-      # the caller is already gone, the monitor it sets up queues a :DOWN
-      # behind that sync, so a second one waits for the :DOWN to be handled.
-      _ = :sys.get_state(Reservations)
-      _ = :sys.get_state(Reservations)
-
-      assert Reservations.in_flight(key).requests == 0
+      # The server's own :DOWN comes from the caller, not from this process, so
+      # no number of syncs with the server orders it before the read: wait.
+      assert eventually(fn -> Reservations.in_flight(key).requests == 0 end)
     end
   end
 

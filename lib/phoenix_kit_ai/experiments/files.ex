@@ -65,7 +65,9 @@ defmodule PhoenixKitAI.Experiments.Files do
 
       case result do
         {:ok, file} -> {:ok, attachment(file)}
-        {:ok, file, _how} -> {:ok, attachment(file)}
+        # A duplicate someone deleted in Media comes out of the trash, or its
+        # purge would take the file from under this experiment.
+        {:ok, file, _how} -> {:ok, attachment(Storage.revive_duplicate(file))}
         {:error, _} = error -> error
       end
     end

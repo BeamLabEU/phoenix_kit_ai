@@ -104,6 +104,18 @@ defmodule PhoenixKitAI.Web.GeneralReviewFixesTest do
     end
   end
 
+  describe "Endpoints list" do
+    test "a page past the end shows the last page with rows, not the first-run state",
+         %{conn: conn} do
+      for i <- 1..21, do: fixture_endpoint(name: "Past #{i}")
+
+      {:ok, view, html} = live(conn, "/en/admin/ai/endpoints?page=5")
+      refute html =~ "No Endpoints Yet"
+      assert assigns(view).endpoints_page == 2
+      assert length(assigns(view).endpoints) == 1
+    end
+  end
+
   describe "Prompts list" do
     test "a page past the end shows the last page with rows, not the first-run state",
          %{conn: conn} do

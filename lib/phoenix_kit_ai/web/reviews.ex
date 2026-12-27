@@ -445,8 +445,8 @@ defmodule PhoenixKitAI.Web.Reviews do
         class="text-sm text-base-content/70"
       >
         {gettext("Showing the first %{shown} of %{total}. Decide some, or pick a kind, to see the rest.",
-          shown: length(@reviews),
-          total: @total
+          shown: PhoenixKitAI.Numbers.integer(length(@reviews)),
+          total: PhoenixKitAI.Numbers.integer(@total)
         )}
       </p>
 

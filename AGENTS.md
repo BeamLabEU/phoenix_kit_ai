@@ -907,6 +907,8 @@ provided the API exposes `<base_url>/chat/completions` and `/models`.
   `:empty_response` (and the attempts before it) into the same sum. A retry
   that fails at the provider hands back the attempt before it; a retry the
   gate refuses (a run's ceiling, a cap, a limit, the balance) returns that
+  refusal. An earlier answer with something in it (asked again only for
+  `:unexpected_reasoning`) is never lost to a later empty answer, failure or
   refusal.
 - **Automation node defaults**: `ai.embed`'s "Normalise vectors" is off by
   default, like `embed/3` (the result says `normalized`): a node saved before

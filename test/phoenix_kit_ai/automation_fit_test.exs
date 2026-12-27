@@ -357,6 +357,55 @@ defmodule PhoenixKitAI.AutomationFitTest do
       assert_received :called
     end
 
+    # An answer that reasoned although told not to, but is an answer.
+    defp reasoned(content),
+      do:
+        answer(content, %{
+          "provider" => "Thinker",
+          "usage" =>
+            Map.merge(@tokens, %{
+              "cost" => 0.01,
+              "completion_tokens_details" => %{"reasoning_tokens" => 7}
+            })
+        })
+
+    test "a usable answer asked again for its reasoning survives empty retries" do
+      ep = endpoint()
+      blank = answer("", %{"provider" => "Blank"})
+
+      for opts <- [[json: true], [require_content: true]] do
+        stub_sequence([reasoned(~s({"a": 1})), blank, blank])
+
+        assert {:ok, response} =
+                 PhoenixKitAI.complete(
+                   ep.uuid,
+                   [%{role: "user", content: "x"}],
+                   [reasoning_enabled: false, retry_on: [:empty, :unexpected_reasoning]] ++ opts
+                 )
+
+        assert {:ok, ~s({"a": 1})} = Completion.extract_content(response)
+        # every attempt once: 0.01 + 0.002 + 0.002
+        assert Decimal.equal?(response["attempts_cost"], Decimal.new("0.014"))
+        assert PhoenixKitAI.take_unparsed_cost() == nil
+      end
+    end
+
+    test "a usable answer is not lost to a retry the run's ceiling refuses" do
+      ep = endpoint()
+      stub_sequence([reasoned("fine")])
+
+      assert {:ok, response} =
+               PhoenixKitAI.complete(ep.uuid, [%{role: "user", content: "x"}],
+                 reasoning_enabled: false,
+                 retry_on: [:unexpected_reasoning],
+                 run: "automation:kept",
+                 run_budget: Decimal.new("0.005")
+               )
+
+      assert {:ok, "fine"} = Completion.extract_content(response)
+      assert Decimal.equal?(response["attempts_cost"], Decimal.new("0.01"))
+    end
+
     test "the chat node counts the first model's empty answers when a fallback answers" do
       ep = endpoint()
 

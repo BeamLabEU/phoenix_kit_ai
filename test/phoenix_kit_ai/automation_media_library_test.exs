@@ -6,7 +6,9 @@ defmodule PhoenixKitAI.AutomationMediaLibraryTest do
   """
   use PhoenixKitAI.DataCase, async: false
 
+  alias PhoenixKit.Modules.Storage
   alias PhoenixKit.Modules.Storage.Libraries
+  alias PhoenixKit.Test.Fixtures
   alias PhoenixKit.Users.Roles
   alias PhoenixKitAI.AutomationMedia
 
@@ -47,6 +49,28 @@ defmodule PhoenixKitAI.AutomationMediaLibraryTest do
     test "with no Owner to file it under, nothing is stored" do
       assert Roles.users_with_role("Owner") == []
       assert {:error, :no_uploader} = AutomationMedia.store(<<1, 2>>, "a.jpg", "image/jpeg")
+    end
+
+    test "bytes whose file was deleted in Media come back out of the trash" do
+      dir = Path.join(System.tmp_dir!(), "pk_ai_bucket_#{System.unique_integer([:positive])}")
+      File.mkdir_p!(dir)
+      on_exit(fn -> File.rm_rf!(dir) end)
+
+      # Core seeds one bucket, at `priv/media`: moved to a temporary directory
+      # (the sandbox undoes it), or the test would write into the repository.
+      for bucket <- Storage.list_buckets(),
+          do: {:ok, _} = Storage.update_bucket(bucket, %{endpoint: dir})
+
+      # The first registered user is the site's Owner.
+      user = Fixtures.user_fixture()
+      assert Enum.map(Roles.users_with_role("Owner"), & &1.uuid) == [user.uuid]
+
+      bytes = "frame #{System.unique_integer()}"
+      assert {:ok, uuid} = AutomationMedia.store(bytes, "a.jpg", "image/jpeg")
+      assert {:ok, %{status: "trashed"}} = Storage.trash_file(uuid)
+
+      assert {:ok, ^uuid} = AutomationMedia.store(bytes, "a.jpg", "image/jpeg")
+      assert %{status: "active", trashed_at: nil} = Storage.get_file(uuid)
     end
   end
 end

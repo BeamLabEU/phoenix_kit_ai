@@ -222,7 +222,7 @@ defmodule PhoenixKitAI.Web.ReviewsTest do
 
       %{socket: %{assigns: %{reviews: shown}}} = :sys.get_state(view.pid)
       assert length(shown) == 1000
-      assert has_element?(view, "#ai-reviews-capped", "1000 of 1001")
+      assert has_element?(view, "#ai-reviews-capped", "1,000 of 1,001")
     end
 
     test "a filter change starts again at the first page", %{conn: conn, owner: owner} do

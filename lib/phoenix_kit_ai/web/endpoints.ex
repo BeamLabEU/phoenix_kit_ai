@@ -607,13 +607,21 @@ defmodule PhoenixKitAI.Web.Endpoints do
         do: {1, @manual_page_size},
         else: {socket.assigns.endpoints_page, @page_size}
 
-    {endpoints, total} =
-      AI.list_endpoints(
-        sort_by: sort_by,
-        sort_dir: sort_dir,
-        page: page,
-        page_size: page_size
-      )
+    list = fn page ->
+      AI.list_endpoints(sort_by: sort_by, sort_dir: sort_dir, page: page, page_size: page_size)
+    end
+
+    # A page past the end (its last row was just deleted, or an old link)
+    # shows the last page that has rows, as the Prompts list does.
+    {page, {endpoints, total}} =
+      case list.(page) do
+        {[], total} when total > 0 and page > 1 ->
+          last = ceil(total / page_size)
+          {last, list.(last)}
+
+        result ->
+          {page, result}
+      end
 
     endpoint_stats = AI.get_endpoint_usage_stats()
 

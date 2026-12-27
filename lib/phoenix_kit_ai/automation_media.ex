@@ -15,7 +15,8 @@ defmodule PhoenixKitAI.AutomationMedia do
   whether a run still needs it, and the run's records point at the uuids.
   Instead the library is listed in Media for an Owner or Admin
   (`media_listing: :admins`, not managed), who sees what it holds and deletes
-  what is no longer wanted through Media, as with any file. A library made
+  what is no longer wanted through Media, as with any file (a deleted file whose
+  bytes are stored again comes back out of the trash). A library made
   before it was listed is listed the next time it is used.
 
   The app env `:automation_media` names another module with `store/3`
@@ -100,7 +101,10 @@ defmodule PhoenixKitAI.AutomationMedia do
 
     case result do
       {:ok, file} -> {:ok, file.uuid}
-      {:ok, file, _how} -> {:ok, file.uuid}
+      # Bytes stored before come back as the same row, also when someone
+      # deleted it in Media: out of the trash, or its purge would take the
+      # file from under the item that now carries its uuid.
+      {:ok, file, _how} -> {:ok, Storage.revive_duplicate(file).uuid}
       {:error, reason} -> {:error, {:storage_write, error_tag(reason)}}
     end
   end

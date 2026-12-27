@@ -4508,7 +4508,10 @@ defmodule PhoenixKitAI do
   # is an empty answer too, under `:empty`. A retry that fails outright
   # (another provider refused, none left to route to) hands back the answer
   # before it, which says more about the call; a retry the gate refused
-  # (the run's ceiling, a cap, the balance) hands back that refusal.
+  # (the run's ceiling, a cap, the balance) hands back that refusal. An
+  # answer with something in it (one asked again only for its reasoning) is
+  # kept until a better one comes: no later failure, refusal or empty answer
+  # takes a usable, paid answer away.
   defp complete_rotating(
          endpoint_uuid,
          messages,
@@ -4537,12 +4540,30 @@ defmodule PhoenixKitAI do
           conditions,
           attempts_left - 1,
           spent,
-          result
+          if(kept_answer?(previous, result), do: previous, else: result)
         )
 
       _last ->
-        finish_rotation(result, previous, spent)
+        if kept_answer?(previous, result),
+          do: finish_with_kept(previous, result, unparsed, spent),
+          else: finish_rotation(result, previous, spent)
     end
+  end
+
+  defp kept_answer?(previous, result), do: usable?(previous) and not usable?(result)
+
+  defp usable?({:ok, response}), do: not Completion.empty_answer?(response)
+  defp usable?(_result), do: false
+
+  # The last attempt was billed too: its cost joins `attempts_cost`, and
+  # leaves `take_unparsed_cost/0`'s sum when it was booked there.
+  defp finish_with_kept(previous, {:ok, _} = result, _unparsed, spent),
+    do: put_attempts_cost(previous, spent, result_cost(result))
+
+  defp finish_with_kept(previous, {:error, _}, unparsed, spent) do
+    cost = unparsed && unparsed.cost
+    unbook_unparsed(cost)
+    put_attempts_cost(previous, spent, cost)
   end
 
   # Asked again and the retry failed outright at the provider: the answer
