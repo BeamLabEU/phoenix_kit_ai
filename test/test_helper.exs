@@ -234,4 +234,8 @@ end
 exclude =
   if skip_db?, do: [:integration], else: []
 
+# The video tests need ffmpeg and ffprobe: without them they show as
+# excluded, not as passed.
+exclude = if PhoenixKitAI.Video.available?(), do: exclude, else: [:ffmpeg | exclude]
+
 ExUnit.start(exclude: exclude)

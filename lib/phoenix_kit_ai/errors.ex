@@ -463,10 +463,79 @@ defmodule PhoenixKitAI.Errors do
   def message({:storage, _reason}),
     do: gettext("The file could not be read from the media library")
 
+  def message({:storage_write, :no_buckets_configured}),
+    do:
+      gettext(
+        "The frames could not be kept: no storage is set up. Set it up under Media, or keep the frames as data in the item"
+      )
+
+  def message({:storage_write, _reason}),
+    do: gettext("The frames could not be stored in the media library")
+
+  def message(:no_uploader),
+    do: gettext("The frames could not be stored: the site has no Owner to own the files")
+
+  # Judging (`PhoenixKitAI.Judging`).
+  def message({:invalid_judgement, :no_json}),
+    do: gettext("The judge did not answer with scores")
+
+  def message({:invalid_judgement, problems}) when is_list(problems) do
+    {missing, out_of_range} =
+      Enum.split_with(problems, &match?({_key, :missing}, &1))
+
+    case {criterion_keys(missing), criterion_keys(out_of_range)} do
+      {[], []} ->
+        gettext("The judge's scores could not be used")
+
+      {[], range} ->
+        gettext("The judge scored outside the scale for: %{criteria}",
+          criteria: Enum.join(range, ", ")
+        )
+
+      {missing, []} ->
+        gettext("The judge gave no score for: %{criteria}", criteria: Enum.join(missing, ", "))
+
+      {missing, range} ->
+        gettext(
+          "The judge gave no score for: %{missing}; and scored outside the scale for: %{range}",
+          missing: Enum.join(missing, ", "),
+          range: Enum.join(range, ", ")
+        )
+    end
+  end
+
+  def message({:invalid_judgement, _}), do: gettext("The judge's scores could not be used")
+
+  def message({:invalid_criteria, :empty}), do: gettext("Add at least one criterion to judge by")
+
+  def message({:invalid_criteria, :duplicate_keys}),
+    do: gettext("Two criteria have the same key")
+
+  def message({:invalid_criteria, _}),
+    do:
+      gettext(
+        "A criterion is not valid: each needs a name, a scale from low to high and a weight of 0 or more"
+      )
+
+  def message({:invalid_labels, :empty}), do: gettext("Add at least one label to choose from")
+
+  def message({:invalid_labels, _}),
+    do: gettext("Each label needs a name, and no two labels may have the same one")
+
+  def message({:invalid_classification, _}),
+    do: gettext("The model picked none of the labels")
+
+  def message(:invalid_subject), do: gettext("Nothing to judge: no image and no text")
+
   def message(reason) when is_binary(reason), do: reason
 
   def message(reason) do
     gettext("Unexpected error: %{reason}", reason: inspect(reason))
+  end
+
+  # The criteria named in a judgement's problems, as text.
+  defp criterion_keys(problems) do
+    for {key, _problem} <- problems, is_binary(key) or is_atom(key), do: to_string(key)
   end
 
   defp retention_kind(:content), do: gettext("the content of journal entries")
