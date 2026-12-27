@@ -16,7 +16,7 @@ is no hardcoded provider whitelist. Implements the `PhoenixKit.Module`
 behaviour for auto-discovery by the host application; it is a library, and the
 host supplies endpoint and router (`config/` exists only for tests).
 
-- **Depends on:** `phoenix_kit` `>= 3.14.0 and < 4.0.0` (Hex; floor 3.14.0,
+- **Depends on:** `phoenix_kit` `>= 3.14.1 and < 4.0.0` (Hex; floor 3.14.1,
   the core this module is built and tested against, ceiling open through 3.x.
   Core 3.x does not create this module's tables). No sibling
   `phoenix_kit_*` deps. Non-kit deps: `phoenix_live_view` `~> 1.1`, `gettext` `~> 1.0`, `xai`

@@ -128,11 +128,11 @@ defmodule PhoenixKitAI.MixProject do
   defp deps do
     [
       # PhoenixKit provides the Module behaviour and Settings API.
-      # Floor 3.14.0, the core this module is built and tested against
+      # Floor 3.14.1, the core this module is built and tested against
       # (`PhoenixKitWeb.PageHeading`, the edit pages' titles, is there since
       # 3.12.0); the ceiling is open through core 3.x (see
       # test/core_pin_conformance_test.exs).
-      pk_dep(:phoenix_kit, ">= 3.14.0 and < 4.0.0"),
+      pk_dep(:phoenix_kit, ">= 3.14.1 and < 4.0.0"),
 
       # LiveView is needed for the admin pages.
       {:phoenix_live_view, "~> 1.1"},
@@ -158,10 +158,6 @@ defmodule PhoenixKitAI.MixProject do
       # is already in the tree through Req and Finch; named here because the
       # module calls it directly.
       {:mint, "~> 1.6"},
-
-      # Optional: our own code uses the built-in JSON module. Named so that the
-      # structs that derive an encoder are compiled after Jason where a host has it.
-      {:jason, "~> 1.4", optional: true},
 
       # Optional rustler pin so the transitive `mdex_native` NIF (via phoenix_kit,
       # a test dependency) can source-build on hosts where its precompiled variant
