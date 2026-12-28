@@ -38,7 +38,9 @@ defmodule PhoenixKitAI.Completion do
   alias PhoenixKitAI.Providers.{BedrockConverse, ElevenLabs, HTTP}
 
   @timeout 120_000
-  @retry_statuses [408, 429, 500, 502, 503, 504]
+  # 529: Anthropic's "overloaded"; 520-524: Cloudflare's origin errors in
+  # front of a provider.
+  @retry_statuses [408, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 529]
   @retry_defaults [max_attempts: 3, base_delay: 1_000, max_delay: 30_000, retry_timeouts: false]
 
   @doc """
@@ -257,10 +259,17 @@ defmodule PhoenixKitAI.Completion do
       # An `error` with no answer beside it is an error whatever its shape
       # (no code, a string code, a bare message): stored as a success, the
       # request cache would replay it for its whole lifetime.
-      {:ok, %{"error" => error} = response}
-      when not is_map_key(response, "choices") and not is_map_key(response, "data") and
-             not is_nil(error) ->
-        error_in_body(error_code(error), response_body, opts, label)
+      #
+      # So is one beside an empty answer (`"choices": []` or `"data": []`).
+      {:ok, %{"error" => error} = response} when not is_nil(error) ->
+        if no_answer?(response),
+          do: error_in_body(error_code(error), response_body, opts, label),
+          else: {:ok, Map.put(response, "latency_ms", latency_ms)}
+
+      # The upstream failed partway (OpenRouter's `finish_reason: "error"`,
+      # its error on the choice): what came is not the answer.
+      {:ok, %{"choices" => [%{"finish_reason" => "error"} = choice | _]}} ->
+        error_in_body(error_code(choice["error"]), response_body, opts, label)
 
       {:ok, response} when is_map(response) ->
         {:ok, Map.put(response, "latency_ms", latency_ms)}
@@ -277,6 +286,9 @@ defmodule PhoenixKitAI.Completion do
   # Only an integer that is an HTTP status counts as one: a provider's own
   # number (Z.ai's 1113) or an overlong one is a code, left to
   # `ProviderError`, and the answer reads as a bad gateway.
+  defp no_answer?(response),
+    do: Map.get(response, "choices") in [nil, []] and Map.get(response, "data") in [nil, []]
+
   defp error_code(%{"code" => code}) when is_integer(code) and code in 100..599, do: code
   defp error_code(_error), do: nil
 
@@ -664,15 +676,13 @@ defmodule PhoenixKitAI.Completion do
           do: event
 
     pieces =
-      for event <- events,
-          %{} = audio <- [get_in(event, ["choices", Access.at(0), "delta", "audio"])],
+      for %{"choices" => [%{"delta" => %{"audio" => %{} = audio}} | _]} <- events,
           do: audio
 
-    pcm =
-      pieces
-      |> Enum.map(&(&1["data"] || ""))
-      |> Enum.map(&(Base.decode64(&1) |> elem_or_empty()))
-      |> IO.iodata_to_binary()
+    # A piece that is not base64 (or not a string) spoils the clip: dropped,
+    # the rest would play with a hole in it.
+    decoded = Enum.map(pieces, &decode_piece(&1["data"]))
+    pcm = if :error in decoded, do: "", else: IO.iodata_to_binary(decoded)
 
     error = Enum.find_value(events, & &1["error"])
 
@@ -702,8 +712,16 @@ defmodule PhoenixKitAI.Completion do
     end
   end
 
-  defp elem_or_empty({:ok, bytes}), do: bytes
-  defp elem_or_empty(:error), do: ""
+  defp decode_piece(nil), do: ""
+
+  defp decode_piece(data) when is_binary(data) do
+    case Base.decode64(data) do
+      {:ok, bytes} -> bytes
+      :error -> :error
+    end
+  end
+
+  defp decode_piece(_data), do: :error
 
   # A WAV header for 24 kHz mono 16-bit PCM.
   defp wav(pcm) do
@@ -976,8 +994,14 @@ defmodule PhoenixKitAI.Completion do
             :error -> nil
           end
 
+        # A JSON object with no audio in it (`{"detail": "model
+        # overloaded"}`) is no clip: returned as one, its text would be
+        # played, logged as a success and cached.
+        {:ok, %{}} ->
+          nil
+
         _ ->
-          # Not JSON (or no audio_data) → assume raw binary audio body.
+          # Not JSON → raw binary audio body.
           response_body
       end
 
@@ -1126,13 +1150,11 @@ defmodule PhoenixKitAI.Completion do
   defp sum(_a, _b), do: nil
 
   @doc """
-  Generates image(s) from a text prompt via the provider's
-  `POST /images/generations` endpoint.
-
-  Unlike TTS, this one genuinely is the same path and response envelope
-  across OpenAI, OpenRouter, and xAI — `{"data": [{"url" | "b64_json",
-  ...}]}` — so a single implementation covers all three; only the
-  optional request fields differ per provider/model family.
+  Generates image(s) from a text prompt through the endpoint's adapter
+  (`PhoenixKitAI.Provider.for_endpoint/1`): OpenRouter's `POST /images`
+  (its chat path with `transport: :chat`), everyone else's
+  `POST /images/generations`. A URL answer is fetched into `:data` unless
+  `fetch_outputs: false`.
 
   ## Options
 
@@ -1243,9 +1265,17 @@ defmodule PhoenixKitAI.Completion do
 
   @doc """
   Extracts the text content from a chat completion response.
+
+  A `content` sent as a list of parts (Mistral's Magistral models answer
+  `[%{"type" => "thinking", ...}, %{"type" => "text", "text" => "Paris"}]`)
+  comes back as the text of its text parts, joined; the thinking parts are
+  left out, as `extract_reasoning/1` reads them.
   """
   def extract_content(response) do
     case response do
+      %{"choices" => [%{"message" => %{"content" => content}} | _]} when is_list(content) ->
+        {:ok, content_text(content)}
+
       %{"choices" => [%{"message" => %{"content" => content}} | _]} ->
         {:ok, content}
 
@@ -1258,6 +1288,22 @@ defmodule PhoenixKitAI.Completion do
 
       _ ->
         {:error, :invalid_response_format}
+    end
+  end
+
+  @doc false
+  # The text of a list of content parts: the `"text"` of each text part
+  # (`"text"` / `"output_text"`), in order. A list with no text part is nil,
+  # as a missing `content` is.
+  @spec content_text(list()) :: String.t() | nil
+  def content_text(parts) when is_list(parts) do
+    case for(
+           %{"type" => type, "text" => text} <- parts,
+           type in ["text", "output_text"] and is_binary(text),
+           do: text
+         ) do
+      [] -> nil
+      texts -> Enum.join(texts)
     end
   end
 
@@ -1320,12 +1366,28 @@ defmodule PhoenixKitAI.Completion do
   def extract_reasoning(response) do
     case response do
       %{"choices" => [%{"message" => message} | _]} when is_map(message) ->
-        first_present_string(message, ["reasoning", "reasoning_content", "thinking"])
+        first_present_string(message, ["reasoning", "reasoning_content", "thinking"]) ||
+          thinking_parts(message["content"])
 
       _ ->
         nil
     end
   end
+
+  # Magistral's `thinking` content parts: `"thinking"` is a string or a list
+  # of text parts.
+  defp thinking_parts(parts) when is_list(parts) do
+    texts =
+      for %{"type" => "thinking", "thinking" => thinking} <- parts,
+          text <- List.wrap(thinking),
+          text = if(is_map(text), do: text["text"], else: text),
+          is_binary(text) and text != "",
+          do: text
+
+    if texts == [], do: nil, else: Enum.join(texts, "\n")
+  end
+
+  defp thinking_parts(_content), do: nil
 
   defp first_present_string(map, keys) do
     Enum.find_value(keys, fn key ->
@@ -1347,8 +1409,9 @@ defmodule PhoenixKitAI.Completion do
   """
   def extract_usage(%{"usage" => usage}) when is_map(usage) do
     %{
-      prompt_tokens: usage["prompt_tokens"] || 0,
-      completion_tokens: usage["completion_tokens"] || 0,
+      # `input_tokens` / `output_tokens`: OpenAI's image API names them so.
+      prompt_tokens: usage["prompt_tokens"] || usage["input_tokens"] || 0,
+      completion_tokens: usage["completion_tokens"] || usage["output_tokens"] || 0,
       total_tokens: usage["total_tokens"] || 0,
       cost: parse_cost(usage["cost"] || usage["total_cost"])
     }
@@ -1654,6 +1717,11 @@ defmodule PhoenixKitAI.Completion do
 
   defp decode_base64_embeddings(result), do: result
 
+  # An entry whose `index` is not a position (`-1` would pair the vector with
+  # the last input) is no answer either.
+  defp decode_base64_item(%{"index" => index}) when not (is_integer(index) and index >= 0),
+    do: :error
+
   defp decode_base64_item(%{"embedding" => encoded} = item) when is_binary(encoded) do
     with {:ok, bytes} <- Base.decode64(encoded),
          0 <- rem(byte_size(bytes), 4),
@@ -1665,7 +1733,11 @@ defmodule PhoenixKitAI.Completion do
     end
   end
 
-  defp decode_base64_item(item), do: {:ok, item}
+  defp decode_base64_item(%{"embedding" => vector} = item) when is_list(vector), do: {:ok, item}
+
+  # `null`, a bare number, an entry without a vector: the batch merge would
+  # raise on it, or pair the wrong vector with a text.
+  defp decode_base64_item(_item), do: :error
 
   # Anthropic's OpenAI-compatible layer: never `temperature` and `top_p`
   # together (a 400 on its own; `temperature` is kept), and none of

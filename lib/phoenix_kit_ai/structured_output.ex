@@ -87,6 +87,10 @@ defmodule PhoenixKitAI.StructuredOutput do
     Map.put(message, key, content)
   end
 
+  # Balanced reasoning blocks only (as `PhoenixKitAI.Translation` strips
+  # them): an unclosed one is left, it may be the answer.
+  @reasoning_block ~r{<\s*(think|thinking|reasoning|thought)\s*>.*?<\s*/\s*\1\s*>}is
+
   @doc """
   Parses the model's text as a JSON object (or array): the whole text
   first, then a fenced block anywhere in it, then the outermost `{…}` —
@@ -98,7 +102,10 @@ defmodule PhoenixKitAI.StructuredOutput do
   def parse(_text, false), do: {:ok, nil}
 
   def parse(text, true) when is_binary(text) do
-    candidates = [String.trim(text), fenced(text), braced(text)]
+    # A reasoning model's inline `<think>…</think>` goes first: braces in its
+    # reasoning would make the outermost `{…}` start inside it.
+    bare = String.replace(text, @reasoning_block, "")
+    candidates = [String.trim(bare), fenced(bare), braced(bare)]
 
     Enum.find_value(candidates, {:error, {:no_json_in_response, text}}, fn
       nil -> nil

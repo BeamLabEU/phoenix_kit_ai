@@ -32,7 +32,7 @@ defmodule PhoenixKitAI.Providers.OpenRouter do
 
   @impl true
   def image_edit(endpoint, prompt, refs, %{transport: :chat} = options),
-    do: OpenAICompatible.chat_edit(endpoint, prompt, refs, options, @chat_extras)
+    do: OpenAICompatible.chat_edit(endpoint, prompt, refs, options, chat_extras(options))
 
   def image_edit(endpoint, prompt, refs, options) do
     references = Enum.map(refs, &%{"type" => "image_url", "image_url" => %{"url" => &1}})
@@ -47,7 +47,7 @@ defmodule PhoenixKitAI.Providers.OpenRouter do
   # `transport: :chat`: the chat path, where a model can write about the
   # picture it makes (the images API sends pictures alone).
   def image_generate(endpoint, prompt, %{transport: :chat} = options),
-    do: OpenAICompatible.chat_edit(endpoint, prompt, [], options, @chat_extras)
+    do: OpenAICompatible.chat_edit(endpoint, prompt, [], options, chat_extras(options))
 
   def image_generate(endpoint, prompt, options),
     do:
@@ -88,6 +88,11 @@ defmodule PhoenixKitAI.Providers.OpenRouter do
 
   @impl true
   def transcription_transport(_endpoint, _model), do: :chat
+
+  # The chat path takes the routing too (`provider_options` stay where
+  # `chat_edit/5` puts them, at the top of the body).
+  defp chat_extras(options),
+    do: put_provider(@chat_extras, Map.delete(options, :provider_options))
 
   defp body(endpoint, prompt, options) do
     %{"model" => OpenAICompatible.model(endpoint, options), "prompt" => prompt}

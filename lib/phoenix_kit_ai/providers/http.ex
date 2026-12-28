@@ -41,12 +41,22 @@ defmodule PhoenixKitAI.Providers.HTTP do
     all =
       [method: method, url: url] ++
         req_opts ++
-        [
-          redirect: false,
-          receive_timeout: timeout,
-          connect_options: [timeout: min(timeout, 10_000)]
-        ] ++
-        Application.get_env(:phoenix_kit_ai, :req_options, [])
+        Keyword.merge(
+          [
+            redirect: false,
+            # Read as text by every caller (`body_map/1`): Req's own decoding
+            # turns a 502's HTML sent as JSON into `:invalid_json_response`,
+            # losing the status and the provider's error.
+            decode_body: false,
+            # Req retries a GET by itself (408/429/5xx, timeouts), honouring
+            # any Retry-After with no cap: a 429 asking for 600 s would hold
+            # the caller for half an hour. Retries are the caller's choice.
+            retry: false,
+            receive_timeout: timeout,
+            connect_options: [timeout: min(timeout, 10_000)]
+          ],
+          Application.get_env(:phoenix_kit_ai, :req_options, [])
+        )
 
     :ok = ProviderError.clear()
 
@@ -306,13 +316,18 @@ defmodule PhoenixKitAI.Providers.HTTP do
     max = Keyword.get(opts, :max_bytes, max_image_bytes())
 
     if safe_url?(url) do
+      # No Req retry (see `request/4`): four 60 s attempts on a dead host.
       req_opts =
-        [
-          redirect: false,
-          receive_timeout: 60_000,
-          connect_options: [timeout: 10_000],
-          into: bounded_collector(max)
-        ] ++ Application.get_env(:phoenix_kit_ai, :req_options, [])
+        Keyword.merge(
+          [
+            redirect: false,
+            retry: false,
+            receive_timeout: 60_000,
+            connect_options: [timeout: 10_000],
+            into: bounded_collector(max)
+          ],
+          Application.get_env(:phoenix_kit_ai, :req_options, [])
+        )
 
       case Req.get(url, req_opts) do
         {:ok, %Req.Response{status: 200, body: bytes}} when is_binary(bytes) and bytes != "" ->
