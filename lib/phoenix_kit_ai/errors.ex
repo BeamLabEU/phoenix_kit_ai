@@ -456,6 +456,12 @@ defmodule PhoenixKitAI.Errors do
   def message({:frame_failed, _i}), do: gettext("A frame could not be cut from the video")
   def message({:audio_failed, _}), do: gettext("The video's sound could not be taken")
 
+  def message({:invalid_setting, "max_tokens"}),
+    do: gettext("Max tokens must be a whole number above 0")
+
+  def message({:invalid_setting, "temperature"}),
+    do: gettext("Temperature must be a number from 0 to 2")
+
   def message(:schema_required),
     do: gettext("JSON is chosen, but the schema is empty or not an object")
 

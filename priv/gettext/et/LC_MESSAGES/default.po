@@ -1317,7 +1317,7 @@ msgstr "Tõlkimine ebaõnnestus."
 msgid "Type"
 msgstr "Tüüp"
 
-#: lib/phoenix_kit_ai/errors.ex:552
+#: lib/phoenix_kit_ai/errors.ex:558
 #, elixir-autogen, elixir-format
 msgid "Unexpected error: %{reason}"
 msgstr "Ootamatu viga: %{reason}"
@@ -3437,17 +3437,17 @@ msgstr "Säilitustähtaegu muutis keegi teine; laadi leht uuesti"
 msgid "You are not allowed to do this"
 msgstr "Sul pole selleks õigust"
 
-#: lib/phoenix_kit_ai/errors.ex:562
+#: lib/phoenix_kit_ai/errors.ex:568
 #, elixir-autogen, elixir-format
 msgid "guard events"
 msgstr "valve sündmused"
 
-#: lib/phoenix_kit_ai/errors.ex:561
+#: lib/phoenix_kit_ai/errors.ex:567
 #, elixir-autogen, elixir-format
 msgid "journal entries"
 msgstr "logikirjed"
 
-#: lib/phoenix_kit_ai/errors.ex:560
+#: lib/phoenix_kit_ai/errors.ex:566
 #, elixir-autogen, elixir-format
 msgid "the content of journal entries"
 msgstr "logikirjete sisu"
@@ -4458,7 +4458,7 @@ msgstr "Tõlgi keelde %{variable}:"
 msgid "Who is notified"
 msgstr "Keda teavitatakse"
 
-#: lib/phoenix_kit_ai/errors.ex:576
+#: lib/phoenix_kit_ai/errors.ex:582
 #, elixir-autogen, elixir-format
 msgid "unknown"
 msgstr "tundmatu"
@@ -5475,8 +5475,8 @@ msgstr "Kõnet pole."
 msgid "Nothing prices this model's calls: the provider reports no cost and no price is set, so they are logged at no cost and spending limits do not count them. Set a price on the endpoint."
 msgstr "Selle mudeli kõnedel pole hinda: teenusepakkuja kulu ei teata ja hinda pole määratud, nii et need logitakse kuluta ja kululimiidid neid ei arvesta. Määra lõpp-punktile hind."
 
-#: lib/phoenix_kit_ai/errors.ex:477
-#: lib/phoenix_kit_ai/errors.ex:547
+#: lib/phoenix_kit_ai/errors.ex:483
+#: lib/phoenix_kit_ai/errors.ex:553
 #, elixir-autogen, elixir-format
 msgid "Nothing to judge: no image and no text"
 msgstr "Pole midagi hinnata: pole pilti ega teksti"
@@ -5522,7 +5522,7 @@ msgstr "Vastava mudeli lõpp-punkt"
 msgid "The cost of %{model} cannot be counted on this endpoint, and this site refuses calls it cannot count. Set a price on the endpoint."
 msgstr "Mudeli %{model} kulu ei saa selles lõpp-punktis arvestada ja see sait keeldub kõnedest, mida ta arvestada ei saa. Määra lõpp-punktile hind."
 
-#: lib/phoenix_kit_ai/errors.ex:483
+#: lib/phoenix_kit_ai/errors.ex:489
 #, elixir-autogen, elixir-format
 msgid "The file could not be read from the media library"
 msgstr "Faili ei õnnestunud meediakogust lugeda"
@@ -5547,7 +5547,7 @@ msgstr "Sait ei luba seda tehisintellekti kõnet"
 msgid "The site's check for AI calls failed, so the call was not made"
 msgstr "Saidi tehisintellekti kõnede kontroll ebaõnnestus, seega kõnet ei tehtud"
 
-#: lib/phoenix_kit_ai/errors.ex:480
+#: lib/phoenix_kit_ai/errors.ex:486
 #, elixir-autogen, elixir-format
 msgid "The value given as media is not a file or an address"
 msgstr "Meediana antud väärtus pole fail ega aadress"
@@ -5577,22 +5577,22 @@ msgstr "Fail pole video, mida ffmpeg suudab lugeda"
 msgid "ffmpeg is not installed on the server, so the video could not be split"
 msgstr "ffmpeg pole serverisse paigaldatud, seega ei saanud videot osadeks jagada"
 
-#: lib/phoenix_kit_ai/errors.ex:460
+#: lib/phoenix_kit_ai/errors.ex:466
 #, elixir-autogen, elixir-format
 msgid "JSON is chosen, but the schema is empty or not an object"
 msgstr "Valitud on JSON, kuid skeem on tühi või pole objekt"
 
-#: lib/phoenix_kit_ai/errors.ex:468
+#: lib/phoenix_kit_ai/errors.ex:474
 #, elixir-autogen, elixir-format
 msgid "The answer is not a JSON object"
 msgstr "Vastus pole JSON-objekt"
 
-#: lib/phoenix_kit_ai/errors.ex:464
+#: lib/phoenix_kit_ai/errors.ex:470
 #, elixir-autogen, elixir-format
 msgid "The answer lacks fields the schema requires: %{fields}"
 msgstr "Vastusest puuduvad skeemi nõutud väljad: %{fields}"
 
-#: lib/phoenix_kit_ai/errors.ex:472
+#: lib/phoenix_kit_ai/errors.ex:478
 #, elixir-autogen, elixir-format
 msgid "The file is too large (%{size} MB; at most %{max} MB)"
 msgstr "Fail on liiga suur (%{size} MB; kõige rohkem %{max} MB)"
@@ -5602,22 +5602,22 @@ msgstr "Fail on liiga suur (%{size} MB; kõige rohkem %{max} MB)"
 msgid "The video's sound could not be taken"
 msgstr "Video heli ei õnnestunud kätte saada"
 
-#: lib/phoenix_kit_ai/errors.ex:535
+#: lib/phoenix_kit_ai/errors.ex:541
 #, elixir-autogen, elixir-format
 msgid "A criterion is not valid: each needs a name, a scale from low to high and a weight of 0 or more"
 msgstr "Kriteerium ei sobi: igal peab olema nimi, skaala madalast kõrgeni ja kaal 0 või rohkem"
 
-#: lib/phoenix_kit_ai/errors.ex:528
+#: lib/phoenix_kit_ai/errors.ex:534
 #, elixir-autogen, elixir-format
 msgid "Add at least one criterion to judge by"
 msgstr "Lisa vähemalt üks hindamiskriteerium"
 
-#: lib/phoenix_kit_ai/errors.ex:539
+#: lib/phoenix_kit_ai/errors.ex:545
 #, elixir-autogen, elixir-format
 msgid "Add at least one label to choose from"
 msgstr "Lisa vähemalt üks silt, mille seast valida"
 
-#: lib/phoenix_kit_ai/errors.ex:542
+#: lib/phoenix_kit_ai/errors.ex:548
 #, elixir-autogen, elixir-format
 msgid "Each label needs a name, and no two labels may have the same one"
 msgstr "Igal sildil peab olema nimi ja kahel sildil ei tohi olla sama nime"
@@ -5642,53 +5642,53 @@ msgstr "OpenRouteri pakkujate nimed, komadega eraldatud. Selle otspunkti vestlus
 msgid "Routes only to providers that take every parameter of the request (a JSON schema, tools), instead of ones that would ignore some."
 msgstr "Suunab ainult pakkujatele, kes võtavad vastu päringu kõik parameetrid (JSON-skeemi, tööriistad), mitte neile, kes mõne eiraksid."
 
-#: lib/phoenix_kit_ai/errors.ex:487
+#: lib/phoenix_kit_ai/errors.ex:493
 #, elixir-autogen, elixir-format
 msgid "The frames could not be kept: no storage is set up. Set it up under Media, or keep the frames as data in the item"
 msgstr "Kaadreid ei saanud talletada: salvestusruumi pole seadistatud. Seadista see jaotises Meedia või hoia kaadrid andmetena kirjes"
 
-#: lib/phoenix_kit_ai/errors.ex:492
+#: lib/phoenix_kit_ai/errors.ex:498
 #, elixir-autogen, elixir-format
 msgid "The frames could not be stored in the media library"
 msgstr "Kaadreid ei saanud meediateeki talletada"
 
-#: lib/phoenix_kit_ai/errors.ex:495
+#: lib/phoenix_kit_ai/errors.ex:501
 #, elixir-autogen, elixir-format
 msgid "The frames could not be stored: the site has no Owner to own the files"
 msgstr "Kaadreid ei saanud talletada: saidil pole omanikku, kellele failid kuuluksid"
 
-#: lib/phoenix_kit_ai/errors.ex:499
+#: lib/phoenix_kit_ai/errors.ex:505
 #, elixir-autogen, elixir-format
 msgid "The judge did not answer with scores"
 msgstr "Hindaja ei vastanud hinnetega"
 
-#: lib/phoenix_kit_ai/errors.ex:515
+#: lib/phoenix_kit_ai/errors.ex:521
 #, elixir-autogen, elixir-format
 msgid "The judge gave no score for: %{criteria}"
 msgstr "Hindaja ei andnud hinnet: %{criteria}"
 
-#: lib/phoenix_kit_ai/errors.ex:518
+#: lib/phoenix_kit_ai/errors.ex:524
 #, elixir-autogen, elixir-format
 msgid "The judge gave no score for: %{missing}; and scored outside the scale for: %{range}"
 msgstr "Hindaja ei andnud hinnet: %{missing}; ja hindas skaalast väljaspool: %{range}"
 
-#: lib/phoenix_kit_ai/errors.ex:510
+#: lib/phoenix_kit_ai/errors.ex:516
 #, elixir-autogen, elixir-format
 msgid "The judge scored outside the scale for: %{criteria}"
 msgstr "Hindaja hindas skaalast väljaspool: %{criteria}"
 
-#: lib/phoenix_kit_ai/errors.ex:507
-#: lib/phoenix_kit_ai/errors.ex:526
+#: lib/phoenix_kit_ai/errors.ex:513
+#: lib/phoenix_kit_ai/errors.ex:532
 #, elixir-autogen, elixir-format
 msgid "The judge's scores could not be used"
 msgstr "Hindaja hindeid ei saanud kasutada"
 
-#: lib/phoenix_kit_ai/errors.ex:545
+#: lib/phoenix_kit_ai/errors.ex:551
 #, elixir-autogen, elixir-format
 msgid "The model picked none of the labels"
 msgstr "Mudel ei valinud ühtegi silti"
 
-#: lib/phoenix_kit_ai/errors.ex:531
+#: lib/phoenix_kit_ai/errors.ex:537
 #, elixir-autogen, elixir-format
 msgid "Two criteria have the same key"
 msgstr "Kahel kriteeriumil on sama võti"
@@ -5814,3 +5814,13 @@ msgstr "Fail on liiga suur: kõige rohkem 100 MB."
 #, elixir-autogen, elixir-format
 msgid "Too many files at once: 10 at most."
 msgstr "Liiga palju faile korraga: kõige rohkem 10."
+
+#: lib/phoenix_kit_ai/errors.ex:460
+#, elixir-autogen, elixir-format
+msgid "Max tokens must be a whole number above 0"
+msgstr "Max tokens peab olema täisarv, suurem kui 0"
+
+#: lib/phoenix_kit_ai/errors.ex:463
+#, elixir-autogen, elixir-format
+msgid "Temperature must be a number from 0 to 2"
+msgstr "Temperatuur peab olema arv vahemikus 0 kuni 2"
