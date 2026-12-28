@@ -4,7 +4,7 @@
 - **PR:** Add Reasoning off and fallback models to the AI automation nodes (@mdon)
 - **Date:** 2026-12-28
 - **Reviewed at:** `a6cb268` (2 commits; `automation_nodes.ex`, `judging.ex`, `AGENTS.md`, one test file)
-- **State:** open when reviewed, not merged
+- **Merge commit:** `b4687ec` (open when reviewed)
 
 ## Notes
 
@@ -12,13 +12,13 @@
   `complete/3`'s rotation, the vision verbs' fallback rules and the guard's parameter stripping.
 - Not tried: a real provider. What a provider does with a field it does not know is from this
   repo's own notes and general knowledge, not from a call made for this review.
-- "Fixed" means in the commit on `main` that adds this file. It touches code the PR does not, and
+- "Fixed" means in the commit on `main` that adds this file, unless it says otherwise. It touches code the PR does not, and
   the full suite was run on `main` and on `main` with the PR merged in.
 
 ## Overall assessment
 
 **APPROVE.** Risk: **low**. The settings are off or empty by default, so a saved workflow sends what
-it sent before. One finding is better corrected before or right after the merge (the help text).
+it sent before. The help text was corrected right after the merge.
 
 ## Medium
 
@@ -37,7 +37,7 @@ field reasons every time, so the setting meant to save money tripled the cost th
 "unexpected reasoning is not paid for again when no other host can be asked"
 (`judging_and_rotation_test.exs`); it fails without the fix.
 
-### IMPROVEMENT - MEDIUM — The help text promises more than the setting does — open, for the PR
+### IMPROVEMENT - MEDIUM — The help text promises more than the setting does — fixed after the merge
 
 `@reasoning_off`'s help says "A model without reasoning ignores it." The setting goes out as
 OpenRouter's `reasoning: {"enabled": false}` object, unchanged on every connection but Anthropic
@@ -49,9 +49,9 @@ OpenRouter's `reasoning: {"enabled": false}` object, unchanged on every connecti
 - a provider that ignores unknown fields goes on reasoning, and the setting does nothing.
 
 The request itself is older than this PR (the chat node and the endpoint's stored reasoning send the
-same object), but six more nodes now offer it. Suggested text: "Asks the model to answer without
-thinking first … Works on OpenRouter and Anthropic connections; another provider may ignore it or
-refuse the request." Translating the option per provider (`thinking: disabled`, an effort of none)
+same object), but six more nodes now offer it. The help now ends "Works on OpenRouter and
+Anthropic connections; another provider may ignore it or refuse the request." (Transcribe names
+OpenRouter only: Anthropic models are not sent audio). Still open: translating the option per provider (`thinking: disabled`, an effort of none)
 belongs in `Completion`, checked against each provider.
 
 ## Low
