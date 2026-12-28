@@ -1,3 +1,23 @@
+## 0.35.0 - 2026-12-28
+
+No migration. Saved Automation workflows send what they sent before: every new setting is off or empty by default.
+
+### Added
+
+- **"Reasoning off" on every Automation node that asks a model**: Describe, Judge, Classify, Tag, Read text and Transcribe, as Ask a model had. A vision call never applies the endpoint's stored reasoning settings, so a reasoning model used to think, and be paid for it, with no way to stop it. It works on OpenRouter, Anthropic, DeepSeek and Z.ai connections, where the model can answer without thinking; another provider may ignore it or refuse the request.
+- **Fallback models on Tag, Judge and Classify**, for pictures and for text alone. `judge/4` and `classify/4` take `fallback_models:` for a subject of text too, and list the models that failed in `:fallbacks`.
+- Read text takes a language hint and instructions; Transcribe takes instructions.
+
+### Changed
+
+- `reasoning_enabled: false` on a call to DeepSeek's own API or Z.ai is sent as `thinking: {"type": "disabled"}`, the switch they document (Z.ai: GLM-4.6 to 5.2, the models that can be told so). An endpoint whose "Enable Thinking" is not ticked keeps its model's default there, as before.
+
+### Fixed
+
+- "Reasoning off" clears the endpoint's stored effort and thinking budget for the call; the request used to say "off" and "effort: high" together.
+- `retry_on: [:unexpected_reasoning]` no longer asks again when the answer names no upstream provider. A direct connection has no other host to go to, so a usable answer was paid for up to three times.
+- A model listed twice in `fallback_models:` is tried once.
+
 ## 0.34.0 - 2026-12-28
 
 **Migration V8: run `mix phoenix_kit.update` before starting the new code.** It is additive: a `video_input` flag on the capability snapshot and the tables of the new Lab (`phoenix_kit_ai_experiments`, `phoenix_kit_ai_experiment_results`). Until it has run the Lab does not work and the capability snapshot starts empty.

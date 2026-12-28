@@ -408,6 +408,54 @@ defmodule PhoenixKitAI.RequestRulesTest do
     end
   end
 
+  describe "thinking off on DeepSeek and Z.ai" do
+    defp direct(provider, model, attrs \\ %{}),
+      do: endpoint(Map.merge(%{provider: provider, model: model}, attrs))
+
+    test "a call's reasoning_enabled: false is their thinking switch, chat and vision" do
+      stub()
+
+      for {provider, model} <- [
+            {"deepseek", "deepseek-flash"},
+            {"zai", "glm-5.2"},
+            {"zai", "glm-4.6"}
+          ] do
+        ep = direct(provider, model, %{reasoning_effort: "high"})
+
+        assert {:ok, _} = PhoenixKitAI.ask(ep.uuid, "hi", reasoning_enabled: false)
+        body = sent_body()
+        assert body["thinking"] == %{"type" => "disabled"}, model
+        refute Map.has_key?(body, "reasoning"), model
+      end
+
+      ep = direct("deepseek", "deepseek-flash")
+      assert {:ok, _} = PhoenixKitAI.describe_image(ep.uuid, @jpeg, reasoning_enabled: false)
+      assert %{"thinking" => %{"type" => "disabled"}} = sent_body()
+    end
+
+    test "a Z.ai model that always thinks, or does not know the switch, is sent nothing" do
+      stub()
+
+      for model <- ["glm-5.4", "glm-5.3-flash", "glm-4.5"] do
+        ep = direct("zai", model)
+        assert {:ok, _} = PhoenixKitAI.ask(ep.uuid, "hi", reasoning_enabled: false)
+        body = sent_body()
+        refute Map.has_key?(body, "thinking"), model
+        refute Map.has_key?(body, "reasoning"), model
+      end
+    end
+
+    test "the form's stored false does not stop an endpoint from thinking" do
+      stub()
+      ep = direct("deepseek", "deepseek-flash", %{reasoning_enabled: false})
+
+      assert {:ok, _} = PhoenixKitAI.ask(ep.uuid, "hi")
+      body = sent_body()
+      refute Map.has_key?(body, "thinking")
+      refute Map.has_key?(body, "reasoning")
+    end
+  end
+
   describe "OpenRouter require_parameters" do
     test "a hard need asks for it and leaves out what the model's catalogue lacks" do
       stub()

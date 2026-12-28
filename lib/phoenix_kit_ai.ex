@@ -3702,7 +3702,7 @@ defmodule PhoenixKitAI do
             try_models(
               endpoint_uuid,
               Keyword.delete(opts, :fallback_models),
-              models,
+              Enum.uniq(models),
               call,
               [],
               nil
@@ -3754,17 +3754,12 @@ defmodule PhoenixKitAI do
     }
   end
 
-  @doc false
   # Whether the next fallback model is tried after `reason`; `first` is the
-  # error of the model asked for, once it has failed. With `final_error/2`,
-  # also the rules of the Automation chat node's fallback models.
-  @spec next_model?(term(), {:error, term()} | nil) :: boolean()
-  def next_model?(reason, first),
+  # error of the model asked for, once it has failed.
+  defp next_model?(reason, first),
     do: fallback_reason?(reason) or (first != nil and model_refusal?(reason))
 
-  @doc false
-  @spec final_error({:error, term()}, {:error, term()} | nil) :: {:error, term()}
-  def final_error({:error, reason} = error, first),
+  defp final_error({:error, reason} = error, first),
     do: if(first != nil and model_refusal?(reason), do: first, else: error)
 
   defp model_refusal?(:model_not_found), do: true
@@ -4519,6 +4514,15 @@ defmodule PhoenixKitAI do
         |> require_content(require_content)
     end
   end
+
+  @doc false
+  # `complete/3` with the vision verbs' `fallback_models:`, for a judgement of
+  # text alone and the Automation chat node. An answer that came from a
+  # fallback lists the failed models under the atom key `:fallbacks`.
+  @spec complete_trying(String.t() | Endpoint.t(), [map()], keyword()) ::
+          {:ok, map()} | {:error, term()}
+  def complete_trying(endpoint_uuid, messages, opts),
+    do: with_fallback_models(endpoint_uuid, opts, &complete(endpoint_uuid, messages, &1))
 
   # `retry_on:` — an answer that came back 200 but is no good is asked again
   # with the upstream provider that gave it added to `provider.ignore`, so
@@ -7336,6 +7340,16 @@ defmodule PhoenixKitAI do
     |> Keyword.merge(opts)
   end
 
+  @anthropic_caller_only [
+    :temperature,
+    :top_p,
+    :top_k,
+    :frequency_penalty,
+    :presence_penalty,
+    :repetition_penalty,
+    :seed
+  ]
+
   # Anthropic's OpenAI-compatible layer answers 400 to a `temperature`,
   # `top_p` or `top_k` its newer models do not take, and ignores the
   # penalties and `seed`: the endpoint's stored sampling values (the
@@ -7345,17 +7359,18 @@ defmodule PhoenixKitAI do
   # model from Claude Opus 4.7 on.
   defp caller_only_options(endpoint) do
     if Completion.anthropic?(endpoint),
-      do: [
-        :temperature,
-        :top_p,
-        :top_k,
-        :frequency_penalty,
-        :presence_penalty,
-        :repetition_penalty,
-        :seed
-      ],
-      else: []
+      do: @anthropic_caller_only,
+      else: stored_thinking_off(endpoint)
   end
+
+  # The endpoint form stores `false` for a "Enable Thinking" nobody ticked.
+  # Where `false` now switches thinking off (`Completion.thinking_switch?/1`)
+  # it used to do nothing, so the stored one is not sent: such an endpoint
+  # goes on thinking as its model does by default. A call's own `false` is.
+  defp stored_thinking_off(%Endpoint{reasoning_enabled: false} = endpoint),
+    do: if(Completion.thinking_switch?(endpoint), do: [:reasoning_enabled], else: [])
+
+  defp stored_thinking_off(_endpoint), do: []
 
   # The options an embedding call sends and keys its cache entry by: the
   # endpoint's dimensions under the call's, and the `input_type` the role

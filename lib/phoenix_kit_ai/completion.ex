@@ -1680,9 +1680,42 @@ defmodule PhoenixKitAI.Completion do
       |> anthropic_sampling(endpoint.model)
       |> anthropic_thinking(endpoint)
     else
+      thinking_off(body, endpoint)
+    end
+  end
+
+  # DeepSeek's own API and Z.ai think unless told `thinking: {"type":
+  # "disabled"}`, and know no `reasoning` object
+  # (https://api-docs.deepseek.com/guides/thinking_mode,
+  # https://docs.z.ai/guides/capabilities/thinking-mode). Only "off" is
+  # translated. OpenAI, Mistral and xAI take a `reasoning_effort: "none"` on
+  # some models and answer 400 on others, by lists of their own: not guessed.
+  defp thinking_off(%{"reasoning" => %{"enabled" => false}} = body, endpoint) do
+    if thinking_switch?(endpoint) do
+      body = Map.delete(body, "reasoning")
+
+      if thinking_optional?(base_provider(endpoint.provider), body["model"]),
+        do: Map.put(body, "thinking", %{"type" => "disabled"}),
+        else: body
+    else
       body
     end
   end
+
+  defp thinking_off(body, _endpoint), do: body
+
+  @doc false
+  # Whether the provider switches thinking off by `thinking: {"type": "disabled"}`.
+  @spec thinking_switch?(Endpoint.t() | map()) :: boolean()
+  def thinking_switch?(%{provider: provider}), do: base_provider(provider) in ["deepseek", "zai"]
+
+  # Z.ai: GLM-4.6 to GLM-5.2 can be told not to think; older models do not
+  # know the field and GLM-5.3 and 5.4 always think. An id not known here
+  # keeps the model's default.
+  defp thinking_optional?("zai", model),
+    do: is_binary(model) and Regex.match?(~r/^glm-(4\.[67]|5|5\.[12])(-|$)/i, model)
+
+  defp thinking_optional?(_provider, _model), do: true
 
   defp anthropic_sampling(body, model) do
     cond do

@@ -50,14 +50,14 @@ PhoenixKitAI requires PhoenixKit `>= 3.14.1 and < 4.0.0`.
 Add the Hex dependency to your Phoenix app's `mix.exs`.
 
 ```elixir
-{:phoenix_kit_ai, "~> 0.34"}
+{:phoenix_kit_ai, "~> 0.35"}
 ```
 
 For a new installation, run `mix deps.get`. When upgrading from 0.33,
 update both packages with `mix deps.update phoenix_kit phoenix_kit_ai`.
 In either case, run `mix phoenix_kit.update` and apply the migrations
 before starting the server. PhoenixKitAI owns its database tables.
-The upgrade to 0.34 takes the AI schema from V7 to V8 (additive).
+The upgrade to 0.34 takes the AI schema from V7 to V8 (additive); 0.35 has no migration.
 
 - **Admin sidebar** — AI with subtabs for Endpoints, Prompts, Lab,
   Usage, Tasks, and Reviews

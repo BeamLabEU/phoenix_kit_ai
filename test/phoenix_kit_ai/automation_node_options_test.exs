@@ -258,6 +258,23 @@ defmodule PhoenixKitAI.AutomationNodeOptionsTest do
     assert bodies() == []
   end
 
+  test "a text-only judge names the models that failed, each tried once", %{ep: ep} do
+    stub(fn
+      %{"model" => "good/model"} -> answer(@judged, %{"model" => "good/model"})
+      _ -> down()
+    end)
+
+    assert {:ok, %{model: "good/model", fallbacks: fallbacks}} =
+             PhoenixKitAI.Judging.judge(ep.uuid, {:text, "A caption."}, @criteria,
+               fallback_models: ["bad/model", "bad/model", "good/model"]
+             )
+
+    assert [%{model: @model, error: :api_error}, %{model: "bad/model", error: :api_error}] =
+             fallbacks
+
+    assert [@model, "bad/model", "good/model"] = Enum.map(bodies(), & &1["model"])
+  end
+
   test "Read text's language and instructions go into the prompt", %{ep: ep} do
     stub(fn _ -> answer(@read) end)
 

@@ -74,7 +74,7 @@ defmodule PhoenixKitAI.AutomationNodes do
     type: :boolean,
     default: false,
     help:
-      "Asks the model to answer without thinking first: a reasoning model (DeepSeek, Qwen…) can otherwise think at length, and every token of it is paid. Works on OpenRouter and Anthropic connections; another provider may ignore it or refuse the request."
+      "Asks the model to answer without thinking first: a reasoning model (DeepSeek, Qwen…) can otherwise think at length, and every token of it is paid. Works on OpenRouter, Anthropic, DeepSeek and Z.ai connections, where the model can answer without thinking; another provider may ignore it or refuse the request."
   }
   @example_schema %{
     "type" => "object",
@@ -492,7 +492,7 @@ defmodule PhoenixKitAI.AutomationNodes do
           %{
             @reasoning_off
             | help:
-                "For a model that hears through chat (Gemini, GPT-4o audio, every model on OpenRouter): asks it to answer without thinking first. Works on OpenRouter connections; another provider may ignore it or refuse the request. A speech-to-text model (Whisper) is not sent it."
+                "For a model that hears through chat (Gemini, GPT-4o audio, every model on OpenRouter): asks it to answer without thinking first. Works on OpenRouter and DeepSeek connections; another provider may ignore it or refuse the request. A speech-to-text model (Whisper) is not sent it."
           }
         ],
         sample: %{"text" => "Hello and welcome.", "language" => "en"}
@@ -751,11 +751,10 @@ defmodule PhoenixKitAI.AutomationNodes do
           do: [retry_on: [:empty, :unexpected_reasoning], require_content: true],
           else: []
         ) ++
-        reasoning(s)
+        reasoning(s) ++ fallbacks(s)
 
     with :ok <- schema_given(s, schema, ctx),
-         {:ok, response} <-
-           Judging.complete_trying(s["endpoint"], messages, opts, fallback_models(s)),
+         {:ok, response} <- PhoenixKitAI.complete_trying(s["endpoint"], messages, opts),
          :ok <- fits_schema(response["json"], schema) do
       text =
         case PhoenixKitAI.Completion.extract_content(response) do
@@ -766,13 +765,6 @@ defmodule PhoenixKitAI.AutomationNodes do
       done(answer(text, response["json"], response["model"], schema), response_cost(response))
     end
     |> settle()
-  end
-
-  defp fallback_models(s) do
-    case fallbacks(s) do
-      [fallback_models: models] -> models
-      [] -> []
-    end
   end
 
   # The usage row's cost (priced whatever the provider reported), else the

@@ -661,7 +661,13 @@ defmodule PhoenixKitAI.Web.UsageRetentionTest do
         count_run(view, "requests", "5", "day")
 
       assert html =~ "Counting…"
-      assert has_element?(view, "#ai-retention-run-delete[disabled]")
+
+      # read from the submit's own page: the count may be done by the next render
+      assert [_] =
+               html
+               |> LazyHTML.from_document()
+               |> LazyHTML.query("#ai-retention-run-delete[disabled]")
+               |> Enum.to_list()
 
       render_async(view, @async_ms)
       assert has_element?(view, "#ai-retention-run-preview", "2 journal entries older than")
