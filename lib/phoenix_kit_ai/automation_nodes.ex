@@ -489,8 +489,27 @@ defmodule PhoenixKitAI.AutomationNodes do
             default: "{{ file_uuid }}"
           },
           %{key: "frames", label: "Frames", type: :integer, default: 8},
-          %{key: "width", label: "Frame width (pixels)", type: :integer, default: 640},
+          %{
+            key: "width",
+            label: "Frame width (pixels)",
+            type: :integer,
+            default: 640,
+            help: "The widest a frame may be; a narrower video keeps its own width."
+          },
           %{key: "audio", label: "Also the sound", type: :boolean, default: true},
+          %{
+            key: "audio_quality",
+            label: "Audio quality",
+            type: :select,
+            # A node saved before this setting existed has none and gets this.
+            default: "48k",
+            options: [
+              {"32 kbit/s (smaller, enough for speech)", "32k"},
+              {"48 kbit/s", "48k"},
+              {"64 kbit/s", "64k"}
+            ],
+            help: "The MP3's bitrate. Speech is mono at 16 kHz at any of them."
+          },
           %{
             key: "keep",
             label: "Keep frames and sound as",
@@ -957,7 +976,8 @@ defmodule PhoenixKitAI.AutomationNodes do
            PhoenixKitAI.Video.split(bytes,
              frames: s["frames"],
              width: s["width"],
-             audio: s["audio"] != false
+             audio: s["audio"] != false,
+             audio_bitrate: s["audio_quality"]
            ),
          {:ok, frames, audio} <- keep_media(keep(s, ctx), r, ctx) do
       {:ok, %{"frames" => frames, "audio" => audio, "duration" => Float.round(r.duration, 2)}}

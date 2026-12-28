@@ -11,11 +11,14 @@ defmodule PhoenixKitAI.Video do
       {:ok, %{frames: [data_url, ...], audio: data_url | nil, duration: seconds}} =
         PhoenixKitAI.Video.split(bytes, frames: 8, width: 640)
 
-  Options: `frames:` (1..32, default 8), `width:` (frame width in pixels,
-  default 640, height kept in proportion), `audio:` (default `true`; a video
+  Options: `frames:` (1..32, default 8), `width:` (the widest a frame may
+  be, in pixels, default 640: a narrower video keeps its own width, never
+  upscaled; height kept in proportion), `audio:` (default `true`; a video
   without sound gives `nil`; sound that could not be taken is
-  `{:error, {:audio_failed, reason}}`), `total_timeout:` (ms the frames may
-  take together, default 270 000), `audio_timeout:` (default 120 000).
+  `{:error, {:audio_failed, reason}}`), `audio_bitrate:` (the MP3's
+  bitrate, `"32k"`, `"48k"` or `"64k"`, default `"48k"`; speech is mono at
+  16 kHz either way), `total_timeout:` (ms the frames may take together,
+  default 270 000), `audio_timeout:` (default 120 000).
 
   Only real containers are opened (MP4/MOV, Matroska/WebM, AVI, MPEG-TS,
   FLV, Ogg and a few audio ones): a playlist is refused, and ffmpeg reads
@@ -141,19 +144,7 @@ defmodule PhoenixKitAI.Video do
     |> Enum.reduce_while([], fn i, acc ->
       at = duration * (i + 0.5) / n
 
-      args =
-        [
-          "-v",
-          "error",
-          "-protocol_whitelist",
-          "file",
-          "-ss",
-          :erlang.float_to_binary(at, decimals: 3)
-        ] ++
-          ["-i", path, "-frames:v", "1", "-vf", "scale=#{width}:-2", "-f", "image2"] ++
-          ["-c:v", "mjpeg", "-q:v", "4", "pipe:1"]
-
-      case run(ffmpeg(), args, opts) do
+      case run(ffmpeg(), frame_args(path, at, width), opts) do
         {:ok, jpeg} when byte_size(jpeg) > 0 ->
           {:cont, ["data:image/jpeg;base64," <> Base.encode64(jpeg) | acc]}
 
@@ -173,6 +164,39 @@ defmodule PhoenixKitAI.Video do
     end
   end
 
+  @doc false
+  # One frame at `at` seconds, at most `width` wide: the scale is
+  # `min(width, iw)`, so a video narrower than that keeps its own width
+  # (upscaling adds pixels a model pays for and sees nothing more in).
+  # The quotes keep the comma from splitting the filter graph; no shell is
+  # involved.
+  @spec frame_args(String.t(), float(), pos_integer()) :: [String.t()]
+  def frame_args(path, at, width) do
+    [
+      "-v",
+      "error",
+      "-protocol_whitelist",
+      "file",
+      "-ss",
+      :erlang.float_to_binary(at / 1, decimals: 3)
+    ] ++
+      ["-i", path, "-frames:v", "1", "-vf", "scale='min(#{width},iw)':-2", "-f", "image2"] ++
+      ["-c:v", "mjpeg", "-q:v", "4", "pipe:1"]
+  end
+
+  @bitrates ~w(32k 48k 64k)
+
+  @doc false
+  # The soundtrack as mono 16 kHz MP3 at `bitrate` (one of 32k, 48k, 64k;
+  # anything else is the default 48k).
+  @spec audio_args(String.t(), term()) :: [String.t()]
+  def audio_args(path, bitrate) do
+    bitrate = if bitrate in @bitrates, do: bitrate, else: "48k"
+
+    ~w(-v error -protocol_whitelist file -i) ++
+      [path] ++ ~w(-vn -ac 1 -ar 16000 -b:a #{bitrate} -f mp3 pipe:1)
+  end
+
   defp maybe_audio(path, %{audio?: true}, opts) do
     if Keyword.get(opts, :audio, true), do: audio(path, opts), else: {:ok, nil}
   end
@@ -181,9 +205,7 @@ defmodule PhoenixKitAI.Video do
 
   # The video has sound: a failure to take it is an error, not "no sound".
   defp audio(path, opts) do
-    args =
-      ~w(-v error -protocol_whitelist file -i) ++
-        [path] ++ ~w(-vn -ac 1 -ar 16000 -b:a 48k -f mp3 pipe:1)
+    args = audio_args(path, opts[:audio_bitrate])
 
     case run(ffmpeg(), args, Keyword.put(opts, :timeout, opts[:audio_timeout] || 120_000)) do
       {:ok, mp3} when byte_size(mp3) > 0 -> {:ok, "data:audio/mpeg;base64," <> Base.encode64(mp3)}
