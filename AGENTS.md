@@ -918,8 +918,21 @@ provided the API exposes `<base_url>/chat/completions` and `/models`.
   the setting existed has no value, and Automation's editor shows and stores
   the declared default, so a default of on would switch such a node's index to
   unit vectors on its next edit. The node reads only the effective setting,
-  so a step's override counts. `ai.chat` takes "Fallback models", tried
-  in turn on an error another model could avoid (`fallback_reason?/1`).
+  so a step's override counts. Every node that asks a chat or vision model
+  but Transcribe takes "Fallback models", tried in turn on an error another
+  model could avoid (`fallback_reason?/1`); `complete/3` has no
+  `fallback_models:`, so Ask a model and text-only Judge/Classify try them in
+  `Judging.complete_trying/5`.
+- **"Reasoning off"** (off by default) is on every node that asks a chat or
+  vision model: Describe, Judge, Classify, Tag image, Read text, Ask a model
+  and Transcribe (chat path only). It sends `reasoning_enabled: false` and
+  clears the endpoint's stored effort and thinking budget for the call (a
+  provider that takes no reasoning options, such as Bedrock Converse, sends
+  nothing). A vision call never applies the endpoint's stored reasoning, so
+  the node setting is its only switch. `describe_image/3` rotates on `:empty`
+  only, so an answer that reasons anyway is asked again only on the
+  `complete/3` paths (Ask a model with "Ask again", text-only Judge/Classify),
+  routed to another host on OpenRouter only.
 - **`translate_query/3`**: one cached chat call translating a search query
   (default into English, skipping printable ASCII for English); returns
   the query unchanged on any failure and never raises.
