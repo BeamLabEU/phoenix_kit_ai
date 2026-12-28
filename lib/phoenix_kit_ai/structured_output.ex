@@ -89,7 +89,9 @@ defmodule PhoenixKitAI.StructuredOutput do
 
   # Balanced reasoning blocks only (as `PhoenixKitAI.Translation` strips
   # them): an unclosed one is left, it may be the answer.
-  @reasoning_block ~r{<\s*(think|thinking|reasoning|thought)\s*>.*?<\s*/\s*\1\s*>}is
+  # Only a block the answer starts with: one inside a JSON string value is
+  # the answer's own text.
+  @reasoning_block ~r{\A\s*<\s*(think|thinking|reasoning|thought)\s*>.*?<\s*/\s*\1\s*>}is
 
   @doc """
   Parses the model's text as a JSON object (or array): the whole text

@@ -333,9 +333,12 @@ defmodule PhoenixKitAI.Components.AITranslate.FormGlue do
     }
 
     case Translations.enqueue_all_missing(base, targets) do
-      {:ok, %{in_flight: [_ | _] = in_flight, errors: errors}} ->
+      {:ok, %{in_flight: [_ | _] = in_flight, errors: errors} = result} ->
+        # Only the languages this call started are its own: a conflict is
+        # another tab's job, tracked but never applied to this form.
         socket
-        |> add_in_flight(in_flight, :own)
+        |> add_in_flight(in_flight)
+        |> add_in_flight(Map.get(result, :enqueued_langs, []), :own)
         |> bump_started(length(in_flight))
         |> dispatch_flash(in_flight, errors)
 

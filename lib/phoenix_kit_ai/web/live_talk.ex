@@ -83,7 +83,7 @@ defmodule PhoenixKitAI.Web.LiveTalk do
        item: item,
        # Another person's call, opened by a reader of everyone's history:
        # shown, never renamed or continued.
-       read_only: item != nil and session["may_change"] != true,
+       read_only: read_only?(item, session),
        partial: "",
        mic: <<>>,
        mic_start: nil,
@@ -606,6 +606,9 @@ defmodule PhoenixKitAI.Web.LiveTalk do
   defp put_clip(item, {:reply, i}, clip), do: Experiments.put_reply_audio(item, i, clip)
 
   defp last_turn(item), do: length(item.input["turns"] || []) - 1
+
+  defp read_only?(nil, _session), do: false
+  defp read_only?(_item, session), do: session["may_change"] != true
 
   defp save_label(%{assigns: %{read_only: true}} = socket, _label), do: socket
 

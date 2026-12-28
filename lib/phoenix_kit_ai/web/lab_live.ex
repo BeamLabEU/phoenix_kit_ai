@@ -68,13 +68,28 @@ defmodule PhoenixKitAI.Web.LabLive do
   # Like the chat page: recompute the gate and drop what is no longer allowed
   # — the open conversation (its words and audio) stays rendered otherwise,
   # and the panel keeps writing to it.
+  # The panel read its right to change the call at mount: a lost (or
+  # gained) right mounts it again, under another id.
+  defp recheck_change(socket, item) do
+    may = Lab.may_change?(socket, item)
+
+    if may == socket.assigns.may_change,
+      do: socket,
+      else:
+        assign(socket,
+          may_change: may,
+          own_item: nil,
+          panel_id: "live-talk-#{item.uuid}-#{if may, do: "rw", else: "ro"}"
+        )
+  end
+
   def phoenix_kit_scope_changed(socket) do
     socket = Lab.load_history(socket)
 
     case socket.assigns.item do
       %{} = item ->
         if Lab.may_see?(socket, item),
-          do: socket,
+          do: recheck_change(socket, item),
           else: socket |> assign(item: nil) |> panel_for(nil) |> push_patch(to: Lab.path(:live))
 
       _ ->

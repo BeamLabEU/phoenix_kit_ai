@@ -497,6 +497,8 @@ defmodule PhoenixKitAI.TranslationsTest do
       assert result.conflicts == 1
       assert result.enqueued == 2
       assert Enum.sort(result.in_flight) == Enum.sort(["de", "fr", "es"])
+      # The conflict ("de") is another dispatch's job, not this call's own.
+      assert Enum.sort(result.enqueued_langs) == ["es", "fr"]
 
       # "fr" and "es" genuinely got their own jobs — a real dedup bug (the
       # target_lang clause dropped from `job_in_flight?/1`) would have

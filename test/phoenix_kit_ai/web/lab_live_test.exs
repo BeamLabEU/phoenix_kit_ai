@@ -6,6 +6,7 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
   use PhoenixKitAI.LiveCase, async: false
 
   alias PhoenixKit.Users.Auth.Scope
+  alias PhoenixKit.Users.{Permissions, Roles}
 
   alias PhoenixKit.Test.Fixtures
 
@@ -305,10 +306,10 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
     reader = Fixtures.user_fixture()
 
     {:ok, role} =
-      PhoenixKit.Users.Roles.create_role(%{name: "Reader #{System.unique_integer([:positive])}"})
+      Roles.create_role(%{name: "Reader #{System.unique_integer([:positive])}"})
 
-    {:ok, _} = PhoenixKit.Users.Roles.assign_role(reader, role.name)
-    :ok = PhoenixKit.Users.Permissions.set_permissions(role.uuid, ["ai", "ai.view_usage"])
+    {:ok, _} = Roles.assign_role(reader, role.name)
+    :ok = Permissions.set_permissions(role.uuid, ["ai", "ai.view_usage"])
     endpoint = fixture_endpoint(%{provider: "xai", model: "grok-4", api_key: "xai-key"})
 
     {:ok, item} =

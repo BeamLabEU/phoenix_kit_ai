@@ -1021,11 +1021,12 @@ defmodule PhoenixKitAI.AutomationNodes do
              width: width,
              audio: s["audio"] != false,
              audio_bitrate: s["audio_quality"],
-             # Within the node's 300 s with the download and the probe: on
-             # Video's own defaults (270 s of frames, 120 s of sound) the
-             # engine killed the step first, leaving ffmpeg and the file.
-             total_timeout: 150_000,
-             audio_timeout: 60_000
+             # Within the node's 300 s with the download (60 s), the probe
+             # (60 s) and storing what was cut: on Video's own defaults (270 s
+             # of frames, 120 s of sound) the engine killed the step first,
+             # leaving ffmpeg and the file.
+             total_timeout: 110_000,
+             audio_timeout: 45_000
            )
            |> video_timeout(),
          {:ok, frames, audio} <- keep_media(keep(s, ctx), r, ctx) do
@@ -1272,9 +1273,16 @@ defmodule PhoenixKitAI.AutomationNodes do
     case blank(v) do
       nil -> {:ok, 0}
       n when is_number(n) and n >= 0 and n <= 1 -> {:ok, n}
-      n when is_binary(n) -> parsed_confidence(Float.parse(String.trim(n)))
+      n when is_binary(n) -> parsed_confidence(float_parse(String.trim(n)))
       _ -> invalid_setting("min_confidence")
     end
+  end
+
+  # `Float.parse/1` raises on a number past a float's range ("9" × 309).
+  defp float_parse(text) do
+    Float.parse(text)
+  rescue
+    ArgumentError -> :error
   end
 
   defp parsed_confidence({n, ""}), do: confidence_setting(n)

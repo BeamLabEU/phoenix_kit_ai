@@ -631,4 +631,25 @@ defmodule PhoenixKitAI.SweepFixesTest do
       refute Map.has_key?(response, "truncated")
     end
   end
+
+  describe "found reviewing the diff" do
+    test "a reasoning tag inside a JSON string value is the answer's own text" do
+      text = ~s({"text":"<think>literal</think>"})
+      assert StructuredOutput.parse(text, true) == {:ok, %{"text" => "<think>literal</think>"}}
+    end
+
+    test "a confidence past a float's range is an invalid setting, not a raise", %{ep: ep} do
+      assert {:error, {:fatal, {:invalid_setting, "min_confidence"}}} =
+               AutomationNodes.run_classify(
+                 %{},
+                 %{
+                   "endpoint" => ep.uuid,
+                   "text" => "a cat",
+                   "labels" => ["cat", "dog"],
+                   "min_confidence" => String.duplicate("9", 400)
+                 },
+                 @ctx
+               )
+    end
+  end
 end
