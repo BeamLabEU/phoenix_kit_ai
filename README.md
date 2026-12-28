@@ -29,6 +29,11 @@ auto-discovery by a parent Phoenix application.
 - **Admin UI** — one `AI` tab with six subtabs: Endpoints, Prompts,
   Lab, Usage (journal + retention), Tasks (limits, guard, blocks),
   and Reviews (AI results waiting for a person to confirm or reject)
+- **Judging and classifying** — `judge/4` scores images or text against
+  named criteria, `classify/4` picks labels from a fixed list
+- **Automation nodes** — steps for PhoenixKit Automation (describe, judge,
+  classify, tag, read text, ask, embed, transcribe, video frames), found by
+  it with no setup
 - **Dynamic model selector** — Models auto-load from each provider's
   `/models` endpoint when an integration is picked, with a 10-second
   "still loading" hint and a retry button on transient failures
@@ -45,14 +50,14 @@ PhoenixKitAI requires PhoenixKit `>= 3.14.1 and < 4.0.0`.
 Add the Hex dependency to your Phoenix app's `mix.exs`.
 
 ```elixir
-{:phoenix_kit_ai, "~> 0.33"}
+{:phoenix_kit_ai, "~> 0.34"}
 ```
 
-For a new installation, run `mix deps.get`. When upgrading from 0.32,
+For a new installation, run `mix deps.get`. When upgrading from 0.33,
 update both packages with `mix deps.update phoenix_kit phoenix_kit_ai`.
 In either case, run `mix phoenix_kit.update` and apply the migrations
 before starting the server. PhoenixKitAI owns its database tables.
-The AI schema stays at V7 for this upgrade.
+The upgrade to 0.34 takes the AI schema from V7 to V8 (additive).
 
 - **Admin sidebar** — AI with subtabs for Endpoints, Prompts, Lab,
   Usage, Tasks, and Reviews
@@ -255,6 +260,22 @@ keep forever". Every usage row emits `[:phoenix_kit_ai, :request]`
 telemetry; the full contract is in
 `dev_docs/guides/spend-caps-and-caching.md`.
 
+### Selling AI use: your own credit check
+
+```elixir
+# config/config.exs
+config :phoenix_kit_ai,
+  call_policy: MyApp.AICredits,    # admit_ai_call/1, before every call that spends
+  usage_sinks: [MyApp.AICredits],  # handle_ai_usage/1, every usage row with its cost
+  unpriced_calls: :refuse          # no call whose cost nothing can tell
+```
+
+The policy sees who is calling (`user_uuid:` or `subject_key:`), the
+expected cost and what that person's running calls are expected to cost; its
+`{:error, reason}` comes back as `{:error, {:policy_refused, reason}}`. See
+`PhoenixKitAI.CallPolicy`. Calls in flight count toward the spend caps and
+task limits too, per node.
+
 ### AI tasks and the model check
 
 A module declares what it uses AI for, and what the model must be able to
@@ -423,7 +444,7 @@ is signalled once a day and blocks nothing.
 
 A person with `ai.manage` (or an Owner) blocks someone from a task on
 «AI → Tasks», from a flag or the person's row; the block lands on the
-task's `block_group` (the Playground and free-text tasks share
+task's `block_group` (the Lab and free-text tasks share
 `free_text`), and the person's calls are refused with
 `{:error, {:task_blocked, group}}` until it is lifted. Only an Owner blocks
 an Owner or lifts their block, and nobody but an Owner lifts their own. A
@@ -923,7 +944,7 @@ lib/
     migrations.ex                      # The module's own migration chain
     routes.ex                          # Admin sub-routes
     web/                               # Admin LiveViews: endpoints, endpoint_form, prompts,
-                                       # prompt_form, playground, usage, tasks, …
+                                       # prompt_form, lab, usage, tasks, …
 test/
   phoenix_kit_ai_test.exs              # Behaviour compliance tests
   phoenix_kit_ai/                      # Unit + integration tests (HTTP stubbed via Req.Test)
@@ -960,6 +981,10 @@ holds the rest:
 - **`phoenix_kit_ai_content_hashes`** — the last recorded content hash for
   each namespace and source key
 - **`phoenix_kit_ai_reviews`** — AI results awaiting review and their decisions
+- **`phoenix_kit_ai_experiments`**, **`phoenix_kit_ai_experiment_results`** —
+  the Lab's runs and conversations, and each model's answer. They are kept
+  until deleted in the Lab, whatever `capture_request_content` and the journal
+  retention say
 
 The request journal has indexes for task and subject lookups. Migrations
 build them inside a transaction, so usage writes wait during the build.

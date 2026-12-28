@@ -1,11 +1,56 @@
-## Unreleased
+## 0.34.0 - 2026-12-28
+
+**Migration V8: run `mix phoenix_kit.update` before starting the new code.** It is additive: a `video_input` flag on the capability snapshot and the tables of the new Lab (`phoenix_kit_ai_experiments`, `phoenix_kit_ai_experiment_results`). Until it has run the Lab does not work and the capability snapshot starts empty.
+
+Requires PhoenixKit core 3.14.1 or later (was 3.12.0): update the two together (`mix deps.update phoenix_kit phoenix_kit_ai`).
 
 ### Added
 
-- **ElevenLabs in `speak/3`.** An endpoint can use an ElevenLabs connection, and `PhoenixKitAI.speak/3` answers as it does for the other providers: audio, format and, with `with_timestamps: true`, the time of every character. New options `:voice_settings` and `:seed`; `:language` and `:speed` work here too. The endpoint form lists the models that speak and the account's voices, by language, with accent, gender and a sample; a key that may not read them leaves text fields. Cost is estimated per model, and the credits charged are kept in the request row. Works with core 3.13.0. See "ElevenLabs speech" in the README.
-- `Endpoint.speech_only?/1` and `Endpoint.chat_providers/0`. **`Endpoint.valid_providers/0` and `provider_options/0` now include providers that only speak**: a host that lists chat providers from them should call `chat_providers/0`.
+- **AI → Lab, in place of the Playground.** The old addresses still open it.
+  - *One-shot*: one message with any mix of images, video, audio and documents, sent to up to twelve models at once. Answers as text, JSON, scores by criteria or a format of your own, pictures and speech; attached images can be marked up; any run can be repeated or changed.
+  - *Conversation*: a chat with one model, which can be switched on the way. In Auto the model draws a picture when asked for one.
+  - *Live*: a voice call with xAI's voice agent, billed by the minute into the journal and held to the spend caps, with both sides' words and audio kept.
+  - Everything is kept in a history. **The history is kept whatever `capture_request_content` and the journal's retention say**, until a person deletes it.
+- **Nodes for `phoenix_kit_automation`** (`PhoenixKitAI.automation_nodes/0`): Describe, Judge, Classify, Tag, Read text, Ask a model, Embed, Video frames (needs `ffmpeg`) and Transcribe. A step's cost goes back to its run and the run's remaining budget caps the call. The nodes read any Storage file by uuid, so `automation.edit` and `automation.operate` are permissions for trusted staff.
+- **`judge/4` and `classify/4`**: scores by named criteria, with the totals computed here, and labels from a fixed list.
+- **For a site that sells AI use**: `config :phoenix_kit_ai, call_policy: MyApp.Policy` is asked before every call that spends; `usage_sinks:` hands a module of yours each row with its cost; `unpriced_calls: :refuse` refuses calls nothing can price; `check_spend/2` asks without a call. See "Selling AI use" in the README.
+- **Calls in flight count toward the spend caps and task limits** at their expected cost, so calls running at the same time no longer all pass on the same spend (per node).
+- **`retry_on: [:empty]`** on `complete/3` and the vision verbs asks again from another provider when an answer comes back empty; `require_content: true` turns an empty answer into `{:error, :empty_response}`.
+- **`speak/3` on OpenRouter**, through its speaking chat models (`openai/gpt-audio`, `gpt-audio-mini`). `answer: true` lets the model answer in its own voice. Every result carries `:cost`; these also carry `:transcript`.
+- **ElevenLabs in `speak/3`**: audio, format and, with `with_timestamps: true`, the time of every character. New options `:voice_settings` and `:seed`; `:language` and `:speed` work here too. The endpoint form lists the models that speak and the account's voices, by language, with accent, gender and a sample; a key that may not read them leaves text fields. Cost is estimated per model, and the credits charged are kept in the request row. See "ElevenLabs speech" in the README.
+- `credits/1`: what an OpenRouter key may still spend and the account's balance.
+- The endpoint form edits OpenRouter's routing: providers never to use, and "require every parameter".
+- `get_usage_stats/1` filters by `task:` and counts the calls nothing priced (`uncounted_count`).
+- A `video_input` capability; a `video_url` part needs it.
+- AI → Reviews is paged, and shows large payloads as a summary.
+- `Endpoint.speech_only?/1` and `Endpoint.chat_providers/0`.
 - New errors: `:voice_required`, `:voice_not_found`, `:speech_only_provider` (any verb but `speak/3` on such an endpoint) and `{:missing_permission, name}`.
 - `TtsPricing.cost/4` and `priced?/2` take the model.
+
+### Changed
+
+- **`Endpoint.valid_providers/0` and `provider_options/0` include providers that only speak.** A host that lists chat providers from them should call `chat_providers/0`.
+- **JSON is written by Elixir's built-in `JSON`, not Jason.** A struct of yours in a review's `payload` / `metadata`, a content hash's metadata or a `schema:` needs a `JSON.Encoder`; one with only a `Jason.Encoder` now raises.
+- **A call can no longer lift its endpoint's provider restrictions.** Ignored providers are joined, and the endpoint's `data_collection: "deny"`, `allow_fallbacks: false`, `require_parameters: true` and lower prices hold.
+- A task with requirements no longer offers or accepts an endpoint of a provider that only speaks (`Tasks.fitness/2`, `check_selection/2`): it is `:unfit`, not "unknown".
+- An endpoint's embedding `input_type` override counts for the role it names, and no longer replaces the other role's convention.
+- `Runs.ceiling/3` and `costs/2` refuse a `since:` / `until:` that is not a `DateTime`.
+- `record_prompt_usage/1` answers `{:error, {:prompt_error, :not_found}}` for a prompt that is gone.
+- Renaming a prompt keeps its slug, and the form warns about placeholders that are not variable names.
+- Dates and times on the AI pages follow the site's settings.
+
+### Fixed
+
+- A speech endpoint whose cost is known is no longer marked "Cost not counted".
+- A model with no priced call no longer has 30 days of the journal read on every call.
+- A speech stream that breaks halfway is an error, not a clipped recording.
+- A fallback model that is retired or unfit is passed over for the next, and the first model's error is the one returned.
+- A retry that fails at the provider hands back the answer before it.
+- Vision calls on Bedrock's Converse API no longer send the same refused request twice.
+- The endpoints list in Manual order shows every endpoint on one page, so a drag no longer ties positions between pages.
+- The Usage tab's live refresh keeps the rows brought in by "Load more", up to 25 pages.
+- A prompt's use count no longer loses parallel calls.
+- An unreadable spend cap is logged in every scope, not only the monthly one.
 
 ## 0.33.0 - 2026-12-12
 
