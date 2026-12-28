@@ -251,7 +251,12 @@ defmodule PhoenixKitAI.JudgingAndRotationTest do
 
       rows = rows(ep)
       assert length(rows) == 3
-      assert List.last(rows).metadata["answered_provider"] == "GoodHost"
+
+      # The answer's own row names the host that answered it — not List.last/1:
+      # the read orders by inserted_at alone, which is second-precision and
+      # ties for rows written within one second.
+      assert %{metadata: %{"answered_provider" => "GoodHost"}} =
+               Enum.find(rows, &(&1.uuid == response["request_uuid"]))
     end
 
     test "gives up after retry_on_attempts and require_content makes it an error" do
@@ -280,15 +285,21 @@ defmodule PhoenixKitAI.JudgingAndRotationTest do
 
       stub_sequence([reasoning, answer("ok", %{"provider" => "Quiet"})])
 
-      assert {:ok, _} =
+      assert {:ok, response} =
                PhoenixKitAI.complete(ep.uuid, [%{role: "user", content: "x"}],
                  retry_on: [:unexpected_reasoning],
                  reasoning_enabled: false
                )
 
-      [first, second] = rows(ep)
-      assert first.metadata["reasoning_tokens"] == 50
-      assert second.metadata["answered_provider"] == "Quiet"
+      rows = rows(ep)
+      assert length(rows) == 2
+
+      # By the answer's own row, not read order (inserted_at ties within a
+      # second): the retry answered, the first attempt reasoned.
+      assert %{metadata: %{"answered_provider" => "Quiet"}} =
+               Enum.find(rows, &(&1.uuid == response["request_uuid"]))
+
+      assert Enum.any?(rows, &(&1.metadata["reasoning_tokens"] == 50))
     end
 
     test "unexpected reasoning is not paid for again when no other host can be asked" do

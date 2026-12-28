@@ -492,7 +492,7 @@ defmodule PhoenixKitAI.AutomationNodes do
           %{
             @reasoning_off
             | help:
-                "For a model that hears through chat (Gemini, GPT-4o audio, every model on OpenRouter): asks it to answer without thinking first. Works on OpenRouter and DeepSeek connections; another provider may ignore it or refuse the request. A speech-to-text model (Whisper) is not sent it."
+                "For a model that hears through chat (Gemini, GPT-4o audio, every model on OpenRouter): asks it to answer without thinking first. Works on OpenRouter, Anthropic, DeepSeek and Z.ai connections, where the model can answer without thinking; another provider may ignore it or refuse the request. A speech-to-text model (Whisper) is not sent it."
           }
         ],
         sample: %{"text" => "Hello and welcome.", "language" => "en"}
