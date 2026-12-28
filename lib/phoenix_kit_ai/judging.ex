@@ -22,12 +22,16 @@ defmodule PhoenixKitAI.Judging do
          description: "Balance, framing, use of space", weight: 2},
        "lighting"]
 
-  `key` is how the score comes back (derived from the name when missing),
+  `key` is how the score comes back (derived from the name when missing; a
+  name with letters that have no ASCII form — another script, or ß and the
+  like — gets `criterion_1`, `criterion_2`, … by its place in the list, so
+  give those a key of your own to rely on),
   `scale` defaults to `{1, 10}`, `weight` to 1. `criteria(:photography)` is
   the eight-criterion set of the BANK's 2025 rating test.
 
   Every option of the underlying verb passes through (`model:`, `provider:`,
-  `temperature:`, `run:`, `step:`, `fallback_models:`, `source:` …).
+  `temperature:`, `run:`, `step:`, `source:` …); `fallback_models:` only for
+  subjects with images, as `complete/3` has none.
   """
 
   @photography [
@@ -193,7 +197,8 @@ defmodule PhoenixKitAI.Judging do
   defp normalize_criteria([]), do: {:error, {:invalid_criteria, :empty}}
 
   defp normalize_criteria(list) do
-    criteria = Enum.map(list, &criterion/1)
+    criteria =
+      list |> Enum.with_index(1) |> Enum.map(fn {given, place} -> criterion(given, place) end)
 
     cond do
       Enum.any?(criteria, &match?({:error, _}, &1)) ->
@@ -207,11 +212,11 @@ defmodule PhoenixKitAI.Judging do
     end
   end
 
-  defp criterion(name) when is_binary(name), do: criterion(%{name: name})
+  defp criterion(name, place) when is_binary(name), do: criterion(%{name: name}, place)
 
-  defp criterion(%{} = map) do
+  defp criterion(%{} = map, place) do
     name = get(map, :name) || get(map, :key)
-    key = get(map, :key) || slug(name)
+    key = get(map, :key) || derived_key(name, place)
     {low, high} = scale(get(map, :scale))
     weight = get(map, :weight) || 1
 
@@ -233,7 +238,7 @@ defmodule PhoenixKitAI.Judging do
     end
   end
 
-  defp criterion(other), do: {:error, {:not_a_criterion, other}}
+  defp criterion(other, _place), do: {:error, {:not_a_criterion, other}}
 
   defp criterion_problem(name, _key, _scale, _weight) when not is_binary(name) or name == "",
     do: :no_name
@@ -465,10 +470,19 @@ defmodule PhoenixKitAI.Judging do
 
   defp get(map, key), do: Map.get(map, key) || Map.get(map, Atom.to_string(key))
 
-  defp slug(nil), do: nil
+  # ASCII, since a strict schema may take no other property name. A name with
+  # letters that have no ASCII form would lose them (and collide with its
+  # neighbour), so its place in the list names it.
+  defp derived_key(name, place) when is_binary(name) do
+    plain = name |> String.normalize(:nfd) |> String.replace(~r/\p{Mn}/u, "") |> String.downcase()
+    slug = plain |> String.replace(~r/[^a-z0-9]+/u, "_") |> String.trim("_")
 
-  defp slug(name),
-    do: name |> String.downcase() |> String.replace(~r/[^a-z0-9]+/u, "_") |> String.trim("_")
+    if slug == "" or String.match?(plain, ~r/(?![a-z])\p{L}/u),
+      do: "criterion_#{place}",
+      else: slug
+  end
+
+  defp derived_key(_name, _place), do: nil
 
   defp number(n) when is_number(n), do: n
 

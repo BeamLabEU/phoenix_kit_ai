@@ -178,7 +178,7 @@ defmodule PhoenixKitAI.Experiments do
 
   # Not started: every model is told so, and the experiment is done.
   defp started(exp, _error) do
-    finish(exp, "Could not be started, try again")
+    close(exp, "Could not be started, try again")
     {:ok, get(exp.uuid)}
   end
 
@@ -726,7 +726,9 @@ defmodule PhoenixKitAI.Experiments do
 
     outcome =
       with {:ok, endpoint} <- endpoint_for(r, exp),
-           :ok <- media_ok(List.flatten(media)),
+           # Only this message's files must be there: one deleted from an
+           # earlier message must not end the conversation.
+           :ok <- media_ok(List.last(media) || []),
            :ok <- accepts(endpoint, r.model, List.last(media) || [], chat_check_key(exp)) do
         chat_call(exp, r, endpoint, turns, media, opts)
       end
@@ -1112,10 +1114,17 @@ defmodule PhoenixKitAI.Experiments do
 
   # A message with no picture of its own changes the model's last picture
   # ("now make it yellow"): its pictures are read back from the library.
-  defp last_pictures(_r, turn) when turn < 0, do: []
-
+  # The newest reply up to that message that has any: words may have been
+  # exchanged since.
   defp last_pictures(r, turn) do
-    for kept <- (reply_to(r, turn) || %{})["images"] || [],
+    replies = get_in(r.output_json || %{}, ["replies"]) || []
+
+    newest =
+      replies
+      |> Enum.filter(&(&1["turn"] <= turn and match?([_ | _], &1["images"])))
+      |> Enum.max_by(& &1["turn"], fn -> %{} end)
+
+    for kept <- newest["images"] || [],
         {:ok, bytes, type} <- [files().read(kept)],
         do: %{data: bytes, content_type: type}
   end
@@ -1123,7 +1132,7 @@ defmodule PhoenixKitAI.Experiments do
   # A speaking model (openai/gpt-audio…) answers in its own voice, in one
   # call: text only, the conversation written into its message.
   defp chat_spoken(exp, r, endpoint, turns, media, call_opts) do
-    if List.flatten(media) != [] do
+    if (List.last(media) || []) != [] do
       {:skip, "A speaking model answers text only"}
     else
       opts =
@@ -1228,6 +1237,12 @@ defmodule PhoenixKitAI.Experiments do
   def source_endpoint(uuid, _model) when is_binary(uuid), do: PhoenixKitAI.get_endpoint(uuid)
   def source_endpoint(_source, _model), do: nil
 
+  # The voices offered are OpenAI's; a speech-only provider (ElevenLabs) knows
+  # none of them and reads in its endpoint's default voice.
+  defp put_reader_voice(opts, %Endpoint{provider: provider}, voice) do
+    if Endpoint.speech_only?(provider), do: opts, else: put_text(opts, :voice, voice)
+  end
+
   defp maybe_speak_reply(
          %{output: text} = answer,
          %{input: input} = exp,
@@ -1254,7 +1269,7 @@ defmodule PhoenixKitAI.Experiments do
       call_opts
       |> Keyword.drop([:max_tokens, :temperature, :model])
       |> Keyword.put(:step, to_string(call_opts[:step]) <> ":voice")
-      |> put_text(:voice, input["voice"])
+      |> put_reader_voice(endpoint, input["voice"])
 
     with {:ok, spoken} <- PhoenixKitAI.speak(%{endpoint | model: model}, text, opts),
          {:ok, kept} <- keep_audio(spoken, exp, call_opts[:user_uuid]) do
@@ -1280,18 +1295,29 @@ defmodule PhoenixKitAI.Experiments do
     |> Enum.zip(media)
     |> Enum.with_index()
     |> Enum.flat_map(fn {{turn, turn_media}, i} ->
-      parts = [
-        Parts.text(turn["text"] || "")
-        | for({:ok, a, bytes, type} <- turn_media, do: Parts.media(bytes, type, a["name"]))
-      ]
+      parts =
+        for(
+          {:ok, a, bytes, type} <- turn_media,
+          do: Parts.media(bytes, type, a["name"])
+        )
 
-      user = %{"role" => "user", "content" => parts}
+      text =
+        if blank?(turn["text"]) and parts == [],
+          do: "(a file that is no longer available)",
+          else: turn["text"]
+
+      user = %{"role" => "user", "content" => with_text(text, parts)}
 
       case said(reply_to(r, i)) do
         nil -> [user]
         words -> [user, %{"role" => "assistant", "content" => words}]
       end
     end)
+  end
+
+  # A message of files alone has no text part: Anthropic refuses an empty one.
+  defp with_text(text, parts) do
+    if blank?(text) and parts != [], do: parts, else: [Parts.text(text || "") | parts]
   end
 
   defp reply_entry({:ok, map}, elapsed) do
@@ -1365,15 +1391,15 @@ defmodule PhoenixKitAI.Experiments do
   end
 
   # A model still "running" here never answered: it gets an error reply.
-  defp safe_finish_turn(exp) do
+  defp safe_finish_turn(exp, unanswered \\ "No answer") do
     turn = length(exp.input["turns"] || []) - 1
 
     for r <- repo().all(from(r in Result, where: r.experiment_uuid == ^exp.uuid)),
         r.status == "running" do
-      add_reply(r, %{"error" => "No answer"}, turn)
+      add_reply(r, %{"error" => unanswered}, turn)
     end
 
-    finish(exp, "No answer")
+    finish(exp, unanswered)
   rescue
     e ->
       Logger.error(
@@ -1444,8 +1470,12 @@ defmodule PhoenixKitAI.Experiments do
 
     from(e in Experiment, where: e.status == "running" and e.updated_at < ^cutoff)
     |> repo().all()
-    |> Enum.each(&finish(&1, "Interrupted"))
+    |> Enum.each(&close(&1, "Interrupted"))
   end
+
+  # A chat shows a message's failure in its reply, a run in its result.
+  defp close(%Experiment{kind: "chat"} = chat, why), do: safe_finish_turn(chat, why)
+  defp close(run, why), do: finish(run, why)
 
   defp finish(exp, unanswered) do
     results = repo().all(from(r in Result, where: r.experiment_uuid == ^exp.uuid))
@@ -1712,7 +1742,7 @@ defmodule PhoenixKitAI.Experiments do
         call_opts
         |> Keyword.drop([:max_tokens, :temperature, :model])
         |> Keyword.put(:step, to_string(call_opts[:step]) <> ":voice")
-        |> put_text(:voice, input["voice"])
+        |> put_reader_voice(endpoint, input["voice"])
 
       json = if is_map(answer[:json]), do: answer[:json], else: %{}
 
@@ -1829,10 +1859,11 @@ defmodule PhoenixKitAI.Experiments do
   defp real_call(mode, exp, endpoint, media, call_opts) do
     input = exp.input || %{}
 
-    parts = [
-      Parts.text(input["message"] || "")
-      | for({:ok, a, bytes, type} <- media, do: Parts.media(bytes, type, a["name"]))
-    ]
+    parts =
+      with_text(
+        input["message"],
+        for({:ok, a, bytes, type} <- media, do: Parts.media(bytes, type, a["name"]))
+      )
 
     system = with_format(input["system"], mode, input["format"])
     messages = system_message(system) ++ [%{"role" => "user", "content" => parts}]

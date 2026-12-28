@@ -308,6 +308,55 @@ defmodule PhoenixKitAI.TTSTest do
       assert {:ok, %{format: "wav"}} = PhoenixKitAI.speak(ep.uuid, "Bonjour")
     end
 
+    test "a speech stream that fails halfway is an error, not a clipped recording" do
+      piece = %{"choices" => [%{"delta" => %{"audio" => %{"data" => Base.encode64(@pcm)}}}]}
+      error = %{"error" => %{"code" => 502, "message" => "Provider disconnected"}}
+      body = Enum.map_join([piece, error], "", &"data: #{JSON.encode!(&1)}\n\n")
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        conn
+        |> Plug.Conn.put_resp_content_type("text/event-stream")
+        |> Plug.Conn.send_resp(200, body)
+      end)
+
+      ep = endpoint_fixture(%{provider: "openrouter", model: "openai/gpt-audio-mini"})
+
+      assert {:error, {:api_error, 502}} = PhoenixKitAI.speak(ep.uuid, "Bonjour")
+    end
+
+    test "a stream error that is not a map still ends the call, audio before it included" do
+      piece = %{"choices" => [%{"delta" => %{"audio" => %{"data" => Base.encode64(@pcm)}}}]}
+
+      body =
+        Enum.map_join(
+          [piece, %{"error" => "Provider disconnected"}],
+          "",
+          &"data: #{JSON.encode!(&1)}\n\n"
+        )
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        conn
+        |> Plug.Conn.put_resp_content_type("text/event-stream")
+        |> Plug.Conn.send_resp(200, body)
+      end)
+
+      ep = endpoint_fixture(%{provider: "openrouter", model: "openai/gpt-audio-mini"})
+
+      assert {:error, {:api_error, 502}} = PhoenixKitAI.speak(ep.uuid, "Bonjour")
+    end
+
+    test "a whole-body error that is not a map is classified, not :invalid_audio_response" do
+      Req.Test.stub(__MODULE__, fn conn ->
+        conn
+        |> Plug.Conn.put_resp_content_type("application/json")
+        |> Plug.Conn.send_resp(200, JSON.encode!(%{"error" => "Overloaded"}))
+      end)
+
+      ep = endpoint_fixture(%{provider: "openrouter", model: "openai/gpt-audio-mini"})
+
+      assert {:error, {:api_error, 502}} = PhoenixKitAI.speak(ep.uuid, "Bonjour")
+    end
+
     test "an explicit caller voice overrides the stored default" do
       Req.Test.stub(__MODULE__, fn conn ->
         {:ok, raw, conn} = Plug.Conn.read_body(conn)

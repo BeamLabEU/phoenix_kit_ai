@@ -15,7 +15,8 @@ defmodule PhoenixKitAI.Realtime.Talk do
     * `{:talk, :ready}` — the session is configured
     * `{:talk, :audio, base64}` — a piece of the agent's speech
     * `{:talk, :reply_delta, text}` / `{:talk, :reply_done, text}` — what it says
-    * `{:talk, :heard, text}` — what the person said, transcribed
+    * `{:talk, :heard, text}` — what the person said, transcribed; `""` when
+      a stretch of speech held no words (a cough) or could not be transcribed
     * `{:talk, :speech_started}` — the person started speaking (stop playback)
     * `{:talk, :speech_stopped}` — the person stopped speaking
     * `{:talk, :response_done}`
@@ -28,7 +29,9 @@ defmodule PhoenixKitAI.Realtime.Talk do
   Runs under `PhoenixKitAI.Realtime.Supervisor`, `restart: :temporary`,
   like `PhoenixKitAI.Realtime.Session`: the WebSocket links to this
   process, and the LiveView is monitored, so the connection closes when the
-  page goes. This process itself runs no task and writes no usage row: the
+  page goes. A connection xAI drops ends the call: the client library would
+  connect again, but to a new session without the instructions, the voice or
+  anything said so far. This process itself runs no task and writes no usage row: the
   page (`Web.LiveTalk`) bills each stretch as the `ai.playground` task and
   checks the spend there, while the module switch is checked on every piece
   of audio sent here (`enabled?:`).
@@ -117,7 +120,10 @@ defmodule PhoenixKitAI.Realtime.Talk do
     do: text(event["transcript"], &{:reply_done, &1})
 
   def translate(%{"type" => "conversation.item.input_audio_transcription.completed"} = event),
-    do: text(event["transcript"], &{:heard, &1})
+    do: text(event["transcript"], &{:heard, &1}) || {:heard, ""}
+
+  def translate(%{"type" => "conversation.item.input_audio_transcription.failed"}),
+    do: {:heard, ""}
 
   def translate(%{"type" => "error"} = event), do: {:error, error_message(event)}
   def translate(%{"type" => type}) when is_map_key(@plain, type), do: Map.fetch!(@plain, type)
@@ -139,11 +145,15 @@ defmodule PhoenixKitAI.Realtime.Talk do
 
     with {:ok, ws_pid} <- realtime_module.connect_realtime(connect_opts),
          :ok <- send_event(realtime_module, ws_pid, session_update(opts)) do
+      # Linked, but a link says nothing when the socket ends normally.
+      Process.monitor(ws_pid)
+
       {:ok,
        %{
          live_view_pid: live_view_pid,
          realtime_module: realtime_module,
          ws_pid: ws_pid,
+         opened: MapSet.new(),
          on_orphan: nil,
          billed_at: nil,
          enabled?: Keyword.get(opts, :enabled?, &PhoenixKitAI.enabled?/0)
@@ -178,7 +188,36 @@ defmodule PhoenixKitAI.Realtime.Talk do
   def handle_cast(:close, state), do: stop(state)
 
   @impl true
-  def handle_info({:event, event}, state) do
+  def handle_info({:event, %{"type" => type} = event}, state)
+      when type in ["session.created", "conversation.created"] do
+    # A second one is a second session: the socket was dropped and opened again.
+    if MapSet.member?(state.opened, type) do
+      close_socket(state)
+      {:stop, {:shutdown, :reconnected}, state}
+    else
+      relay(event, %{state | opened: MapSet.put(state.opened, type)})
+    end
+  end
+
+  def handle_info({:event, event}, state), do: relay(event, state)
+
+  def handle_info({:DOWN, _ref, :process, pid, _reason}, %{live_view_pid: pid} = state) do
+    if state.on_orphan && state.billed_at, do: orphaned(state)
+    stop(state)
+  end
+
+  def handle_info({:DOWN, _ref, :process, pid, _reason}, %{ws_pid: pid} = state),
+    do: {:stop, {:shutdown, :disconnected}, state}
+
+  def handle_info(msg, state) do
+    Logger.debug(fn ->
+      "[PhoenixKitAI.Realtime.Talk] unhandled handle_info: #{MessageShape.describe(msg)}"
+    end)
+
+    {:noreply, state}
+  end
+
+  defp relay(event, state) do
     case translate(event) do
       nil ->
         Logger.debug(fn -> "[PhoenixKitAI.Realtime.Talk] event #{event_type(event)}" end)
@@ -192,19 +231,6 @@ defmodule PhoenixKitAI.Realtime.Talk do
     {:noreply, if(ready?, do: %{state | billed_at: now()}, else: state)}
   end
 
-  def handle_info({:DOWN, _ref, :process, pid, _reason}, %{live_view_pid: pid} = state) do
-    if state.on_orphan && state.billed_at, do: orphaned(state)
-    stop(state)
-  end
-
-  def handle_info(msg, state) do
-    Logger.debug(fn ->
-      "[PhoenixKitAI.Realtime.Talk] unhandled handle_info: #{MessageShape.describe(msg)}"
-    end)
-
-    {:noreply, state}
-  end
-
   # A failed write must not keep the connection open.
   defp orphaned(state) do
     state.on_orphan.(max(now() - state.billed_at, 0))
@@ -216,8 +242,14 @@ defmodule PhoenixKitAI.Realtime.Talk do
   defp now, do: System.monotonic_time(:millisecond)
 
   defp stop(state) do
-    state.realtime_module.close(state.ws_pid)
+    close_socket(state)
     {:stop, :normal, state}
+  end
+
+  defp close_socket(state) do
+    state.realtime_module.close(state.ws_pid)
+  catch
+    :exit, _already_gone -> :ok
   end
 
   defp ai_on?(%{enabled?: enabled?}), do: enabled?.() == true
@@ -234,6 +266,10 @@ defmodule PhoenixKitAI.Realtime.Talk do
 
         {:error, :send_failed}
     end
+  catch
+    # The socket is gone. Its exit carries the frame (the person's voice), and
+    # uncaught it would be printed in this process's crash report.
+    :exit, _reason -> {:error, :send_failed}
   end
 
   defp delta(%{"delta" => d}, fun) when is_binary(d) and d != "", do: fun.(d)

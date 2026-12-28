@@ -57,7 +57,7 @@ defmodule PhoenixKitAI.Web.LiveTalk do
     {endpoints, _} = AI.list_endpoints(enabled: true, page: 1, page_size: 100)
     endpoints = Enum.filter(endpoints, &Endpoint.realtime_voice_capable?(&1.provider))
     user = value(session, "user_uuid")
-    item = load_item(value(session, "item_uuid"), user)
+    item = load_item(value(session, "item_uuid"))
     input = (item && item.input) || %{}
     endpoint = pick_endpoint(endpoints, item)
 
@@ -165,6 +165,11 @@ defmodule PhoenixKitAI.Web.LiveTalk do
   # ── the session's messages ───────────────────────────────────────────
 
   @impl true
+  # The session can be updated again mid-call: the call and its bill go on.
+  def handle_info({:talk, :ready}, %{assigns: %{call_started: started}} = socket)
+      when is_integer(started),
+      do: {:noreply, socket}
+
   def handle_info({:talk, :ready}, socket) do
     Process.send_after(self(), {:bill, socket.assigns.talk_ref}, @bill_every_ms)
 
@@ -217,6 +222,11 @@ defmodule PhoenixKitAI.Web.LiveTalk do
 
     {:noreply, assign(socket, partial: "")}
   end
+
+  # Speech without words: its stretch of the microphone is dropped, or every
+  # later message would get the clip of the one before it.
+  def handle_info({:talk, {:heard, ""}}, socket),
+    do: {:noreply, assign(socket, mic_segments: Enum.drop(socket.assigns.mic_segments, 1))}
 
   def handle_info({:talk, {:heard, text}}, socket) do
     {clip, socket} = take_mic_segment(socket)
@@ -613,16 +623,15 @@ defmodule PhoenixKitAI.Web.LiveTalk do
     end
   end
 
-  defp load_item(nil, _user), do: nil
+  defp load_item(nil), do: nil
 
-  defp load_item(uuid, user) do
+  # Who may see it was decided by the page that renders this one
+  # (`Lab.visible/2`; the session is signed): its owner, an Owner, or a
+  # holder of `ai.view_usage`.
+  defp load_item(uuid) do
     case Experiments.get(uuid) do
-      %{kind: "chat", input: %{"live" => true}, user_uuid: owner} = item
-      when owner == user or is_nil(owner) ->
-        item
-
-      _ ->
-        nil
+      %{kind: "chat", input: %{"live" => true}} = item -> item
+      _ -> nil
     end
   end
 

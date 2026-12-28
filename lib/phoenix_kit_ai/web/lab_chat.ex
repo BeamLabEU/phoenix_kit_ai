@@ -75,9 +75,10 @@ defmodule PhoenixKitAI.Web.LabChat do
 
       %{kind: "chat"} = chat ->
         socket =
-          if socket.assigns.watching == chat.uuid,
-            do: socket,
-            else: assign(socket, setup: setup_from(chat), switch_pending: nil)
+          if socket.assigns.watching == chat.uuid and
+               match?(%{uuid: uuid} when uuid == chat.uuid, socket.assigns.chat),
+             do: socket,
+             else: assign(socket, setup: setup_from(chat), switch_pending: nil)
 
         {:noreply, socket |> watch(chat.uuid) |> assign(chat: chat, error: nil)}
 
@@ -280,7 +281,10 @@ defmodule PhoenixKitAI.Web.LabChat do
 
   defp maybe_save_title(%{assigns: %{chat: %{} = chat}} = socket, %{"label" => label})
        when is_binary(label) do
-    with true <- String.trim(label) != String.trim(chat.label || ""),
+    # Only a title typed here: the box can hold an older one than the chat
+    # (renamed in another tab), and every event of the form carries it.
+    with true <- String.trim(label) != String.trim(socket.assigns.setup["label"] || ""),
+         true <- String.trim(label) != String.trim(chat.label || ""),
          true <- Lab.may_see?(socket, chat),
          {:ok, chat} <- Experiments.update_meta(chat, %{"label" => label}) do
       socket |> assign(chat: chat) |> Lab.load_history()
@@ -682,7 +686,7 @@ defmodule PhoenixKitAI.Web.LabChat do
               <Lab.source_select
                 name="switch[source]"
                 value={@switch_pending || Lab.source_value(chat_target(@chat))}
-                endpoints={@endpoints}
+                endpoints={Lab.answering_endpoints(@endpoints)}
                 connections={@connections}
                 disabled={busy?(@chat)}
                 class="select select-xs select-bordered max-w-44"
@@ -867,10 +871,12 @@ defmodule PhoenixKitAI.Web.LabChat do
               </div>
               <span class="text-xs opacity-70 basis-full" id="lab-chat-reply-hint">{reply_hint(@setup, @chat)}</span>
             </div>
+            <p :for={err <- upload_errors(@uploads.media)} class="text-xs text-error">{Lab.upload_error(err)}</p>
             <div :if={@attachments != [] or @uploads.media.entries != []} class="flex flex-wrap gap-2">
               <div :for={entry <- @uploads.media.entries} class="flex items-center gap-2 text-xs rounded-box border border-base-300 px-2 py-1">
                 <progress class="progress progress-primary w-24" value={entry.progress} max="100"></progress>
                 <span class="truncate max-w-40">{entry.client_name}</span>
+                <span :for={err <- upload_errors(@uploads.media, entry)} class="text-error">{Lab.upload_error(err)}</span>
                 <button type="button" class="btn btn-ghost btn-xs btn-square" phx-click="cancel_upload" phx-value-ref={entry.ref} aria-label={gettext("Remove")}>×</button>
               </div>
               <div :for={{a, i} <- Enum.with_index(@attachments)} class="flex items-center gap-2 rounded-box border border-base-300 pl-1 pr-1 py-1 bg-base-200/40">

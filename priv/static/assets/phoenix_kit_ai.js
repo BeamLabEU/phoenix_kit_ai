@@ -49,6 +49,12 @@ window.PhoenixKitAIHooks = (function () {
       this.handleEvent("talk-stopped", () => this.stop());
     },
 
+    // The call ends with the page's process, whether or not the page comes
+    // back: the microphone must not stay on, nor block the next Start.
+    disconnected() {
+      this.stop();
+    },
+
     destroyed() {
       this.gone = true;
       this.el.removeEventListener("click", this._onClick);
@@ -496,6 +502,10 @@ window.PhoenixKitAIHooks = (function () {
   // nothing sent anywhere. The button names the element holding the words
   // (`data-speak-from`, an id); a second click, or another reply's button,
   // stops it. A browser without speech synthesis hides the button.
+  // Which button is speaking is kept here, not in its attributes: a patch of
+  // the chat (a reply arriving) puts the server's `aria-pressed` back.
+  let speaking = null;
+
   const PhoenixKitAISpeak = {
     mounted() {
       if (!("speechSynthesis" in window)) {
@@ -504,36 +514,45 @@ window.PhoenixKitAIHooks = (function () {
       }
       this.onClick = () => {
         const synth = window.speechSynthesis;
-        const speaking = this.el.getAttribute("aria-pressed") === "true";
+        const before = speaking && speaking.hook;
+        speaking = null;
         synth.cancel();
-        document
-          .querySelectorAll("[data-pk-ai-speaking]")
-          .forEach((b) => {
-            b.removeAttribute("data-pk-ai-speaking");
-            b.setAttribute("aria-pressed", "false");
-          });
-        if (speaking) return;
+        if (before) before.show();
+        if (before === this) return;
         const from = document.getElementById(this.el.dataset.speakFrom);
         const text = from ? from.innerText.trim() : "";
         if (!text) return;
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.lang = document.documentElement.lang || "en";
         const done = () => {
-          this.el.removeAttribute("data-pk-ai-speaking");
-          this.el.setAttribute("aria-pressed", "false");
+          // The end of an utterance another click has replaced says nothing.
+          if (speaking && speaking.utterance === utterance) speaking = null;
+          this.show();
         };
         utterance.onend = done;
         utterance.onerror = done;
-        this.el.setAttribute("data-pk-ai-speaking", "");
-        this.el.setAttribute("aria-pressed", "true");
+        speaking = { hook: this, utterance };
+        this.show();
         synth.speak(utterance);
       };
       this.el.addEventListener("click", this.onClick);
     },
 
+    updated() {
+      this.el.hidden = !("speechSynthesis" in window);
+      this.show();
+    },
+
+    show() {
+      const on = !!speaking && speaking.hook === this;
+      this.el.toggleAttribute("data-pk-ai-speaking", on);
+      this.el.setAttribute("aria-pressed", on ? "true" : "false");
+    },
+
     destroyed() {
       if (this.onClick) this.el.removeEventListener("click", this.onClick);
-      if (this.el.hasAttribute("data-pk-ai-speaking") && "speechSynthesis" in window) {
+      if (speaking && speaking.hook === this) {
+        speaking = null;
         window.speechSynthesis.cancel();
       }
     },

@@ -645,8 +645,9 @@ defmodule PhoenixKitAI.Completion do
   # said, the cost, or the error the stream carried.
   def stream_audio(body, start_time, label) when is_binary(body) do
     case Json.decode(body) do
-      # An error answered whole, not streamed (no credits, a bad model).
-      {:ok, %{"error" => error}} when is_map(error) ->
+      # An error answered whole, not streamed (no credits, a bad model), whatever
+      # shape its value has (`error_code/1` classifies a non-map as a 502).
+      {:ok, %{"error" => error}} ->
         error_in_body(error_code(error), body, [], label)
 
       _ ->
@@ -676,6 +677,11 @@ defmodule PhoenixKitAI.Completion do
     error = Enum.find_value(events, & &1["error"])
 
     cond do
+      # Also after some of the audio: a clip that stops halfway is no answer.
+      # Any error event ends the stream, whatever shape its value has.
+      not is_nil(error) ->
+        error_in_body(error_code(error), JSON.encode!(%{"error" => error}), [], label)
+
       pcm != "" ->
         usage = extract_usage(%{"usage" => Enum.find_value(events, & &1["usage"]) || %{}})
 
@@ -690,9 +696,6 @@ defmodule PhoenixKitAI.Completion do
            input_tokens: usage.prompt_tokens,
            output_tokens: usage.completion_tokens
          }}
-
-      is_map(error) ->
-        error_in_body(error_code(error), JSON.encode!(%{"error" => error}), [], label)
 
       true ->
         {:error, :invalid_audio_response}

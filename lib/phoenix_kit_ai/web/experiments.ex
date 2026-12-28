@@ -1121,11 +1121,12 @@ defmodule PhoenixKitAI.Web.Experiments do
                 </span>
               </div>
               <p class="text-xs opacity-60">{gettext("Images, video, audio and documents, mixed; a recording is sent to the models as audio. Each file is kept in the AI Playground library so the run can be repeated.")}</p>
+              <p :for={err <- upload_errors(@uploads.media)} class="text-xs text-error">{Lab.upload_error(err)}</p>
               <div :for={entry <- @uploads.media.entries} class="flex items-center gap-2 text-xs">
                 <progress class="progress progress-primary w-32" value={entry.progress} max="100"></progress>
                 <span class="truncate">{entry.client_name}</span>
                 <button type="button" class="btn btn-ghost btn-xs" phx-click="cancel_upload" phx-value-ref={entry.ref}>×</button>
-                <span :for={err <- upload_errors(@uploads.media, entry)} class="text-error">{inspect(err)}</span>
+                <span :for={err <- upload_errors(@uploads.media, entry)} class="text-error">{Lab.upload_error(err)}</span>
               </div>
               <div :if={@attachments != []} class="flex flex-wrap gap-2">
                 <div :for={{a, i} <- Enum.with_index(@attachments)} class="flex items-center gap-2 rounded-box border border-base-300 pl-1 pr-2 py-1 bg-base-200/40">

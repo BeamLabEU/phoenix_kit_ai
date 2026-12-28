@@ -505,6 +505,10 @@ defmodule PhoenixKitAI.Web.Endpoints do
   # and the dashboard aggregates, and a busy site logs many requests a
   # second, so the reload is coalesced: the first message starts a timer
   # and the ones arriving before it fires are covered by that one reload.
+  # A refresh reads every row on screen again, up to twice a second: past
+  # this many pages it goes back to them, and "Load more" goes on from there.
+  @max_refresh_pages 25
+
   @impl true
   def handle_info({:request_created, _request}, socket) do
     if socket.assigns.active_tab == "usage" and is_nil(socket.assigns.usage_refresh_timer) do
@@ -531,7 +535,7 @@ defmodule PhoenixKitAI.Web.Endpoints do
       true ->
         {:noreply,
          socket
-         |> reload_usage_requests(max(socket.assigns.usage_page, 1))
+         |> reload_usage_requests(socket.assigns.usage_page |> max(1) |> min(@max_refresh_pages))
          |> update_usage_stats()}
     end
   end

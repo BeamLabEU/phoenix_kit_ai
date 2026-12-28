@@ -101,7 +101,7 @@
                   <% end %>
                   <span class="badge badge-outline">{endpoint.provider}</span>
                   <span
-                    :if={!PhoenixKitAI.reports_cost?(endpoint)}
+                    :if={!PhoenixKitAI.cost_counted?(endpoint)}
                     class="badge badge-warning badge-sm"
                     title={gettext("Nothing prices this model's calls: the provider reports no cost and no price is set, so they are logged at no cost and spending limits do not count them. Set a price on the endpoint.")}
                   >

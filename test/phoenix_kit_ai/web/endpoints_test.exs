@@ -17,6 +17,13 @@ defmodule PhoenixKitAI.Web.EndpointsTest do
       assert html =~ "Visible Endpoint"
     end
 
+    test "a speech endpoint with a known rate is not marked as uncounted", %{conn: conn} do
+      fixture_endpoint(name: "Reader", provider: "openrouter", model: "openai/gpt-4o-mini-tts")
+      {:ok, _view, html} = live(conn, "/en/admin/ai/endpoints")
+      assert html =~ "Reader"
+      refute html =~ "Cost not counted"
+    end
+
     test "renders the empty/setup state with no endpoints", %{conn: conn} do
       {:ok, _view, html} = live(conn, "/en/admin/ai/endpoints")
       # The LiveView swaps to the "setup" tab when there are no

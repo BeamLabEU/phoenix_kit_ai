@@ -36,6 +36,8 @@ defmodule PhoenixKitAI.Reservations do
   @ttl_ms 15 * 60_000
   @sweep_ms 60_000
   @estimate_ttl_ms 10 * 60_000
+  # "No priced call yet" is kept briefly, and forgotten when one is written.
+  @no_estimate_ttl_ms 60_000
   @stack :phoenix_kit_ai_reservation_stack
 
   # ── reserving ──────────────────────────────────────────────────────
@@ -192,19 +194,47 @@ defmodule PhoenixKitAI.Reservations do
     now = System.monotonic_time(:millisecond)
 
     case running?() && :ets.lookup(@estimates, key) do
-      [{^key, value, at}] when now - at < @estimate_ttl_ms ->
+      [{^key, nil, at}] when now - at < @no_estimate_ttl_ms ->
+        nil
+
+      [{^key, {_cost, _tokens} = value, at}] when now - at < @estimate_ttl_ms ->
         value
 
       false ->
         nil
 
       _ ->
-        # No history yet is not kept: the model's first calls teach it.
+        # "None" is kept too: a model nothing prices would otherwise have its
+        # month of rows read on every call. Its first priced call ends that
+        # (`learn/1`).
         value = read_typical(model, request_type)
-        if value, do: :ets.insert(@estimates, {key, value, now})
+        :ets.insert(@estimates, {key, value, now})
         value
     end
   end
+
+  @doc """
+  A usage row was written: when it is a model's first priced call of its kind,
+  "no typical cost" is forgotten, so the next estimate reads the journal.
+  """
+  @spec learn(Request.t()) :: :ok
+  def learn(%Request{status: "success", cost: %Decimal{} = cost} = request) do
+    if Decimal.positive?(cost) and running?() do
+      # The table is a set keyed by {model, request_type}: a lookup and a
+      # delete of the "no estimate" note is O(1), where a match_delete would
+      # scan every model's entry on each successful row.
+      key = {request.model, request.request_type}
+
+      case :ets.lookup(@estimates, key) do
+        [{^key, nil, _at}] -> :ets.delete(@estimates, key)
+        _ -> :ok
+      end
+    end
+
+    :ok
+  end
+
+  def learn(_request), do: :ok
 
   defp read_typical(model, request_type) do
     since = DateTime.add(DateTime.utc_now(), -30, :day)

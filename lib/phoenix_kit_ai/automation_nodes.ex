@@ -669,6 +669,13 @@ defmodule PhoenixKitAI.AutomationNodes do
   end
 
   def run_chat(_input, s, ctx) do
+    # `{{ caption }}` of an item without one: nothing to ask, so nothing is paid.
+    with {:ok, _prompt} <- one_text(s["prompt"]) do
+      ask_model(s, ctx)
+    end
+  end
+
+  defp ask_model(s, ctx) do
     {prompt, schema} = formatted(s, text_of(s["prompt"]), ctx)
 
     messages =
@@ -700,17 +707,21 @@ defmodule PhoenixKitAI.AutomationNodes do
   end
 
   # "Fallback models" on a chat: the call again with the next model when
-  # the error is one another model could avoid (`fallback_reason?/1`, as the
-  # vision verbs' `fallback_models:`), never on a refusal or a spending limit.
-  defp complete_trying(endpoint, messages, opts, models) do
-    case {PhoenixKitAI.complete(endpoint, messages, opts), models} do
-      {{:error, reason} = error, [next | rest]} ->
-        if PhoenixKitAI.fallback_reason?(reason),
-          do: complete_trying(endpoint, messages, Keyword.put(opts, :model, next), rest),
-          else: error
+  # the error is one another model could avoid, never on a refusal or a
+  # spending limit. The rules are the vision verbs' (`fallback_models:`): a
+  # fallback that is itself retired or unfit moves on to the next, and with
+  # none left the step fails with the first model's error, which may well be
+  # one worth a retry.
+  defp complete_trying(endpoint, messages, opts, models, first \\ nil) do
+    with {:error, reason} = error <- PhoenixKitAI.complete(endpoint, messages, opts) do
+      case {PhoenixKitAI.next_model?(reason, first), models} do
+        {true, [next | rest]} ->
+          opts = Keyword.put(opts, :model, next)
+          complete_trying(endpoint, messages, opts, rest, first || error)
 
-      {result, _models} ->
-        result
+        _ ->
+          PhoenixKitAI.final_error(error, first)
+      end
     end
   end
 
@@ -742,13 +753,12 @@ defmodule PhoenixKitAI.AutomationNodes do
 
       _ ->
         with {:ok, text} <- one_text(s["text"]),
-             {:ok, response} <- PhoenixKitAI.embed(s["endpoint"], text, opts) do
-          vector = get_in(response, ["data", Access.at(0), "embedding"])
-
+             {:ok, response} <- PhoenixKitAI.embed(s["endpoint"], text, opts),
+             {:ok, vector} <- one_vector(response) do
           done(
             %{
               "vector" => vector,
-              "dimensions" => if(is_list(vector), do: length(vector)),
+              "dimensions" => length(vector),
               "space" => response["space"],
               "normalized" => Keyword.get(opts, :normalize, false),
               "model" => response["model"]
@@ -772,6 +782,11 @@ defmodule PhoenixKitAI.AutomationNodes do
     end
   end
 
+  # An answer without a vector is an error: a step that saves it would
+  # otherwise store nothing as if it were the text's vector.
+  defp one_vector(%{"data" => [%{"embedding" => [_ | _] = vector} | _]}), do: {:ok, vector}
+  defp one_vector(_response), do: {:error, :invalid_response_format}
+
   # A setting's value as text: lists and maps (a whole result) as JSON.
   defp text_of(nil), do: ""
   defp text_of(v) when is_binary(v), do: v
@@ -784,7 +799,8 @@ defmodule PhoenixKitAI.AutomationNodes do
     do: done(%{"vectors" => [], "count" => 0}, nil)
 
   defp embed_each(endpoint, texts, opts) do
-    with {:ok, response} <- PhoenixKitAI.embed_many(endpoint, texts, opts) do
+    with {:ok, response} <- PhoenixKitAI.embed_many(endpoint, texts, opts),
+         {:ok, _first} <- one_vector(response) do
       # Paired by the index the provider gave, not by position: a missing
       # vector leaves its text out instead of shifting the rest.
       pairs =
@@ -1145,8 +1161,14 @@ defmodule PhoenixKitAI.AutomationNodes do
           File.rm(path)
         end
 
+      # No such file: the same on every try.
+      {:error, reason} when reason in ["File not found", "Original file instance not found"] ->
+        {:error, {:fatal, {:storage, reason}}}
+
+      # A bucket that did not answer reads as a miss here, and may answer on
+      # the step's next try.
       {:error, reason} ->
-        {:error, {:fatal, {:storage, to_string(reason)}}}
+        {:error, {:storage, to_string(reason)}}
     end
   end
 

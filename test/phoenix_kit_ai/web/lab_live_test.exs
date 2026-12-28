@@ -196,6 +196,29 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
     _ = endpoint
   end
 
+  test "another person's call is shown to an Owner, and can be deleted", %{conn: conn} do
+    owner = Fixtures.user_fixture()
+    caller = Fixtures.user_fixture()
+    endpoint = fixture_endpoint(%{provider: "xai", model: "grok-4", api_key: "xai-key"})
+
+    {:ok, item} =
+      Experiments.start_live(%{targets: [%{endpoint_uuid: endpoint.uuid}]},
+        user_uuid: caller.uuid
+      )
+
+    {:ok, _} = Experiments.record_heard(item, "What is in the library?")
+
+    conn = put_test_scope(conn, Scope.for_user(owner))
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/live/#{item.uuid}")
+
+    assert render(find_live_child(view, "live-talk-#{item.uuid}")) =~ "What is in the library?"
+
+    assert {:error, {:live_redirect, _}} =
+             view |> element("#lab-live-delete") |> render_click()
+
+    assert Experiments.get(item.uuid) == nil
+  end
+
   test "a reached spend cap refuses the call before it connects", %{conn: conn} do
     endpoint = fixture_endpoint(%{provider: "xai", model: "grok-4", api_key: "xai-key"})
     PhoenixKit.Settings.update_setting("ai_daily_cap", "0.01")

@@ -1701,6 +1701,20 @@ defmodule PhoenixKitAI do
   @spec reports_cost?(Endpoint.t()) :: boolean()
   def reports_cost?(%Endpoint{} = endpoint), do: CallCost.reports_cost?(endpoint)
 
+  @doc false
+  # `reports_cost?/1` for what the endpoint is used for: a text-to-speech
+  # model is priced by `TtsPricing`, which `CallCost` does not read.
+  @spec cost_counted?(Endpoint.t()) :: boolean()
+  def cost_counted?(%Endpoint{} = endpoint) do
+    if Endpoint.kind(endpoint) == :tts,
+      do: speech_priced?(endpoint),
+      else: reports_cost?(endpoint)
+  end
+
+  # OpenRouter reports what speech costs; `TtsPricing` knows some of the others.
+  defp speech_priced?(endpoint),
+    do: Endpoint.openrouter?(endpoint) or TtsPricing.priced?(endpoint.provider, endpoint.model)
+
   @doc """
   Creates a new AI endpoint.
 
@@ -3006,6 +3020,7 @@ defmodule PhoenixKitAI do
 
     case result do
       {:ok, request} ->
+        Reservations.learn(request)
         emit_request_telemetry(request)
         dispatch_usage_sinks(request)
         Guard.check_anomalies(request)
@@ -3739,10 +3754,17 @@ defmodule PhoenixKitAI do
     }
   end
 
-  defp next_model?(reason, first),
+  @doc false
+  # Whether the next fallback model is tried after `reason`; `first` is the
+  # error of the model asked for, once it has failed. With `final_error/2`,
+  # also the rules of the Automation chat node's fallback models.
+  @spec next_model?(term(), {:error, term()} | nil) :: boolean()
+  def next_model?(reason, first),
     do: fallback_reason?(reason) or (first != nil and model_refusal?(reason))
 
-  defp final_error({:error, reason} = error, first),
+  @doc false
+  @spec final_error({:error, term()}, {:error, term()} | nil) :: {:error, term()}
+  def final_error({:error, reason} = error, first),
     do: if(first != nil and model_refusal?(reason), do: first, else: error)
 
   defp model_refusal?(:model_not_found), do: true
@@ -6027,19 +6049,31 @@ defmodule PhoenixKitAI do
   # is asked again, through the whole gate, with the provider that gave it
   # added to `provider.ignore` (OpenRouter), as `complete/3` does. The empty
   # attempt was billed and logged already (`:on_no_json`); its cost is in
-  # `take_unparsed_cost/0`'s sum.
-  defp describe_rotating(endpoint_uuid, images, opts, conditions, attempts_left) do
+  # `take_unparsed_cost/0`'s sum. A retry that fails at the provider (none
+  # left to route to) hands back the empty answer's error, which the fallback
+  # models understand; a refusal of the gate is returned itself.
+  defp describe_rotating(endpoint_uuid, images, opts, conditions, attempts_left, empty \\ nil) do
     Process.delete(@unparsed_provider_key)
     result = do_describe_image(endpoint_uuid, images, opts)
     provider = Process.delete(@unparsed_provider_key)
 
     if attempts_left > 0 and :empty in conditions and empty_vision_answer?(result) do
       opts = opts |> Keyword.put(:cache, false) |> ignore_provider(provider)
-      describe_rotating(endpoint_uuid, images, opts, conditions, attempts_left - 1)
+      describe_rotating(endpoint_uuid, images, opts, conditions, attempts_left - 1, result)
     else
-      result
+      after_empty(result, empty)
     end
   end
+
+  defp after_empty(result, nil), do: result
+
+  defp after_empty({:error, reason} = result, empty) do
+    if provider_failure?(reason) and not PhoenixKitAI.Images.billed_answer?(reason),
+      do: empty,
+      else: result
+  end
+
+  defp after_empty(result, _empty), do: result
 
   defp empty_vision_answer?({:error, :empty_response}), do: true
   defp empty_vision_answer?({:error, {:no_json_in_response, text}}), do: blank_text?(text)
@@ -7063,9 +7097,7 @@ defmodule PhoenixKitAI do
        else: :ok
   end
 
-  # Speech: OpenRouter reports its cost, `TtsPricing` knows some of the others.
-  defp price_known?(endpoint, _opts, :speak, _implied),
-    do: Endpoint.openrouter?(endpoint) or TtsPricing.priced?(endpoint.provider, endpoint.model)
+  defp price_known?(endpoint, _opts, :speak, _implied), do: speech_priced?(endpoint)
 
   # As the row will be priced (`CallCost`): by the call's own model, else by
   # the endpoint's.

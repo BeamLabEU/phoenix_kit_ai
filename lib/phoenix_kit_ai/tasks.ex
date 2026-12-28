@@ -636,11 +636,16 @@ defmodule PhoenixKitAI.Tasks do
   @doc """
   Whether `endpoint` can do what the task needs: `:fit`, `{:unfit, missing}`
   or `{:unknown, unclear}`. Takes a task key or a `%TaskSpec{}`; a key no
-  module declares has no needs.
+  module declares has no needs. An endpoint of a provider that only speaks
+  (`Endpoint.speech_only?/1`) meets no need: each belongs to a verb it
+  refuses. A task without needs may be one that speaks, so there it fits.
   """
   @spec fitness(String.t() | TaskSpec.t(), Endpoint.t()) :: fitness()
-  def fitness(%TaskSpec{needs: needs}, %Endpoint{} = endpoint),
-    do: assess(Capabilities.for_endpoint(endpoint), needs)
+  def fitness(%TaskSpec{needs: needs}, %Endpoint{} = endpoint) do
+    if needs != [] and Endpoint.speech_only?(endpoint.provider),
+      do: {:unfit, needs},
+      else: assess(Capabilities.for_endpoint(endpoint), needs)
+  end
 
   def fitness(key, %Endpoint{} = endpoint) when is_binary(key) do
     case for_call(key) do

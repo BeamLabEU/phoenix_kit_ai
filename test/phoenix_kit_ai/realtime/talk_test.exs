@@ -63,7 +63,10 @@ defmodule PhoenixKitAI.Realtime.TalkTest do
     assert Talk.translate(%{
              "type" => "conversation.item.input_audio_transcription.completed",
              "transcript" => " "
-           }) == nil
+           }) == {:heard, ""}
+
+    assert Talk.translate(%{"type" => "conversation.item.input_audio_transcription.failed"}) ==
+             {:heard, ""}
 
     assert Talk.translate(:junk) == nil
   end
@@ -167,5 +170,68 @@ defmodule PhoenixKitAI.Realtime.TalkTest do
 
     Process.exit(page, :kill)
     assert_receive {:billed, ms} when ms >= 5_000 and ms < 10_000
+  end
+
+  # A socket that the test can end, and the session's `on_event`.
+  defp connected do
+    ws = spawn(fn -> receive do: (:end -> :ok) end)
+    test_pid = self()
+
+    expect(RealtimeMock, :connect_realtime, fn opts ->
+      send(test_pid, {:on_event, opts[:on_event]})
+      {:ok, ws}
+    end)
+
+    stub(RealtimeMock, :close, fn ^ws -> :ok end)
+
+    {:ok, talk} =
+      GenServer.start(Talk,
+        live_view_pid: self(),
+        api_key: "k",
+        realtime_module: RealtimeMock,
+        enabled?: fn -> true end
+      )
+
+    assert_receive {:on_event, on_event}
+    {talk, ws, on_event, Process.monitor(talk)}
+  end
+
+  test "a connection dropped and opened again is another session: the call ends" do
+    stub(RealtimeMock, :send_event, fn _ws, _event -> :ok end)
+    {talk, _ws, on_event, ref} = connected()
+
+    on_event.(%{"type" => "session.created"})
+    on_event.(%{"type" => "conversation.created"})
+    _ = :sys.get_state(talk)
+    refute_received {:DOWN, ^ref, _, _, _}
+
+    on_event.(%{"type" => "session.created"})
+    assert_receive {:DOWN, ^ref, :process, ^talk, {:shutdown, :reconnected}}, 1_000
+  end
+
+  test "a socket that ends normally ends the call" do
+    stub(RealtimeMock, :send_event, fn _ws, _event -> :ok end)
+    {talk, ws, _on_event, ref} = connected()
+    send(ws, :end)
+    assert_receive {:DOWN, ^ref, :process, ^talk, {:shutdown, :disconnected}}, 1_000
+  end
+
+  test "audio sent to a socket that is gone never reaches the exit reason" do
+    stub(RealtimeMock, :send_event, fn _ws, event ->
+      if event["audio"], do: exit({:noproc, {:send_frame, event}}), else: :ok
+    end)
+
+    {talk, _ws, _on_event, ref} = connected()
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        Talk.append_audio(talk, "c2VjcmV0LXZvaWNl")
+        _ = :sys.get_state(talk)
+      end)
+
+    refute log =~ "c2VjcmV0LXZvaWNl"
+
+    refute_received {:DOWN, ^ref, _, _, _}
+    Process.exit(talk, :kill)
   end
 end

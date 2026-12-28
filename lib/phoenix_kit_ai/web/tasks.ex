@@ -472,9 +472,14 @@ defmodule PhoenixKitAI.Web.Tasks do
           }
         end),
       reached: Enum.map(reached, &Map.put(&1, :email, emails[&1.user_uuid] || &1.user_uuid)),
-      money_uncounted: for(e <- endpoints, !TaskLimits.money_counted?(e, spec.needs), do: e.name)
+      money_uncounted: for(e <- endpoints, !money_counted?(e, spec), do: e.name)
     }
   end
+
+  # A task without needs may speak: its text-to-speech endpoint is then
+  # priced by the speech rates.
+  defp money_counted?(endpoint, %{needs: []}), do: PhoenixKitAI.cost_counted?(endpoint)
+  defp money_counted?(endpoint, spec), do: TaskLimits.money_counted?(endpoint, spec.needs)
 
   # Who reached a limit in this window and is still at it (not forgiven
   # since, the limit not raised).

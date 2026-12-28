@@ -634,11 +634,19 @@ defmodule PhoenixKitAI.Web.Lab do
   an AI connection (`"c:<uuid>"`), for trying one before making an endpoint.
   """
   def source_select(assigns) do
-    assigns = assign(assigns, :groups, key_groups(assigns.endpoints, assigns.connections))
+    assigns =
+      assign(assigns,
+        groups: key_groups(assigns.endpoints, assigns.connections),
+        # A choice that is no longer listed (deleted, switched off) stays the
+        # select's value: without it the browser shows the first option, and the
+        # form's next event would move the conversation there.
+        gone?: assigns.value not in [nil, ""] and not listed?(assigns)
+      )
 
     ~H"""
     <select name={@name} class={@class} disabled={@disabled} aria-label={gettext("Endpoint or connection")} {@rest}>
       <option :if={@blank} value="" selected={@value == ""}>{@blank}</option>
+      <option :if={@gone?} value={@value} selected>{gettext("No longer available")}</option>
       <optgroup :for={g <- @groups} label={g.label}>
         <option :for={e <- g.endpoints} value={e.uuid} selected={e.uuid == @value}>{e.name}</option>
         <option :if={g.connection} value={"c:" <> g.connection.uuid} selected={"c:" <> g.connection.uuid == @value}>
@@ -648,6 +656,9 @@ defmodule PhoenixKitAI.Web.Lab do
     </select>
     """
   end
+
+  defp listed?(%{value: "c:" <> uuid} = a), do: Enum.any?(a.connections, &(&1.uuid == uuid))
+  defp listed?(%{value: uuid} = a), do: Enum.any?(a.endpoints, &(&1.uuid == uuid))
 
   # The choices grouped by the key (connection) they call with: a key's
   # endpoints, then "any model" on it; endpoints whose key is not a
@@ -830,6 +841,21 @@ defmodule PhoenixKitAI.Web.Lab do
   def answering_endpoints(endpoints),
     do: Enum.reject(endpoints, &PhoenixKitAI.Endpoint.speech_only?(&1.provider))
 
+  defp speech_only?(%{provider: provider}), do: PhoenixKitAI.Endpoint.speech_only?(provider)
+  defp speech_only?(_endpoint), do: false
+
+  defp voice_picked(%{form: form}) do
+    case form["voice_source"] do
+      source when is_binary(source) and source != "" -> Experiments.source_endpoint(source, nil)
+      _ -> nil
+    end
+  end
+
+  @doc "What is wrong with an upload, in words."
+  def upload_error(:too_large), do: gettext("The file is too large: 100 MB at most.")
+  def upload_error(:too_many_files), do: gettext("Too many files at once: 10 at most.")
+  def upload_error(_other), do: gettext("The file could not be uploaded.")
+
   attr(:prefix, :string, required: true, doc: "The form's name prefix: f or s.")
   attr(:form, :map, required: true)
 
@@ -842,19 +868,15 @@ defmodule PhoenixKitAI.Web.Lab do
   attr(:connections, :list, default: [], doc: "Connections whose speaking models may read.")
   attr(:model_label, :string, required: true)
 
-  defp voice_picked(%{form: form}) do
-    case form["voice_source"] do
-      source when is_binary(source) and source != "" -> Experiments.source_endpoint(source, nil)
-      _ -> nil
-    end
-  end
-
   @doc "The speaking model and voice of spoken answers, as lists to pick from."
   def speech_fields(assigns) do
     assigns =
       assign(assigns,
         speakers: speaking_choices(voice_picked(assigns) || assigns.endpoint),
         picked: voice_picked(assigns),
+        # The voices of a speech-only provider are its own: its endpoint's
+        # default voice reads.
+        own_voice?: speech_only?(voice_picked(assigns)),
         voices: openai_voices()
       )
 
@@ -891,8 +913,10 @@ defmodule PhoenixKitAI.Web.Lab do
       <label class="flex flex-col gap-1">
         <span class="text-xs">{gettext("Voice")}</span>
         <select name={@prefix <> "[voice]"} class="select select-sm select-bordered w-full">
-          <option value="" selected={@form["voice"] in [nil, ""]}>{gettext("Default (alloy)")}</option>
-          <option :for={v <- @voices} value={v} selected={@form["voice"] == v}>{String.capitalize(v)}</option>
+          <option value="" selected={@own_voice? or @form["voice"] in [nil, ""]}>
+            {if @own_voice?, do: gettext("The endpoint's default voice"), else: gettext("Default (alloy)")}
+          </option>
+          <option :for={v <- @voices} :if={!@own_voice?} value={v} selected={@form["voice"] == v}>{String.capitalize(v)}</option>
         </select>
       </label>
     </div>

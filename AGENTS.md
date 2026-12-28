@@ -1046,7 +1046,11 @@ creates `phoenix_kit_ai_content_hashes` (unique `(namespace, source_key)`,
 `source_key` ≤ 2 048) and `phoenix_kit_ai_reviews` (status CHECK, note ≤ 1 000;
 `request_uuid` → the journal `SET NULL` with a partial index, as journal
 retention's foreign-key check requires; `decided_by_uuid` → users `SET NULL`);
-down to 6 drops both. V5 adopts
+down to 6 drops both. V8 adds the `video_input` flag to the snapshot and
+creates `phoenix_kit_ai_experiments` (parent and user `SET NULL`) and
+`phoenix_kit_ai_experiment_results` (experiment `CASCADE`; endpoint and
+`request_uuid` `SET NULL`, the latter with a partial index); down to 7 drops
+all three. V5 adopts
 the three core-created tables: `CREATE TABLE IF NOT EXISTS`, guarded
 constraints and indexes, exactly as a fresh core builds them, a no-op on
 every existing install. **It is emitted ahead of V2's statements, not last**
@@ -1179,7 +1183,8 @@ Test database `phoenix_kit_ai_test`.
   scope}`) writes an error row through `refuse/4`,
   marked `metadata.refused: true`; `dispatch_usage_sinks/1` skips those.
 - AI tasks: modules declare `%PhoenixKitAI.TaskSpec{}`s in `ai_tasks/0`
-  (duck-typed); `PhoenixKitAI.Tasks` keeps the registry, `fitness/2`,
+  (duck-typed); `PhoenixKitAI.Tasks` keeps the registry, `fitness/2` (a
+  speech-only provider's endpoint is unfit for a task with any need),
   `endpoint_options/1` and `check_selection/2`. The registry is rebuilt
   only when the module set changes, or a minute after a build in which a
   module's `ai_tasks/0` failed (raised, exited or threw; meanwhile the
@@ -1465,7 +1470,9 @@ Test database `phoenix_kit_ai_test`.
   on the user, else the subject, else the endpoint), so calls running at
   the same time cannot all pass on the same spend. Per node, like the
   limiter; a model with no history and no price reserves no money (its
-  request still counts); a call can still cost more than expected.
+  request still counts), and "no history" is kept a minute or until its first
+  priced row on the node (`Reservations.learn/1`), so such a model's rows are
+  not read on every call; a call can still cost more than expected.
   The Lab's live call is the `ai.playground` task too: `check_spend/2`
   before it starts and every 15 s, its rows tagged with the task; a page
   closed mid-call leaves the last stretch to `Realtime.Talk.on_orphan/2`.
@@ -1680,6 +1687,9 @@ Test database `phoenix_kit_ai_test`.
   box (`v[...]`), the filled text is what is sent, and `input["template"]`
   keeps the prompt uuid, the unfilled text and the values, so a reopened
   experiment shows the template again; a run counts one use of the prompt.
+- `Lab.source_select/1` keeps a value that is no longer listed as a selected
+  "No longer available" option. Without it the browser submits the first
+  option, and any event of the form would move the chat to that provider.
 - Chats (`Experiments.start_chat/2`, `send_turn/3`, `kind: "chat"`, the
   Lab's Conversation tab, turn by turn): one model per chat on the page
   (the engine still takes up to four, and older chats with several go on
@@ -1699,7 +1709,7 @@ Test database `phoenix_kit_ai_test`.
   image verbs take one prompt, so the conversation so far is written into
   it as text (`conversation_prompt/2`: "Person: … / You: …", then the last
   message); the pictures attached to the last message are edited, and with
-  none the model's own last pictures are read back from the library and
+  none the newest pictures the model made in the chat are read back from the library and
   edited ("now make it yellow"); with Text on too an OpenRouter endpoint
   takes the chat path and writes as well. The pictures are kept in the AI
   Playground library as the reply's `"images"`. Audio with a speaking model
@@ -1707,7 +1717,9 @@ Test database `phoenix_kit_ai_test`.
   conversation as its text (an attachment is `skipped`); with any other
   model the written answer is read aloud by `input["voice_model"]`
   (default `openai/gpt-audio-mini`, `input["voice"]`), the clip kept as
-  the reply's `"audio"` and its cost added to the reply's; a reply that
+  the reply's `"audio"` and its cost added to the reply's (a speech-only
+  reader, ElevenLabs, reads in its endpoint's default voice: the voices
+  offered are OpenAI's); a reply that
   could not be spoken keeps its text and says why (`"audio_error"`). A
   reply without words (a picture alone) is left out of the thread sent
   to a text model. Both tabs head their models with `Lab.models_head/1`:
@@ -1769,8 +1781,10 @@ Test database `phoenix_kit_ai_test`.
   24 000 Hz both ways); the microphone goes in as
   `input_audio_buffer.append`; the agent's events become `{:talk, …}`
   messages to the page (`Talk.translate/1`: audio pieces, the reply's
-  words as they come and when done, the person's words transcribed, speech
-  started, errors). The words are page content sent to the page's own
+  words as they come and when done, the person's words transcribed — `""` for
+  speech without words, so the page drops its stretch of the microphone —,
+  speech started, errors). The `xai` client reconnects by itself, to a session
+  that never got `session.update`: a second `session.created` ends the call. The words are page content sent to the page's own
   process, the exception the `Dictate` message already is. Each call is a
   chat with `input["live"]` (`Experiments.start_live/2`): the person's words
   are messages (`record_heard/2`, `"spoken": true`), the agent's are its

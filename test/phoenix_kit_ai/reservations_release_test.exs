@@ -85,6 +85,56 @@ defmodule PhoenixKitAI.ReservationsReleaseTest do
     assert held(e) == 0
   end
 
+  test "a model without a priced call is not looked up on every call", %{endpoint: e} do
+    model = "x/never-priced-#{System.unique_integer([:positive])}"
+    e = %{e | model: model}
+    lookups = fn -> count_queries(fn -> Reservations.estimate(e, [], "chat") end) end
+
+    assert lookups.() == 1
+    assert lookups.() == 0
+
+    # Its first priced call is seen at once, not when the note expires.
+    {:ok, _} =
+      PhoenixKitAI.create_request(%{
+        endpoint_uuid: e.uuid,
+        model: model,
+        request_type: "chat",
+        status: "success",
+        cost: Decimal.new("0.5"),
+        total_tokens: 40
+      })
+
+    assert {cost, 40} = Reservations.estimate(e, [], "chat")
+    assert Decimal.eq?(cost, "0.5")
+  end
+
+  # The queries of the usage table this process makes in `fun`.
+  defp count_queries(fun) do
+    me = self()
+    id = "count-#{System.unique_integer([:positive])}"
+
+    :telemetry.attach(
+      id,
+      [:phoenix_kit_ai, :test, :repo, :query],
+      fn _event, _measures, meta, _config ->
+        if self() == me and meta.query =~ "phoenix_kit_ai_requests", do: send(me, {id, :query})
+      end,
+      nil
+    )
+
+    fun.()
+    :telemetry.detach(id)
+    drain(id, 0)
+  end
+
+  defp drain(id, n) do
+    receive do
+      {^id, :query} -> drain(id, n + 1)
+    after
+      0 -> n
+    end
+  end
+
   test "a dry run's input error leaves the caller's own reservation alone", %{endpoint: e} do
     ref = Reservations.reserve([{:endpoint, e.uuid}], Decimal.new(1), 0)
     assert {:error, _} = PhoenixKitAI.process_image(e.uuid, [], [:no_such], dry_run: true)

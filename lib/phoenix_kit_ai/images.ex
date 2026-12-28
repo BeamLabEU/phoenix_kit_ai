@@ -58,7 +58,7 @@ defmodule PhoenixKitAI.Images do
 
   alias PhoenixKitAI.{Completion, Endpoint, Provider, StructuredOutput}
   alias PhoenixKitAI.Images.{ImageModel, ImageModels, Operations, Regions}
-  alias PhoenixKitAI.Providers.{HTTP, OpenAICompatible}
+  alias PhoenixKitAI.Providers.{BedrockConverse, HTTP, OpenAICompatible}
 
   @request_options ~w(aspect_ratio resolution size quality background output_format output_compression n seed response_format style mask)a
   @control_options ~w(model transport provider_options provider_routing image_config strict preserve finish prompt_overrides dry_run fetch_outputs max_input_bytes)a
@@ -1106,9 +1106,13 @@ defmodule PhoenixKitAI.Images do
   end
 
   defp vision_with_fallback(endpoint, messages, vision_opts, response_format) do
-    StructuredOutput.with_fallback(response_format, fn format ->
-      vision(endpoint, messages, Map.put(vision_opts, :response_format, format))
-    end)
+    # Converse is never sent `response_format`, so its retry without it would
+    # be the same request again.
+    StructuredOutput.with_fallback(
+      response_format,
+      fn format -> vision(endpoint, messages, Map.put(vision_opts, :response_format, format)) end,
+      retry?: not BedrockConverse.converse?(endpoint, endpoint.model)
+    )
   end
 
   # The adapter's own vision when it has one; chat completions otherwise.

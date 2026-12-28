@@ -402,6 +402,65 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     assert {:error, :busy} = Experiments.switch_model(chat, e.uuid, "z/model-c")
   end
 
+  test "typing does not move the chat off an endpoint that is no longer listed", %{
+    conn: conn,
+    endpoint: e
+  } do
+    fixture_endpoint(%{name: "Another", provider: "openrouter", model: "y/model-b"})
+    {:ok, chat} = Experiments.start_chat(%{targets: [%{endpoint_uuid: e.uuid}]})
+    {:ok, _} = PhoenixKitAI.update_endpoint(e, %{enabled: false})
+
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat/#{chat.uuid}")
+
+    assert has_element?(
+             view,
+             "#lab-chat-switch option[selected][value='#{e.uuid}']",
+             "No longer available"
+           )
+
+    # What the browser sends: the form with its selected options.
+    view |> form("#lab-chat-form", %{"message" => "Hel"}) |> render_change()
+    assert [%{model: "x/model-a", endpoint_uuid: uuid}] = Experiments.get(chat.uuid).results
+    assert uuid == e.uuid
+  end
+
+  test "a title renamed elsewhere is not put back by typing a message", %{
+    conn: conn,
+    endpoint: e
+  } do
+    {:ok, chat} =
+      Experiments.start_chat(%{label: "Old", targets: [%{endpoint_uuid: e.uuid}]})
+
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat/#{chat.uuid}")
+    {:ok, _} = Experiments.update_meta(chat, %{label: "Renamed"})
+
+    view |> form("#lab-chat-form", %{"message" => "Hel"}) |> render_change()
+    assert Experiments.get(chat.uuid).label == "Renamed"
+  end
+
+  test "New chat and back to the same chat keeps its title", %{conn: conn, endpoint: e} do
+    {:ok, chat} =
+      Experiments.start_chat(%{label: "Kept", targets: [%{endpoint_uuid: e.uuid}]})
+
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat/#{chat.uuid}")
+    render_click(view, "new", %{})
+    render_patch(view, "/en/admin/ai/lab/chat/#{chat.uuid}")
+    assert has_element?(view, "#lab-chat-head input[name='s[label]'][value='Kept']")
+
+    view |> form("#lab-chat-form", %{"message" => "Hel"}) |> render_change()
+    assert Experiments.get(chat.uuid).label == "Kept"
+  end
+
+  test "too many files at once says so", %{conn: conn} do
+    # Nothing here may reach the real storage: it writes into priv/media.
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/chat")
+
+    files = for i <- 1..11, do: %{name: "#{i}.png", content: "x", type: "image/png"}
+    file = file_input(view, "#lab-chat-form", :media, files)
+
+    assert view |> form("#lab-chat-form") |> render_change(file) =~ "Too many files at once"
+  end
+
   test "Auto: a text model asks for a picture with its tool and the picture model draws", %{
     conn: conn,
     endpoint: e
@@ -588,7 +647,18 @@ defmodule PhoenixKitAI.Web.LabChatTest do
     assert prompt =~ "Now make it blue"
     # No picture with it: the model's last picture is what it changes.
     assert [_text, %{"type" => "image_url"}] = List.last(body2["messages"])["content"]
-    wait_done(chat.uuid)
+    chat = wait_done(chat.uuid)
+
+    # A message answered in words comes between: the picture is still found.
+    {:ok, chat} =
+      Experiments.send_turn(chat, %{"text" => "Nice"},
+        sync: true,
+        call: fn _e, _r, _t, _m -> {:ok, %{output: "Thanks."}} end
+      )
+
+    {:ok, _} = Experiments.send_turn(chat, %{"text" => "Make it green"}, sync: true)
+    assert_receive {:asked, _path, body4}, 2_000
+    assert [_text, %{"type" => "image_url"}] = List.last(body4["messages"])["content"]
   end
 
   test "a speaking model answers in its own voice, in one call" do
