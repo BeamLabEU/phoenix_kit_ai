@@ -4423,7 +4423,9 @@ defmodule PhoenixKitAI do
     also the `{:no_json_in_response, ""}` of an empty answer), or that reasoned although
     `reasoning_enabled: false` was sent, is asked again with the upstream
     provider that gave it added to `provider.ignore` (OpenRouter), up to
-    `:retry_on_attempts` more times (default 2). Every attempt writes its own
+    `:retry_on_attempts` more times (default 2). An answer that reasoned is
+    asked again only when it names that provider: a direct connection has no
+    other host to go to. Every attempt writes its own
     usage row; retries skip the request cache. The last answer is returned,
     with `"attempts_cost"` (what the attempts cost together) when it was
     asked more than once.
@@ -4628,10 +4630,19 @@ defmodule PhoenixKitAI do
     end
   end
 
+  # An answer that reasoned is a usable, paid answer: it is asked again only
+  # when the retry can go to another host. With no upstream named (DeepSeek's
+  # own API and every other direct connection) there is nothing to exclude, and
+  # the same host would reason, and be paid, again. An empty answer is worth
+  # another try even there.
   defp rotation({:ok, response}, _unparsed, conditions, opts) do
-    if bad_answer(response, conditions, opts),
-      do: {:again, Completion.answered_provider(response), response["cost"]},
-      else: :done
+    provider = Completion.answered_provider(response)
+
+    case bad_answer(response, conditions, opts) do
+      nil -> :done
+      :unexpected_reasoning when is_nil(provider) -> :done
+      _bad -> {:again, provider, response["cost"]}
+    end
   end
 
   defp rotation({:error, {:no_json_in_response, text}}, %{} = unparsed, conditions, _opts) do

@@ -291,6 +291,27 @@ defmodule PhoenixKitAI.JudgingAndRotationTest do
       assert second.metadata["answered_provider"] == "Quiet"
     end
 
+    test "unexpected reasoning is not paid for again when no other host can be asked" do
+      ep = endpoint()
+
+      # No upstream named, as from a direct connection (DeepSeek's own API).
+      stub_sequence([
+        answer("ok", %{
+          "usage" =>
+            Map.merge(@tokens, %{"completion_tokens_details" => %{"reasoning_tokens" => 50}})
+        })
+      ])
+
+      assert {:ok, response} =
+               PhoenixKitAI.complete(ep.uuid, [%{role: "user", content: "x"}],
+                 retry_on: [:empty, :unexpected_reasoning],
+                 reasoning_enabled: false
+               )
+
+      assert {:ok, "ok"} = PhoenixKitAI.Completion.extract_content(response)
+      assert [_only] = rows(ep)
+    end
+
     test "without retry_on an empty answer is returned as before" do
       ep = endpoint()
       stub_sequence([answer("")])

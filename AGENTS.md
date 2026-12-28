@@ -910,6 +910,9 @@ provided the API exposes `<base_url>/chat/completions` and `/models`.
   refusal. An earlier answer with something in it (asked again only for
   `:unexpected_reasoning`) is never lost to a later empty answer, failure or
   refusal.
+  `:unexpected_reasoning` asks again only when the answer names its
+  upstream provider: a direct connection has no other host, and the same one
+  would reason, and be paid, again.
 - **Automation node defaults**: `ai.embed`'s "Normalise vectors" is off by
   default, like `embed/3` (the result says `normalized`): a node saved before
   the setting existed has no value, and Automation's editor shows and stores
