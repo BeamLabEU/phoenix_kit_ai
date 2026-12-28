@@ -62,8 +62,11 @@ defmodule PhoenixKitAI.Budget do
   scope}}` without a provider call — cached answers included: a cap is a
   stop switch, so a runaway site goes quiet rather than half-quiet. The
   daily windows are rolling, not a calendar day: spend from 23:00 still
-  counts at 09:00. The check reads the usage table; there is no reservation, so
-  concurrent callers can overshoot by their in-flight calls. It also fails
+  counts at 09:00. The check reads the usage table plus the calls let through
+  and not yet written to it (`PhoenixKitAI.Reservations`, an estimate, on
+  this node); callers checked under different locks (two people against the
+  site-wide cap) can still both pass before either reserves, and an
+  estimate can fall short of the real cost. It also fails
   open — a database error reads as zero spend and no cap (for the monthly cap,
   as the last good sum) — because the module would otherwise refuse everything
   on a blip. A warning names the exception, once per outage per scope per node.

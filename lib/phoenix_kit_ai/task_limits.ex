@@ -54,8 +54,10 @@ defmodule PhoenixKitAI.TaskLimits do
   (after the model check, before `PhoenixKitAI.Budget`). A limit whose count
   has reached it refuses the call with `{:error, {:task_limit_exceeded,
   scope, unit, period}}` until its window ends or the limit is raised; the
-  refusal is a journal row like every guard refusal. There is no reservation:
-  calls running at the same time can each go past a limit by their own size.
+  refusal is a journal row like every guard refusal. Calls let through and
+  not yet in the journal count as used (`PhoenixKitAI.Reservations`, an
+  estimate, on this node), so parallel calls cannot all pass on the same
+  usage; an estimate can still fall short of a call's real size.
 
   At the warn percent (the task's `warn_percent`, default 80) a user's limit
   tells the user and the task's limit tells the watchers

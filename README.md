@@ -570,7 +570,9 @@ prompt content and is PII-equivalent.
 ## Prompt templates
 
 Prompts are reusable templates with `{{VariableName}}` substitution.
-Variable names must start with a letter or underscore.
+Variable names are letters, digits and underscores, with no spaces inside the
+braces: `{{ Name }}` (the Automation module's template style) is sent as
+written.
 
 ```elixir
 {:ok, prompt} = PhoenixKitAI.create_prompt(%{
@@ -858,7 +860,7 @@ All public functions return `{:ok, result}` or `{:error, reason}` where
 | `{:api_error, status}` | Other non-2xx status | "API error: …" |
 | `{:connection_error, reason}` | Transport-level failure | "Connection error: …" |
 | `:invalid_json_response` | Response wasn't valid JSON | "Invalid JSON response" |
-| `{:prompt_error, :not_found \| :disabled \| :missing_variables}` | Prompt resolution issues | "Prompt …" |
+| `{:prompt_error, :not_found \| :disabled \| :empty_content \| :invalid_identifier}` | Prompt resolution issues (a variable left unbound is not an error: it is sent as written, and noted on the request) | "Prompt …" |
 
 Business logic stays locale-agnostic; the UI calls
 `PhoenixKitAI.Errors.message/1` to render the atom as a translated
