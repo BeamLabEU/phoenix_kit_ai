@@ -66,6 +66,16 @@ defmodule PhoenixKitAI.AutomationNodes do
     help:
       "One model id per line, tried in order on the same connection when the endpoint's model fails (not found, overloaded, an answer that doesn't parse); never on a refusal or a spending limit."
   }
+  # Off by default: a node saved before the setting existed has no value
+  # for it and keeps sending whatever the model does by default.
+  @reasoning_off %{
+    key: "reasoning_off",
+    label: "Reasoning off",
+    type: :boolean,
+    default: false,
+    help:
+      "Asks the model to answer without thinking first: a reasoning model (DeepSeek, Qwen…) can otherwise think at length, and every token of it is paid. A model without reasoning ignores it."
+  }
   @example_schema %{
     "type" => "object",
     "properties" => %{
@@ -174,6 +184,7 @@ defmodule PhoenixKitAI.AutomationNodes do
           @format,
           schema_field(),
           @format_text,
+          @reasoning_off,
           @fallbacks
         ],
         sample: %{
@@ -220,7 +231,8 @@ defmodule PhoenixKitAI.AutomationNodes do
             help: ~s([{"key": "beauty", "description": "…", "scale": [1, 10], "weight": 2}])
           },
           %{key: "instructions", label: "What to look for", type: :text},
-          %{key: "reasons", label: "Ask for a reason per score", type: :boolean, default: true}
+          %{key: "reasons", label: "Ask for a reason per score", type: :boolean, default: true},
+          @reasoning_off
         ],
         sample: %{
           "total" => 52,
@@ -247,7 +259,8 @@ defmodule PhoenixKitAI.AutomationNodes do
           %{key: "labels", label: "Labels", type: :list, required: true},
           %{key: "multi", label: "Several labels may apply", type: :boolean, default: false},
           %{key: "min_confidence", label: "Drop labels below", type: :number, default: 0},
-          %{key: "instructions", label: "Instructions", type: :text}
+          %{key: "instructions", label: "Instructions", type: :text},
+          @reasoning_off
         ],
         sample: %{
           "label" => "portrait",
@@ -274,7 +287,8 @@ defmodule PhoenixKitAI.AutomationNodes do
             label: "Instructions",
             type: :text,
             default: "Subjects, setting, clothing, colours, mood, style. One to three words each."
-          }
+          },
+          @reasoning_off
         ],
         sample: %{"tags" => ["red coat", "rain", "street", "night"]}
       },
@@ -289,7 +303,12 @@ defmodule PhoenixKitAI.AutomationNodes do
         run: {__MODULE__, :run_read_text},
         max_attempts: 2,
         timeout: 180_000,
-        settings: [@endpoint, @image, @fallbacks],
+        settings: [
+          @endpoint,
+          @image,
+          @reasoning_off,
+          @fallbacks
+        ],
         sample: %{"text" => "CAFÉ", "language" => "fr"}
       },
       %{
@@ -317,7 +336,7 @@ defmodule PhoenixKitAI.AutomationNodes do
             type: :boolean,
             default: true
           },
-          %{key: "reasoning_off", label: "Reasoning off", type: :boolean, default: false},
+          @reasoning_off,
           @fallbacks
         ],
         sample: %{"text" => "…"}
@@ -444,7 +463,12 @@ defmodule PhoenixKitAI.AutomationNodes do
             required: true,
             default: "{{ file_uuid }}"
           },
-          %{key: "language", label: "Language", type: :string, advanced: true}
+          %{key: "language", label: "Language", type: :string, advanced: true},
+          %{
+            @reasoning_off
+            | help:
+                "For a model that hears through chat (Gemini, GPT-4o audio, every model on OpenRouter): asks it to answer without thinking first. A speech-to-text model (Whisper) is not sent it."
+          }
         ],
         sample: %{"text" => "Hello and welcome.", "language" => "en"}
       }
@@ -468,6 +492,7 @@ defmodule PhoenixKitAI.AutomationNodes do
              images,
              common(s, ctx) ++
                vision_retry() ++
+               reasoning(s) ++
                opt(:prompt, blank(prompt)) ++ opt(:schema, schema) ++ fallbacks(s)
            ) do
       with :ok <- fits_schema(r[:json], schema) do
@@ -574,8 +599,10 @@ defmodule PhoenixKitAI.AutomationNodes do
              subject,
              criteria,
              common(s, ctx) ++
-               vision_retry() ++
-               opt(:instructions, blank(s["instructions"])) ++ [reasons: s["reasons"] != false]
+               judging_retry(s) ++
+               reasoning(s) ++
+               opt(:instructions, blank(s["instructions"])) ++
+               [reasons: s["reasons"] != false]
            ) do
       scores =
         Map.new(r.scores, fn {k, v} -> {k, %{"score" => v.score, "reason" => v.reason}} end)
@@ -604,7 +631,8 @@ defmodule PhoenixKitAI.AutomationNodes do
              subject,
              List.wrap(s["labels"]),
              common(s, ctx) ++
-               vision_retry() ++
+               judging_retry(s) ++
+               reasoning(s) ++
                [multi: s["multi"] == true, min_confidence: s["min_confidence"] || 0] ++
                opt(:instructions, blank(s["instructions"]))
            ) do
@@ -640,7 +668,9 @@ defmodule PhoenixKitAI.AutomationNodes do
            PhoenixKitAI.describe_image(
              s["endpoint"],
              images,
-             common(s, ctx) ++ vision_retry() ++ [prompt: prompt, schema: schema]
+             common(s, ctx) ++
+               vision_retry() ++
+               reasoning(s) ++ [prompt: prompt, schema: schema]
            ),
          {:ok, raw} <- tag_list(r[:json]) do
       tags =
@@ -662,7 +692,12 @@ defmodule PhoenixKitAI.AutomationNodes do
   def run_read_text(_input, s, ctx) do
     with {:ok, images} <- media(s["image"]),
          {:ok, r} <-
-           PhoenixKitAI.extract_text(s["endpoint"], images, common(s, ctx) ++ fallbacks(s)) do
+           PhoenixKitAI.extract_text(
+             s["endpoint"],
+             images,
+             common(s, ctx) ++
+               reasoning(s) ++ fallbacks(s)
+           ) do
       done(%{"text" => r[:text], "language" => r[:language], "model" => r[:model]}, r[:cost])
     end
     |> settle()
@@ -689,7 +724,7 @@ defmodule PhoenixKitAI.AutomationNodes do
           do: [retry_on: [:empty, :unexpected_reasoning], require_content: true],
           else: []
         ) ++
-        if(s["reasoning_off"] == true, do: [reasoning_enabled: false], else: [])
+        reasoning(s)
 
     with :ok <- schema_given(s, schema, ctx),
          {:ok, response} <-
@@ -984,7 +1019,7 @@ defmodule PhoenixKitAI.AutomationNodes do
            PhoenixKitAI.transcribe(
              s["endpoint"],
              audio,
-             common(s, ctx) ++ opt(:language, blank(s["language"]))
+             common(s, ctx) ++ reasoning(s) ++ opt(:language, blank(s["language"]))
            ) do
       done(%{"text" => r[:text], "language" => r[:language], "model" => r[:model]}, r[:cost])
     end
@@ -1041,7 +1076,30 @@ defmodule PhoenixKitAI.AutomationNodes do
   defp retry_attempt?(_ctx), do: false
 
   # Vision calls: an empty answer is asked again from another provider.
+  # (`describe_image/3` rotates only on `:empty`: an answer that reasoned
+  # although told not to is kept, and paid, as it is.)
   defp vision_retry, do: [retry_on: [:empty]]
+
+  # Judge and Classify: a subject of text alone goes to `complete/3`, which
+  # can also ask again elsewhere when an answer reasoned although
+  # "Reasoning off" said not to; a picture goes to `describe_image/3`, which
+  # rotates on `:empty` only and passes over the other condition.
+  defp judging_retry(s) do
+    if s["reasoning_off"] == true,
+      do: [retry_on: [:empty, :unexpected_reasoning]],
+      else: vision_retry()
+  end
+
+  # "Reasoning off": the call's own `reasoning_enabled: false`, sent on the
+  # chat and vision request (a vision call never applies the endpoint's
+  # stored reasoning settings, so this is its only switch). The endpoint's
+  # stored effort and thinking budget are cleared with it, or a chat call
+  # would send `"enabled": false` beside `"effort": "high"`. Off by default.
+  defp reasoning(s) do
+    if s["reasoning_off"] == true,
+      do: [reasoning_enabled: false, reasoning_effort: nil, reasoning_max_tokens: nil],
+      else: []
+  end
 
   # The run's whole budget, as the AI module's own ceiling for its calls;
   # with the run's start, so the check reads only the run's own rows. The
