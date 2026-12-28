@@ -398,7 +398,8 @@ defmodule PhoenixKitAI.SchemaCoverageTest do
 
     test "valid_content?/1 — valid + invalid + non-binary" do
       assert Prompt.valid_content?("Hello {{Name}}")
-      refute Prompt.valid_content?("Hello {{1bad}}")
+      # A leading digit is substituted, so it is valid.
+      assert Prompt.valid_content?("Hello {{1bad}}")
       refute Prompt.valid_content?("Hello {{User Name}}")
       refute Prompt.valid_content?(nil)
     end

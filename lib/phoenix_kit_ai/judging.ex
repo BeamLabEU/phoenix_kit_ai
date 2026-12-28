@@ -82,8 +82,13 @@ defmodule PhoenixKitAI.Judging do
           {:ok, map()} | {:error, term()}
   def judge(endpoint, subject, criteria, opts \\ [])
 
-  def judge(endpoint, subject, preset, opts) when is_atom(preset),
-    do: judge(endpoint, subject, criteria(preset), opts)
+  def judge(endpoint, subject, :photography, opts),
+    do: judge(endpoint, subject, criteria(:photography), opts)
+
+  # Any other atom (`nil`, a preset that does not exist) raised a
+  # FunctionClauseError in `criteria/1`.
+  def judge(_endpoint, _subject, preset, _opts) when is_atom(preset),
+    do: {:error, {:invalid_criteria, preset}}
 
   def judge(endpoint, subject, criteria, opts) when is_list(criteria) do
     with {:ok, criteria} <- normalize_criteria(criteria) do

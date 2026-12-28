@@ -173,13 +173,15 @@ defmodule PhoenixKitAI.TranslateWorkerTest do
                TranslateWorker.safe_put_translation(ctx, %{"title" => "x"}, %{})
     end
 
-    test "adapter raising is caught and normalised to {:exception, message}" do
+    test "adapter raising is caught and normalised to {:exception, kind}" do
       ctx = %{adapter: CrashingAdapter, resource: %{id: 1}, target: "es", actor: nil}
 
-      assert {:error, {:exception, message}} =
+      assert {:error, {:exception, kind}} =
                TranslateWorker.safe_put_translation(ctx, %{"title" => "x"}, %{})
 
-      assert message =~ "adapter blew up"
+      # The exception's kind, never its message: the reason is stored in
+      # `oban_jobs.errors`.
+      assert kind == "%RuntimeError{}"
     end
 
     test "adapter returning an off-contract value is wrapped as {:bad_put_translation, _}" do

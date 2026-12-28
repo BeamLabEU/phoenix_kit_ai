@@ -47,6 +47,7 @@ defmodule PhoenixKitAI.Components.AITranslate.FormGlue do
 
   alias PhoenixKit.Utils.Multilang
   alias PhoenixKitAI.Translations
+  alias PhoenixKitAI.Web.MessageShape
 
   # How long the progress bar may STALL — no language completing — before the
   # "taking a while, runs in the background" hint shows. About the bar hanging,
@@ -88,6 +89,7 @@ defmodule PhoenixKitAI.Components.AITranslate.FormGlue do
       ai_value_mode?: false,
       ai_translation_available?: available?,
       ai_in_flight: [],
+      ai_dispatched: [],
       ai_scope: :missing,
       ai_modal_open: false,
       ai_status: nil,
@@ -120,6 +122,7 @@ defmodule PhoenixKitAI.Components.AITranslate.FormGlue do
       ai_value_mode?: value_mode?,
       ai_translation_available?: available?,
       ai_in_flight: [],
+      ai_dispatched: [],
       ai_scope: :missing,
       ai_modal_open: false,
       ai_status: nil,
@@ -332,7 +335,7 @@ defmodule PhoenixKitAI.Components.AITranslate.FormGlue do
     case Translations.enqueue_all_missing(base, targets) do
       {:ok, %{in_flight: [_ | _] = in_flight, errors: errors}} ->
         socket
-        |> add_in_flight(in_flight)
+        |> add_in_flight(in_flight, :own)
         |> bump_started(length(in_flight))
         |> dispatch_flash(in_flight, errors)
 
@@ -361,7 +364,7 @@ defmodule PhoenixKitAI.Components.AITranslate.FormGlue do
     case Translations.enqueue(params) do
       {:ok, %{conflict?: false}} ->
         socket
-        |> add_in_flight([lang])
+        |> add_in_flight([lang], :own)
         |> bump_started(1)
         |> Phoenix.LiveView.put_flash(
           :info,
@@ -395,7 +398,7 @@ defmodule PhoenixKitAI.Components.AITranslate.FormGlue do
         start_value_mode_tasks(socket, targets, endpoint, prompt, fields)
 
         socket
-        |> add_in_flight(targets)
+        |> add_in_flight(targets, :own)
         |> bump_started(length(targets))
         |> Phoenix.LiveView.put_flash(
           :info,
@@ -478,11 +481,16 @@ defmodule PhoenixKitAI.Components.AITranslate.FormGlue do
       lang,
       job.fields,
       actor_uuid: job.actor,
+      # Every click asks the model afresh: a value-mode job has no attempt
+      # count, so with the host's request cache on, an answer whose markers
+      # failed to parse would be replayed by every retry until it expired.
+      # (`:refresh` still stores the new answer; caching off stays off.)
+      cache: PhoenixKitAI.TranslateWorker.retry_cache_mode(2),
       source: "PhoenixKitAI.FormGlue (unsaved #{job.resource_type})",
       attribution: %{"resource_type" => job.resource_type, "actor_uuid" => job.actor}
     )
   rescue
-    e -> {:error, {:exception, Exception.message(e)}}
+    e -> {:error, {:exception, MessageShape.describe(e)}}
   catch
     kind, reason -> {:error, {kind, reason}}
   end
@@ -494,6 +502,17 @@ defmodule PhoenixKitAI.Components.AITranslate.FormGlue do
         :ai_in_flight,
         Enum.uniq(socket.assigns.ai_in_flight ++ langs)
       )
+
+  # This session's own dispatch: tracked, and its results applied to the
+  # form (`maybe_apply_translation/4`). A job started in another tab is
+  # only tracked.
+  defp add_in_flight(socket, langs, :own) do
+    socket
+    |> add_in_flight(langs)
+    |> Phoenix.Component.assign(:ai_dispatched, Enum.uniq(dispatched(socket) ++ langs))
+  end
+
+  defp dispatched(socket), do: socket.assigns[:ai_dispatched] || []
 
   # Progress session: reset on a fresh start, add to a running total.
   defp bump_started(socket, count) when count > 0 do
@@ -656,15 +675,16 @@ defmodule PhoenixKitAI.Components.AITranslate.FormGlue do
 
   def handle_ai_translation_event(socket, _event, _payload, _assign_cs), do: socket
 
-  # Only merge a result THIS session dispatched — `lang` is still in
-  # `ai_in_flight` here (this runs before `mark_lang_done/2` drops it). The
-  # per-resource topic is shared by every session editing the resource, so a
-  # completion for a job started in another tab/session lands here too; applying
-  # it would silently clobber this session's unsaved edits to that language's
-  # fields. Its progress is already scoped to in-flight; scope the apply the same.
+  # Only merge a result THIS session dispatched (`ai_dispatched`; this runs
+  # before `mark_lang_done/2` drops it). The per-resource topic is shared by
+  # every session editing the resource, so a completion for a job started in
+  # another tab/session lands here too; applying it would silently clobber
+  # this session's unsaved edits to that language's fields. `ai_in_flight`
+  # is no proof: another tab's `:translation_started` adds the language to
+  # it, for the progress bar.
   defp maybe_apply_translation(socket, lang, fields, assign_cs)
        when is_binary(lang) and map_size(fields) > 0 do
-    if lang in socket.assigns.ai_in_flight do
+    if lang in dispatched(socket) do
       binding = socket.assigns.ai_form_binding
       cs = socket.assigns.form.source
       new_cs = binding.apply_translation(socket.assigns.ai_resource_type, cs, lang, fields)
@@ -690,6 +710,7 @@ defmodule PhoenixKitAI.Components.AITranslate.FormGlue do
       socket =
         Phoenix.Component.assign(socket,
           ai_in_flight: new_in_flight,
+          ai_dispatched: dispatched(socket) -- [lang],
           ai_progress: progress,
           ai_status: status
         )

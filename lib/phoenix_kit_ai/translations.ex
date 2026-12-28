@@ -113,8 +113,9 @@ defmodule PhoenixKitAI.Translations do
   end
 
   @doc """
-  Configured AI endpoints as `[{uuid, name}]`, those of a speech-only provider
-  left out. Empty when unavailable.
+  Configured AI endpoints as `[{uuid, name}]`, those that cannot chat left
+  out (a speech-only provider, an embedding model): a translation asked of
+  one fails every time. Empty when unavailable.
   """
   @spec list_endpoints() :: [{String.t(), String.t()}]
   def list_endpoints do
@@ -123,7 +124,7 @@ defmodule PhoenixKitAI.Translations do
 
   defp endpoint_options do
     {endpoints, _} = PhoenixKitAI.list_endpoints(enabled: true)
-    for e <- endpoints, not Endpoint.speech_only?(e.provider), do: {e.uuid, e.name}
+    for e <- endpoints, Endpoint.kind(e) not in [:tts, :embedding], do: {e.uuid, e.name}
   end
 
   @doc "Configured AI prompts as `[{uuid, name}]`. Empty when unavailable."

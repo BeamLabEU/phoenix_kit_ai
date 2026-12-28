@@ -71,6 +71,7 @@ defmodule PhoenixKitAI.Translation do
   require Logger
 
   alias PhoenixKitAI.Prompt
+  alias PhoenixKitAI.Web.MessageShape
 
   @core_activity_action "core.ai_translation.requested"
 
@@ -101,8 +102,10 @@ defmodule PhoenixKitAI.Translation do
   ## Options
 
   - `:actor_uuid` — included in the `core.ai_translation.requested`
-    activity log entry. When omitted the log is still written with
-    `actor_uuid: nil`.
+    activity log entry, and sent as the call's `:user_uuid` (unless one is
+    given), so the person's per-user caps, task limits and blocks apply.
+    When omitted the log is still written with `actor_uuid: nil` and the
+    call has no user.
   - `:resource_type` / `:resource_uuid` — let the audit log point at
     the row being translated.
   - `:source` — string identifier for the calling module (e.g.
@@ -178,6 +181,14 @@ defmodule PhoenixKitAI.Translation do
     end
   end
 
+  # The person who asked for the translation is the call's user, so their
+  # per-user caps, task limits and blocks apply as on any other call (a
+  # sweep runs with no actor and stays anonymous).
+  defp put_user(opts, actor) when is_binary(actor) and actor != "",
+    do: Keyword.put_new(opts, :user_uuid, actor)
+
+  defp put_user(opts, _actor), do: opts
+
   defp ensure_available do
     if function_exported?(PhoenixKitAI, :ask_with_prompt, 4),
       do: :ok,
@@ -190,9 +201,14 @@ defmodule PhoenixKitAI.Translation do
 
     ai_opts =
       opts
-      |> Keyword.take([:source, :attribution, :cache, :task])
+      |> Keyword.take([:source, :attribution, :cache, :task, :user_uuid])
       |> Keyword.put_new(:source, "PhoenixKitAI.Translation")
       |> Keyword.put_new(:task, "ai.translation")
+      |> put_user(opts[:actor_uuid])
+      # An empty answer (an upstream that failed with a 200, a model that
+      # only reasoned) is asked again, of another provider where one
+      # routes, rather than discarding the job as a parse error.
+      |> Keyword.put_new(:retry_on, [:empty])
 
     log_request(source_lang, target_lang, Map.keys(fields), opts)
 
@@ -212,10 +228,12 @@ defmodule PhoenixKitAI.Translation do
           {:error, {:ai_error, reason}}
       end
     rescue
-      e -> {:error, {:ai_error, {:exception, Exception.message(e)}}}
+      # Its kind only, never `Exception.message/1`: the reason is stored in
+      # `oban_jobs.errors`, and a CaseClauseError's message is the whole term.
+      e -> {:error, {:ai_error, {:exception, MessageShape.describe(e)}}}
     catch
-      :exit, reason -> {:error, {:ai_error, {:exit, reason}}}
-      :throw, value -> {:error, {:ai_error, {:throw, value}}}
+      :exit, reason -> {:error, {:ai_error, {:exit, MessageShape.describe_exit(reason)}}}
+      :throw, value -> {:error, {:ai_error, {:throw, MessageShape.describe(value)}}}
     end
   end
 
@@ -385,11 +403,43 @@ defmodule PhoenixKitAI.Translation do
   # Public-for-testing entry point so the OpenAI-shape extraction can
   # be unit-tested without spinning up the live `PhoenixKitAI`
   # plugin. Production callers go through `do_translate/6`.
-  def handle_ai_response(%{"choices" => [%{"message" => %{"content" => content}} | _]}, fields)
+  def handle_ai_response(
+        %{"choices" => [%{"message" => %{"content" => content}} | _]} = response,
+        fields
+      )
       when is_binary(content) do
-    content
-    |> parse_response(Map.keys(fields), sources: fields)
-    |> reject_placeholder_echo(fields)
+    cond do
+      # Cut off at the output limit: the last field's value is a fragment
+      # ("Bonj") that would parse, be saved and pinned as current.
+      PhoenixKitAI.Completion.truncated?(response) ->
+        {:error, {:ai_error, {:output_truncated, nil}}}
+
+      PhoenixKitAI.Completion.filtered?(response) ->
+        {:error, {:ai_error, :content_policy}}
+
+      true ->
+        content
+        |> parse_response(Map.keys(fields), sources: fields)
+        |> reject_placeholder_echo(fields)
+    end
+  end
+
+  # Content as a list of parts (Mistral's Magistral): read as its text.
+  def handle_ai_response(
+        %{"choices" => [%{"message" => %{"content" => parts} = message} = choice | rest]} =
+          response,
+        fields
+      )
+      when is_list(parts) do
+    case PhoenixKitAI.Completion.content_text(parts) do
+      nil ->
+        {:error, {:ai_error, {:unexpected_response, response_shape(response)}}}
+
+      text ->
+        message = Map.put(message, "content", text)
+        choices = [Map.put(choice, "message", message) | rest]
+        handle_ai_response(Map.put(response, "choices", choices), fields)
+    end
   end
 
   def handle_ai_response(response, fields) when is_binary(response) do
@@ -416,9 +466,17 @@ defmodule PhoenixKitAI.Translation do
     {:error, {:ai_error, {:api_error, code}}}
   end
 
+  # Only the response's shape, never the response: the reason ends up in
+  # `oban_jobs.errors`, and the response carries the answer and any
+  # reasoning text, which the journal's content setting may forbid storing.
   def handle_ai_response(other, _fields) do
-    {:error, {:ai_error, {:unexpected_response, other}}}
+    {:error, {:ai_error, {:unexpected_response, response_shape(other)}}}
   end
+
+  defp response_shape(%{} = map), do: map |> Map.keys() |> Enum.map(&to_string/1) |> Enum.sort()
+  defp response_shape(other) when is_binary(other), do: :binary
+  defp response_shape(other) when is_atom(other), do: other
+  defp response_shape(_other), do: :other
 
   # A `{{name}}` placeholder in a translated value that its source value does
   # not contain came from the prompt, not from the content: the model is

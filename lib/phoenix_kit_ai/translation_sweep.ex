@@ -456,6 +456,10 @@ defmodule PhoenixKitAI.TranslationSweep do
     from(j in "oban_jobs",
       where: j.worker == ^@translate_worker and j.state in ^@incomplete_states,
       where: fragment("?->>'resource_type'", j.args) in ^types,
+      # The sweep's own jobs are unscoped: a job for one `resource_scope` (a
+      # version) is another identity (`Translations.enqueue/1`), and holds
+      # back nothing here.
+      where: is_nil(fragment("?->>'resource_scope'", j.args)),
       select:
         {fragment("?->>'resource_type'", j.args), fragment("?->>'resource_uuid'", j.args),
          fragment("?->>'target_lang'", j.args)}
@@ -496,6 +500,7 @@ defmodule PhoenixKitAI.TranslationSweep do
           ),
         where:
           fragment("?->>'target_lang' = ?->>'target_lang'", j.args, parent_as(:failed_job).args),
+        where: is_nil(fragment("?->>'resource_scope'", j.args)),
         select: 1
       )
       |> ObanQuery.scoped()
@@ -505,6 +510,7 @@ defmodule PhoenixKitAI.TranslationSweep do
       where: j.worker == ^@translate_worker and j.state == "discarded",
       where: j.discarded_at > ^since,
       where: fragment("?->>'resource_type'", j.args) in ^types,
+      where: is_nil(fragment("?->>'resource_scope'", j.args)),
       where: not exists(subquery(newer)),
       select:
         {fragment("?->>'resource_type'", j.args), fragment("?->>'resource_uuid'", j.args),

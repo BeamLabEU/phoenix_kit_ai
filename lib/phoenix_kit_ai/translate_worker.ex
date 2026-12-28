@@ -59,6 +59,7 @@ defmodule PhoenixKitAI.TranslateWorker do
   require Logger
 
   alias PhoenixKitAI.{RequestCache, Translation, Translations}
+  alias PhoenixKitAI.Web.MessageShape
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: args} = job) do
@@ -255,8 +256,15 @@ defmodule PhoenixKitAI.TranslateWorker do
       other -> {:error, {:bad_source_fields, other}}
     end
   rescue
-    e -> {:error, {:exception, Exception.message(e)}}
+    e -> {:error, {:exception, MessageShape.describe(e)}}
+  catch
+    # An adapter that exits or throws fails the job the same clean way
+    # (broadcast, activity entry), not past them.
+    kind, reason -> {:error, {:exception, caught(kind, reason)}}
   end
+
+  defp caught(kind, reason),
+    do: "#{kind}: #{MessageShape.describe(reason)}"
 
   defp validate_source_map(map) do
     if Enum.all?(map, fn {k, v} -> is_binary(k) and is_binary(v) end) do
@@ -294,7 +302,9 @@ defmodule PhoenixKitAI.TranslateWorker do
       other -> {:error, {:bad_put_translation, other}}
     end
   rescue
-    e -> {:error, {:exception, Exception.message(e)}}
+    e -> {:error, {:exception, MessageShape.describe(e)}}
+  catch
+    kind, reason -> {:error, {:exception, caught(kind, reason)}}
   end
 
   # The source a translation is pinned to: the host's own hash when the job
@@ -336,7 +346,7 @@ defmodule PhoenixKitAI.TranslateWorker do
   rescue
     e ->
       if last_attempt?,
-        do: {:error, {:adapter_error, {:exception, Exception.message(e)}}},
+        do: {:error, {:adapter_error, {:exception, MessageShape.describe(e)}}},
         else: reraise(e, __STACKTRACE__)
   end
 
@@ -376,6 +386,8 @@ defmodule PhoenixKitAI.TranslateWorker do
   rescue
     # A broadcast helper must never crash the worker — drop extra topics.
     _ -> []
+  catch
+    _kind, _reason -> []
   end
 
   # Only record resource_scope when present, so unversioned resources' audit

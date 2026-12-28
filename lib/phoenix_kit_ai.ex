@@ -148,7 +148,6 @@ defmodule PhoenixKitAI do
   alias PhoenixKitAI.Money
   alias PhoenixKitAI.ProviderError
   alias PhoenixKitAI.Providers.BedrockConverse
-  alias PhoenixKitAI.Providers.ElevenLabs
   alias PhoenixKitAI.Request
   alias PhoenixKitAI.Reservations
   alias PhoenixKitAI.Runs
@@ -157,6 +156,7 @@ defmodule PhoenixKitAI do
   alias PhoenixKitAI.TaskSpec
   alias PhoenixKitAI.Transcription
   alias PhoenixKitAI.TtsPricing
+  alias PhoenixKitAI.Web.MessageShape
 
   # ===========================================
   # PUBSUB TOPICS
@@ -1719,7 +1719,8 @@ defmodule PhoenixKitAI do
   Creates a new AI endpoint.
 
   A manual price in `provider_settings["pricing"]` (`PhoenixKitAI.ManualPrice`:
-  `%{"input" => µ$, "output" => µ$}` per 1M tokens, both halves, stamped with
+  `%{"input" => "0.60", "output" => "2.40"}`, dollar strings per 1M tokens,
+  both halves, stamped with
   the endpoint's model) steers the money limits, so setting one needs the
   `:scope` option of a holder of `ai.manage` (an Owner always); without it
   the call is `{:error, changeset}` with an error on `:provider_settings`.
@@ -2364,7 +2365,10 @@ defmodule PhoenixKitAI do
   Makes an AI completion with a prompt template as the system message.
 
   The prompt is rendered and used as the system message, with the user_message
-  as the user message.
+  as the user message. A prompt with its own system prompt has that rendered
+  first, and the prompt's content after it, in the one system message.
+  A `user_message` that is not a string is `{:error, :empty_input}`, before
+  any call.
   """
   @spec complete_with_system_prompt(
           String.t() | Endpoint.t(),
@@ -2373,10 +2377,23 @@ defmodule PhoenixKitAI do
           String.t(),
           keyword()
         ) :: {:ok, map()} | {:error, term()}
-  def complete_with_system_prompt(endpoint_uuid, prompt_uuid, variables, user_message, opts \\ []) do
+  def complete_with_system_prompt(endpoint_uuid, prompt_uuid, variables, user_message, opts \\ [])
+
+  def complete_with_system_prompt(_endpoint_uuid, _prompt_uuid, _variables, user_message, _opts)
+      when not is_binary(user_message),
+      do: {:error, :empty_input}
+
+  def complete_with_system_prompt(endpoint_uuid, prompt_uuid, variables, user_message, opts) do
     with {:ok, prompt} <- resolve_prompt(prompt_uuid),
          {:ok, _} <- validate_prompt(prompt),
-         {:ok, system_prompt} <- Prompt.render(prompt, variables) do
+         {:ok, rendered} <- Prompt.render(prompt, variables),
+         {:ok, own_system} <- Prompt.render_system_prompt(prompt, variables) do
+      # The prompt's own system prompt is sent too, as `ask_with_prompt/4`
+      # sends it: dropped here, the saved prompt's "System prompt" never
+      # reached the model on this path.
+      system_prompt =
+        if own_system in [nil, ""], do: rendered, else: own_system <> "\n\n" <> rendered
+
       # Build messages with system prompt
       messages = [
         %{role: "system", content: system_prompt},
@@ -2386,8 +2403,9 @@ defmodule PhoenixKitAI do
       # §9.2 guard — the same net `ask_with_prompt/4` applies. This is the
       # module's other render-a-template-then-call-the-model path, so an
       # unbound `{{...}}` reaching a model through it has to be just as
-      # visible; only `content` is rendered here (as the system message).
-      unbound = detect_unbound_placeholders(prompt, [prompt.content], variables)
+      # visible; both templates end up in the system message here.
+      unbound =
+        detect_unbound_placeholders(prompt, [prompt.content, prompt.system_prompt], variables)
 
       # Pass prompt info to complete for request logging
       opts_with_prompt =
@@ -2494,7 +2512,9 @@ defmodule PhoenixKitAI do
   end
 
   @doc """
-  Validates that all required variables are provided for a prompt.
+  Validates that all required variables are provided for a prompt: `:ok`, or
+  `{:error, names}` with the names of those missing (`{:error, ["Age"]}`).
+  The verbs do not call it: a variable left unbound is sent as written.
   """
   @spec validate_prompt_variables(String.t() | Prompt.t(), term()) ::
           :ok | {:error, term()}
@@ -2888,13 +2908,18 @@ defmodule PhoenixKitAI do
       try do
         module.handle_ai_usage(request)
       rescue
+        # The failure's shape only: a sink's exception message or thrown
+        # term can carry the request it was handed (its content, its
+        # attribution), which the log must not.
         e ->
-          Logger.error("AI usage sink #{inspect(module)} failed: #{Exception.message(e)}")
+          Logger.error("AI usage sink #{inspect(module)} failed: #{MessageShape.describe(e)}")
       catch
         # `kind, reason` (not just :exit) — a sink that THROWS must not
         # break request logging either (the panel's contract-gap find).
         kind, reason ->
-          Logger.error("AI usage sink #{inspect(module)} #{kind}: #{inspect(reason)}")
+          Logger.error(
+            "AI usage sink #{inspect(module)} #{kind}: #{MessageShape.describe(reason)}"
+          )
       end
     end)
 
@@ -3538,7 +3563,12 @@ defmodule PhoenixKitAI do
   # verbs' (bytes become a data URL within the size limits; a URL is passed
   # through after the fetch host policy) and sent as
   # OpenRouter's multimodal `{"content": [image_url part]}` inputs.
-  defp prepare_embed_input(input, _opts) when is_binary(input), do: {:ok, input}
+  # A blank text is refused before any call, as the other verbs refuse empty
+  # input: the provider answers 400, for the whole batch.
+  defp prepare_embed_input(input, _opts) when is_binary(input) do
+    if blank_text?(input), do: {:error, :empty_input}, else: {:ok, input}
+  end
+
   defp prepare_embed_input([], _opts), do: {:error, :empty_input}
 
   defp prepare_embed_input(list, opts) when is_list(list) do
@@ -3578,7 +3608,10 @@ defmodule PhoenixKitAI do
       else: items
   end
 
-  defp embed_item(text, _opts) when is_binary(text), do: {:ok, text, 0}
+  defp embed_item(text, _opts) when is_binary(text) do
+    if blank_text?(text), do: {:error, :empty_input}, else: {:ok, text, 0}
+  end
+
   defp embed_item({:image, image}, opts), do: image_embed_item(image, nil, opts)
 
   defp embed_item({:image, image, text}, opts) when is_binary(text),
@@ -4392,9 +4425,22 @@ defmodule PhoenixKitAI do
     with {:ok, endpoint} <- resolve_endpoint(endpoint_or_uuid),
          true <- Endpoint.openrouter?(endpoint) || {:error, :not_openrouter},
          {:ok, key} <- credits_key(endpoint) do
-      PhoenixKitAI.OpenRouterClient.credits(key)
+      # The endpoint's own base URL (a proxy) gets its key, not the public host.
+      PhoenixKitAI.OpenRouterClient.credits(key, own_base_url(endpoint))
     end
   end
+
+  @doc false
+  # `[base_url: url]` for an endpoint with a base URL of its own, else `[]`.
+  @spec own_base_url(Endpoint.t()) :: keyword()
+  def own_base_url(%Endpoint{base_url: url}) when is_binary(url) do
+    case String.trim(url) do
+      "" -> []
+      url -> [base_url: String.trim_trailing(url, "/")]
+    end
+  end
+
+  def own_base_url(_endpoint), do: []
 
   defp credits_key(endpoint) do
     case PhoenixKitAI.OpenRouterClient.resolve_api_key(endpoint) do
@@ -4458,9 +4504,11 @@ defmodule PhoenixKitAI do
     `:timeout`, else 120 000).
   - `:retry` - `true` or `[max_attempts:, base_delay:, max_delay:,
     retry_timeouts:]` retries HTTP 408, 429 (not one about money: an
-    exhausted balance or quota), 500, 502, 503, 504 and transport errors with
-    exponential backoff, honouring `Retry-After` up to `max_delay`. Off unless asked for (or
-    set in the app env `:retry`).
+    exhausted balance or quota), 500, 502, 503, 504, 520–524 and 529, and
+    transport errors other than a timeout (a timeout only with
+    `retry_timeouts: true`), with exponential backoff, honouring
+    `Retry-After` up to `max_delay`. Off unless asked for (or set in the app
+    env `:retry`).
   - `:concurrency` - `[limit:, key:, wait:, max_waiting:, notify:]` or
     `false`; see `PhoenixKitAI.Limiter`.
   - `:log_cache_hit` - `false` writes no usage row for a cache hit.
@@ -4490,7 +4538,9 @@ defmodule PhoenixKitAI do
 
   ## Returns
 
-  - `{:ok, response}` - Full API response including usage stats
+  - `{:ok, response}` - Full API response including usage stats; a text
+    answer cut off at the output limit carries `"truncated" => true` (a JSON
+    one is `{:error, {:output_truncated, text}}` instead)
   - `{:error, reason}` - Error atom or tagged tuple. See
     `PhoenixKitAI.Errors` for the vocabulary and translation.
 
@@ -4815,7 +4865,13 @@ defmodule PhoenixKitAI do
         attribution: normalize_attribution(Keyword.get(opts, :attribution)),
         unbound_placeholders: Keyword.get(opts, :unbound_placeholders, []),
         capture: Keyword.get(opts, :capture_request_content),
-        guard: guard
+        guard: guard,
+        # What the call sent, the call's own values over the endpoint's: the
+        # row recorded the endpoint's even when the call overrode them.
+        sampling: %{
+          temperature: merged_opts[:temperature],
+          max_tokens: merged_opts[:max_tokens]
+        }
       }
 
       {suffix, format} = StructuredOutput.request(opts)
@@ -4920,7 +4976,14 @@ defmodule PhoenixKitAI do
   # A JSON answer, when one was asked for, parsed onto the response as
   # "json"; unparsable text is an error even though the provider call
   # succeeded (the usage row is already written).
-  defp attach_json(response, false), do: {:ok, response}
+  # A text answer cut off at the output limit says so (`"truncated"`), as
+  # the vision verbs' `truncated: true` does: an empty one is otherwise
+  # indistinguishable from a model that had nothing to say.
+  defp attach_json(response, false) do
+    if Completion.truncated?(response),
+      do: {:ok, Map.put(response, "truncated", true)},
+      else: {:ok, response}
+  end
 
   # A round that ended in tool calls has no answer to parse yet: the caller
   # runs the tools and asks again. Without this the model's calls would be
@@ -5432,6 +5495,10 @@ defmodule PhoenixKitAI do
         |> Keyword.put_new(:timeout, 10_000)
         |> Keyword.put_new(:temperature, 0)
         |> Keyword.put_new(:max_tokens, min(2_048, 64 + byte_size(text) * 2))
+        # The output cap above leaves no room to think: a reasoning endpoint
+        # would spend it all reasoning and answer nothing, every call billed
+        # and the query silently left untranslated.
+        |> Keyword.put_new(:reasoning_enabled, false)
         |> Keyword.put_new(:source, "PhoenixKitAI.translate_query")
 
       endpoint_uuid |> complete(messages, call_opts) |> translation_answer(query)
@@ -5455,12 +5522,18 @@ defmodule PhoenixKitAI do
 
   defp translation_answer(_error, query), do: query
 
+  # "English", "en", and regional tags such as "en-US" / "en_GB".
+  defp english?(to) do
+    to = String.downcase(to)
+    to in ["english", "en"] or String.starts_with?(to, ["en-", "en_"])
+  end
+
   defp translate_target(to) when is_binary(to) and to != "", do: to
   defp translate_target(_to), do: "English"
 
   defp skip_translation?(text, to, opts) do
     skip_ascii =
-      Keyword.get_lazy(opts, :skip_ascii, fn -> String.downcase(to) in ["english", "en"] end)
+      Keyword.get_lazy(opts, :skip_ascii, fn -> english?(to) end)
 
     skip_ascii == true and String.match?(text, ~r/\A[\x20-\x7E]*\z/)
   end
@@ -5577,7 +5650,8 @@ defmodule PhoenixKitAI do
            }}
           | {:error, term()}
   def speak(endpoint_uuid, text, opts \\ []) when is_binary(text) do
-    with {:ok, endpoint} <- resolve_endpoint(endpoint_uuid),
+    with :ok <- if(blank_text?(text), do: {:error, :empty_input}, else: :ok),
+         {:ok, endpoint} <- resolve_endpoint(endpoint_uuid),
          {:ok, admission} <- authorize(endpoint, opts, :speak, []) do
       # Capture caller info (source + stacktrace + context)
       {auto_source, stacktrace, caller_context} = capture_caller_info()
@@ -7208,12 +7282,13 @@ defmodule PhoenixKitAI do
 
   defp price_known?(endpoint, _opts, :speak, _implied), do: speech_priced?(endpoint)
 
-  # As the row will be priced (`CallCost`): by the call's own model, else by
-  # the endpoint's.
-  defp price_known?(endpoint, opts, _verb, implied) do
-    [opts[:model] || endpoint.model, endpoint.model]
-    |> Enum.uniq()
-    |> Enum.any?(&TaskLimits.money_counted?(%{endpoint | model: &1}, List.wrap(implied)))
+  # As the row will be priced: by the model the call sends. The row is
+  # priced on the endpoint with the call's `model:` put in its place
+  # (`with_call_model/2`), so the endpoint's own model is no fallback there,
+  # and a price known only for it lets through a call logged with no cost.
+  defp price_known?(endpoint, opts, verb, implied) do
+    sent = if verb in @model_override_verbs, do: with_call_model(endpoint, opts), else: endpoint
+    TaskLimits.money_counted?(sent, List.wrap(implied))
   end
 
   @doc """
@@ -7605,10 +7680,14 @@ defmodule PhoenixKitAI do
     capture_content = capture_request_content?(prompt_info[:capture])
     normalized = if capture_content, do: normalize_messages(messages), else: nil
 
+    sampling =
+      prompt_info[:sampling] ||
+        %{temperature: endpoint.temperature, max_tokens: endpoint.max_tokens}
+
     base_metadata =
       %{
-        temperature: endpoint.temperature,
-        max_tokens: endpoint.max_tokens,
+        temperature: sampling.temperature,
+        max_tokens: sampling.max_tokens,
         # Debug context (source tracking)
         source: source,
         stacktrace: stacktrace,
@@ -7627,8 +7706,8 @@ defmodule PhoenixKitAI do
         request_payload = %{
           model: endpoint.model,
           messages: normalized,
-          temperature: endpoint.temperature,
-          max_tokens: endpoint.max_tokens
+          temperature: sampling.temperature,
+          max_tokens: sampling.max_tokens
         }
 
         base_metadata
@@ -7966,7 +8045,10 @@ defmodule PhoenixKitAI do
 
   defp tts_tokens(_result), do: %{}
 
-  defp tts_cost(%{cost: %Decimal{} = cost}, _endpoint, _chars, _bytes), do: cost
+  # A provider's own figure is read as it came (a float's 17 digits can run
+  # past the column's 18 places): rounded, as `CallCost` rounds chat's.
+  defp tts_cost(%{cost: %Decimal{} = cost}, _endpoint, _chars, _bytes),
+    do: Money.round_cost(cost)
 
   defp tts_cost(_result, endpoint, chars, bytes),
     do: TtsPricing.cost(endpoint.provider, endpoint.model, chars, bytes)
@@ -7976,7 +8058,11 @@ defmodule PhoenixKitAI do
   # An explicit caller value always wins, and a blank/absent default is
   # a no-op (Completion sends no voice field at all in that case).
   defp maybe_put_default_voice(endpoint, opts) do
-    if voice_given?(endpoint, opts) do
+    # A nil or blank voice (a caller forwarding its own empty option) is no
+    # voice: never sent as `"voice": ""`, and the default applies.
+    opts = Enum.reject(opts, fn {k, v} -> k in [:voice, :voice_id] and blank_voice?(v) end)
+
+    if voice_given?(opts) do
       opts
     else
       case endpoint.provider_settings || %{} do
@@ -7989,13 +8075,11 @@ defmodule PhoenixKitAI do
     end
   end
 
-  # ElevenLabs cannot speak without a voice, so there a nil or blank one (a
-  # caller forwarding its own option) is no voice, and the default is used.
-  defp voice_given?(endpoint, opts) do
-    if ElevenLabs.provider?(endpoint.provider),
-      do: ElevenLabs.voice(opts) != nil,
-      else: Keyword.has_key?(opts, :voice) or Keyword.has_key?(opts, :voice_id)
-  end
+  defp voice_given?(opts), do: Keyword.has_key?(opts, :voice) or Keyword.has_key?(opts, :voice_id)
+
+  defp blank_voice?(nil), do: true
+  defp blank_voice?(v) when is_binary(v), do: String.trim(v) == ""
+  defp blank_voice?(_v), do: false
 
   # Which request field carries the stored default voice. Mistral's
   # /audio/speech documents `voice_id`, and the voices catalogue the
