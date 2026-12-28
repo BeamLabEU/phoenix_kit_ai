@@ -13,7 +13,7 @@ defmodule PhoenixKitAI.Errors do
 
     * plain atoms — `:endpoint_not_found`, `:invalid_api_key`, etc.
     * tagged tuples — `{:api_error, status}`, `{:connection_error, reason}`,
-      `{:prompt_error, :not_found | :disabled | :missing_variables}`,
+      `{:prompt_error, :not_found | :disabled | :empty_content | :invalid_identifier}`,
       `{:missing_permission, permission | nil}` (a restricted ElevenLabs key)
     * unknown reasons — rendered as `"Unexpected error: <inspect>"` via
       gettext so nothing ever silently surfaces a raw struct
@@ -449,6 +449,11 @@ defmodule PhoenixKitAI.Errors do
 
   def message(:no_media), do: gettext("The item has no picture or file for this step")
 
+  def message(:video_came_out_empty),
+    do: gettext("The video setting came out empty for this item, so there was nothing to split")
+
+  def message(:video_timeout), do: gettext("Splitting the video took too long")
+
   def message(:ffmpeg_missing),
     do: gettext("ffmpeg is not installed on the server, so the video could not be split")
 
@@ -461,6 +466,21 @@ defmodule PhoenixKitAI.Errors do
 
   def message({:invalid_setting, "temperature"}),
     do: gettext("Temperature must be a number from 0 to 2")
+
+  def message({:invalid_setting, "count"}),
+    do: gettext("How many must be a whole number from 1 to 200")
+
+  def message({:invalid_setting, "dimensions"}),
+    do: gettext("Dimensions must be a whole number above 0")
+
+  def message({:invalid_setting, "frames"}),
+    do: gettext("Frames must be a whole number from 1 to 32")
+
+  def message({:invalid_setting, "width"}),
+    do: gettext("Frame width must be a whole number from 64 to 2048")
+
+  def message({:invalid_setting, "min_confidence"}),
+    do: gettext("Drop labels below must be a number from 0 to 1")
 
   def message(:schema_required),
     do: gettext("JSON is chosen, but the schema is empty or not an object")

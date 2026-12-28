@@ -216,11 +216,22 @@ defmodule PhoenixKitAI.Video do
 
   defp run(exe, args, opts) do
     timeout = opts[:timeout] || 60_000
-    task = Task.async(fn -> System.cmd(exe, args, stderr_to_stdout: false) end)
+    # A tool that cannot be started (gone or not executable since
+    # `available?/0`) raises in the linked task, which took the step down
+    # with it: it is `:ffmpeg_missing` instead.
+    task =
+      Task.async(fn ->
+        try do
+          System.cmd(exe, args, stderr_to_stdout: false)
+        rescue
+          _ -> :not_started
+        end
+      end)
 
     case Task.yield(task, timeout) || Task.shutdown(task, :brutal_kill) do
       {:ok, {out, 0}} -> {:ok, out}
       {:ok, {_out, code}} -> {:error, {:exit, code}}
+      {:ok, :not_started} -> {:error, :ffmpeg_missing}
       nil -> {:error, :timeout}
     end
   end

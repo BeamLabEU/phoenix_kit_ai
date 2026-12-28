@@ -160,7 +160,7 @@ defmodule PhoenixKitAI.AutomationNodesTest do
   end
 
   test "media that is not a file, URL or data URL is a fatal error" do
-    assert {:error, {:fatal, {:not_media, "not a thing"}}} = AutomationNodes.media("not a thing")
+    assert {:error, {:fatal, {:not_media, :text}}} = AutomationNodes.media("not a thing")
     assert {:error, {:fatal, :no_media}} = AutomationNodes.media([nil, ""])
     assert {:ok, ["https://x.test/a.jpg"]} = AutomationNodes.media("https://x.test/a.jpg")
   end

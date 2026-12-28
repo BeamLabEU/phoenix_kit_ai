@@ -20,6 +20,7 @@ defmodule PhoenixKitAI.AutomationNodes do
   alias PhoenixKitAI.Json
   alias PhoenixKitAI.Judging
   alias PhoenixKitAI.Providers.HTTP
+  alias PhoenixKitAI.Web.MessageShape
 
   @endpoint %{
     key: "endpoint",
@@ -289,11 +290,17 @@ defmodule PhoenixKitAI.AutomationNodes do
         timeout: 180_000,
         settings: [
           @endpoint,
-          %{@image | required: false},
+          %{@image | required: false, help: "Leave empty to classify text only."},
           %{key: "text", label: "Text", type: :template},
           %{key: "labels", label: "Labels", type: :list, required: true},
           %{key: "multi", label: "Several labels may apply", type: :boolean, default: false},
-          %{key: "min_confidence", label: "Drop labels below", type: :number, default: 0},
+          %{
+            key: "min_confidence",
+            label: "Drop labels below",
+            type: :number,
+            default: 0,
+            help: "A confidence from 0 to 1: labels the model is less sure of are left out."
+          },
           %{key: "instructions", label: "Instructions", type: :text},
           @reasoning_off,
           judging_sampling(@max_tokens),
@@ -488,13 +495,20 @@ defmodule PhoenixKitAI.AutomationNodes do
             required: true,
             default: "{{ file_uuid }}"
           },
-          %{key: "frames", label: "Frames", type: :integer, default: 8},
+          %{
+            key: "frames",
+            label: "Frames",
+            type: :integer,
+            default: 8,
+            help: "How many frames to cut, from 1 to 32."
+          },
           %{
             key: "width",
             label: "Frame width (pixels)",
             type: :integer,
             default: 640,
-            help: "The widest a frame may be; a narrower video keeps its own width."
+            help:
+              "The widest a frame may be, from 64 to 2048; a narrower video keeps its own width."
           },
           %{key: "audio", label: "Also the sound", type: :boolean, default: true},
           %{
@@ -562,6 +576,16 @@ defmodule PhoenixKitAI.AutomationNodes do
             @reasoning_off
             | help:
                 "For a model that hears through chat (Gemini, GPT-4o audio, every model on OpenRouter): asks it to answer without thinking first. Works on OpenRouter, DeepSeek and Z.ai connections, where the model can answer without thinking; another provider may ignore it or refuse the request. A speech-to-text model (Whisper) is not sent it."
+          },
+          %{
+            @max_tokens
+            | help:
+                "The longest transcript, in tokens, for a model that hears through chat (on most models thinking counts towards it); a longer one is cut off. A speech-to-text model (Whisper) is not sent it. Empty: none is sent."
+          },
+          %{
+            @temperature
+            | help:
+                "Empty: 0, which writes down most faithfully what is said; higher is more varied. A speech-to-text model (Whisper) takes up to 1, a model that hears through chat up to 2."
           }
         ],
         sample: %{"text" => "Hello and welcome.", "language" => "en"}
@@ -576,7 +600,9 @@ defmodule PhoenixKitAI.AutomationNodes do
   @max_video_bytes 500_000_000
 
   def run_describe(_input, s, ctx) do
-    {prompt, schema} = formatted(s, s["prompt"], ctx)
+    # A prompt that is a lone `{{ x }}` resolves to the value itself (an
+    # earlier step's JSON, a number): read as text, as Chat reads it.
+    {prompt, schema} = formatted(s, text_of(s["prompt"]), ctx)
 
     with :ok <- schema_given(s, schema, ctx),
          {:ok, sampling} <- sampling(s),
@@ -723,6 +749,7 @@ defmodule PhoenixKitAI.AutomationNodes do
 
   def run_classify(_input, s, ctx) do
     with {:ok, sampling} <- sampling(s),
+         {:ok, min_confidence} <- confidence_setting(s["min_confidence"]),
          {:ok, subject} <- subject(s, ctx),
          {:ok, r} <-
            Judging.classify(
@@ -733,7 +760,7 @@ defmodule PhoenixKitAI.AutomationNodes do
                @retry_on ++
                reasoning(s) ++
                sampling ++
-               [multi: s["multi"] == true, min_confidence: s["min_confidence"] || 0] ++
+               [multi: s["multi"] == true, min_confidence: min_confidence] ++
                opt(:instructions, blank(s["instructions"])) ++ fallbacks(s)
            ) do
       done(
@@ -750,8 +777,12 @@ defmodule PhoenixKitAI.AutomationNodes do
   end
 
   def run_tags(_input, s, ctx) do
-    count = s["count"] || 25
+    with {:ok, count} <- int_setting(s["count"], 25, "count", 1, 200) do
+      tags(s, ctx, count)
+    end
+  end
 
+  defp tags(s, ctx, count) do
     schema = %{
       "type" => "object",
       "properties" => %{"tags" => %{"type" => "array", "items" => %{"type" => "string"}}},
@@ -854,9 +885,16 @@ defmodule PhoenixKitAI.AutomationNodes do
         PhoenixKitAI.Completion.extract_usage(response).cost
 
   def run_embed(_input, s, ctx) do
+    case int_setting(s["dimensions"], nil, "dimensions", 1, 100_000) do
+      {:ok, dimensions} -> embed(s, ctx, dimensions)
+      error -> error
+    end
+  end
+
+  defp embed(s, ctx, dimensions) do
     opts =
       common(s, ctx) ++
-        opt(:dimensions, s["dimensions"]) ++
+        opt(:dimensions, dimensions) ++
         [role: if(s["role"] == "query", do: :query, else: :document)] ++
         if(normalize?(s), do: [normalize: true], else: [])
 
@@ -971,19 +1009,33 @@ defmodule PhoenixKitAI.AutomationNodes do
   end
 
   def run_video_frames(_input, s, ctx) do
-    with {:ok, bytes} <- video_bytes(s["video"]),
+    # Checked before the download: out of range used to be clamped (100
+    # frames gave 32) and a non-number became the default, unsaid.
+    with {:ok, frames} <- int_setting(s["frames"], 8, "frames", 1, 32),
+         {:ok, width} <- int_setting(s["width"], 640, "width", 64, 2048),
+         {:ok, bytes} <- video_bytes(s["video"]),
          {:ok, r} <-
-           PhoenixKitAI.Video.split(bytes,
-             frames: s["frames"],
-             width: s["width"],
+           bytes
+           |> PhoenixKitAI.Video.split(
+             frames: frames,
+             width: width,
              audio: s["audio"] != false,
-             audio_bitrate: s["audio_quality"]
-           ),
+             audio_bitrate: s["audio_quality"],
+             # Within the node's 300 s with the download and the probe: on
+             # Video's own defaults (270 s of frames, 120 s of sound) the
+             # engine killed the step first, leaving ffmpeg and the file.
+             total_timeout: 150_000,
+             audio_timeout: 60_000
+           )
+           |> video_timeout(),
          {:ok, frames, audio} <- keep_media(keep(s, ctx), r, ctx) do
       {:ok, %{"frames" => frames, "audio" => audio, "duration" => Float.round(r.duration, 2)}}
     end
     |> settle()
   end
+
+  defp video_timeout({:error, :timeout}), do: {:error, :video_timeout}
+  defp video_timeout(result), do: result
 
   # A node saved before "Keep frames and sound as" existed goes on carrying
   # the data in the item, as it did (whatever reads its frames expects it).
@@ -1042,7 +1094,7 @@ defmodule PhoenixKitAI.AutomationNodes do
   defp video_bytes(value) do
     case value |> List.wrap() |> List.flatten() |> Enum.reject(&(&1 in [nil, ""])) do
       [] ->
-        {:error, {:fatal, :image_came_out_empty}}
+        {:error, {:fatal, :video_came_out_empty}}
 
       ["http" <> _ = url | _] ->
         fetch_video(url)
@@ -1093,7 +1145,8 @@ defmodule PhoenixKitAI.AutomationNodes do
   end
 
   def run_transcribe(_input, s, ctx) do
-    with {:ok, [audio | _]} <- media(s["audio"], @max_audio_bytes),
+    with {:ok, sampling} <- sampling(s),
+         {:ok, [audio | _]} <- media(s["audio"], @max_audio_bytes),
          {:ok, audio} <- audio_bytes(audio),
          {:ok, r} <-
            PhoenixKitAI.transcribe(
@@ -1101,6 +1154,7 @@ defmodule PhoenixKitAI.AutomationNodes do
              audio,
              common(s, ctx) ++
                reasoning(s) ++
+               sampling ++
                opt(:language, blank(s["language"])) ++
                opt(:instructions, blank(s["instructions"]))
            ) do
@@ -1196,6 +1250,36 @@ defmodule PhoenixKitAI.AutomationNodes do
 
   defp invalid_setting(key), do: {:error, {:fatal, {:invalid_setting, key}}}
 
+  # A whole number from `min` to `max` (a string of one too, from an
+  # override); blank is `default`. Anything else fails the step before any
+  # call: Tags with a count of 0 paid for an answer it threw away, and -3
+  # kept the last three tags.
+  defp int_setting(v, default, key, min, max) do
+    case blank(v) do
+      nil -> {:ok, default}
+      n when is_integer(n) and n >= min and n <= max -> {:ok, n}
+      n when is_binary(n) -> parsed_int(Integer.parse(String.trim(n)), default, key, min, max)
+      _ -> invalid_setting(key)
+    end
+  end
+
+  defp parsed_int({n, ""}, default, key, min, max), do: int_setting(n, default, key, min, max)
+  defp parsed_int(_parsed, _default, key, _min, _max), do: invalid_setting(key)
+
+  # A confidence to keep labels from: 0 to 1, as the model is asked to give
+  # them (50, meant as a percent, dropped every label and passed).
+  defp confidence_setting(v) do
+    case blank(v) do
+      nil -> {:ok, 0}
+      n when is_number(n) and n >= 0 and n <= 1 -> {:ok, n}
+      n when is_binary(n) -> parsed_confidence(Float.parse(String.trim(n)))
+      _ -> invalid_setting("min_confidence")
+    end
+  end
+
+  defp parsed_confidence({n, ""}), do: confidence_setting(n)
+  defp parsed_confidence(_parsed), do: invalid_setting("min_confidence")
+
   # Judge and Classify say what blank means on each of their two paths.
   defp judging_sampling(%{help: help} = setting) do
     first = help |> String.split(" Empty: ") |> hd()
@@ -1242,7 +1326,8 @@ defmodule PhoenixKitAI.AutomationNodes do
   defp budget(_), do: []
 
   defp subject(s, ctx) do
-    text = blank(s["text"])
+    # `{{ describe }}` (a map) or `{{ price }}` (a number) is text to judge.
+    text = blank(text_of(s["text"]))
     # The node was set to read an image and the item gave none: judging the
     # words alone would pass for a verdict on the picture.
     image_expected? = blank(get_in(ctx, [Access.key(:configured, %{}), "image"])) != nil
@@ -1292,11 +1377,14 @@ defmodule PhoenixKitAI.AutomationNodes do
   defp one_media(value, max) when is_binary(value) do
     case Ecto.UUID.cast(value) do
       {:ok, uuid} -> storage_file(uuid, max)
-      :error -> {:error, {:fatal, {:not_media, String.slice(value, 0, 60)}}}
+      :error -> {:error, {:fatal, {:not_media, :text}}}
     end
   end
 
-  defp one_media(other, _max), do: {:error, {:fatal, {:not_media, inspect(other, limit: 3)}}}
+  # The value's shape, never the value: it is the item's own data (a caption,
+  # a customer's message), and the error is stored with the run.
+  defp one_media(other, _max),
+    do: {:error, {:fatal, {:not_media, MessageShape.describe(other)}}}
 
   # A workflow reads any library's files, hidden ones included (the
   # Instagram library is): who may edit workflows (or a step's input) decides
@@ -1383,6 +1471,9 @@ defmodule PhoenixKitAI.AutomationNodes do
     :policy_refused,
     :unpriced_model,
     :content_policy,
+    # Cut off at Max tokens: the same step asks with the same limit and is
+    # cut off again, paid twice (a reasoning model's thinking fills it).
+    :output_truncated,
     :frame_failed,
     :audio_failed,
     :invalid_criteria,
