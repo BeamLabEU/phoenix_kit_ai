@@ -76,6 +76,13 @@ defmodule PhoenixKitAI.AutomationNodes do
     help:
       "Asks the model to answer without thinking first: a reasoning model (DeepSeek, Qwen…) can otherwise think at length, and every token of it is paid. Works on OpenRouter, Anthropic, DeepSeek and Z.ai connections, where the model can answer without thinking; another provider may ignore it or refuse the request."
   }
+  # Every node that asks a model asks again, on another provider, when the
+  # answer is empty (a model that only reasoned wrote nothing) or reasoned
+  # although "Reasoning off" said not to (`retry_on:`; the second condition
+  # applies only when `reasoning_enabled: false` is sent), the chat and the
+  # vision verbs alike. The fallback models come after.
+  @retry_on [retry_on: [:empty, :unexpected_reasoning]]
+
   # "Max tokens" and "Temperature": blank by default, and blank sends nothing,
   # so a node saved before they existed makes the same request (and cache
   # key) as before. What blank means differs by call path: a vision call
@@ -560,7 +567,7 @@ defmodule PhoenixKitAI.AutomationNodes do
              s["endpoint"],
              images,
              common(s, ctx) ++
-               vision_retry() ++
+               @retry_on ++
                reasoning(s) ++
                sampling ++
                opt(:prompt, blank(prompt)) ++ opt(:schema, schema) ++ fallbacks(s)
@@ -670,7 +677,7 @@ defmodule PhoenixKitAI.AutomationNodes do
              subject,
              criteria,
              common(s, ctx) ++
-               judging_retry(s) ++
+               @retry_on ++
                reasoning(s) ++
                sampling ++
                opt(:instructions, blank(s["instructions"])) ++
@@ -704,7 +711,7 @@ defmodule PhoenixKitAI.AutomationNodes do
              subject,
              List.wrap(s["labels"]),
              common(s, ctx) ++
-               judging_retry(s) ++
+               @retry_on ++
                reasoning(s) ++
                sampling ++
                [multi: s["multi"] == true, min_confidence: s["min_confidence"] || 0] ++
@@ -744,7 +751,7 @@ defmodule PhoenixKitAI.AutomationNodes do
              s["endpoint"],
              images,
              common(s, ctx) ++
-               vision_retry() ++
+               @retry_on ++
                reasoning(s) ++ sampling ++ [prompt: prompt, schema: schema] ++ fallbacks(s)
            ),
          {:ok, raw} <- tag_list(r[:json]) do
@@ -772,6 +779,7 @@ defmodule PhoenixKitAI.AutomationNodes do
              s["endpoint"],
              images,
              common(s, ctx) ++
+               @retry_on ++
                reasoning(s) ++
                sampling ++
                opt(:language, blank(s["language"])) ++
@@ -802,7 +810,7 @@ defmodule PhoenixKitAI.AutomationNodes do
            common(s, ctx) ++
              opt(:schema, schema) ++
              if(s["retry_empty"] != false,
-               do: [retry_on: [:empty, :unexpected_reasoning], require_content: true],
+               do: @retry_on ++ [require_content: true],
                else: []
              ) ++
              reasoning(s) ++ sampling ++ fallbacks(s),
@@ -1129,21 +1137,6 @@ defmodule PhoenixKitAI.AutomationNodes do
 
   defp retry_attempt?(%{attempt: attempt}) when is_integer(attempt), do: attempt > 1
   defp retry_attempt?(_ctx), do: false
-
-  # Vision calls: an empty answer is asked again from another provider.
-  # (`describe_image/3` rotates only on `:empty`: an answer that reasoned
-  # although told not to is kept, and paid, as it is.)
-  defp vision_retry, do: [retry_on: [:empty]]
-
-  # Judge and Classify: a subject of text alone goes to `complete/3`, which
-  # can also ask again elsewhere when an answer reasoned although
-  # "Reasoning off" said not to; a picture goes to `describe_image/3`, which
-  # rotates on `:empty` only and passes over the other condition.
-  defp judging_retry(s) do
-    if s["reasoning_off"] == true,
-      do: [retry_on: [:empty, :unexpected_reasoning]],
-      else: vision_retry()
-  end
 
   # Max tokens and Temperature, checked: blank sends nothing; a value out of
   # range fails the step for good (the same value fails every try).
