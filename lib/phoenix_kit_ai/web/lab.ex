@@ -63,6 +63,20 @@ defmodule PhoenixKitAI.Web.Lab do
     end
   end
 
+  @doc """
+  Whether the person may change or delete `exp`: their own item, or any item
+  for someone who may manage AI (an Owner, or a holder of `ai.manage`).
+  Seeing everyone's history (`ai.view_usage`) is a right to read it, not to
+  delete, rename, star or continue other people's runs and chats.
+  """
+  def may_change?(socket, exp) do
+    actor = PhoenixKitWeb.Actor.uuid(socket)
+    # The page's scope, as `Access.can?/2` reads it: the Lab keeps no
+    # session reference for `Access.manage_scope/1` to rebuild from.
+    (actor != nil and exp.user_uuid == actor) or
+      PhoenixKitAI.Guard.may_manage?(socket.assigns[:phoenix_kit_current_scope])
+  end
+
   @doc "The item by uuid when the person may see it, else nil."
   def visible(socket, uuid) do
     with %{} = exp <- Experiments.get(uuid),
@@ -126,7 +140,7 @@ defmodule PhoenixKitAI.Web.Lab do
   end
 
   def handle_history("star", %{"uuid" => uuid}, socket) when is_binary(uuid) do
-    with %{} = exp <- visible(socket, uuid) do
+    with %{} = exp <- visible(socket, uuid), true <- may_change?(socket, exp) do
       Experiments.update_meta(exp, %{"starred" => !exp.starred})
     end
 
@@ -532,7 +546,7 @@ defmodule PhoenixKitAI.Web.Lab do
     ~H"""
     <div class="flex flex-wrap gap-2 items-center flex-1 min-w-0">
       <.source_select name={@name <> "[source]"} value={@value} endpoints={answering_endpoints(@endpoints)} connections={@connections}
-        disabled={@disabled} class="select select-sm select-bordered w-56" />
+        disabled={@disabled} class="select select-sm w-56" />
       <.model_input
         :if={@connection?}
         id={"lab-model-" <> String.replace(@name, ~r/[^a-z0-9]+/i, "-")}
@@ -625,7 +639,7 @@ defmodule PhoenixKitAI.Web.Lab do
   attr(:endpoints, :list, required: true)
   attr(:connections, :list, default: [])
   attr(:disabled, :boolean, default: false)
-  attr(:class, :string, default: "select select-sm select-bordered")
+  attr(:class, :string, default: "select select-sm")
   attr(:blank, :string, default: nil, doc: "A first choice with no value, when given.")
   attr(:rest, :global)
 
@@ -644,7 +658,8 @@ defmodule PhoenixKitAI.Web.Lab do
       )
 
     ~H"""
-    <select name={@name} class={@class} disabled={@disabled} aria-label={gettext("Endpoint or connection")} {@rest}>
+    <span class={@class}>
+    <select name={@name} disabled={@disabled} aria-label={gettext("Endpoint or connection")} {@rest}>
       <option :if={@blank} value="" selected={@value == ""}>{@blank}</option>
       <option :if={@gone?} value={@value} selected>{gettext("No longer available")}</option>
       <optgroup :for={g <- @groups} label={g.label}>
@@ -654,6 +669,7 @@ defmodule PhoenixKitAI.Web.Lab do
         </option>
       </optgroup>
     </select>
+    </span>
     """
   end
 
@@ -775,6 +791,9 @@ defmodule PhoenixKitAI.Web.Lab do
   def lightbox_event("lightbox_close", _params, socket),
     do: {:ok, Phoenix.Component.assign(socket, lightbox: nil)}
 
+  # A "lightbox" event without a usable `src` (a crafted one) opens nothing;
+  # any other event is not the lightbox's.
+  def lightbox_event("lightbox", _params, socket), do: {:ok, socket}
   def lightbox_event(_event, _params, _socket), do: :other
 
   # Shown at most `max` tall and 1.5 × `max` wide, never larger than it is.
@@ -885,11 +904,12 @@ defmodule PhoenixKitAI.Web.Lab do
       <label :if={@endpoints != [] or @connections != []} class="flex flex-col gap-1">
         <span class="text-xs">{gettext("Read by")}</span>
         <.source_select name={@prefix <> "[voice_source]"} value={@form["voice_source"] || ""} endpoints={@endpoints}
-          connections={@connections} blank={gettext("The answering model's endpoint")} class="select select-sm select-bordered w-full" />
+          connections={@connections} blank={gettext("The answering model's endpoint")} class="select select-sm w-full" />
       </label>
       <label class="flex flex-col gap-1">
         <span class="text-xs">{@model_label}</span>
-        <select name={@prefix <> "[voice_model]"} class="select select-sm select-bordered w-full font-mono text-xs">
+        <span class="select select-sm w-full font-mono text-xs">
+        <select name={@prefix <> "[voice_model]"}>
           <option value="" selected={@form["voice_model"] in [nil, ""]}>
             {if @picked && @picked.model, do: gettext("Its own model: %{model}", model: @picked.model), else: "openai/gpt-audio-mini (" <> gettext("default") <> ")"}
           </option>
@@ -909,15 +929,18 @@ defmodule PhoenixKitAI.Web.Lab do
             {@form["voice_model"]}
           </option>
         </select>
+        </span>
       </label>
       <label class="flex flex-col gap-1">
         <span class="text-xs">{gettext("Voice")}</span>
-        <select name={@prefix <> "[voice]"} class="select select-sm select-bordered w-full">
+        <span class="select select-sm w-full">
+        <select name={@prefix <> "[voice]"}>
           <option value="" selected={@own_voice? or @form["voice"] in [nil, ""]}>
             {if @own_voice?, do: gettext("The endpoint's default voice"), else: gettext("Default (alloy)")}
           </option>
           <option :for={v <- @voices} :if={!@own_voice?} value={v} selected={@form["voice"] == v}>{String.capitalize(v)}</option>
         </select>
+        </span>
       </label>
     </div>
     """

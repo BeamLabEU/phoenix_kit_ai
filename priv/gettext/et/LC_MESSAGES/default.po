@@ -26,7 +26,7 @@ msgstr "AI tõlge"
 msgid "AI Translation"
 msgstr "AI tõlge"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:939
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:959
 #: lib/phoenix_kit_ai/web/prompt_form.ex:115
 #, elixir-autogen, elixir-format
 msgid "AI module is not enabled"
@@ -126,7 +126,7 @@ msgstr "Põhiteave"
 msgid "Brief description of what this prompt does..."
 msgstr "Lühike kirjeldus prompti otstarbest…"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:298
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:301
 #, elixir-autogen, elixir-format
 msgid "Can't translate the source language."
 msgstr "Lähtekeelt ei saa tõlkida."
@@ -136,7 +136,7 @@ msgstr "Lähtekeelt ei saa tõlkida."
 msgid "Change Model"
 msgstr "Muuda mudelit"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2704
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2736
 #, elixir-autogen, elixir-format
 msgid "Chat / Completion"
 msgstr "Vestlus / genereerimine"
@@ -154,7 +154,7 @@ msgstr "Vali mudel allolevast loendist"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.html.heex:731
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:613
-#: lib/phoenix_kit_ai/web/experiments.ex:1396
+#: lib/phoenix_kit_ai/web/experiments.ex:1400
 #, elixir-autogen, elixir-format
 msgid "Clear"
 msgstr "Tühjenda"
@@ -169,9 +169,9 @@ msgstr "Tühjenda mudel"
 
 #: lib/phoenix_kit_ai/components/ai_translate.ex:122
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:1103
-#: lib/phoenix_kit_ai/web/experiments.ex:1381
-#: lib/phoenix_kit_ai/web/lab.ex:746
-#: lib/phoenix_kit_ai/web/lab.ex:752
+#: lib/phoenix_kit_ai/web/experiments.ex:1385
+#: lib/phoenix_kit_ai/web/lab.ex:762
+#: lib/phoenix_kit_ai/web/lab.ex:768
 #, elixir-autogen, elixir-format
 msgid "Close"
 msgstr "Sulge"
@@ -186,7 +186,7 @@ msgstr "Ühenda ülal %{provider} integratsioon, et laadida saadaolevad mudelid"
 msgid "Connected"
 msgstr "Ühendatud"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:807
+#: lib/phoenix_kit_ai/web/live_talk.ex:823
 #, elixir-autogen, elixir-format
 msgid "Connecting…"
 msgstr "Ühendamine…"
@@ -213,18 +213,18 @@ msgstr "Sisu peab olema string"
 msgid "Cost"
 msgstr "Maksumus"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:193
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:196
 #, elixir-autogen, elixir-format
 msgid "Could not generate the default translation prompt."
 msgstr "Vaikimisi tõlkeprompti genereerimine ebaõnnestus."
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:346
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:375
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:349
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:378
 #, elixir-autogen, elixir-format
 msgid "Could not start translation."
 msgstr "Tõlke käivitamine ebaõnnestus."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1082
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1075
 #, elixir-autogen, elixir-format
 msgid "Create Endpoint"
 msgstr "Loo lõpp-punkt"
@@ -244,7 +244,7 @@ msgstr "Loo esimene prompt"
 msgid "Create Prompt"
 msgstr "Loo prompt"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:836
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:856
 #, elixir-autogen, elixir-format
 msgid "Create a new AI endpoint with provider credentials, model selection, and parameters"
 msgstr "Loo uus AI lõpp-punkt: teenusepakkuja andmed, mudeli valik ja parameetrid"
@@ -293,7 +293,7 @@ msgstr "Ainult praegune vahekaart (%{lang})"
 msgid "Database Record"
 msgstr "Andmebaasi kirje"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:880
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:877
 #, elixir-autogen, elixir-format
 msgid "Default (medium)"
 msgstr "Vaikimisi (keskmine)"
@@ -323,17 +323,17 @@ msgstr "Vaikimisi suurus"
 msgid "Default Voice"
 msgstr "Vaikimisi hääl"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:190
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:193
 #, elixir-autogen, elixir-format
 msgid "Default translation prompt generated."
 msgstr "Vaikimisi tõlkeprompt genereeritud."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1022
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1015
 #, elixir-autogen, elixir-format
 msgid "Defaults to project_title (%{title}) from"
 msgstr "Vaikimisi kasutatakse project_title väärtust (%{title}) jaotisest"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:997
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:990
 #, elixir-autogen, elixir-format
 msgid "Defaults to site_url from"
 msgstr "Vaikimisi kasutatakse site_url väärtust jaotisest"
@@ -342,8 +342,8 @@ msgstr "Vaikimisi kasutatakse site_url väärtust jaotisest"
 #: lib/phoenix_kit_ai/web/components/journal_retention_card.ex:335
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:216
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:379
-#: lib/phoenix_kit_ai/web/lab_chat.ex:737
-#: lib/phoenix_kit_ai/web/lab_live.ex:134
+#: lib/phoenix_kit_ai/web/lab_chat.ex:745
+#: lib/phoenix_kit_ai/web/lab_live.ex:138
 #: lib/phoenix_kit_ai/web/prompts.html.heex:127
 #: lib/phoenix_kit_ai/web/prompts.html.heex:209
 #, elixir-autogen, elixir-format
@@ -409,7 +409,7 @@ msgstr "Iga keel salvestatakse automaatselt kohe pärast valmimist — võid rah
 msgid "Edit"
 msgstr "Muuda"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:879
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:876
 #, elixir-autogen, elixir-format
 msgid "Effort Level"
 msgstr "Pingutuse tase"
@@ -428,7 +428,7 @@ msgstr "Vektoresituste mudel"
 msgid "Enable"
 msgstr "Luba"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:855
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:852
 #, elixir-autogen, elixir-format
 msgid "Enable Thinking"
 msgstr "Luba mõtlemine"
@@ -441,7 +441,7 @@ msgstr "Lubatud"
 
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:648
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:855
-#: lib/phoenix_kit_ai/web/live_talk.ex:721
+#: lib/phoenix_kit_ai/web/live_talk.ex:734
 #, elixir-autogen, elixir-format
 msgid "Endpoint"
 msgstr "Lõpp-punkt"
@@ -472,7 +472,7 @@ msgid "Endpoint is disabled"
 msgstr "Lõpp-punkt on keelatud"
 
 #: lib/phoenix_kit_ai/errors.ex:37
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:735
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:755
 #: lib/phoenix_kit_ai/web/endpoints.ex:811
 #: lib/phoenix_kit_ai/web/endpoints.ex:832
 #, elixir-autogen, elixir-format
@@ -539,12 +539,12 @@ msgstr "Filtreerib allolevat mudelite loendit. Piltide genereerimise lõpp-punkt
 msgid "Filters the model list below. Text-to-Speech endpoints are called via PhoenixKitAI.speak/3."
 msgstr "Filtreerib allolevat mudelite loendit. Kõnesünteesi lõpp-punkte kutsutakse funktsiooniga PhoenixKitAI.speak/3."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1002
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:995
 #, elixir-autogen, elixir-format
 msgid "For OpenRouter rankings. Set site_url in"
 msgstr "OpenRouteri edetabelite jaoks. Määra site_url jaotises"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:857
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:854
 #, elixir-autogen, elixir-format
 msgid "For models like DeepSeek R1, Qwen QwQ that support chain-of-thought reasoning"
 msgstr "Mudelitele nagu DeepSeek R1, Qwen QwQ, mis toetavad mõttekäigu (chain-of-thought) arutlust"
@@ -555,17 +555,17 @@ msgid "Generate Default Prompt"
 msgstr "Genereeri vaikimisi prompt"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.html.heex:798
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:944
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:937
 #, elixir-autogen, elixir-format
 msgid "Generation Parameters"
 msgstr "Genereerimise parameetrid"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:987
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:980
 #, elixir-autogen, elixir-format
 msgid "HTTP Referer"
 msgstr "HTTP Referer"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:909
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:902
 #, elixir-autogen, elixir-format
 msgid "Hide from response"
 msgstr "Peida vastusest"
@@ -575,7 +575,7 @@ msgstr "Peida vastusest"
 msgid "If a variable isn't provided when the prompt is used, it stays as-is in the output (e.g.,"
 msgstr "Kui muutujat prompti kasutamisel ei anta, jääb see väljundisse muutmata kujul (nt"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2710
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2742
 #, elixir-autogen, elixir-format
 msgid "Image Generation"
 msgstr "Piltide genereerimine"
@@ -659,8 +659,8 @@ msgstr "Viimati kasutatud"
 msgid "Latency"
 msgstr "Latentsus"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1000
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1025
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:993
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1018
 #, elixir-autogen, elixir-format
 msgid "Leave blank to inherit."
 msgstr "Jäta tühjaks, et pärida väärtus."
@@ -706,12 +706,12 @@ msgstr "Puuduvad muutujad:"
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:239
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:659
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:874
-#: lib/phoenix_kit_ai/web/experiments.ex:1323
-#: lib/phoenix_kit_ai/web/lab.ex:544
-#: lib/phoenix_kit_ai/web/lab.ex:829
-#: lib/phoenix_kit_ai/web/lab_chat.ex:749
-#: lib/phoenix_kit_ai/web/live_talk.ex:735
-#: lib/phoenix_kit_ai/web/live_talk.ex:736
+#: lib/phoenix_kit_ai/web/experiments.ex:1327
+#: lib/phoenix_kit_ai/web/lab.ex:558
+#: lib/phoenix_kit_ai/web/lab.ex:848
+#: lib/phoenix_kit_ai/web/lab_chat.ex:757
+#: lib/phoenix_kit_ai/web/live_talk.ex:751
+#: lib/phoenix_kit_ai/web/live_talk.ex:752
 #, elixir-autogen, elixir-format
 msgid "Model"
 msgstr "Mudel"
@@ -800,7 +800,7 @@ msgid "No integration"
 msgstr "Integratsioon puudub"
 
 #: lib/phoenix_kit_ai/errors.ex:179
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1845
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1877
 #, elixir-autogen, elixir-format
 msgid "No integration configured for this endpoint. Set up the API key in Settings → Integrations."
 msgstr "Sellele lõpp-punktile pole integratsiooni seadistatud. Seadista API-võti jaotises „Seaded → Integratsioonid“."
@@ -815,7 +815,7 @@ msgstr "Integratsiooni pole valitud. Valimiseks muuda lõpp-punkti."
 msgid "No model selected"
 msgstr "Mudelit pole valitud"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:977
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:970
 #, elixir-autogen, elixir-format
 msgid "No optional settings for this provider."
 msgstr "Sellel teenusepakkujal valikulisi seadeid pole."
@@ -837,18 +837,18 @@ msgstr "Ühendamata"
 msgid "Not in current model list"
 msgstr "Puudub praeguses mudelite loendis"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:413
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:416
 #, elixir-autogen, elixir-format
 msgid "Nothing to translate yet — fill in the primary-language fields first."
 msgstr "Tõlkida pole veel midagi — täida esmalt põhikeele väljad."
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:343
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:390
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:346
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:393
 #, elixir-autogen, elixir-format
 msgid "Nothing to translate."
 msgstr "Tõlkida pole midagi."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:967
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:960
 #, elixir-autogen, elixir-format
 msgid "Optional Provider Settings"
 msgstr "Valikulised teenusepakkuja seaded"
@@ -883,12 +883,12 @@ msgstr "Vali meeleolu — see teenusepakkuja ei saa kõnet genereerida ilma hä�
 msgid "Pick an integration above to load available models."
 msgstr "Vali ülal integratsioon, et laadida saadaolevad mudelid."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:973
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:966
 #, elixir-autogen, elixir-format
 msgid "Pick an integration above to see optional provider-specific settings."
 msgstr "Vali ülal integratsioon, et näha teenusepakkujaspetsiifilisi valikulisi seadeid."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:949
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:942
 #, elixir-autogen, elixir-format
 msgid "Pick an integration above, then a model, to configure generation parameters."
 msgstr "Vali ülal integratsioon ja seejärel mudel, et seadistada genereerimise parameetrid."
@@ -1042,7 +1042,7 @@ msgstr "Korduvkasutatavad promptmallid muutujate asendusega"
 msgid "Select Model"
 msgstr "Vali mudel"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:947
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:940
 #, elixir-autogen, elixir-format
 msgid "Select a model above to configure generation parameters. Available parameters depend on the selected model."
 msgstr "Vali ülal mudel, et seadistada genereerimise parameetrid. Saadaolevad parameetrid sõltuvad valitud mudelist."
@@ -1057,12 +1057,12 @@ msgstr "Vali prompt…"
 msgid "Select a provider to see available models with pricing details"
 msgstr "Vali teenusepakkuja, et näha saadaolevaid mudeleid koos hinnainfoga"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:260
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:263
 #, elixir-autogen, elixir-format
 msgid "Select a translation prompt first."
 msgstr "Vali esmalt tõlkeprompt."
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:257
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:260
 #, elixir-autogen, elixir-format
 msgid "Select an AI endpoint first."
 msgstr "Vali esmalt AI lõpp-punkt."
@@ -1082,9 +1082,9 @@ msgstr "Saadetakse süsteemse sõnumina enne kasutaja prompti. Toetab ka {{varia
 msgid "Set Model"
 msgstr "Määra mudel"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:999
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1004
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1024
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:992
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:997
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1017
 #, elixir-autogen, elixir-format
 msgid "Settings"
 msgstr "Seaded"
@@ -1104,8 +1104,8 @@ msgstr "Määramine…"
 msgid "Slug"
 msgstr "Slug"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1784
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2039
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1816
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2071
 #: lib/phoenix_kit_ai/web/prompt_form.ex:192
 #, elixir-autogen, elixir-format
 msgid "Something went wrong. Please try again."
@@ -1166,8 +1166,8 @@ msgstr "Õnnestunud / vead täna"
 msgid "System Prompt (Optional)"
 msgstr "Süsteemne prompt (valikuline)"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2699
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2706
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2731
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2738
 #, elixir-autogen, elixir-format
 msgid "Text-to-Speech"
 msgstr "Kõnesüntees"
@@ -1178,7 +1178,7 @@ msgstr "Kõnesüntees"
 msgid "Text-to-Speech model"
 msgstr "Kõnesünteesi mudel"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1857
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1889
 #, elixir-autogen, elixir-format
 msgid "The %{provider} integration is not connected — requests will fail until you connect it in Settings → Integrations."
 msgstr "%{provider} integratsioon ei ole ühendatud — päringud ebaõnnestuvad, kuni ühendad selle jaotises „Seaded → Integratsioonid“."
@@ -1208,12 +1208,12 @@ msgstr "Integratsiooni viimane valideerimine ebaõnnestus. Uuesti testimiseks av
 msgid "The pinned integration was deleted. Edit the endpoint and select a new one."
 msgstr "Kinnistatud integratsioon on kustutatud. Muuda lõpp-punkti ja vali uus."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1834
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1866
 #, elixir-autogen, elixir-format
 msgid "The selected integration is not connected — requests will fail until you connect it in Settings → Integrations."
 msgstr "Valitud integratsioon ei ole ühendatud — päringud ebaõnnestuvad, kuni ühendad selle jaotises „Seaded → Integratsioonid“."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:975
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:968
 #, elixir-autogen, elixir-format
 msgid "These settings apply only to OpenRouter."
 msgstr "Need seaded kehtivad ainult OpenRouteri kohta."
@@ -1238,7 +1238,7 @@ msgstr "Ajalõpp"
 msgid "Today"
 msgstr "Täna"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:889
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:886
 #, elixir-autogen, elixir-format
 msgid "Token Limit"
 msgstr "Tokenite piirmäär"
@@ -1266,15 +1266,15 @@ msgstr "Tõlgi"
 msgid "Translate to %{lang}"
 msgstr "Tõlgi keelde %{lang}"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:579
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:598
 #, elixir-autogen, elixir-format
 msgid "Translating %{count} language; some could not start."
 msgid_plural "Translating %{count} languages; some could not start."
 msgstr[0] "Tõlgitakse %{count} keelt; osa ei õnnestunud käivitada."
 msgstr[1] "Tõlgitakse %{count} keelt; osa ei õnnestunud käivitada."
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:402
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:590
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:405
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:609
 #, elixir-autogen, elixir-format
 msgid "Translating %{count} language…"
 msgid_plural "Translating %{count} languages…"
@@ -1286,28 +1286,28 @@ msgstr[1] "Tõlgitakse %{count} keelt…"
 msgid "Translating to %{langs}…"
 msgstr "Tõlkimine: %{langs}…"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:368
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:371
 #, elixir-autogen, elixir-format
 msgid "Translating to %{lang}…"
 msgstr "Tõlkimine keelde %{lang}…"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:372
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:375
 #, elixir-autogen, elixir-format
 msgid "Translation already in progress."
 msgstr "Tõlkimine on juba pooleli."
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:301
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:573
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:304
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:592
 #, elixir-autogen, elixir-format
 msgid "Translation could not be started."
 msgstr "Tõlke käivitamine ebaõnnestus."
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:710
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:731
 #, elixir-autogen, elixir-format
 msgid "Translation failed for %{lang}."
 msgstr "Tõlkimine keelde %{lang} ebaõnnestus."
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:712
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:733
 #, elixir-autogen, elixir-format
 msgid "Translation failed."
 msgstr "Tõlkimine ebaõnnestus."
@@ -1317,7 +1317,7 @@ msgstr "Tõlkimine ebaõnnestus."
 msgid "Type"
 msgstr "Tüüp"
 
-#: lib/phoenix_kit_ai/errors.ex:558
+#: lib/phoenix_kit_ai/errors.ex:578
 #, elixir-autogen, elixir-format
 msgid "Unexpected error: %{reason}"
 msgstr "Ootamatu viga: %{reason}"
@@ -1327,7 +1327,7 @@ msgstr "Ootamatu viga: %{reason}"
 msgid "Unknown"
 msgstr "Teadmata"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1082
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1075
 #, elixir-autogen, elixir-format
 msgid "Update Endpoint"
 msgstr "Uuenda lõpp-punkti"
@@ -1337,7 +1337,7 @@ msgstr "Uuenda lõpp-punkti"
 msgid "Update Prompt"
 msgstr "Uuenda prompti"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:751
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:771
 #, elixir-autogen, elixir-format
 msgid "Update your AI endpoint configuration"
 msgstr "Uuenda oma AI lõpp-punkti seadistust"
@@ -1382,7 +1382,7 @@ msgstr "Kasutatakse, kui generate_image/3 kutsutakse ilma :aspect_ratio/:resolut
 msgid "Used when generate_image/3 is called without an explicit :size/:quality."
 msgstr "Kasutatakse, kui generate_image/3 kutsutakse ilma :size/:quality määramata."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2301
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2333
 #: lib/phoenix_kit_ai/web/endpoint_form.html.heex:249
 #, elixir-autogen, elixir-format
 msgid "Used when speak/3 is called without an explicit voice."
@@ -1409,19 +1409,19 @@ msgstr "Muutujad"
 msgid "View"
 msgstr "Vaata"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:900
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:897
 #, elixir-autogen, elixir-format
 msgid "Visibility"
 msgstr "Nähtavus"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2279
-#: lib/phoenix_kit_ai/web/lab.ex:914
-#: lib/phoenix_kit_ai/web/live_talk.ex:724
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2311
+#: lib/phoenix_kit_ai/web/lab.ex:935
+#: lib/phoenix_kit_ai/web/live_talk.ex:739
 #, elixir-autogen, elixir-format
 msgid "Voice"
 msgstr "Hääl"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1014
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1007
 #, elixir-autogen, elixir-format
 msgid "X-Title"
 msgstr "X-Title"
@@ -1481,7 +1481,7 @@ msgstr "jääb muutmata)."
 msgid "the primary language"
 msgstr "põhikeel"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1005
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:998
 #, elixir-autogen, elixir-format
 msgid "to use it as the default."
 msgstr "et kasutada seda vaikimisi."
@@ -1499,7 +1499,7 @@ msgstr "xAI kõnesüntees ei põhine mudelil — iga lõpp-punkt töötab juba f
 msgid "— Provider default —"
 msgstr "— teenusepakkuja vaikeväärtus —"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2281
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2313
 #: lib/phoenix_kit_ai/web/endpoint_form.html.heex:237
 #, elixir-autogen, elixir-format
 msgid "— Select —"
@@ -1522,12 +1522,12 @@ msgstr "— ei tuvastata muutujana"
 msgid "…"
 msgstr "…"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1799
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1831
 #, elixir-autogen, elixir-format
 msgid "Endpoint created successfully"
 msgstr "Lõpp-punkt edukalt loodud"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1800
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1832
 #, elixir-autogen, elixir-format
 msgid "Endpoint updated successfully"
 msgstr "Lõpp-punkt edukalt uuendatud"
@@ -1604,7 +1604,7 @@ msgstr[0] "token"
 msgstr[1] "tokenit"
 
 #: lib/phoenix_kit_ai.ex:1258
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:685
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:705
 #: lib/phoenix_kit_ai/web/endpoints.ex:133
 #: lib/phoenix_kit_ai/web/experiments.ex:55
 #: lib/phoenix_kit_ai/web/lab_chat.ex:40
@@ -1618,9 +1618,9 @@ msgid "AI"
 msgstr "AI"
 
 #: lib/phoenix_kit_ai.ex:1259
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:830
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:850
 #: lib/phoenix_kit_ai/web/endpoints.ex:98
-#: lib/phoenix_kit_ai/web/lab.ex:823
+#: lib/phoenix_kit_ai/web/lab.ex:842
 #, elixir-autogen, elixir-format
 msgid "Endpoints"
 msgstr "Lõpp-punktid"
@@ -1643,10 +1643,10 @@ msgstr "Promptid"
 msgid "Invalid image input"
 msgstr "Vigane pildisisend"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1142
-#: lib/phoenix_kit_ai/web/experiments.ex:1266
-#: lib/phoenix_kit_ai/web/lab_chat.ex:880
-#: lib/phoenix_kit_ai/web/lab_chat.ex:886
+#: lib/phoenix_kit_ai/web/experiments.ex:1146
+#: lib/phoenix_kit_ai/web/experiments.ex:1270
+#: lib/phoenix_kit_ai/web/lab_chat.ex:888
+#: lib/phoenix_kit_ai/web/lab_chat.ex:894
 #: lib/phoenix_kit_ai/web/tasks.ex:811
 #: lib/phoenix_kit_ai/web/tasks.ex:999
 #, elixir-autogen, elixir-format
@@ -1814,9 +1814,9 @@ msgstr "Selle lõpp-punkti viimase 24 tunni eelarve on ära kasutatud"
 msgid "You have used your AI allowance for the last 24 hours"
 msgstr "Oled oma viimase 24 tunni AI-kasutuse piiri ära kasutanud"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:688
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:718
-#: lib/phoenix_kit_ai/web/lab.ex:820
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:708
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:738
+#: lib/phoenix_kit_ai/web/lab.ex:839
 #, elixir-autogen, elixir-format
 msgid "New endpoint"
 msgstr "Uus lõpp-punkt"
@@ -1827,7 +1827,7 @@ msgstr "Uus lõpp-punkt"
 msgid "New prompt"
 msgstr "Uus prompt"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:921
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:914
 #, elixir-autogen, elixir-format
 msgid "Advanced Parameters"
 msgstr "Täpsemad parameetrid"
@@ -1907,7 +1907,7 @@ msgstr "Muutujad:"
 msgid "You have made as many AI requests as allowed for the last 24 hours"
 msgstr "Oled viimase 24 tunni jooksul teinud lubatud arvu AI-päringuid"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2718
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2750
 #, elixir-autogen, elixir-format
 msgid "%{name} (%{count} model)"
 msgid_plural "%{name} (%{count} models)"
@@ -1921,7 +1921,7 @@ msgid_plural "Reasoning (%{count} characters)"
 msgstr[0] "Arutluskäik (%{count} märk)"
 msgstr[1] "Arutluskäik (%{count} märki)"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:792
+#: lib/phoenix_kit_ai/web/live_talk.ex:808
 #, elixir-autogen, elixir-format
 msgid "Speaking…"
 msgstr "Räägib…"
@@ -1940,85 +1940,85 @@ msgid_plural "— Select provider (%{count} available) —"
 msgstr[0] "— Vali teenusepakkuja (%{count} saadaval) —"
 msgstr[1] "— Vali teenusepakkuja (%{count} saadaval) —"
 
-#: lib/phoenix_kit_ai/endpoint.ex:624
+#: lib/phoenix_kit_ai/endpoint.ex:633
 #, elixir-autogen, elixir-format
 msgid "1024x1024 (Square)"
 msgstr "1024x1024 (ruut)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:626
+#: lib/phoenix_kit_ai/endpoint.ex:635
 #, elixir-autogen, elixir-format
 msgid "1024x1792 (Portrait)"
 msgstr "1024x1792 (püstine)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:650
+#: lib/phoenix_kit_ai/endpoint.ex:659
 #, elixir-autogen, elixir-format
 msgid "16:9 (Landscape)"
 msgstr "16:9 (rõhtne)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:625
+#: lib/phoenix_kit_ai/endpoint.ex:634
 #, elixir-autogen, elixir-format
 msgid "1792x1024 (Landscape)"
 msgstr "1792x1024 (rõhtne)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:649
+#: lib/phoenix_kit_ai/endpoint.ex:658
 #, elixir-autogen, elixir-format
 msgid "1:1 (Square)"
 msgstr "1:1 (ruut)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:651
+#: lib/phoenix_kit_ai/endpoint.ex:660
 #, elixir-autogen, elixir-format
 msgid "9:16 (Portrait)"
 msgstr "9:16 (püstine)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:682
+#: lib/phoenix_kit_ai/endpoint.ex:691
 #, elixir-autogen, elixir-format
 msgid "Extra High (~95%)"
 msgstr "Eriti kõrge (~95%)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:637
+#: lib/phoenix_kit_ai/endpoint.ex:646
 #, elixir-autogen, elixir-format
 msgid "HD"
 msgstr "HD"
 
-#: lib/phoenix_kit_ai/endpoint.ex:681
+#: lib/phoenix_kit_ai/endpoint.ex:690
 #, elixir-autogen, elixir-format
 msgid "High (~80%)"
 msgstr "Kõrge (~80%)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:679
+#: lib/phoenix_kit_ai/endpoint.ex:688
 #, elixir-autogen, elixir-format
 msgid "Low (~20%)"
 msgstr "Madal (~20%)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:680
+#: lib/phoenix_kit_ai/endpoint.ex:689
 #, elixir-autogen, elixir-format
 msgid "Medium (~50%)"
 msgstr "Keskmine (~50%)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:678
+#: lib/phoenix_kit_ai/endpoint.ex:687
 #, elixir-autogen, elixir-format
 msgid "Minimal (~10%)"
 msgstr "Minimaalne (~10%)"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1954
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2181
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1986
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2213
 #, elixir-autogen, elixir-format
 msgid "No API key configured"
 msgstr "API-võti on seadistamata"
 
-#: lib/phoenix_kit_ai/endpoint.ex:677
+#: lib/phoenix_kit_ai/endpoint.ex:686
 #, elixir-autogen, elixir-format
 msgid "None (disabled)"
 msgstr "Puudub (välja lülitatud)"
 
-#: lib/phoenix_kit_ai/endpoint.ex:440
-#: lib/phoenix_kit_ai/endpoint.ex:441
-#: lib/phoenix_kit_ai/endpoint.ex:451
+#: lib/phoenix_kit_ai/endpoint.ex:449
+#: lib/phoenix_kit_ai/endpoint.ex:450
+#: lib/phoenix_kit_ai/endpoint.ex:460
 #, elixir-autogen, elixir-format
 msgid "Not set"
 msgstr "Määramata"
 
-#: lib/phoenix_kit_ai/endpoint.ex:636
+#: lib/phoenix_kit_ai/endpoint.ex:645
 #, elixir-autogen, elixir-format
 msgid "Standard"
 msgstr "Standardne"
@@ -2048,7 +2048,7 @@ msgstr "Deklareeritud, kuid kataloogi järgi see mudel ei oska: %{capabilities}.
 msgid "Images"
 msgstr "Pildid"
 
-#: lib/phoenix_kit_ai/tasks.ex:624
+#: lib/phoenix_kit_ai/tasks.ex:636
 #: lib/phoenix_kit_ai/web/components/capability_badges.ex:83
 #, elixir-autogen, elixir-format
 msgid "JSON schema"
@@ -2096,10 +2096,10 @@ msgstr "Sobib"
 msgid "It is not known whether the endpoint's model can do what this task needs (%{needs}). Mark the model's capabilities on the endpoint first."
 msgstr "Pole teada, kas lõpp-punkti mudel oskab seda, mida ülesanne vajab (%{needs}). Märgi esmalt mudeli võimalused lõpp-punktil."
 
-#: lib/phoenix_kit_ai/tasks.ex:625
+#: lib/phoenix_kit_ai/tasks.ex:637
 #: lib/phoenix_kit_ai/web/components/capability_badges.ex:84
-#: lib/phoenix_kit_ai/web/experiments.ex:852
-#: lib/phoenix_kit_ai/web/experiments.ex:1201
+#: lib/phoenix_kit_ai/web/experiments.ex:854
+#: lib/phoenix_kit_ai/web/experiments.ex:1205
 #, elixir-autogen, elixir-format
 msgid "JSON"
 msgstr "JSON"
@@ -2178,7 +2178,7 @@ msgstr "Tõlkimine"
 msgid "What each AI task needs and whether its endpoints fit"
 msgstr "Mida iga AI-ülesanne vajab ja kas selle lõpp-punktid sobivad"
 
-#: lib/phoenix_kit_ai/tasks.ex:618
+#: lib/phoenix_kit_ai/tasks.ex:630
 #, elixir-autogen, elixir-format
 msgid "images"
 msgstr "pildid"
@@ -2188,7 +2188,7 @@ msgstr "pildid"
 msgid "text only"
 msgstr "ainult tekst"
 
-#: lib/phoenix_kit_ai/tasks.ex:623
+#: lib/phoenix_kit_ai/tasks.ex:635
 #, elixir-autogen, elixir-format
 msgid "tools"
 msgstr "tööriistad"
@@ -2467,7 +2467,7 @@ msgid "Reached: %{limit}"
 msgstr "Täis: %{limit}"
 
 #: lib/phoenix_kit_ai/web/components/journal_retention_card.ex:132
-#: lib/phoenix_kit_ai/web/experiments.ex:1315
+#: lib/phoenix_kit_ai/web/experiments.ex:1319
 #: lib/phoenix_kit_ai/web/tasks.ex:1041
 #, elixir-autogen, elixir-format
 msgid "Save"
@@ -2625,7 +2625,7 @@ msgstr "ühe kasutaja päringud"
 msgid "one user's spending"
 msgstr "ühe kasutaja kulu"
 
-#: lib/phoenix_kit_ai.ex:1889
+#: lib/phoenix_kit_ai.ex:1890
 #, elixir-autogen, elixir-format
 msgid "only a holder of ai.manage may declare capabilities while only verified models are allowed"
 msgstr "kui lubatud on ainult kontrollitud mudelid, saab võimekusi märkida ainult ai.manage õiguse omanik"
@@ -2655,12 +2655,12 @@ msgstr "Piltide genereerimine"
 msgid "Not verified — mark it on the endpoint"
 msgstr "Kontrollimata — märgi see lõpp-punktil"
 
-#: lib/phoenix_kit_ai/tasks.ex:619
+#: lib/phoenix_kit_ai/tasks.ex:631
 #, elixir-autogen, elixir-format
 msgid "documents"
 msgstr "dokumendid"
 
-#: lib/phoenix_kit_ai/tasks.ex:622
+#: lib/phoenix_kit_ai/tasks.ex:634
 #, elixir-autogen, elixir-format
 msgid "image generation"
 msgstr "piltide genereerimine"
@@ -2794,7 +2794,7 @@ msgstr "Mitte keegi"
 msgid "Nobody but an Owner lifts their own block"
 msgstr "Oma blokeeringut ei saa eemaldada keegi peale omaniku"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1314
+#: lib/phoenix_kit_ai/web/experiments.ex:1318
 #: lib/phoenix_kit_ai/web/tasks.ex:1293
 #, elixir-autogen, elixir-format
 msgid "Note"
@@ -3212,7 +3212,7 @@ msgstr "sisestatud käsitsi"
 msgid "price entered by hand"
 msgstr "hind sisestatud käsitsi"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2727
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2759
 #, elixir-autogen, elixir-format
 msgid "%{count} model from %{provider}"
 msgid_plural "%{count} models from %{provider}"
@@ -3229,7 +3229,7 @@ msgstr "Ühendused"
 msgid "Missing"
 msgstr "Puudub"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:866
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:863
 #, elixir-autogen, elixir-format
 msgid "Anthropic: on, the model thinks as it does by default (Claude 5 models think); off, thinking is turned off where the model allows it (not on Claude Opus 5.5 or Fable). Anthropic's OpenAI-compatible API ignores the effort level; a token limit is sent only to a model that takes a thinking budget."
 msgstr "Anthropic: sees — mudel mõtleb nagu vaikimisi (Claude 5 mudelid mõtlevad); väljas — mõtlemine lülitatakse välja, kus mudel seda lubab (mitte Claude Opus 5.5 ega Fable puhul). Anthropicu OpenAI-ühilduv API eirab pingutuse taset; tokenite piir saadetakse ainult mudelile, mis võtab mõtlemise eelarve."
@@ -3249,12 +3249,12 @@ msgstr "hinnakirja hind"
 msgid "list price, may be out of date"
 msgstr "hinnakirja hind, võib olla aegunud"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1381
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1398
 #, elixir-autogen, elixir-format
 msgid "Enter a price in dollars, for example 0.60 — a number from 0 up to 10 000."
 msgstr "Sisesta hind dollarites, näiteks 0.60 — arv 0-st kuni 10 000-ni."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1378
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1395
 #, elixir-autogen, elixir-format
 msgid "Enter both prices, or leave both empty."
 msgstr "Sisesta mõlemad hinnad või jäta mõlemad tühjaks."
@@ -3269,7 +3269,7 @@ msgstr "Kataloog annab sellele mudelile hinna, mida kasutatakse esimesena: seda 
 msgid "Setting a price needs the “Manage the AI task guard” permission: it decides what the money limits count."
 msgstr "Hinna määramiseks on vaja õigust „Halda AI-ülesannete valvet“: sellest sõltub, mida rahalised piirid arvestavad."
 
-#: lib/phoenix_kit_ai.ex:1912
+#: lib/phoenix_kit_ai.ex:1913
 #, elixir-autogen, elixir-format
 msgid "only a holder of ai.manage may set or change a manual price"
 msgstr "käsitsi hinda saab määrata või muuta ainult ai.manage õiguse omaja"
@@ -3360,9 +3360,9 @@ msgstr "See lõpp-punkt kasutab veel enne integratsioonide süsteemi salvestatud
 msgid "You don't have permission to do that."
 msgstr "Sul pole selleks õigust."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:640
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:656
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:1236
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:660
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:676
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:1253
 #, elixir-autogen, elixir-format
 msgid "You don't have permission to manage AI endpoints."
 msgstr "Sul pole õigust AI lõpp-punkte hallata."
@@ -3402,7 +3402,7 @@ msgstr "Mõni AI-ülesanne on deklareeritud kaks korda; teist deklaratsiooni ei 
 msgid "This AI task's module is switched off, so the task cannot run"
 msgstr "Selle AI-ülesande moodul on välja lülitatud, seega ülesannet ei saa käivitada"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:122
+#: lib/phoenix_kit_ai/web/live_talk.ex:125
 #, elixir-autogen, elixir-format
 msgid "The AI module is switched off."
 msgstr "AI-moodul on välja lülitatud."
@@ -3437,17 +3437,17 @@ msgstr "Säilitustähtaegu muutis keegi teine; laadi leht uuesti"
 msgid "You are not allowed to do this"
 msgstr "Sul pole selleks õigust"
 
-#: lib/phoenix_kit_ai/errors.ex:568
+#: lib/phoenix_kit_ai/errors.ex:588
 #, elixir-autogen, elixir-format
 msgid "guard events"
 msgstr "valve sündmused"
 
-#: lib/phoenix_kit_ai/errors.ex:567
+#: lib/phoenix_kit_ai/errors.ex:587
 #, elixir-autogen, elixir-format
 msgid "journal entries"
 msgstr "logikirjed"
 
-#: lib/phoenix_kit_ai/errors.ex:566
+#: lib/phoenix_kit_ai/errors.ex:586
 #, elixir-autogen, elixir-format
 msgid "the content of journal entries"
 msgstr "logikirjete sisu"
@@ -4114,9 +4114,9 @@ msgstr "%{kind}, ei salvestatud"
 
 #: lib/phoenix_kit_ai/web/components/capability_badges.ex:79
 #: lib/phoenix_kit_ai/web/components/message_content.ex:115
-#: lib/phoenix_kit_ai/web/experiments.ex:801
-#: lib/phoenix_kit_ai/web/experiments.ex:1237
-#: lib/phoenix_kit_ai/web/lab_chat.ex:935
+#: lib/phoenix_kit_ai/web/experiments.ex:803
+#: lib/phoenix_kit_ai/web/experiments.ex:1241
+#: lib/phoenix_kit_ai/web/lab_chat.ex:943
 #, elixir-autogen, elixir-format
 msgid "Audio"
 msgstr "Heli"
@@ -4138,10 +4138,10 @@ msgstr "Kuidas teada saada: mudeli kaardil operaatori juures või OpenRouteris o
 
 #: lib/phoenix_kit_ai/web/components/message_content.ex:91
 #: lib/phoenix_kit_ai/web/components/message_content.ex:116
-#: lib/phoenix_kit_ai/web/experiments.ex:800
-#: lib/phoenix_kit_ai/web/experiments.ex:1226
-#: lib/phoenix_kit_ai/web/lab_chat.ex:588
-#: lib/phoenix_kit_ai/web/lab_chat.ex:934
+#: lib/phoenix_kit_ai/web/experiments.ex:802
+#: lib/phoenix_kit_ai/web/experiments.ex:1230
+#: lib/phoenix_kit_ai/web/lab_chat.ex:596
+#: lib/phoenix_kit_ai/web/lab_chat.ex:942
 #, elixir-autogen, elixir-format
 msgid "Image"
 msgstr "Pilt"
@@ -4166,7 +4166,7 @@ msgstr "Salvestis on liiga suur: %{bytes} baiti, piir on %{max}"
 msgid "The recording must be bytes, a map with data:, or a data URL"
 msgstr "Salvestis peab olema baidid, data:-võtmega kaart või data-URL"
 
-#: lib/phoenix_kit_ai/tasks.ex:620
+#: lib/phoenix_kit_ai/tasks.ex:632
 #, elixir-autogen, elixir-format
 msgid "audio"
 msgstr "heli"
@@ -4298,47 +4298,47 @@ msgstr[1] "Kontekst: %{tokens} tokenit"
 msgid "Disabled prompts cannot be used for AI calls"
 msgstr "Keelatud prompte ei saa AI-päringutes kasutada"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2405
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2437
 #, elixir-autogen, elixir-format
 msgid "Dutch"
 msgstr "hollandi"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2399
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2431
 #, elixir-autogen, elixir-format
 msgid "English (UK)"
 msgstr "inglise (UK)"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2398
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2430
 #, elixir-autogen, elixir-format
 msgid "English (US)"
 msgstr "inglise (USA)"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2400
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2432
 #, elixir-autogen, elixir-format
 msgid "French"
 msgstr "prantsuse"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2546
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2578
 #, elixir-autogen, elixir-format
 msgid "Frequency Penalty"
 msgstr "Sageduse karistus"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2402
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2434
 #, elixir-autogen, elixir-format
 msgid "German"
 msgstr "saksa"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2403
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2435
 #, elixir-autogen, elixir-format
 msgid "Italian"
 msgstr "itaalia"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1217
+#: lib/phoenix_kit_ai/web/experiments.ex:1221
 #, elixir-autogen, elixir-format
 msgid "Language (optional)"
 msgstr "Keel (valikuline)"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2519
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2551
 #, elixir-autogen, elixir-format
 msgid "Max Tokens"
 msgstr "Maks. tokeneid"
@@ -4350,48 +4350,48 @@ msgid_plural "Max output: %{tokens} tokens"
 msgstr[0] "Maks. väljund: %{tokens} token"
 msgstr[1] "Maks. väljund: %{tokens} tokenit"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:615
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:635
 #, elixir-autogen, elixir-format
 msgid "Max: %{tokens}"
 msgstr "Maks.: %{tokens}"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:617
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:637
 #, elixir-autogen, elixir-format
 msgid "Model default"
 msgstr "Mudeli vaikeväärtus"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1019
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1012
 #, elixir-autogen, elixir-format
 msgid "My Application"
 msgstr "Minu rakendus"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:94
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2587
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2619
 #, elixir-autogen, elixir-format
 msgid "One per line"
 msgstr "Üks rea kohta"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2404
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2436
 #, elixir-autogen, elixir-format
 msgid "Portuguese"
 msgstr "portugali"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2556
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2588
 #, elixir-autogen, elixir-format
 msgid "Presence Penalty"
 msgstr "Esinemise karistus"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2579
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2611
 #, elixir-autogen, elixir-format
 msgid "Random"
 msgstr "Juhuslik"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2566
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2598
 #, elixir-autogen, elixir-format
 msgid "Repetition Penalty"
 msgstr "Korduse karistus"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2576
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2608
 #, elixir-autogen, elixir-format
 msgid "Seed"
 msgstr "Seeme"
@@ -4403,18 +4403,18 @@ msgid_plural "Showing %{shown} of %{count} requests"
 msgstr[0] "Kuvatud %{shown} päringut %{count}-st"
 msgstr[1] "Kuvatud %{shown} päringut %{count}-st"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2401
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2433
 #, elixir-autogen, elixir-format
 msgid "Spanish"
 msgstr "hispaania"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2584
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2616
 #, elixir-autogen, elixir-format
 msgid "Stop Sequences"
 msgstr "Peatusjadad"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2508
-#: lib/phoenix_kit_ai/web/experiments.ex:1275
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2540
+#: lib/phoenix_kit_ai/web/experiments.ex:1279
 #, elixir-autogen, elixir-format
 msgid "Temperature"
 msgstr "Temperatuur"
@@ -4424,12 +4424,12 @@ msgstr "Temperatuur"
 msgid "The recording's format could not be detected; pass it as format:"
 msgstr "Salvestise vormingut ei õnnestunud tuvastada; anna see parameetriga format:"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2537
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2569
 #, elixir-autogen, elixir-format
 msgid "Top K"
 msgstr "Top K"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2527
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2559
 #, elixir-autogen, elixir-format
 msgid "Top P"
 msgstr "Top P"
@@ -4458,7 +4458,7 @@ msgstr "Tõlgi keelde %{variable}:"
 msgid "Who is notified"
 msgstr "Keda teavitatakse"
 
-#: lib/phoenix_kit_ai/errors.ex:582
+#: lib/phoenix_kit_ai/errors.ex:602
 #, elixir-autogen, elixir-format
 msgid "unknown"
 msgstr "tundmatu"
@@ -4493,7 +4493,7 @@ msgstr "See käivitus on oma eelarve ära kasutanud; see peatub praegu siin"
 msgid "AI results waiting for a person to confirm or reject them"
 msgstr "Tehisintellekti tulemused, mis ootavad, et keegi need kinnitaks või tagasi lükkaks"
 
-#: lib/phoenix_kit_ai/web/lab.ex:218
+#: lib/phoenix_kit_ai/web/lab.ex:232
 #: lib/phoenix_kit_ai/web/reviews.ex:238
 #, elixir-autogen, elixir-format
 msgid "All"
@@ -4686,74 +4686,74 @@ msgstr "Video"
 msgid "Video: the model can watch a video clip sent with the request, pictures and sound together."
 msgstr "Video: mudel saab vaadata päringuga saadetud videoklippi, pilti ja heli koos."
 
-#: lib/phoenix_kit_ai/tasks.ex:621
+#: lib/phoenix_kit_ai/tasks.ex:633
 #, elixir-autogen, elixir-format
 msgid "video"
 msgstr "video"
 
-#: lib/phoenix_kit_ai/web/lab.ex:328
+#: lib/phoenix_kit_ai/web/lab.ex:342
 #, elixir-autogen, elixir-format
 msgid "(files only)"
 msgstr "(ainult failid)"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:615
-#: lib/phoenix_kit_ai/web/lab_chat.ex:534
+#: lib/phoenix_kit_ai/web/experiments.ex:617
+#: lib/phoenix_kit_ai/web/lab_chat.ex:542
 #, elixir-autogen, elixir-format
 msgid "A file could not be stored in the AI Playground library."
 msgstr "Faili ei õnnestunud AI Playgroundi teeki salvestada."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1258
+#: lib/phoenix_kit_ai/web/experiments.ex:1262
 #, elixir-autogen, elixir-format
 msgid "Add a model"
 msgstr "Lisa mudel"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1101
-#: lib/phoenix_kit_ai/web/lab_chat.ex:895
+#: lib/phoenix_kit_ai/web/experiments.ex:1105
+#: lib/phoenix_kit_ai/web/lab_chat.ex:903
 #, elixir-autogen, elixir-format
 msgid "Add files"
 msgstr "Lisa failid"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1411
+#: lib/phoenix_kit_ai/web/experiments.ex:1415
 #, elixir-autogen, elixir-format
 msgid "Add from the media library"
 msgstr "Lisa meediateegist"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1298
+#: lib/phoenix_kit_ai/web/experiments.ex:1302
 #, elixir-autogen, elixir-format
 msgid "Answers"
 msgstr "Vastused"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1366
+#: lib/phoenix_kit_ai/web/experiments.ex:1370
 #, elixir-autogen, elixir-format
 msgid "Earlier answer"
 msgstr "Varasem vastus"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1105
+#: lib/phoenix_kit_ai/web/experiments.ex:1109
 #, elixir-autogen, elixir-format
 msgid "From the media library"
 msgstr "Meediateegist"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1279
+#: lib/phoenix_kit_ai/web/experiments.ex:1283
 #, elixir-autogen, elixir-format
 msgid "Max tokens"
 msgstr "Maks. tokeneid"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1255
+#: lib/phoenix_kit_ai/web/experiments.ex:1259
 #, elixir-autogen, elixir-format
 msgid "Models"
 msgstr "Mudelid"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1272
+#: lib/phoenix_kit_ai/web/experiments.ex:1276
 #, elixir-autogen, elixir-format
 msgid "More"
 msgstr "Rohkem"
 
-#: lib/phoenix_kit_ai/web/lab.ex:224
+#: lib/phoenix_kit_ai/web/lab.ex:238
 #, elixir-autogen, elixir-format
 msgid "Nothing kept yet."
 msgstr "Midagi pole veel salvestatud."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1301
+#: lib/phoenix_kit_ai/web/experiments.ex:1305
 #, elixir-autogen, elixir-format
 msgid "Open the earlier run"
 msgstr "Ava varasem käivitus"
@@ -4765,75 +4765,75 @@ msgstr "Ava varasem käivitus"
 msgid "Pick at least one model."
 msgstr "Vali vähemalt üks mudel."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1289
+#: lib/phoenix_kit_ai/web/experiments.ex:1293
 #, elixir-autogen, elixir-format
 msgid "Run"
 msgstr "Käivita"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1289
+#: lib/phoenix_kit_ai/web/experiments.ex:1293
 #, elixir-autogen, elixir-format
 msgid "Run again"
 msgstr "Käivita uuesti"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1066
+#: lib/phoenix_kit_ai/web/experiments.ex:1068
 #, elixir-autogen, elixir-format
 msgid "Running it again keeps the earlier answers to compare."
 msgstr "Uuesti käivitades jäävad varasemad vastused võrdlemiseks alles."
 
-#: lib/phoenix_kit_ai/web/lab.ex:248
-#: lib/phoenix_kit_ai/web/lab_chat.ex:734
+#: lib/phoenix_kit_ai/web/lab.ex:262
+#: lib/phoenix_kit_ai/web/lab_chat.ex:742
 #, elixir-autogen, elixir-format
 msgid "Star"
 msgstr "Märgi tärniga"
 
-#: lib/phoenix_kit_ai/web/lab.ex:209
+#: lib/phoenix_kit_ai/web/lab.ex:223
 #, elixir-autogen, elixir-format
 msgid "Starred only"
 msgstr "Ainult tärniga"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1120
-#: lib/phoenix_kit_ai/web/lab_chat.ex:911
+#: lib/phoenix_kit_ai/web/experiments.ex:1124
+#: lib/phoenix_kit_ai/web/lab_chat.ex:919
 #, elixir-autogen, elixir-format
 msgid "Storing…"
 msgstr "Salvestamine…"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1078
-#: lib/phoenix_kit_ai/web/lab_chat.ex:727
-#: lib/phoenix_kit_ai/web/lab_chat.ex:728
-#: lib/phoenix_kit_ai/web/lab_chat.ex:755
-#: lib/phoenix_kit_ai/web/live_talk.ex:740
-#: lib/phoenix_kit_ai/web/live_talk.ex:741
-#: lib/phoenix_kit_ai/web/live_talk.ex:758
+#: lib/phoenix_kit_ai/web/experiments.ex:1082
+#: lib/phoenix_kit_ai/web/lab_chat.ex:735
+#: lib/phoenix_kit_ai/web/lab_chat.ex:736
+#: lib/phoenix_kit_ai/web/lab_chat.ex:763
+#: lib/phoenix_kit_ai/web/live_talk.ex:756
+#: lib/phoenix_kit_ai/web/live_talk.ex:757
+#: lib/phoenix_kit_ai/web/live_talk.ex:774
 #, elixir-autogen, elixir-format
 msgid "System prompt"
 msgstr "Süsteemiviip"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:799
-#: lib/phoenix_kit_ai/web/lab_chat.ex:587
-#: lib/phoenix_kit_ai/web/lab_chat.ex:936
+#: lib/phoenix_kit_ai/web/experiments.ex:801
+#: lib/phoenix_kit_ai/web/lab_chat.ex:595
+#: lib/phoenix_kit_ai/web/lab_chat.ex:944
 #, elixir-autogen, elixir-format
 msgid "Text"
 msgstr "Tekst"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:905
+#: lib/phoenix_kit_ai/web/experiments.ex:907
 #, elixir-autogen, elixir-format
 msgid "The JSON schema isn't valid JSON."
 msgstr "JSON-skeem ei ole kehtiv JSON."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:985
+#: lib/phoenix_kit_ai/web/experiments.ex:987
 #, elixir-autogen, elixir-format
 msgid "The label or note is too long."
 msgstr "Silt või märkus on liiga pikk."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1300
-#: lib/phoenix_kit_ai/web/lab_chat.ex:723
-#: lib/phoenix_kit_ai/web/live_talk.ex:738
+#: lib/phoenix_kit_ai/web/experiments.ex:1304
+#: lib/phoenix_kit_ai/web/lab_chat.ex:731
+#: lib/phoenix_kit_ai/web/live_talk.ex:754
 #, elixir-autogen, elixir-format
 msgid "Total"
 msgstr "Kokku"
 
-#: lib/phoenix_kit_ai/web/lab.ex:248
-#: lib/phoenix_kit_ai/web/lab_chat.ex:734
+#: lib/phoenix_kit_ai/web/lab.ex:262
+#: lib/phoenix_kit_ai/web/lab_chat.ex:742
 #, elixir-autogen, elixir-format
 msgid "Unstar"
 msgstr "Eemalda tärn"
@@ -4844,95 +4844,95 @@ msgstr "Eemalda tärn"
 msgid "Write a message or add a file."
 msgstr "Kirjuta sõnum või lisa fail."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1085
+#: lib/phoenix_kit_ai/web/experiments.ex:1089
 #, elixir-autogen, elixir-format
 msgid "Your message, e.g. Rate the artistic value of this photo"
 msgstr "Sinu sõnum, nt Hinda selle foto kunstilist väärtust"
 
-#: lib/phoenix_kit_ai/web/lab.ex:240
+#: lib/phoenix_kit_ai/web/lab.ex:254
 #, elixir-autogen, elixir-format
 msgid "rerun"
 msgstr "kordus"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1072
+#: lib/phoenix_kit_ai/web/experiments.ex:1075
 #, elixir-autogen, elixir-format
 msgid "None (write your own)"
 msgstr "Puudub (kirjuta ise)"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1070
+#: lib/phoenix_kit_ai/web/experiments.ex:1072
 #, elixir-autogen, elixir-format
 msgid "Start from a saved prompt"
 msgstr "Alusta salvestatud promptist"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1228
+#: lib/phoenix_kit_ai/web/experiments.ex:1232
 #, elixir-autogen, elixir-format
 msgid "With images attached, each model edits them as the message says; without, it makes a new one. Pick image models (e.g. google/gemini-2.5-flash-image). The pictures are kept in the AI Playground library."
 msgstr "Lisatud piltide korral muudab iga mudel neid sõnumi järgi; ilma nendeta loob uue. Vali pildimudelid (nt google/gemini-2.5-flash-image). Pildid hoitakse AI Playground teegis."
 
-#: lib/phoenix_kit_ai/web/lab.ex:336
-#: lib/phoenix_kit_ai/web/lab.ex:347
+#: lib/phoenix_kit_ai/web/lab.ex:350
+#: lib/phoenix_kit_ai/web/lab.ex:361
 #, elixir-autogen, elixir-format
 msgid "%{count} message"
 msgid_plural "%{count} messages"
 msgstr[0] "%{count} sõnum"
 msgstr[1] "%{count} sõnumit"
 
-#: lib/phoenix_kit_ai/web/lab.ex:344
-#: lib/phoenix_kit_ai/web/lab.ex:350
+#: lib/phoenix_kit_ai/web/lab.ex:358
+#: lib/phoenix_kit_ai/web/lab.ex:364
 #, elixir-autogen, elixir-format
 msgid "%{count} model"
 msgid_plural "%{count} models"
 msgstr[0] "%{count} mudel"
 msgstr[1] "%{count} mudelit"
 
-#: lib/phoenix_kit_ai/web/lab.ex:322
+#: lib/phoenix_kit_ai/web/lab.ex:336
 #, elixir-autogen, elixir-format
 msgid "(new chat)"
 msgstr "(uus vestlus)"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1202
+#: lib/phoenix_kit_ai/web/experiments.ex:1206
 #, elixir-autogen, elixir-format
 msgid "A JSON schema: edit the example or empty it for any JSON object. The answers line up as a table, one column per key."
 msgstr "JSON-skeem: muuda näidet või tühjenda see, et lubada mis tahes JSON-objekti. Vastused reastuvad tabelina, iga võti oma veerus."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1111
+#: lib/phoenix_kit_ai/web/experiments.ex:1115
 #, elixir-autogen, elixir-format
 msgid "Attach a recording"
 msgstr "Lisa salvestis"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:854
-#: lib/phoenix_kit_ai/web/experiments.ex:1194
+#: lib/phoenix_kit_ai/web/experiments.ex:856
+#: lib/phoenix_kit_ai/web/experiments.ex:1198
 #, elixir-autogen, elixir-format
 msgid "Custom"
 msgstr "Oma vorming"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:738
-#: lib/phoenix_kit_ai/web/lab_live.ex:133
+#: lib/phoenix_kit_ai/web/lab_chat.ex:746
+#: lib/phoenix_kit_ai/web/lab_live.ex:137
 #, elixir-autogen, elixir-format
 msgid "Delete this chat? Its files stay in the library."
 msgstr "Kas kustutada see vestlus? Failid jäävad teeki alles."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1307
+#: lib/phoenix_kit_ai/web/experiments.ex:1311
 #, elixir-autogen, elixir-format
 msgid "Delete this run and its answers? Its files stay in the library."
 msgstr "Kas kustutada see käivitus ja selle vastused? Failid jäävad teeki alles."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:786
+#: lib/phoenix_kit_ai/web/experiments.ex:788
 #, elixir-autogen, elixir-format
 msgid "Describe the answer format, or pick another answer type."
 msgstr "Kirjelda vastuse vormingut või vali muu vastuse tüüp."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1195
+#: lib/phoenix_kit_ai/web/experiments.ex:1199
 #, elixir-autogen, elixir-format
 msgid "Describe the answer, e.g. Answer only in Morse code, or A table with three columns: object, colour, count"
 msgstr "Kirjelda vastust, nt Vasta ainult morsekoodis või Kolme veeruga tabel: ese, värv, arv"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1189
+#: lib/phoenix_kit_ai/web/experiments.ex:1193
 #, elixir-autogen, elixir-format
 msgid "Each model answers in its own words."
 msgstr "Iga mudel vastab omas sõnastuses."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1123
+#: lib/phoenix_kit_ai/web/experiments.ex:1127
 #, elixir-autogen, elixir-format
 msgid "Images, video, audio and documents, mixed; a recording is sent to the models as audio. Each file is kept in the AI Playground library so the run can be repeated."
 msgstr "Pildid, video, heli ja dokumendid segamini; salvestis saadetakse mudelitele helina. Iga fail hoitakse teegis „AI Playground“, et käivitust saaks korrata."
@@ -4945,37 +4945,37 @@ msgstr "Pildid, video, heli ja dokumendid segamini; salvestis saadetakse mudelit
 msgid "Lab"
 msgstr "Labor"
 
-#: lib/phoenix_kit_ai/web/lab.ex:268
+#: lib/phoenix_kit_ai/web/lab.ex:282
 #, elixir-autogen, elixir-format
 msgid "New chat"
 msgstr "Uus vestlus"
 
-#: lib/phoenix_kit_ai/web/lab.ex:269
+#: lib/phoenix_kit_ai/web/lab.ex:283
 #, elixir-autogen, elixir-format
 msgid "New run"
 msgstr "Uus käivitus"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1208
+#: lib/phoenix_kit_ai/web/experiments.ex:1212
 #, elixir-autogen, elixir-format
 msgid "One criterion per line, as Name: what it means. Each gets a score from 1 to 10 with a reason; the scores line up as a table."
 msgstr "Üks kriteerium rea kohta, kujul Nimi: mida see tähendab. Igaüks saab hinde 1–10 koos põhjendusega; hinded reastuvad tabelina."
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:769
+#: lib/phoenix_kit_ai/web/lab_chat.ex:777
 #, elixir-autogen, elixir-format
 msgid "Say something to start."
 msgstr "Kirjuta midagi, et alustada."
 
-#: lib/phoenix_kit_ai/web/lab.ex:202
+#: lib/phoenix_kit_ai/web/lab.ex:216
 #, elixir-autogen, elixir-format
 msgid "Search titles, notes and messages"
 msgstr "Otsi pealkirjadest, märkmetest ja sõnumitest"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:916
+#: lib/phoenix_kit_ai/web/lab_chat.ex:924
 #, elixir-autogen, elixir-format
 msgid "Send"
 msgstr "Saada"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1196
+#: lib/phoenix_kit_ai/web/experiments.ex:1200
 #, elixir-autogen, elixir-format
 msgid "Sent after the system prompt as the answer format."
 msgstr "Saadetakse pärast süsteemiviipa vastuse vorminguna."
@@ -4991,67 +4991,67 @@ msgstr "Seda vestlust enam pole."
 msgid "That run no longer exists."
 msgstr "Seda käivitust enam pole."
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:255
+#: lib/phoenix_kit_ai/web/lab_chat.ex:259
 #, elixir-autogen, elixir-format
 msgid "The message could not be sent."
 msgstr "Sõnumit ei õnnestunud saata."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1062
-#: lib/phoenix_kit_ai/web/experiments.ex:1313
-#: lib/phoenix_kit_ai/web/lab_chat.ex:681
-#: lib/phoenix_kit_ai/web/live_talk.ex:717
+#: lib/phoenix_kit_ai/web/experiments.ex:1064
+#: lib/phoenix_kit_ai/web/experiments.ex:1317
+#: lib/phoenix_kit_ai/web/lab_chat.ex:689
+#: lib/phoenix_kit_ai/web/live_talk.ex:729
 #, elixir-autogen, elixir-format
 msgid "Title"
 msgstr "Pealkiri"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1061
+#: lib/phoenix_kit_ai/web/experiments.ex:1063
 #, elixir-autogen, elixir-format
 msgid "Title (optional)"
 msgstr "Pealkiri (valikuline)"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:855
+#: lib/phoenix_kit_ai/web/experiments.ex:857
 #, elixir-autogen, elixir-format
 msgid "Transcript"
 msgstr "Ärakiri"
 
 #: lib/phoenix_kit_ai/web/lab_chat.ex:252
-#: lib/phoenix_kit_ai/web/lab_chat.ex:339
+#: lib/phoenix_kit_ai/web/lab_chat.ex:343
 #, elixir-autogen, elixir-format
 msgid "Wait for the answers to the last message."
 msgstr "Oota viimase sõnumi vastuseid."
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:891
+#: lib/phoenix_kit_ai/web/lab_chat.ex:899
 #, elixir-autogen, elixir-format
 msgid "Your message"
 msgstr "Sinu sõnum"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1393
+#: lib/phoenix_kit_ai/web/experiments.ex:1397
 #, elixir-autogen, elixir-format
 msgid "Arrow"
 msgstr "Nool"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1392
+#: lib/phoenix_kit_ai/web/experiments.ex:1396
 #, elixir-autogen, elixir-format
 msgid "Box"
 msgstr "Kast"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1385
+#: lib/phoenix_kit_ai/web/experiments.ex:1389
 #, elixir-autogen, elixir-format
 msgid "Drag to draw. The marked copy is stored beside the original and sent in its place."
 msgstr "Joonistamiseks lohista. Märgitud koopia salvestatakse originaali kõrvale ja saadetakse selle asemel."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1139
+#: lib/phoenix_kit_ai/web/experiments.ex:1143
 #, elixir-autogen, elixir-format
 msgid "Draw boxes, arrows or lines on it; the marked copy is sent"
 msgstr "Joonista sellele kaste, nooli või jooni; saadetakse märgitud koopia"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1140
-#: lib/phoenix_kit_ai/web/experiments.ex:1380
+#: lib/phoenix_kit_ai/web/experiments.ex:1144
+#: lib/phoenix_kit_ai/web/experiments.ex:1384
 #, elixir-autogen, elixir-format
 msgid "Mark up"
 msgstr "Märgi"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1394
+#: lib/phoenix_kit_ai/web/experiments.ex:1398
 #, elixir-autogen, elixir-format
 msgid "Pen"
 msgstr "Pliiats"
@@ -5061,375 +5061,375 @@ msgstr "Pliiats"
 msgid "This image is too large to mark up here."
 msgstr "See pilt on siin märkimiseks liiga suur."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1395
+#: lib/phoenix_kit_ai/web/experiments.ex:1399
 #, elixir-autogen, elixir-format
 msgid "Undo"
 msgstr "Võta tagasi"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1397
+#: lib/phoenix_kit_ai/web/experiments.ex:1401
 #, elixir-autogen, elixir-format
 msgid "Use the marked copy"
 msgstr "Kasuta märgitud koopiat"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1137
+#: lib/phoenix_kit_ai/web/experiments.ex:1141
 #, elixir-autogen, elixir-format
 msgid "marked"
 msgstr "märgitud"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1172
+#: lib/phoenix_kit_ai/web/experiments.ex:1176
 #, elixir-autogen, elixir-format
 msgid "Format"
 msgstr "Vorming"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:851
+#: lib/phoenix_kit_ai/web/experiments.ex:853
 #, elixir-autogen, elixir-format
 msgid "Free text"
 msgstr "Vaba tekst"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:853
-#: lib/phoenix_kit_ai/web/experiments.ex:1207
+#: lib/phoenix_kit_ai/web/experiments.ex:855
+#: lib/phoenix_kit_ai/web/experiments.ex:1211
 #, elixir-autogen, elixir-format
 msgid "Scores per criterion"
 msgstr "Hinded kriteeriumide kaupa"
 
-#: lib/phoenix_kit_ai/web/lab.ex:322
+#: lib/phoenix_kit_ai/web/lab.ex:336
 #, elixir-autogen, elixir-format
 msgid "(live call)"
 msgstr "(otsekõne)"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:753
+#: lib/phoenix_kit_ai/web/live_talk.ex:769
 #, elixir-autogen, elixir-format
 msgid "A live call needs an xAI endpoint (xAI's voice agent, Grok voice). Add one on the Endpoints tab."
 msgstr "Otsekõne vajab xAI lõpp-punkti (xAI häälagent, Grok Voice). Lisa see vahekaardil „Lõpp-punktid“."
 
-#: lib/phoenix_kit_ai/web/lab.ex:278
+#: lib/phoenix_kit_ai/web/lab.ex:292
 #, elixir-autogen, elixir-format
 msgid "Conversation"
 msgstr "Vestlus"
 
-#: lib/phoenix_kit_ai/web/lab.ex:291
+#: lib/phoenix_kit_ai/web/lab.ex:305
 #, elixir-autogen, elixir-format
 msgid "Conversation mode"
 msgstr "Vestluse viis"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:383
+#: lib/phoenix_kit_ai/web/live_talk.ex:393
 #, elixir-autogen, elixir-format
 msgid "Could not connect to xAI's voice agent."
 msgstr "xAI häälagendiga ei õnnestunud ühendust luua."
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:800
+#: lib/phoenix_kit_ai/web/live_talk.ex:816
 #, elixir-autogen, elixir-format
 msgid "End the call"
 msgstr "Lõpeta kõne"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:791
-#: lib/phoenix_kit_ai/web/live_talk.ex:809
+#: lib/phoenix_kit_ai/web/live_talk.ex:807
+#: lib/phoenix_kit_ai/web/live_talk.ex:825
 #, elixir-autogen, elixir-format
 msgid "Listening…"
 msgstr "Kuulab…"
 
-#: lib/phoenix_kit_ai/web/lab.ex:304
+#: lib/phoenix_kit_ai/web/lab.ex:318
 #, elixir-autogen, elixir-format
 msgid "Live"
 msgstr "Otse"
 
-#: lib/phoenix_kit_ai/web/lab.ex:335
+#: lib/phoenix_kit_ai/web/lab.ex:349
 #, elixir-autogen, elixir-format
 msgid "Live call"
 msgstr "Otsekõne"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:156
+#: lib/phoenix_kit_ai/web/live_talk.ex:165
 #, elixir-autogen, elixir-format
 msgid "No microphone was found."
 msgstr "Mikrofoni ei leitud."
 
-#: lib/phoenix_kit_ai/web/lab.ex:277
+#: lib/phoenix_kit_ai/web/lab.ex:291
 #, elixir-autogen, elixir-format
 msgid "One-shot"
 msgstr "Ühekordne"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:128
+#: lib/phoenix_kit_ai/web/live_talk.ex:137
 #, elixir-autogen, elixir-format
 msgid "Pick an xAI endpoint first."
 msgstr "Vali kõigepealt xAI lõpp-punkt."
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:902
+#: lib/phoenix_kit_ai/web/lab_chat.ex:910
 #, elixir-autogen, elixir-format
 msgid "Record a voice message"
 msgstr "Salvesta häälsõnum"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:797
+#: lib/phoenix_kit_ai/web/live_talk.ex:813
 #, elixir-autogen, elixir-format
 msgid "Start the call"
 msgstr "Alusta kõnet"
 
-#: lib/phoenix_kit_ai/web/lab.ex:309
+#: lib/phoenix_kit_ai/web/lab.ex:323
 #, elixir-autogen, elixir-format
 msgid "Talk and hear the answer as it is spoken; interrupt any time. One model (xAI's voice agent)."
 msgstr "Räägi ja kuula vastust selle ütlemise ajal; katkesta igal hetkel. Üks mudel (xAI häälagent)."
 
-#: lib/phoenix_kit_ai/web/lab_live.ex:48
+#: lib/phoenix_kit_ai/web/lab_live.ex:52
 #, elixir-autogen, elixir-format
 msgid "That conversation no longer exists."
 msgstr "Seda vestlust enam pole."
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:155
+#: lib/phoenix_kit_ai/web/live_talk.ex:164
 #, elixir-autogen, elixir-format
 msgid "The browser did not allow the microphone."
 msgstr "Brauser ei lubanud mikrofoni."
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:330
+#: lib/phoenix_kit_ai/web/live_talk.ex:340
 #, elixir-autogen, elixir-format
 msgid "The call ended."
 msgstr "Kõne lõppes."
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:157
+#: lib/phoenix_kit_ai/web/live_talk.ex:166
 #, elixir-autogen, elixir-format
 msgid "The microphone could not be opened."
 msgstr "Mikrofoni ei õnnestunud avada."
 
-#: lib/phoenix_kit_ai/web/lab.ex:297
+#: lib/phoenix_kit_ai/web/lab.ex:311
 #, elixir-autogen, elixir-format
 msgid "Turn by turn"
 msgstr "Kordamööda"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:761
+#: lib/phoenix_kit_ai/web/live_talk.ex:777
 #, elixir-autogen, elixir-format
 msgid "Who the agent is and how it talks, e.g. A friendly guide to our photo library. Keep answers short."
 msgstr "Kes agent on ja kuidas ta räägib, nt Sõbralik giid meie fototeegis. Vasta lühidalt."
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:835
+#: lib/phoenix_kit_ai/web/lab_chat.ex:843
 #, elixir-autogen, elixir-format
 msgid "not spoken: %{reason}"
 msgstr "ette lugemata: %{reason}"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1151
-#: lib/phoenix_kit_ai/web/experiments.ex:1152
+#: lib/phoenix_kit_ai/web/experiments.ex:1155
+#: lib/phoenix_kit_ai/web/experiments.ex:1156
 #, elixir-autogen, elixir-format
 msgid "Answer with"
 msgstr "Vastus kujul"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1239
+#: lib/phoenix_kit_ai/web/experiments.ex:1243
 #, elixir-autogen, elixir-format
 msgid "Each model's answer, spoken. A speaking model (openai/gpt-audio or gpt-audio-mini) answers in its own voice; any other model writes its answer and the speaking model below reads it aloud. The clips are kept in the AI Playground library."
 msgstr "Iga mudeli vastus, kõnena. Rääkiv mudel (openai/gpt-audio või gpt-audio-mini) vastab oma häälega; iga teine mudel kirjutab vastuse ja allpool olev rääkiv mudel loeb selle ette. Klipid hoitakse AI Playgroundi kogus."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1357
+#: lib/phoenix_kit_ai/web/experiments.ex:1361
 #, elixir-autogen, elixir-format
 msgid "Not spoken: %{reason}"
 msgstr "Ei loetud ette: %{reason}"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1247
+#: lib/phoenix_kit_ai/web/experiments.ex:1251
 #, elixir-autogen, elixir-format
 msgid "Speaking model (reads written answers aloud)"
 msgstr "Rääkiv mudel (loeb kirjutatud vastused ette)"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1166
+#: lib/phoenix_kit_ai/web/experiments.ex:1170
 #, elixir-autogen, elixir-format
 msgid "Switch on any mix."
 msgstr "Lülita sisse mis tahes kombinatsioon."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1173
+#: lib/phoenix_kit_ai/web/experiments.ex:1177
 #, elixir-autogen, elixir-format
 msgid "Text format"
 msgstr "Teksti vorming"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1231
+#: lib/phoenix_kit_ai/web/experiments.ex:1235
 #, elixir-autogen, elixir-format
 msgid "With Text on too, models that can (Gemini's image models on OpenRouter) also write about what they made."
 msgstr "Kui ka tekst on sees, kirjutavad mudelid, kes oskavad (Gemini pildimudelid OpenRouteris), ka sellest, mis nad tegid."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1112
-#: lib/phoenix_kit_ai/web/lab_chat.ex:903
+#: lib/phoenix_kit_ai/web/experiments.ex:1116
+#: lib/phoenix_kit_ai/web/lab_chat.ex:911
 #, elixir-autogen, elixir-format
 msgid "Attach"
 msgstr "Lisa manusena"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1114
-#: lib/phoenix_kit_ai/web/lab_chat.ex:905
+#: lib/phoenix_kit_ai/web/experiments.ex:1118
+#: lib/phoenix_kit_ai/web/lab_chat.ex:913
 #, elixir-autogen, elixir-format
 msgid "Attaching…"
 msgstr "Lisamine…"
 
-#: lib/phoenix_kit_ai/web/lab.ex:917
+#: lib/phoenix_kit_ai/web/lab.ex:939
 #, elixir-autogen, elixir-format
 msgid "Default (alloy)"
 msgstr "Vaikimisi (alloy)"
 
-#: lib/phoenix_kit_ai/web/lab.ex:894
+#: lib/phoenix_kit_ai/web/lab.ex:914
 #, elixir-autogen, elixir-format
 msgid "Its own model: %{model}"
 msgstr "Oma mudel: %{model}"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1212
+#: lib/phoenix_kit_ai/web/experiments.ex:1216
 #, elixir-autogen, elixir-format
 msgid "JSON and scores come as text alone, so they don't mix with Image or Audio."
 msgstr "JSON ja hinded tulevad ainult tekstina, seega ei saa neid pildi ega heliga koos kasutada."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1160
+#: lib/phoenix_kit_ai/web/experiments.ex:1164
 #, elixir-autogen, elixir-format
 msgid "Not with JSON or scores: those are text alone."
 msgstr "Mitte JSON-i ega hinnetega: need on ainult tekst."
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:752
+#: lib/phoenix_kit_ai/web/lab_chat.ex:760
 #, elixir-autogen, elixir-format
 msgid "One model per chat. To compare models on the same message, use One-shot."
 msgstr "Üks mudel vestluse kohta. Mudelite võrdlemiseks sama sõnumiga kasuta One-shot'i."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1181
+#: lib/phoenix_kit_ai/web/experiments.ex:1185
 #, elixir-autogen, elixir-format
 msgid "Text alone: switch Image and Audio off to use it."
 msgstr "Ainult tekst: kasutamiseks lülita pilt ja heli välja."
 
-#: lib/phoenix_kit_ai/web/lab.ex:894
+#: lib/phoenix_kit_ai/web/lab.ex:914
 #, elixir-autogen, elixir-format
 msgid "default"
 msgstr "vaikimisi"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1262
-#: lib/phoenix_kit_ai/web/lab_chat.ex:750
+#: lib/phoenix_kit_ai/web/experiments.ex:1266
+#: lib/phoenix_kit_ai/web/lab_chat.ex:758
 #, elixir-autogen, elixir-format
 msgid "No endpoint is set up yet: add one with New endpoint."
 msgstr "Ühtegi lõpp-punkti pole veel seadistatud: lisa see nupuga „Uus lõpp-punkt“."
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1268
+#: lib/phoenix_kit_ai/web/experiments.ex:1272
 #, elixir-autogen, elixir-format
 msgid "Pick the endpoint (the connection) on the left. Leave the model empty for the endpoint's own, or pick another from the list to try it through the same connection."
 msgstr "Vali vasakult lõpp-punkt (ühendus). Jäta mudel tühjaks, et kasutada lõpp-punkti oma, või vali loendist mõni muu, et seda sama ühenduse kaudu proovida."
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:860
+#: lib/phoenix_kit_ai/web/lab_chat.ex:868
 #, elixir-autogen, elixir-format
 msgid "Reply with"
 msgstr "Vasta kujul"
 
-#: lib/phoenix_kit_ai/web/lab.ex:795
+#: lib/phoenix_kit_ai/web/lab.ex:814
 #, elixir-autogen, elixir-format
 msgid "Answering…"
 msgstr "Vastamine…"
 
-#: lib/phoenix_kit_ai/web/lab.ex:744
+#: lib/phoenix_kit_ai/web/lab.ex:760
 #, elixir-autogen, elixir-format
 msgid "Download"
 msgstr "Laadi alla"
 
-#: lib/phoenix_kit_ai/web/lab.ex:705
+#: lib/phoenix_kit_ai/web/lab.ex:721
 #, elixir-autogen, elixir-format
 msgid "Enlarge %{name}"
 msgstr "Suurenda: %{name}"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:961
+#: lib/phoenix_kit_ai/web/lab_chat.ex:969
 #, elixir-autogen, elixir-format
 msgid "Every reply is a picture: it edits a picture you attach, else draws a new one."
 msgstr "Iga vastus on pilt: see muudab lisatud pilti, muidu joonistab uue."
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:958
+#: lib/phoenix_kit_ai/web/lab_chat.ex:966
 #, elixir-autogen, elixir-format
 msgid "Every reply is a picture: it edits a picture you attach, else its last one."
 msgstr "Iga vastus on pilt: see muudab lisatud pilti, muidu oma viimast pilti."
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:680
+#: lib/phoenix_kit_ai/web/lab_chat.ex:688
 #, elixir-autogen, elixir-format
 msgid "New chat: title (optional)"
 msgstr "Uus vestlus: pealkiri (valikuline)"
 
-#: lib/phoenix_kit_ai/web/lab.ex:741
+#: lib/phoenix_kit_ai/web/lab.ex:757
 #, elixir-autogen, elixir-format
 msgid "Open alone"
 msgstr "Ava eraldi"
 
-#: lib/phoenix_kit_ai/web/lab.ex:767
+#: lib/phoenix_kit_ai/web/lab.ex:783
 #, elixir-autogen, elixir-format
 msgid "Picture"
 msgstr "Pilt"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:966
+#: lib/phoenix_kit_ai/web/lab_chat.ex:974
 #, elixir-autogen, elixir-format
 msgid "Replies in words only."
 msgstr "Vastused ainult sõnadega."
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:806
+#: lib/phoenix_kit_ai/web/lab_chat.ex:814
 #, elixir-autogen, elixir-format
 msgid "Skipped:"
 msgstr "Vahele jäetud:"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:680
+#: lib/phoenix_kit_ai/web/lab_chat.ex:688
 #, elixir-autogen, elixir-format
 msgid "Untitled chat"
 msgstr "Pealkirjata vestlus"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:760
+#: lib/phoenix_kit_ai/web/lab_chat.ex:768
 #, elixir-autogen, elixir-format
 msgid "Write the first message below. The switches beside it say what each reply is made of."
 msgstr "Kirjuta esimene sõnum allpool. Selle kõrval olevad lülitid ütlevad, millest iga vastus koosneb."
 
-#: lib/phoenix_kit_ai/web/lab.ex:705
+#: lib/phoenix_kit_ai/web/lab.ex:721
 #, elixir-autogen, elixir-format
 msgid "picture"
 msgstr "pilt"
 
-#: lib/phoenix_kit_ai/web/lab.ex:310
+#: lib/phoenix_kit_ai/web/lab.ex:324
 #, elixir-autogen, elixir-format
 msgid "Type or record a message; the switches under the conversation say what each reply is made of."
 msgstr "Kirjuta või salvesta sõnum; vestluse all olevad lülitid ütlevad, millest iga vastus koosneb."
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:850
+#: lib/phoenix_kit_ai/web/lab_chat.ex:858
 #, elixir-autogen, elixir-format
 msgid "Auto"
 msgstr "Automaatne"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:850
+#: lib/phoenix_kit_ai/web/lab_chat.ex:858
 #, elixir-autogen, elixir-format
 msgid "Choose"
 msgstr "Vali ise"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:847
-#: lib/phoenix_kit_ai/web/lab_chat.ex:848
+#: lib/phoenix_kit_ai/web/lab_chat.ex:855
+#: lib/phoenix_kit_ai/web/lab_chat.ex:856
 #, elixir-autogen, elixir-format
 msgid "Reply"
 msgstr "Vastus"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:949
+#: lib/phoenix_kit_ai/web/lab_chat.ex:957
 #, elixir-autogen, elixir-format
 msgid "The model answers in words and makes or changes a picture when you ask for one."
 msgstr "Mudel vastab sõnadega ning teeb või muudab pildi, kui sa seda palud."
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:813
+#: lib/phoenix_kit_ai/web/lab_chat.ex:821
 #, elixir-autogen, elixir-format
 msgid "What the reply is made of"
 msgstr "Millest vastus koosneb"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:818
+#: lib/phoenix_kit_ai/web/lab_chat.ex:826
 #, elixir-autogen, elixir-format
 msgid "drawn by %{model}"
 msgstr "joonistas %{model}"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:819
+#: lib/phoenix_kit_ai/web/lab_chat.ex:827
 #, elixir-autogen, elixir-format
 msgid "no picture: %{reason}"
 msgstr "pilti pole: %{reason}"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:717
+#: lib/phoenix_kit_ai/web/lab_chat.ex:725
 #, elixir-autogen, elixir-format
 msgid "Model: switch it for the next message"
 msgstr "Mudel: vaheta järgmiseks sõnumiks"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:830
-#: lib/phoenix_kit_ai/web/lab_chat.ex:831
+#: lib/phoenix_kit_ai/web/lab_chat.ex:838
+#: lib/phoenix_kit_ai/web/lab_chat.ex:839
 #, elixir-autogen, elixir-format
 msgid "Read aloud (your browser's voice)"
 msgstr "Loe ette (sinu brauseri hääl)"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:718
+#: lib/phoenix_kit_ai/web/lab_chat.ex:726
 #, elixir-autogen, elixir-format
 msgid "Switch the model for the next message"
 msgstr "Vaheta mudel järgmiseks sõnumiks"
 
-#: lib/phoenix_kit_ai/web/lab.ex:653
+#: lib/phoenix_kit_ai/web/lab.ex:668
 #, elixir-autogen, elixir-format
 msgid "Any model, no endpoint (%{key})"
 msgstr "Mis tahes mudel, ilma lõpp-punktita (%{key})"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:805
+#: lib/phoenix_kit_ai/web/live_talk.ex:821
 #, elixir-autogen, elixir-format
 msgid "Call ended."
 msgstr "Kõne lõppes."
@@ -5439,33 +5439,33 @@ msgstr "Kõne lõppes."
 msgid "Cost not counted"
 msgstr "Kulu ei arvestata"
 
-#: lib/phoenix_kit_ai/web/lab.ex:647
-#: lib/phoenix_kit_ai/web/lab.ex:828
+#: lib/phoenix_kit_ai/web/lab.ex:662
+#: lib/phoenix_kit_ai/web/lab.ex:847
 #, elixir-autogen, elixir-format
 msgid "Endpoint or connection"
 msgstr "Lõpp-punkt või ühendus"
 
-#: lib/phoenix_kit_ai/web/lab.ex:670
+#: lib/phoenix_kit_ai/web/lab.ex:686
 #, elixir-autogen, elixir-format
 msgid "Key: %{key}"
 msgstr "Võti: %{key}"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:716
+#: lib/phoenix_kit_ai/web/live_talk.ex:728
 #, elixir-autogen, elixir-format
 msgid "New call: title (optional)"
 msgstr "Uus kõne: pealkiri (valikuline)"
 
-#: lib/phoenix_kit_ai/web/lab.ex:582
+#: lib/phoenix_kit_ai/web/lab.ex:596
 #, elixir-autogen, elixir-format
 msgid "No match: the text is used as typed"
 msgstr "Vastet pole: teksti kasutatakse nii, nagu see on kirjutatud"
 
-#: lib/phoenix_kit_ai/web/lab.ex:581
+#: lib/phoenix_kit_ai/web/lab.ex:595
 #, elixir-autogen, elixir-format
 msgid "No model list for this choice yet: type a model"
 msgstr "Selle valiku mudelite loendit veel pole: kirjuta mudel"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:805
+#: lib/phoenix_kit_ai/web/live_talk.ex:821
 #, elixir-autogen, elixir-format
 msgid "Not in a call."
 msgstr "Kõnet pole."
@@ -5475,44 +5475,44 @@ msgstr "Kõnet pole."
 msgid "Nothing prices this model's calls: the provider reports no cost and no price is set, so they are logged at no cost and spending limits do not count them. Set a price on the endpoint."
 msgstr "Selle mudeli kõnedel pole hinda: teenusepakkuja kulu ei teata ja hinda pole määratud, nii et need logitakse kuluta ja kululimiidid neid ei arvesta. Määra lõpp-punktile hind."
 
-#: lib/phoenix_kit_ai/errors.ex:483
-#: lib/phoenix_kit_ai/errors.ex:553
+#: lib/phoenix_kit_ai/errors.ex:503
+#: lib/phoenix_kit_ai/errors.ex:573
 #, elixir-autogen, elixir-format
 msgid "Nothing to judge: no image and no text"
 msgstr "Pole midagi hinnata: pole pilti ega teksti"
 
-#: lib/phoenix_kit_ai/web/lab.ex:680
+#: lib/phoenix_kit_ai/web/lab.ex:696
 #, elixir-autogen, elixir-format
 msgid "Other endpoints"
 msgstr "Muud lõpp-punktid"
 
-#: lib/phoenix_kit_ai/web/lab.ex:543
-#: lib/phoenix_kit_ai/web/lab_chat.ex:716
+#: lib/phoenix_kit_ai/web/lab.ex:557
+#: lib/phoenix_kit_ai/web/lab_chat.ex:724
 #, elixir-autogen, elixir-format
 msgid "Pick or type a model"
 msgstr "Vali või kirjuta mudel"
 
-#: lib/phoenix_kit_ai/web/lab.ex:886
+#: lib/phoenix_kit_ai/web/lab.ex:905
 #, elixir-autogen, elixir-format
 msgid "Read by"
 msgstr "Loeb ette"
 
-#: lib/phoenix_kit_ai/web/lab.ex:607
+#: lib/phoenix_kit_ai/web/lab.ex:621
 #, elixir-autogen, elixir-format
 msgid "Show the models"
 msgstr "Näita mudeleid"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:797
+#: lib/phoenix_kit_ai/web/live_talk.ex:813
 #, elixir-autogen, elixir-format
 msgid "Start a new call"
 msgstr "Alusta uut kõnet"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:765
+#: lib/phoenix_kit_ai/web/live_talk.ex:781
 #, elixir-autogen, elixir-format
 msgid "Start the call below, allow the microphone, and talk. Speak over the agent to interrupt it."
 msgstr "Alusta kõnet allpool, luba mikrofon ja räägi. Agendi katkestamiseks räägi temast üle."
 
-#: lib/phoenix_kit_ai/web/lab.ex:888
+#: lib/phoenix_kit_ai/web/lab.ex:907
 #, elixir-autogen, elixir-format
 msgid "The answering model's endpoint"
 msgstr "Vastava mudeli lõpp-punkt"
@@ -5522,7 +5522,7 @@ msgstr "Vastava mudeli lõpp-punkt"
 msgid "The cost of %{model} cannot be counted on this endpoint, and this site refuses calls it cannot count. Set a price on the endpoint."
 msgstr "Mudeli %{model} kulu ei saa selles lõpp-punktis arvestada ja see sait keeldub kõnedest, mida ta arvestada ei saa. Määra lõpp-punktile hind."
 
-#: lib/phoenix_kit_ai/errors.ex:489
+#: lib/phoenix_kit_ai/errors.ex:509
 #, elixir-autogen, elixir-format
 msgid "The file could not be read from the media library"
 msgstr "Faili ei õnnestunud meediakogust lugeda"
@@ -5547,153 +5547,153 @@ msgstr "Sait ei luba seda tehisintellekti kõnet"
 msgid "The site's check for AI calls failed, so the call was not made"
 msgstr "Saidi tehisintellekti kõnede kontroll ebaõnnestus, seega kõnet ei tehtud"
 
-#: lib/phoenix_kit_ai/errors.ex:486
+#: lib/phoenix_kit_ai/errors.ex:506
 #, elixir-autogen, elixir-format
 msgid "The value given as media is not a file or an address"
 msgstr "Meediana antud väärtus pole fail ega aadress"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:716
+#: lib/phoenix_kit_ai/web/live_talk.ex:728
 #, elixir-autogen, elixir-format
 msgid "Untitled call"
 msgstr "Pealkirjata kõne"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:815
+#: lib/phoenix_kit_ai/web/live_talk.ex:831
 #, elixir-autogen, elixir-format
 msgid "xAI bills a live call by the minute. Both sides are kept in the history: the words, and the audio of each message and answer."
 msgstr "xAI arveldab otsekõne eest minutipõhiselt. Mõlemad pooled jäävad ajalukku: sõnad ning iga sõnumi ja vastuse heli."
 
-#: lib/phoenix_kit_ai/errors.ex:456
+#: lib/phoenix_kit_ai/errors.ex:461
 #, elixir-autogen, elixir-format
 msgid "A frame could not be cut from the video"
 msgstr "Videost ei saanud kaadrit välja lõigata"
 
-#: lib/phoenix_kit_ai/errors.ex:455
+#: lib/phoenix_kit_ai/errors.ex:460
 #, elixir-autogen, elixir-format
 msgid "The file is not a video ffmpeg can read"
 msgstr "Fail pole video, mida ffmpeg suudab lugeda"
 
-#: lib/phoenix_kit_ai/errors.ex:453
+#: lib/phoenix_kit_ai/errors.ex:458
 #, elixir-autogen, elixir-format
 msgid "ffmpeg is not installed on the server, so the video could not be split"
 msgstr "ffmpeg pole serverisse paigaldatud, seega ei saanud videot osadeks jagada"
 
-#: lib/phoenix_kit_ai/errors.ex:466
+#: lib/phoenix_kit_ai/errors.ex:486
 #, elixir-autogen, elixir-format
 msgid "JSON is chosen, but the schema is empty or not an object"
 msgstr "Valitud on JSON, kuid skeem on tühi või pole objekt"
 
-#: lib/phoenix_kit_ai/errors.ex:474
+#: lib/phoenix_kit_ai/errors.ex:494
 #, elixir-autogen, elixir-format
 msgid "The answer is not a JSON object"
 msgstr "Vastus pole JSON-objekt"
 
-#: lib/phoenix_kit_ai/errors.ex:470
+#: lib/phoenix_kit_ai/errors.ex:490
 #, elixir-autogen, elixir-format
 msgid "The answer lacks fields the schema requires: %{fields}"
 msgstr "Vastusest puuduvad skeemi nõutud väljad: %{fields}"
 
-#: lib/phoenix_kit_ai/errors.ex:478
+#: lib/phoenix_kit_ai/errors.ex:498
 #, elixir-autogen, elixir-format
 msgid "The file is too large (%{size} MB; at most %{max} MB)"
 msgstr "Fail on liiga suur (%{size} MB; kõige rohkem %{max} MB)"
 
-#: lib/phoenix_kit_ai/errors.ex:457
+#: lib/phoenix_kit_ai/errors.ex:462
 #, elixir-autogen, elixir-format
 msgid "The video's sound could not be taken"
 msgstr "Video heli ei õnnestunud kätte saada"
 
-#: lib/phoenix_kit_ai/errors.ex:541
+#: lib/phoenix_kit_ai/errors.ex:561
 #, elixir-autogen, elixir-format
 msgid "A criterion is not valid: each needs a name, a scale from low to high and a weight of 0 or more"
 msgstr "Kriteerium ei sobi: igal peab olema nimi, skaala madalast kõrgeni ja kaal 0 või rohkem"
 
-#: lib/phoenix_kit_ai/errors.ex:534
+#: lib/phoenix_kit_ai/errors.ex:554
 #, elixir-autogen, elixir-format
 msgid "Add at least one criterion to judge by"
 msgstr "Lisa vähemalt üks hindamiskriteerium"
 
-#: lib/phoenix_kit_ai/errors.ex:545
+#: lib/phoenix_kit_ai/errors.ex:565
 #, elixir-autogen, elixir-format
 msgid "Add at least one label to choose from"
 msgstr "Lisa vähemalt üks silt, mille seast valida"
 
-#: lib/phoenix_kit_ai/errors.ex:548
+#: lib/phoenix_kit_ai/errors.ex:568
 #, elixir-autogen, elixir-format
 msgid "Each label needs a name, and no two labels may have the same one"
 msgstr "Igal sildil peab olema nimi ja kahel sildil ei tohi olla sama nime"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1034
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1027
 #, elixir-autogen, elixir-format
 msgid "Never route to these providers"
 msgstr "Ära kunagi suuna neile pakkujatele"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1067
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1060
 #, elixir-autogen, elixir-format
 msgid "Only providers that support every parameter"
 msgstr "Ainult pakkujad, kes toetavad kõiki parameetreid"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1042
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1035
 #, elixir-autogen, elixir-format
 msgid "OpenRouter's provider names, separated by commas. Chat, image-reading and embedding calls of this endpoint never go to them, retries included."
 msgstr "OpenRouteri pakkujate nimed, komadega eraldatud. Selle otspunkti vestlus-, pildilugemis- ja embeddingu päringud ei lähe kunagi neile, ka korduskatsed mitte."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1070
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1063
 #, elixir-autogen, elixir-format
 msgid "Routes only to providers that take every parameter of the request (a JSON schema, tools), instead of ones that would ignore some."
 msgstr "Suunab ainult pakkujatele, kes võtavad vastu päringu kõik parameetrid (JSON-skeemi, tööriistad), mitte neile, kes mõne eiraksid."
 
-#: lib/phoenix_kit_ai/errors.ex:493
+#: lib/phoenix_kit_ai/errors.ex:513
 #, elixir-autogen, elixir-format
 msgid "The frames could not be kept: no storage is set up. Set it up under Media, or keep the frames as data in the item"
 msgstr "Kaadreid ei saanud talletada: salvestusruumi pole seadistatud. Seadista see jaotises Meedia või hoia kaadrid andmetena kirjes"
 
-#: lib/phoenix_kit_ai/errors.ex:498
+#: lib/phoenix_kit_ai/errors.ex:518
 #, elixir-autogen, elixir-format
 msgid "The frames could not be stored in the media library"
 msgstr "Kaadreid ei saanud meediateeki talletada"
 
-#: lib/phoenix_kit_ai/errors.ex:501
+#: lib/phoenix_kit_ai/errors.ex:521
 #, elixir-autogen, elixir-format
 msgid "The frames could not be stored: the site has no Owner to own the files"
 msgstr "Kaadreid ei saanud talletada: saidil pole omanikku, kellele failid kuuluksid"
 
-#: lib/phoenix_kit_ai/errors.ex:505
+#: lib/phoenix_kit_ai/errors.ex:525
 #, elixir-autogen, elixir-format
 msgid "The judge did not answer with scores"
 msgstr "Hindaja ei vastanud hinnetega"
 
-#: lib/phoenix_kit_ai/errors.ex:521
+#: lib/phoenix_kit_ai/errors.ex:541
 #, elixir-autogen, elixir-format
 msgid "The judge gave no score for: %{criteria}"
 msgstr "Hindaja ei andnud hinnet: %{criteria}"
 
-#: lib/phoenix_kit_ai/errors.ex:524
+#: lib/phoenix_kit_ai/errors.ex:544
 #, elixir-autogen, elixir-format
 msgid "The judge gave no score for: %{missing}; and scored outside the scale for: %{range}"
 msgstr "Hindaja ei andnud hinnet: %{missing}; ja hindas skaalast väljaspool: %{range}"
 
-#: lib/phoenix_kit_ai/errors.ex:516
+#: lib/phoenix_kit_ai/errors.ex:536
 #, elixir-autogen, elixir-format
 msgid "The judge scored outside the scale for: %{criteria}"
 msgstr "Hindaja hindas skaalast väljaspool: %{criteria}"
 
-#: lib/phoenix_kit_ai/errors.ex:513
-#: lib/phoenix_kit_ai/errors.ex:532
+#: lib/phoenix_kit_ai/errors.ex:533
+#: lib/phoenix_kit_ai/errors.ex:552
 #, elixir-autogen, elixir-format
 msgid "The judge's scores could not be used"
 msgstr "Hindaja hindeid ei saanud kasutada"
 
-#: lib/phoenix_kit_ai/errors.ex:551
+#: lib/phoenix_kit_ai/errors.ex:571
 #, elixir-autogen, elixir-format
 msgid "The model picked none of the labels"
 msgstr "Mudel ei valinud ühtegi silti"
 
-#: lib/phoenix_kit_ai/errors.ex:537
+#: lib/phoenix_kit_ai/errors.ex:557
 #, elixir-autogen, elixir-format
 msgid "Two criteria have the same key"
 msgstr "Kahel kriteeriumil on sama võti"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1039
+#: lib/phoenix_kit_ai/web/endpoint_form.html.heex:1032
 #, elixir-autogen, elixir-format
 msgid "e.g. NextBit, Novita"
 msgstr "nt NextBit, Novita"
@@ -5735,22 +5735,22 @@ msgstr "Näidatakse esimest %{shown} kokku %{total}-st. Otsusta mõned või vali
 msgid "These are sent to the model as written. A variable name uses only letters, digits and underscores, e.g. {{TargetLanguage}}."
 msgstr "Need saadetakse mudelile nii, nagu on kirjutatud. Muutuja nimes on ainult tähed, numbrid ja alakriipsud, nt {{TargetLanguage}}."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2271
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2303
 #, elixir-autogen, elixir-format
 msgid "All languages"
 msgstr "Kõik keeled"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2269
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2301
 #, elixir-autogen, elixir-format
 msgid "Language"
 msgstr "Keel"
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2298
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2330
 #, elixir-autogen, elixir-format
 msgid "Pick a voice — this provider can't generate speech without one."
 msgstr "Vali hääl — see teenusepakkuja ei saa ilma hääleta kõnet luua."
 
-#: lib/phoenix_kit_ai/web/endpoint_form.ex:2292
+#: lib/phoenix_kit_ai/web/endpoint_form.ex:2324
 #, elixir-autogen, elixir-format
 msgid "Sample of the voice"
 msgstr "Hääle näidis"
@@ -5790,37 +5790,78 @@ msgstr "Häält ei leitud"
 msgid "up to %{count} characters"
 msgstr "kuni %{count} tähemärki"
 
-#: lib/phoenix_kit_ai/web/lab.ex:649
+#: lib/phoenix_kit_ai/web/lab.ex:664
 #, elixir-autogen, elixir-format
 msgid "No longer available"
 msgstr "Pole enam saadaval"
 
-#: lib/phoenix_kit_ai/web/lab.ex:917
+#: lib/phoenix_kit_ai/web/lab.ex:939
 #, elixir-autogen, elixir-format
 msgid "The endpoint's default voice"
 msgstr "Lõpp-punkti vaikehääl"
 
-#: lib/phoenix_kit_ai/web/lab.ex:857
+#: lib/phoenix_kit_ai/web/lab.ex:876
 #, elixir-autogen, elixir-format
 msgid "The file could not be uploaded."
 msgstr "Faili üleslaadimine ebaõnnestus."
 
-#: lib/phoenix_kit_ai/web/lab.ex:855
+#: lib/phoenix_kit_ai/web/lab.ex:874
 #, elixir-autogen, elixir-format
 msgid "The file is too large: 100 MB at most."
 msgstr "Fail on liiga suur: kõige rohkem 100 MB."
 
-#: lib/phoenix_kit_ai/web/lab.ex:856
+#: lib/phoenix_kit_ai/web/lab.ex:875
 #, elixir-autogen, elixir-format
 msgid "Too many files at once: 10 at most."
 msgstr "Liiga palju faile korraga: kõige rohkem 10."
 
-#: lib/phoenix_kit_ai/errors.ex:460
+#: lib/phoenix_kit_ai/errors.ex:465
 #, elixir-autogen, elixir-format
 msgid "Max tokens must be a whole number above 0"
 msgstr "Max tokens peab olema täisarv, suurem kui 0"
 
-#: lib/phoenix_kit_ai/errors.ex:463
+#: lib/phoenix_kit_ai/errors.ex:468
 #, elixir-autogen, elixir-format
 msgid "Temperature must be a number from 0 to 2"
 msgstr "Temperatuur peab olema arv vahemikus 0 kuni 2"
+
+#: lib/phoenix_kit_ai/errors.ex:474
+#, elixir-autogen, elixir-format
+msgid "Dimensions must be a whole number above 0"
+msgstr "Dimensions peab olema täisarv, suurem kui 0"
+
+#: lib/phoenix_kit_ai/errors.ex:483
+#, elixir-autogen, elixir-format
+msgid "Drop labels below must be a number from 0 to 1"
+msgstr "Drop labels below peab olema arv vahemikus 0 kuni 1"
+
+#: lib/phoenix_kit_ai/errors.ex:471
+#, elixir-autogen, elixir-format
+msgid "How many must be a whole number from 1 to 200"
+msgstr "How many peab olema täisarv vahemikus 1 kuni 200"
+
+#: lib/phoenix_kit_ai/web/lab_chat.ex:256
+#: lib/phoenix_kit_ai/web/live_talk.ex:133
+#, elixir-autogen, elixir-format
+msgid "Only the person who started this chat can continue it."
+msgstr "Seda vestlust saab jätkata ainult selle alustaja."
+
+#: lib/phoenix_kit_ai/errors.ex:455
+#, elixir-autogen, elixir-format
+msgid "Splitting the video took too long"
+msgstr "Video tükeldamine võttis liiga kaua aega"
+
+#: lib/phoenix_kit_ai/errors.ex:453
+#, elixir-autogen, elixir-format
+msgid "The video setting came out empty for this item, so there was nothing to split"
+msgstr "Video seadistus jäi selle üksuse jaoks tühjaks, nii et polnud midagi tükeldada"
+
+#: lib/phoenix_kit_ai/errors.ex:480
+#, elixir-autogen, elixir-format
+msgid "Frame width must be a whole number from 64 to 2048"
+msgstr "Frame width peab olema täisarv vahemikus 64 kuni 2048"
+
+#: lib/phoenix_kit_ai/errors.ex:477
+#, elixir-autogen, elixir-format
+msgid "Frames must be a whole number from 1 to 32"
+msgstr "Frames peab olema täisarv vahemikus 1 kuni 32"

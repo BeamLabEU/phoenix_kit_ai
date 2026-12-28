@@ -71,7 +71,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
             name={"endpoint[#{@field_str}]"}
             value={@current_value}
             class={@input_class}
-            step={@definition[:step] || 0.1}
+            step={@definition[:step] || 0.01}
             min={@definition[:min]}
             max={@definition[:max]}
             placeholder={@definition[:placeholder]}
@@ -584,12 +584,32 @@ defmodule PhoenixKitAI.Web.EndpointForm do
     end
   end
 
+  @doc false
+  # Whether a stored boolean is on as the form now stands: a submitted value
+  # (the checkbox's hidden "false" included) wins over the stored one, so
+  # unticking a box stored as on reads as off.
+  def flag_on?(form, endpoint, field) do
+    case Map.fetch(form.params || %{}, Atom.to_string(field)) do
+      {:ok, value} -> value in ["true", true]
+      :error -> endpoint != nil and Map.get(endpoint, field) == true
+    end
+  end
+
+  # What the form submitted wins; then the stored value, where a stored `nil`
+  # ("the model's default") shows as an empty field. The definition's default
+  # only fills a new endpoint: put into an edit, it would be saved back over
+  # the stored `nil` the next time anything else on the form changed.
   defp resolve_current_value(assigns, field, field_str) do
+    stored =
+      if assigns.endpoint,
+        do: Map.get(assigns.endpoint, field),
+        else: assigns.definition[:default]
+
     value =
-      assigns.form.params[field_str] ||
-        (assigns.endpoint && Map.get(assigns.endpoint, field)) ||
-        assigns.definition[:default] ||
-        ""
+      case assigns.form.params do
+        %{^field_str => submitted} when not is_nil(submitted) -> submitted
+        _ -> if is_nil(stored), do: "", else: stored
+      end
 
     case {assigns.definition.type, value} do
       {:string_list, list} when is_list(list) -> Enum.join(list, "\n")
@@ -1085,10 +1105,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
   @impl true
   def handle_event("toggle_reasoning", _params, socket) do
     # Toggle the reasoning_enabled value in form params
-    current_value =
-      socket.assigns.form.params["reasoning_enabled"] == "true" ||
-        socket.assigns.form.params["reasoning_enabled"] == true ||
-        (socket.assigns.endpoint && socket.assigns.endpoint.reasoning_enabled == true)
+    current_value = flag_on?(socket.assigns.form, socket.assigns.endpoint, :reasoning_enabled)
 
     new_value = if current_value, do: "false", else: "true"
     updated_params = Map.put(socket.assigns.form.params, "reasoning_enabled", new_value)
@@ -1723,9 +1740,11 @@ defmodule PhoenixKitAI.Web.EndpointForm do
 
   defp parse_float(params, key) do
     parse_field(params, key, fn val, original ->
+      # Only a number with nothing after it: "1.5abc" is left for the
+      # changeset to refuse, not saved as 1.5.
       case Float.parse(val) do
-        {num, _} -> num
-        :error -> original
+        {num, ""} -> num
+        _ -> original
       end
     end)
   end
@@ -1733,10 +1752,20 @@ defmodule PhoenixKitAI.Web.EndpointForm do
   defp parse_integer(params, key) do
     parse_field(params, key, fn val, original ->
       case Integer.parse(val) do
-        {num, _} -> num
-        :error -> original
+        {num, ""} -> num
+        _ -> original
       end
     end)
+  end
+
+  # The form has no field showing errors on `provider_settings` (a refused
+  # capability declaration or manual price): a refusal there would otherwise
+  # leave the page as it was, with no word of why nothing was saved.
+  defp settings_error_flash(socket, %Ecto.Changeset{errors: errors}) do
+    case for({:provider_settings, error} <- errors, do: translate_error(error)) do
+      [] -> socket
+      messages -> put_flash(socket, :error, Enum.join(messages, " "))
+    end
   end
 
   defp parse_string_list(params, key) do
@@ -1772,7 +1801,10 @@ defmodule PhoenixKitAI.Web.EndpointForm do
          |> push_navigate(to: PhoenixKitAI.Routes.ai_path())}
 
       {:error, changeset} ->
-        {:noreply, assign(socket, :form, to_form(keep_routing_fields(changeset, submitted)))}
+        {:noreply,
+         socket
+         |> settings_error_flash(changeset)
+         |> assign(:form, to_form(keep_routing_fields(changeset, submitted)))}
     end
   rescue
     e ->
@@ -2508,7 +2540,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
         label: gettext("Temperature"),
         min: 0,
         max: 2,
-        step: 0.1,
+        step: 0.01,
         default: 0.7,
         field: :temperature,
         group: :basic,
@@ -2527,7 +2559,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
         label: gettext("Top P"),
         min: 0,
         max: 1,
-        step: 0.1,
+        step: 0.01,
         field: :top_p,
         group: :basic,
         description: "Nucleus sampling threshold"
@@ -2546,7 +2578,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
         label: gettext("Frequency Penalty"),
         min: -2,
         max: 2,
-        step: 0.1,
+        step: 0.01,
         field: :frequency_penalty,
         group: :advanced,
         description: "Penalize frequent tokens"
@@ -2556,7 +2588,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
         label: gettext("Presence Penalty"),
         min: -2,
         max: 2,
-        step: 0.1,
+        step: 0.01,
         field: :presence_penalty,
         group: :advanced,
         description: "Penalize tokens already present"
@@ -2566,7 +2598,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
         label: gettext("Repetition Penalty"),
         min: 0,
         max: 2,
-        step: 0.1,
+        step: 0.01,
         field: :repetition_penalty,
         group: :advanced,
         description: "Penalize repeated sequences"

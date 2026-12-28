@@ -27,6 +27,7 @@ defmodule PhoenixKitAI.Web.LabLive do
        page_crumbs: [],
        current_path: Lab.path(:live),
        item: nil,
+       may_change: true,
        own_item: nil,
        panel_id: "live-talk-new"
      )
@@ -37,7 +38,10 @@ defmodule PhoenixKitAI.Web.LabLive do
   def handle_params(%{"uuid" => uuid}, _url, socket) do
     case Lab.visible(socket, uuid) do
       %{kind: "chat", input: %{"live" => true}} = item ->
-        {:noreply, socket |> assign(item: item) |> panel_for(uuid)}
+        {:noreply,
+         socket
+         |> assign(item: item, may_change: Lab.may_change?(socket, item))
+         |> panel_for(uuid)}
 
       %{} = other ->
         {:noreply, push_navigate(socket, to: Lab.path(other))}
@@ -85,7 +89,7 @@ defmodule PhoenixKitAI.Web.LabLive do
   # Leaves by navigation, so a call still running on it ends (and is billed).
   def handle_event("delete", _params, socket) do
     with %{} = item <- socket.assigns.item,
-         true <- Lab.may_see?(socket, item),
+         true <- Lab.may_change?(socket, item),
          :ok <- Experiments.delete(item) do
       {:noreply, push_navigate(socket, to: Lab.path(:live))}
     else
@@ -140,7 +144,9 @@ defmodule PhoenixKitAI.Web.LabLive do
           session:
             PhoenixKitWeb.CSP.nested_session(%{
               "item_uuid" => @item && @item.uuid,
-              "user_uuid" => PhoenixKitWeb.Actor.uuid(@phoenix_kit_current_scope)
+              "user_uuid" => PhoenixKitWeb.Actor.uuid(@phoenix_kit_current_scope),
+              # Seeing a call is not continuing or renaming it (`Lab.may_change?/2`).
+              "may_change" => @may_change
             })
         )}
       </div>

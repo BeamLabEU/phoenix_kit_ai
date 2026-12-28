@@ -295,4 +295,34 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
     Application.put_env(:phoenix_kit_ai, :realtime_price_per_minute, "0.10")
     assert Decimal.equal?(LiveTalk.price_per_minute(), Decimal.new("0.10"))
   end
+
+  test "a reader of everyone's history may not rename or continue another's call", %{conn: conn} do
+    # Its permission keys are known only while the module is registered
+    # (another test unregisters it when it ends).
+    :ok = PhoenixKit.ModuleRegistry.register(PhoenixKitAI)
+    _first = Fixtures.user_fixture()
+    caller = Fixtures.user_fixture()
+    reader = Fixtures.user_fixture()
+
+    {:ok, role} =
+      PhoenixKit.Users.Roles.create_role(%{name: "Reader #{System.unique_integer([:positive])}"})
+
+    {:ok, _} = PhoenixKit.Users.Roles.assign_role(reader, role.name)
+    :ok = PhoenixKit.Users.Permissions.set_permissions(role.uuid, ["ai", "ai.view_usage"])
+    endpoint = fixture_endpoint(%{provider: "xai", model: "grok-4", api_key: "xai-key"})
+
+    {:ok, item} =
+      Experiments.start_live(%{targets: [%{endpoint_uuid: endpoint.uuid}], label: "Theirs"},
+        user_uuid: caller.uuid
+      )
+
+    conn = put_test_scope(conn, Scope.for_user(reader))
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/live/#{item.uuid}")
+    talk = find_live_child(view, "live-talk-#{item.uuid}")
+
+    talk |> element("#live-talk") |> render_change(%{"s" => %{"label" => "Mine now"}})
+    assert Experiments.get(item.uuid).label == "Theirs"
+
+    assert render_click(talk, "start", %{}) =~ "Only the person who started this chat"
+  end
 end

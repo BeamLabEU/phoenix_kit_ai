@@ -250,6 +250,9 @@ defmodule PhoenixKitAI.Endpoint do
     |> validate_length(:description, max: 500)
     |> validate_temperature()
     |> validate_penalties()
+    |> validate_number(:max_tokens, greater_than: 0)
+    |> validate_number(:top_k, greater_than: 0)
+    |> validate_number(:dimensions, greater_than: 0)
     |> validate_reasoning()
     |> maybe_set_default_base_url()
     |> validate_base_url(Keyword.get(opts, :resolve_base_url, true))
@@ -340,7 +343,13 @@ defmodule PhoenixKitAI.Endpoint do
         put_change(changeset, :api_key, "")
 
       _ ->
-        changeset
+        # The column is NOT NULL: an endpoint made with no key at all (one
+        # that will be given a connection later) stores "" rather than
+        # raising a not-null violation instead of returning a changeset.
+        if get_field(changeset, :api_key) == nil and
+             get_field(changeset, :integration_uuid) in [nil, ""],
+           do: put_change(changeset, :api_key, ""),
+           else: changeset
     end
   end
 

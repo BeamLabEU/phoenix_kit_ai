@@ -81,6 +81,9 @@ defmodule PhoenixKitAI.Web.LiveTalk do
        billed_ms: 0,
        user_uuid: user,
        item: item,
+       # Another person's call, opened by a reader of everyone's history:
+       # shown, never renamed or continued.
+       read_only: item != nil and session["may_change"] != true,
        partial: "",
        mic: <<>>,
        mic_start: nil,
@@ -123,6 +126,12 @@ defmodule PhoenixKitAI.Web.LiveTalk do
 
       socket.assigns.talk_pid ->
         {:noreply, socket}
+
+      socket.assigns.read_only ->
+        {:noreply,
+         socket
+         |> assign(error: gettext("Only the person who started this chat can continue it."))
+         |> stopped()}
 
       is_nil(socket.assigns.endpoint) ->
         {:noreply, socket |> assign(error: gettext("Pick an xAI endpoint first.")) |> stopped()}
@@ -318,7 +327,8 @@ defmodule PhoenixKitAI.Web.LiveTalk do
   def handle_info({:fetch_voices, uuid}, socket) do
     with %Endpoint{uuid: ^uuid} = endpoint <- socket.assigns.endpoint,
          key when is_binary(key) and key != "" <- OpenRouterClient.resolve_api_key(endpoint),
-         {:ok, [_ | _] = voices} <- OpenRouterClient.fetch_xai_voices(key) do
+         {:ok, [_ | _] = voices} <-
+           OpenRouterClient.fetch_xai_voices(key, PhoenixKitAI.own_base_url(endpoint)) do
       {:noreply, assign(socket, voices: Enum.map(voices, &{&1.name, &1.voice_id}))}
     else
       _ -> {:noreply, socket}
@@ -597,6 +607,8 @@ defmodule PhoenixKitAI.Web.LiveTalk do
 
   defp last_turn(item), do: length(item.input["turns"] || []) - 1
 
+  defp save_label(%{assigns: %{read_only: true}} = socket, _label), do: socket
+
   defp save_label(%{assigns: %{item: %{} = item}} = socket, label) when is_binary(label) do
     case Experiments.update_meta(item, %{"label" => String.trim(label)}) do
       {:ok, item} -> assign(socket, item: item)
@@ -718,12 +730,16 @@ defmodule PhoenixKitAI.Web.LiveTalk do
           class="input input-ghost input-sm text-base font-semibold flex-1 min-w-48 px-1"
           phx-debounce="600"
         />
-        <select :if={@endpoints != []} name="s[endpoint_uuid]" class="select select-xs select-bordered max-w-40" disabled={@status != :idle} aria-label={gettext("Endpoint")}>
-          <option :for={e <- @endpoints} value={e.uuid} selected={@endpoint && @endpoint.uuid == e.uuid}>{e.name}</option>
-        </select>
-        <select :if={@endpoints != []} name="s[voice]" class="select select-xs select-bordered max-w-32" disabled={@status != :idle} aria-label={gettext("Voice")} title={gettext("Voice")}>
-          <option :for={{label, v} <- @voices} value={v} selected={@setup["voice"] == v}>{label}</option>
-        </select>
+        <label :if={@endpoints != []} class="select select-xs max-w-40">
+          <select name="s[endpoint_uuid]" disabled={@status != :idle} aria-label={gettext("Endpoint")}>
+            <option :for={e <- @endpoints} value={e.uuid} selected={@endpoint && @endpoint.uuid == e.uuid}>{e.name}</option>
+          </select>
+        </label>
+        <label :if={@endpoints != []} class="select select-xs max-w-32">
+          <select name="s[voice]" disabled={@status != :idle} aria-label={gettext("Voice")} title={gettext("Voice")}>
+            <option :for={{label, v} <- @voices} value={v} selected={@setup["voice"] == v}>{label}</option>
+          </select>
+        </label>
         <input
           :if={@endpoints != []}
           type="text"
