@@ -1,7 +1,9 @@
 defmodule PhoenixKitAI.AutomationNodeOptionsTest do
   @moduledoc """
   The per-node settings that reach the request: "Reasoning off" on every
-  node that asks a chat or vision model.
+  node that asks a chat or vision model, "Fallback models" on Tag image,
+  Judge and Classify (a subject of text alone included), Read text's
+  language and instructions, and Transcribe's instructions.
   """
 
   use PhoenixKitAI.DataCase, async: false
@@ -82,6 +84,15 @@ defmodule PhoenixKitAI.AutomationNodeOptionsTest do
     end
   end
 
+  defp prompt_text(body) do
+    body["messages"]
+    |> Enum.flat_map(fn
+      %{"content" => parts} when is_list(parts) -> Enum.map(parts, &(&1["text"] || ""))
+      %{"content" => text} -> [text]
+    end)
+    |> Enum.join("\n")
+  end
+
   # The node, its settings, and what its model answers.
   defp cases(ep) do
     e = ep.uuid
@@ -120,6 +131,15 @@ defmodule PhoenixKitAI.AutomationNodeOptionsTest do
 
     # No model to reason, or a request that takes no reasoning.
     for key <- ~w(ai.embed ai.video_frames), do: refute(setting(key, "reasoning_off"), key)
+  end
+
+  test "the other settings are declared where their call takes them" do
+    for key <- ~w(ai.describe ai.judge ai.classify ai.tags ai.read_text ai.chat),
+        do: assert(%{type: :list} = setting(key, "fallback_models"), key)
+
+    assert %{type: :string} = setting("ai.read_text", "language")
+    assert %{type: :text} = setting("ai.read_text", "instructions")
+    assert %{type: :text} = setting("ai.transcribe", "instructions")
   end
 
   test "Reasoning off also clears the endpoint's stored effort and thinking budget" do
@@ -205,6 +225,59 @@ defmodule PhoenixKitAI.AutomationNodeOptionsTest do
     end
   end
 
+  defp down, do: {503, %{"error" => %{"message" => "down"}}}
+
+  test "Fallback models on Tag image, Judge and Classify, pictures and text alike", %{ep: ep} do
+    fallback_cases =
+      cases(ep)
+      |> Enum.filter(fn {key, _, _, _} -> key in ~w(ai.tags ai.judge ai.classify) end)
+
+    assert length(fallback_cases) == 5
+
+    for {key, run, settings, content} <- fallback_cases do
+      stub(fn
+        %{"model" => @model} -> down()
+        %{"model" => "other/model"} -> answer(content, %{"model" => "other/model"})
+      end)
+
+      settings = Map.put(settings, "fallback_models", "other/model")
+
+      assert {:ok, %{"model" => "other/model"}, _} = run.(%{}, settings, @ctx), key
+      assert [%{"model" => @model}, %{"model" => "other/model"}] = bodies(), key
+    end
+  end
+
+  test "a text-only judge refuses a blank fallback model, as the vision verbs do", %{ep: ep} do
+    stub(fn _ -> answer(@judged) end)
+
+    assert {:error, :invalid_fallback_models} =
+             PhoenixKitAI.Judging.judge(ep.uuid, {:text, "A caption."}, @criteria,
+               fallback_models: [""]
+             )
+
+    assert bodies() == []
+  end
+
+  test "Read text's language and instructions go into the prompt", %{ep: ep} do
+    stub(fn _ -> answer(@read) end)
+
+    assert {:ok, %{"text" => "CAFÉ"}, _} =
+             AutomationNodes.run_read_text(
+               %{},
+               %{
+                 "endpoint" => ep.uuid,
+                 "image" => @png,
+                 "language" => "et",
+                 "instructions" => "Leave out watermarks."
+               },
+               @ctx
+             )
+
+    assert [body] = bodies()
+    assert prompt_text(body) =~ "The text is most likely in et."
+    assert prompt_text(body) =~ "Leave out watermarks."
+  end
+
   @catalogue [
     %{
       "id" => "google/gemini-2.5-flash",
@@ -222,7 +295,7 @@ defmodule PhoenixKitAI.AutomationNodeOptionsTest do
       :binary.copy(<<7>>, 3200)::binary>>
   end
 
-  test "Transcribe sends Reasoning off on the chat path" do
+  test "Transcribe sends its instructions and Reasoning off on the chat path" do
     test = self()
 
     Req.Test.stub(__MODULE__, fn conn ->
@@ -263,11 +336,13 @@ defmodule PhoenixKitAI.AutomationNodeOptionsTest do
     settings = %{
       "endpoint" => ep.uuid,
       "audio" => "data:audio/wav;base64," <> Base.encode64(wav()),
+      "instructions" => "Plywood sizes as 2500×1250.",
       "reasoning_off" => true
     }
 
     assert {:ok, %{"text" => "Hello."}, _} = AutomationNodes.run_transcribe(%{}, settings, @ctx)
     assert [body] = bodies()
+    assert prompt_text(body) =~ "Plywood sizes as 2500×1250."
     assert body["reasoning"] == %{"enabled" => false}
   end
 end

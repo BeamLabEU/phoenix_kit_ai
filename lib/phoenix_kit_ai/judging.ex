@@ -30,8 +30,9 @@ defmodule PhoenixKitAI.Judging do
   the eight-criterion set of the BANK's 2025 rating test.
 
   Every option of the underlying verb passes through (`model:`, `provider:`,
-  `temperature:`, `run:`, `step:`, `source:` …); `fallback_models:` only for
-  subjects with images, as `complete/3` has none.
+  `temperature:`, `run:`, `step:`, `source:` …); `fallback_models:` works on
+  both paths (a subject of text alone has its models tried here, as
+  `complete/3` has none: `complete_trying/5`).
   """
 
   @photography [
@@ -137,9 +138,18 @@ defmodule PhoenixKitAI.Judging do
 
       {:text, text} ->
         messages = [%{role: "user", content: with_context(prompt, text)}]
+        # `complete/3` takes no `fallback_models:`: the models are tried here,
+        # by the vision verbs' rules, and refused as they refuse them.
+        {models, verb_opts} = Keyword.pop(verb_opts, :fallback_models)
 
-        with {:ok, response} <-
-               PhoenixKitAI.complete(endpoint, messages, Keyword.put(verb_opts, :schema, schema)) do
+        with {:ok, models} <- fallback_list(models),
+             {:ok, response} <-
+               complete_trying(
+                 endpoint,
+                 messages,
+                 Keyword.put(verb_opts, :schema, schema),
+                 models
+               ) do
           {:ok,
            %{
              json: response["json"],
@@ -152,6 +162,39 @@ defmodule PhoenixKitAI.Judging do
 
       :invalid ->
         {:error, :invalid_subject}
+    end
+  end
+
+  # Every entry a model id, as `describe_image/3` requires: a blank one
+  # would send the endpoint's model again under another name.
+  defp fallback_list(nil), do: {:ok, []}
+
+  defp fallback_list(models) when is_list(models) do
+    if Enum.all?(models, &(is_binary(&1) and String.trim(&1) != "")),
+      do: {:ok, models},
+      else: {:error, :invalid_fallback_models}
+  end
+
+  defp fallback_list(_models), do: {:error, :invalid_fallback_models}
+
+  @doc false
+  # `complete/3` again with the next of `models` when the error is one
+  # another model could avoid, never on a refusal or a spending limit: the
+  # rules of the vision verbs' `fallback_models:`. A fallback that is itself
+  # retired or unfit moves on to the next, and with none left the call
+  # fails with the first model's error. The Automation chat node uses it too.
+  @spec complete_trying(term(), [map()], keyword(), [String.t()], {:error, term()} | nil) ::
+          {:ok, map()} | {:error, term()}
+  def complete_trying(endpoint, messages, opts, models, first \\ nil) do
+    with {:error, reason} = error <- PhoenixKitAI.complete(endpoint, messages, opts) do
+      case {PhoenixKitAI.next_model?(reason, first), models} do
+        {true, [next | rest]} ->
+          opts = Keyword.put(opts, :model, next)
+          complete_trying(endpoint, messages, opts, rest, first || error)
+
+        _ ->
+          PhoenixKitAI.final_error(error, first)
+      end
     end
   end
 

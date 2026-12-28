@@ -232,7 +232,8 @@ defmodule PhoenixKitAI.AutomationNodes do
           },
           %{key: "instructions", label: "What to look for", type: :text},
           %{key: "reasons", label: "Ask for a reason per score", type: :boolean, default: true},
-          @reasoning_off
+          @reasoning_off,
+          @fallbacks
         ],
         sample: %{
           "total" => 52,
@@ -260,7 +261,8 @@ defmodule PhoenixKitAI.AutomationNodes do
           %{key: "multi", label: "Several labels may apply", type: :boolean, default: false},
           %{key: "min_confidence", label: "Drop labels below", type: :number, default: 0},
           %{key: "instructions", label: "Instructions", type: :text},
-          @reasoning_off
+          @reasoning_off,
+          @fallbacks
         ],
         sample: %{
           "label" => "portrait",
@@ -288,7 +290,8 @@ defmodule PhoenixKitAI.AutomationNodes do
             type: :text,
             default: "Subjects, setting, clothing, colours, mood, style. One to three words each."
           },
-          @reasoning_off
+          @reasoning_off,
+          @fallbacks
         ],
         sample: %{"tags" => ["red coat", "rain", "street", "night"]}
       },
@@ -306,6 +309,20 @@ defmodule PhoenixKitAI.AutomationNodes do
         settings: [
           @endpoint,
           @image,
+          %{
+            key: "language",
+            label: "Language",
+            type: :string,
+            advanced: true,
+            help: "A hint when the script is ambiguous, e.g. et or ru. Empty: the model decides."
+          },
+          %{
+            key: "instructions",
+            label: "Instructions",
+            type: :text,
+            advanced: true,
+            help: "Added to the prompt, e.g. \"Leave out watermarks.\""
+          },
           @reasoning_off,
           @fallbacks
         ],
@@ -465,6 +482,14 @@ defmodule PhoenixKitAI.AutomationNodes do
           },
           %{key: "language", label: "Language", type: :string, advanced: true},
           %{
+            key: "instructions",
+            label: "Instructions",
+            type: :text,
+            advanced: true,
+            help:
+              "What the model should know: the subject, words to expect, how to write numbers and units. A speech-to-text model (Whisper) reads it as a hint of style and vocabulary."
+          },
+          %{
             @reasoning_off
             | help:
                 "For a model that hears through chat (Gemini, GPT-4o audio, every model on OpenRouter): asks it to answer without thinking first. A speech-to-text model (Whisper) is not sent it."
@@ -602,7 +627,7 @@ defmodule PhoenixKitAI.AutomationNodes do
                judging_retry(s) ++
                reasoning(s) ++
                opt(:instructions, blank(s["instructions"])) ++
-               [reasons: s["reasons"] != false]
+               [reasons: s["reasons"] != false] ++ fallbacks(s)
            ) do
       scores =
         Map.new(r.scores, fn {k, v} -> {k, %{"score" => v.score, "reason" => v.reason}} end)
@@ -634,7 +659,7 @@ defmodule PhoenixKitAI.AutomationNodes do
                judging_retry(s) ++
                reasoning(s) ++
                [multi: s["multi"] == true, min_confidence: s["min_confidence"] || 0] ++
-               opt(:instructions, blank(s["instructions"]))
+               opt(:instructions, blank(s["instructions"])) ++ fallbacks(s)
            ) do
       done(
         %{
@@ -670,7 +695,7 @@ defmodule PhoenixKitAI.AutomationNodes do
              images,
              common(s, ctx) ++
                vision_retry() ++
-               reasoning(s) ++ [prompt: prompt, schema: schema]
+               reasoning(s) ++ [prompt: prompt, schema: schema] ++ fallbacks(s)
            ),
          {:ok, raw} <- tag_list(r[:json]) do
       tags =
@@ -696,7 +721,9 @@ defmodule PhoenixKitAI.AutomationNodes do
              s["endpoint"],
              images,
              common(s, ctx) ++
-               reasoning(s) ++ fallbacks(s)
+               reasoning(s) ++
+               opt(:language, blank(s["language"])) ++
+               opt(:instructions, blank(s["instructions"])) ++ fallbacks(s)
            ) do
       done(%{"text" => r[:text], "language" => r[:language], "model" => r[:model]}, r[:cost])
     end
@@ -728,7 +755,7 @@ defmodule PhoenixKitAI.AutomationNodes do
 
     with :ok <- schema_given(s, schema, ctx),
          {:ok, response} <-
-           complete_trying(s["endpoint"], messages, opts, fallback_models(s)),
+           Judging.complete_trying(s["endpoint"], messages, opts, fallback_models(s)),
          :ok <- fits_schema(response["json"], schema) do
       text =
         case PhoenixKitAI.Completion.extract_content(response) do
@@ -739,25 +766,6 @@ defmodule PhoenixKitAI.AutomationNodes do
       done(answer(text, response["json"], response["model"], schema), response_cost(response))
     end
     |> settle()
-  end
-
-  # "Fallback models" on a chat: the call again with the next model when
-  # the error is one another model could avoid, never on a refusal or a
-  # spending limit. The rules are the vision verbs' (`fallback_models:`): a
-  # fallback that is itself retired or unfit moves on to the next, and with
-  # none left the step fails with the first model's error, which may well be
-  # one worth a retry.
-  defp complete_trying(endpoint, messages, opts, models, first \\ nil) do
-    with {:error, reason} = error <- PhoenixKitAI.complete(endpoint, messages, opts) do
-      case {PhoenixKitAI.next_model?(reason, first), models} do
-        {true, [next | rest]} ->
-          opts = Keyword.put(opts, :model, next)
-          complete_trying(endpoint, messages, opts, rest, first || error)
-
-        _ ->
-          PhoenixKitAI.final_error(error, first)
-      end
-    end
   end
 
   defp fallback_models(s) do
@@ -1019,7 +1027,10 @@ defmodule PhoenixKitAI.AutomationNodes do
            PhoenixKitAI.transcribe(
              s["endpoint"],
              audio,
-             common(s, ctx) ++ reasoning(s) ++ opt(:language, blank(s["language"]))
+             common(s, ctx) ++
+               reasoning(s) ++
+               opt(:language, blank(s["language"])) ++
+               opt(:instructions, blank(s["instructions"]))
            ) do
       done(%{"text" => r[:text], "language" => r[:language], "model" => r[:model]}, r[:cost])
     end

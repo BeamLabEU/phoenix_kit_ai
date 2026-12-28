@@ -915,8 +915,11 @@ provided the API exposes `<base_url>/chat/completions` and `/models`.
   the setting existed has no value, and Automation's editor shows and stores
   the declared default, so a default of on would switch such a node's index to
   unit vectors on its next edit. The node reads only the effective setting,
-  so a step's override counts. `ai.chat` takes "Fallback models", tried
-  in turn on an error another model could avoid (`fallback_reason?/1`).
+  so a step's override counts. Every node that asks a chat or vision model
+  but Transcribe takes "Fallback models", tried in turn on an error another
+  model could avoid (`fallback_reason?/1`); `complete/3` has no
+  `fallback_models:`, so Ask a model and text-only Judge/Classify try them in
+  `Judging.complete_trying/5`.
 - **"Reasoning off"** (off by default) is on every node that asks a chat or
   vision model: Describe, Judge, Classify, Tag image, Read text, Ask a model
   and Transcribe (chat path only). It sends `reasoning_enabled: false` and
