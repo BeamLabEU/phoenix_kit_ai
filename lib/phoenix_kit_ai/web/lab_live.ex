@@ -15,7 +15,11 @@ defmodule PhoenixKitAI.Web.LabLive do
   alias PhoenixKitAI.Web.{Lab, MessageShape}
 
   @impl true
-  def mount(_params, _session, socket) do
+  def mount(_params, session, socket) do
+    # The session the page runs in, for `Lab.may_change?/2` to check a
+    # manager's right again on every write (`Access.may_manage?/1`).
+    socket = PhoenixKitAI.Web.Access.assign_session(socket, session)
+
     if connected?(socket), do: Experiments.subscribe()
 
     {:ok,

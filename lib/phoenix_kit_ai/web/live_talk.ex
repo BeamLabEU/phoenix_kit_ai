@@ -63,6 +63,7 @@ defmodule PhoenixKitAI.Web.LiveTalk do
 
     {:ok,
      socket
+     |> PhoenixKitAI.Web.Access.assign_session(session)
      |> assign(
        endpoints: endpoints,
        endpoint: endpoint,
@@ -127,7 +128,7 @@ defmodule PhoenixKitAI.Web.LiveTalk do
       socket.assigns.talk_pid ->
         {:noreply, socket}
 
-      socket.assigns.read_only ->
+      not may_write?(socket) ->
         {:noreply,
          socket
          |> assign(error: gettext("Only the person who started this chat can continue it."))
@@ -610,16 +611,32 @@ defmodule PhoenixKitAI.Web.LiveTalk do
   defp read_only?(nil, _session), do: false
   defp read_only?(_item, session), do: session["may_change"] != true
 
-  defp save_label(%{assigns: %{read_only: true}} = socket, _label), do: socket
+  # Writing to the call shown: a new one, or one's own, always; another
+  # person's only for someone the parent page let change it (`read_only`)
+  # who may still manage AI now, in the session's scope as it is now
+  # (`Access.session_may_manage?/1`): a right taken away while the page is
+  # open stops the next write.
+  defp may_write?(%{assigns: %{read_only: true}}), do: false
+  defp may_write?(%{assigns: %{item: nil}}), do: true
+
+  defp may_write?(%{assigns: %{item: %{user_uuid: owner}, user_uuid: owner}})
+       when is_binary(owner),
+       do: true
+
+  defp may_write?(socket), do: PhoenixKitAI.Web.Access.session_may_manage?(socket)
 
   defp save_label(%{assigns: %{item: %{} = item}} = socket, label) when is_binary(label) do
+    if may_write?(socket), do: put_label(socket, item, label), else: socket
+  end
+
+  defp save_label(socket, _label), do: socket
+
+  defp put_label(socket, item, label) do
     case Experiments.update_meta(item, %{"label" => String.trim(label)}) do
       {:ok, item} -> assign(socket, item: item)
       _ -> socket
     end
   end
-
-  defp save_label(socket, _label), do: socket
 
   defp blank_nil(v) when is_binary(v), do: if(String.trim(v) == "", do: nil, else: String.trim(v))
   defp blank_nil(_), do: nil
