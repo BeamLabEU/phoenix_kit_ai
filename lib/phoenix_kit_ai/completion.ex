@@ -2099,7 +2099,6 @@ defmodule PhoenixKitAI.Completion do
   defp strip_retry_after({:ok, response}), do: {:ok, Map.delete(response, :retry_after)}
   defp strip_retry_after(other), do: other
 
-  @doc false
   @timeouts_key {__MODULE__, :timed_out_attempts}
 
   # A timed-out attempt writes no row of its own (one asked again under
@@ -2114,6 +2113,7 @@ defmodule PhoenixKitAI.Completion do
   @spec take_timeouts() :: non_neg_integer()
   def take_timeouts, do: Process.delete(@timeouts_key) || 0
 
+  @doc false
   # Public for testing: the pause before retry number `attempt` (1-based).
   def retry_delay(policy, attempt, retry_after_s) do
     exp = policy[:base_delay] * Integer.pow(2, attempt - 1)

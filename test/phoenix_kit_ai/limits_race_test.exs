@@ -158,6 +158,25 @@ defmodule PhoenixKitAI.LimitsRaceTest do
     Reservations.release(ref)
   end
 
+  test "a lock let go is taken at once, however long it was waited for" do
+    holder = hold_lock(:wait_test)
+
+    waiters =
+      for _ <- 1..8 do
+        Task.async(fn ->
+          Reservations.lock(:wait_test, fn -> System.monotonic_time(:millisecond) end)
+        end)
+      end
+
+    # Long enough for a growing back-off to reach seconds.
+    Process.sleep(1_500)
+    released = System.monotonic_time(:millisecond)
+    send(holder, :go)
+
+    last = waiters |> Task.await_many(30_000) |> Enum.max()
+    assert last - released < 700
+  end
+
   test "keys that keep appearing are all held before the body runs" do
     {:ok, reads} = Agent.start_link(fn -> 0 end)
 

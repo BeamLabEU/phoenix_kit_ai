@@ -4068,7 +4068,7 @@ defmodule PhoenixKitAI do
           key
         end
 
-        result =
+        try do
           RequestCache.fetch(
             key,
             opts,
@@ -4079,9 +4079,9 @@ defmodule PhoenixKitAI do
               on_hit: cached_row(endpoint, verb, model, row, log_cache_hit?(opts))
             })
           )
-
-        restore_cache_note(slot)
-        result
+        after
+          restore_cache_note(slot)
+        end
     end
   end
 

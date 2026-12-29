@@ -346,9 +346,11 @@ Repo-local aliases:
   raised into the caller of a paid call; the answer then names no row.
 - Spend caps (`ai_daily_cap*` over the trailing 24 hours, `ai_monthly_cap` over
   the site time zone's calendar month, scope `:global_month`) read the usage
-  table; concurrent callers overshoot by their
-  in-flight calls (the monthly sum also by up to 30 s of calls: it is cached,
-  for 2 s only from 90% of the cap up),
+  table plus the node's calls in flight at their expected cost
+  (`Reservations`), and calls held to the same cap are admitted one at a
+  time, so callers overshoot only by what an estimate falls short, by the
+  calls of other nodes, and on the monthly sum by up to 30 s of calls (it is
+  cached, for 2 s only from 90% of the cap up),
   and a database error fails open (logged once per outage per scope per node;
   the monthly cap then uses the last good sum, and says so again every 10
   minutes once that sum is that old). A read that failed neither sets nor
@@ -843,8 +845,8 @@ provided the API exposes `<base_url>/chat/completions` and `/models`.
   runs over the same input share an entry. `process_image(verify:)` passes
   them to its check. The tag has no index: pass `since:` on a large
   journal. A run's own ceiling: `run_budget:` (dollars) with `run:` (and
-  `run_since:`) refuses a call once the run's successful rows cost that
-  much — `{:run_budget_reached, run}`, a refusal row, checked in `admit/4`
+  `run_since:`) refuses a call once the run's successful rows and its
+  calls in flight on the node cost that much — `{:run_budget_reached, run}`, a refusal row, checked in `admit/4`
   after `Budget`; `Runs.ceiling_reached?/1` tells a job it is done rather
   than failed, `Runs.ceiling/3` / `run_ceiling/3` asks without a call,
   `vision_batch/3` stops with `stopped: :run_budget`. A ceiling without a
@@ -910,9 +912,22 @@ provided the API exposes `<base_url>/chat/completions` and `/models`.
   refusal. An earlier answer with something in it (asked again only for
   `:unexpected_reasoning`) is never lost to a later empty answer, failure or
   refusal.
-  `:unexpected_reasoning` asks again only when the answer names its
+  `:unexpected_reasoning`, and an empty answer cut off at the output limit,
+  are asked again only on an OpenRouter endpoint whose answer names its
   upstream provider: a direct connection has no other host, and the same one
-  would reason, and be paid, again.
+  would reason, or be cut off, and be paid, again. An Automation step that
+  ends on such a cut-off fails for good (`take_cut_off/0`). With `cache:`, an
+  answer the retry (or `require_content:`) would reject is never stored and a
+  stored one is a miss; the answer a retry settles on is stored under the
+  first attempt's key (`with_cache/6`).
+- **Billed calls beside the ordinary answer**: attempts that timed out are
+  counted on the row (`metadata.timed_out_attempts`, cost unknown). An
+  OpenRouter BYOK call costs its fee plus `upstream_inference_cost`, both in
+  `metadata.byok`. An image request answered in words over the chat transport
+  writes a `success` row, `unparsed`, with its cost, and still returns
+  `{:no_image_in_response, text}`. A failed Automation step is
+  `{:error, reason, %{cost: cost}}` only when the engine passes
+  `ctx.error_cost: true`.
 - **Automation node defaults**: `ai.embed`'s "Normalise vectors" is off by
   default, like `embed/3` (the result says `normalized`): a node saved before
   the setting existed has no value, and Automation's editor shows and stores
@@ -1487,10 +1502,16 @@ Test database `phoenix_kit_ai_test`.
   written — or at once where a call writes none: a cache hit with
   `log_cache_hit: false`, an input refused after the gate — when the caller
   ends, or after 15 minutes; a new path past `authorize/5` without a row calls
-  `Reservations.release_current/0`), and one person's
-  calls are checked and reserved one at a time on a node (`:global.trans`
-  on the user, else the subject, else the endpoint), so calls running at
-  the same time cannot all pass on the same spend. Per node, like the
+  `Reservations.release_current/0`), and calls are
+  checked and reserved one at a time on a node under every lock they share:
+  the person's (user, else subject, else endpoint), `:all` / the endpoint's
+  while such a cap is set, the task's while it has a task-wide limit, the
+  run's when tagged with one (`Reservations.lock_all/2`, sorted). Calls
+  running at the same time cannot all pass on the same spend. The host's
+  `:call_policy` runs under those locks, so with a site-wide cap a slow
+  policy holds up every call of the node. A lock is polled every few
+  milliseconds, never through `:global.trans/3`, whose back-off grows to
+  8 s. Per node, like the
   limiter; a model with no history and no price reserves no money (its
   request still counts), and "no history" is kept a minute or until its first
   priced row on the node (`Reservations.learn/1`), so such a model's rows are
@@ -1962,8 +1983,8 @@ folder with no `FOLLOW_UP.md` means "not triaged yet"; a stub file is what
   segments (`verbose_json`). Trigger: the first consumer that needs one.
 - Not built, each a self-contained PR when a host needs it: a pluggable
   persistent cache backend behind `RequestCache` (ETS stays L1) with
-  single-flight on a miss; atomic budget reservation before dispatch
-  (today concurrent calls can overshoot); task limits per `subject_key`
+  single-flight on a miss; budget reservations shared between nodes (today
+  each node counts its own calls in flight); task limits per `subject_key`
   (the spend caps have it); per-source /
   per-user *rate* limits (per-key concurrency exists: `PhoenixKitAI.Limiter`;
   spend caps are too coarse against a scrape); retries and the limiter for the
