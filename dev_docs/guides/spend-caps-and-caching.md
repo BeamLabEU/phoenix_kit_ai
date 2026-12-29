@@ -116,8 +116,10 @@ Semantics, in order of how often they surprise:
   against the task's calendar-day and month limits (`PhoenixKitAI.TaskLimits`)
   before the caps; the caps stay the site-wide safety net (the rolling 24
   hours, and the calendar month for `ai_monthly_cap`).
-- **No reservation.** The check reads the table; concurrent callers can
-  overshoot by their in-flight calls. Atomic reservation is a TODO.
+- **Calls in flight count.** The check adds the node's calls let through and
+  not yet written, at their expected cost, and calls held to the same cap are
+  admitted one at a time (`PhoenixKitAI.Reservations`). An estimate can fall
+  short of the real cost, and each node counts only its own calls.
 - **Fails open.** A database error reads as zero spend and no cap, so a
   blip does not refuse every call. The panel split on this; availability
   won, and the module logs a warning naming the exception class, once per
@@ -190,7 +192,8 @@ true`) with the hitter's `user_uuid`, `source`, attribution, prompt link
 and prompt snapshot — the same shape a fresh row has, minus the cost. It
 does not count against a cap because it cost nothing. Only `{:ok, _}`
 results are stored, and a JSON request whose answer did not parse is an
-error, so it is never stored either. A dry run neither reads nor fills
+error, so it is never stored either. Nor is an answer that the call's own
+`retry_on:` or `require_content:` would reject. A dry run neither reads nor fills
 the cache.
 
 Limits and edges: millisecond deadlines (a `ttl: 1` survives one second);

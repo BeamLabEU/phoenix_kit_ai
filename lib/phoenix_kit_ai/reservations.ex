@@ -52,7 +52,26 @@ defmodule PhoenixKitAI.Reservations do
   checks and the reservation of one person's call are one step.
   """
   @spec lock(term(), (-> result)) :: result when result: var
-  def lock(key, fun), do: :global.trans({{__MODULE__, key}, self()}, fun, [node()])
+  def lock(key, fun) do
+    id = {{__MODULE__, key}, self()}
+    acquire(id)
+
+    try do
+      fun.()
+    after
+      :global.del_lock(id, [node()])
+    end
+  end
+
+  # Not `:global.trans/3`: between its tries it sleeps a random time that
+  # grows to 8 seconds, so under a site-wide cap a call could wait seconds
+  # for a lock that was free after a few milliseconds.
+  defp acquire(id) do
+    unless :global.set_lock(id, [node()], 0) do
+      Process.sleep(4 + :rand.uniform(16))
+      acquire(id)
+    end
+  end
 
   @doc """
   Runs `fun` while holding every lock `keys_fun` names, taken in term order

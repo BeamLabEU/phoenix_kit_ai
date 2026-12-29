@@ -37,6 +37,11 @@ defmodule PhoenixKitAI.CallPolicy do
   calls are admitted one at a time on a node, so two of them cannot both
   pass on the same balance.
 
+  Keep the policy quick (a local read, no HTTP request): it runs while the
+  call holds its admission locks, and with a site-wide cap set
+  (`PhoenixKitAI.Budget.shared_lock_keys/1`) every other call on the node
+  waits for it.
+
   The other half — what a call cost, once known — is a usage sink
   (`config :phoenix_kit_ai, usage_sinks: [MyApp.AICredits]`,
   `handle_ai_usage/1` with the journal row: its `cost`, `user_uuid`,
