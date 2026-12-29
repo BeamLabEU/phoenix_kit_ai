@@ -3226,6 +3226,9 @@ defmodule PhoenixKitAI do
   # `take_unparsed_cost/0`), and who gave the last unusable vision answer.
   @unparsed_cost_key {__MODULE__, :last_unparsed_cost}
   @unparsed_provider_key {__MODULE__, :last_unparsed_provider}
+  # Who gave the last fresh vision answer and whether it reasoned, for a
+  # `retry_on:` that asks again an answer which reasoned although told not to.
+  @vision_answer_key {__MODULE__, :last_vision_answer}
 
   defp note_unparsed_answer({:error, {tag, _}} = error, response, logged)
        when tag in [:no_json_in_response, :output_truncated] do
@@ -3669,6 +3672,7 @@ defmodule PhoenixKitAI do
     opts = log_unparsed_answer(opts, endpoint, prompt, images, trace)
 
     with {:ok, result} <- PhoenixKitAI.Images.describe(endpoint, images, opts) do
+      note_vision_answer(result)
       extra = if result[:regions], do: %{region_count: length(result.regions)}, else: %{}
       logged = log_image_op_request(endpoint, "vision", prompt, images, result, extra, trace)
 
@@ -3874,7 +3878,7 @@ defmodule PhoenixKitAI do
       with {:ok, %Request{cost: %Decimal{} = cost}} <- logged,
            do: Process.put(@unparsed_cost_key, add_costs(Process.get(@unparsed_cost_key), cost))
 
-      # Nor for who answered: `describe_rotating/5` routes a retry elsewhere.
+      # Nor for who answered: `vision_rotating/6` routes a retry elsewhere.
       Process.put(@unparsed_provider_key, raw[:provider])
 
       logged
@@ -3885,6 +3889,7 @@ defmodule PhoenixKitAI do
     opts = log_unparsed_answer(opts, endpoint, nil, images, trace)
 
     with {:ok, result} <- PhoenixKitAI.Images.extract_text(endpoint, images, opts) do
+      note_vision_answer(result)
       # Model-derived values are normalised before they reach the row: a
       # language tag is a tag or nothing, never free text.
       logged =
@@ -3904,10 +3909,19 @@ defmodule PhoenixKitAI do
 
       {:ok,
        result
-       |> Map.drop([:usage, :latency_ms, :prompt])
+       |> Map.drop([:usage, :latency_ms, :prompt, :provider, :reasoning_tokens])
        |> put_request_uuid(:request_uuid, logged)
        |> put_cost(logged)}
     end
+  end
+
+  # For `vision_rotating/6`, in this same process: the answer's own provider
+  # and reasoning, which the verb's result does not carry.
+  defp note_vision_answer(result) do
+    Process.put(@vision_answer_key, %{
+      provider: result[:provider],
+      reasoning_tokens: result[:reasoning_tokens] || 0
+    })
   end
 
   @cached_row_type %{
@@ -4642,11 +4656,17 @@ defmodule PhoenixKitAI do
   defp rotation({:ok, response}, _unparsed, conditions, opts) do
     provider = Completion.answered_provider(response)
 
-    case bad_answer(response, conditions, opts) do
-      nil -> :done
-      :unexpected_reasoning when is_nil(provider) -> :done
-      _bad -> {:again, provider, response["cost"]}
-    end
+    reason =
+      retry_reason(
+        Completion.empty_answer?(response),
+        Completion.extract_reasoning_tokens(response),
+        conditions,
+        opts
+      )
+
+    if ask_again?(reason, provider),
+      do: {:again, provider, response["cost"]},
+      else: :done
   end
 
   defp rotation({:error, {:no_json_in_response, text}}, %{} = unparsed, conditions, _opts) do
@@ -4699,19 +4719,29 @@ defmodule PhoenixKitAI do
 
   defp put_attempts_cost(result, _spent, _cost), do: result
 
-  defp bad_answer(response, conditions, opts) do
+  # Why an answer that came back is asked again under `retry_on:`, for chat
+  # and the vision verbs alike: it is empty (a model that only reasoned wrote
+  # nothing, so it is empty too), or it reasoned although
+  # `reasoning_enabled: false` was sent. Nil when it is kept.
+  defp retry_reason(empty?, reasoning_tokens, conditions, opts) do
     cond do
-      :empty in conditions and Completion.empty_answer?(response) ->
+      :empty in conditions and empty? ->
         :empty
 
       :unexpected_reasoning in conditions and Keyword.get(opts, :reasoning_enabled) == false and
-          Completion.extract_reasoning_tokens(response) > 0 ->
+          reasoning_tokens > 0 ->
         :unexpected_reasoning
 
       true ->
         nil
     end
   end
+
+  # An answer that reasoned is a usable, paid answer: it is asked again only
+  # when the retry can go to another host (see `rotation/4`).
+  defp ask_again?(nil, _provider), do: false
+  defp ask_again?(:unexpected_reasoning, nil), do: false
+  defp ask_again?(_reason, _provider), do: true
 
   defp ignore_provider(opts, nil), do: opts
 
@@ -6026,10 +6056,16 @@ defmodule PhoenixKitAI do
 
   `retry_on: [:empty]` (with `retry_on_attempts:`, default 2) asks again
   when the answer is empty (`:empty_response`, or a JSON request's
-  `{:no_json_in_response, ""}`), with the provider that gave it added to
+  `{:no_json_in_response, ""}` or `{:output_truncated, ""}`: a model that
+  only reasoned wrote nothing), with the provider that gave it added to
   `provider.ignore` on OpenRouter, as `complete/3` does; each attempt goes
   through the gate and writes its row (the empty ones as unparsed, their
-  cost in `take_unparsed_cost/0`).
+  cost in `take_unparsed_cost/0`). `:unexpected_reasoning` in `retry_on`
+  also asks again an answer that reasoned although `reasoning_enabled:
+  false` was sent, when it names the provider to avoid (as on
+  `complete/3`); that answer is kept if no better one comes, and while it
+  is set aside its cost is in `take_unparsed_cost/0` too. `extract_text/3`
+  takes the same options.
   """
   @spec describe_image(
           String.t() | Endpoint.t(),
@@ -6050,48 +6086,101 @@ defmodule PhoenixKitAI do
            }}
           | {:error, term()}
   def describe_image(endpoint_uuid, images, opts \\ []) do
-    {retry_on, opts} = Keyword.pop(opts, :retry_on)
-    {attempts, opts} = Keyword.pop(opts, :retry_on_attempts, 2)
-    conditions = List.wrap(retry_on)
+    {conditions, attempts, opts} = vision_retry_opts(opts)
 
     with_fallback_models(endpoint_uuid, opts, fn opts ->
-      describe_rotating(endpoint_uuid, images, opts, conditions, max(attempts, 0))
+      vision_rotating(&do_describe_image(endpoint_uuid, images, &1), opts, conditions, attempts)
     end)
   end
 
-  # `retry_on: [:empty]` on a vision verb: an answer with nothing in it
-  # (`:empty_response`, or a JSON request's `{:no_json_in_response, ""}`)
-  # is asked again, through the whole gate, with the provider that gave it
-  # added to `provider.ignore` (OpenRouter), as `complete/3` does. The empty
-  # attempt was billed and logged already (`:on_no_json`); its cost is in
-  # `take_unparsed_cost/0`'s sum. A retry that fails at the provider (none
-  # left to route to) hands back the empty answer's error, which the fallback
-  # models understand; a refusal of the gate is returned itself.
-  defp describe_rotating(endpoint_uuid, images, opts, conditions, attempts_left, empty \\ nil) do
-    Process.delete(@unparsed_provider_key)
-    result = do_describe_image(endpoint_uuid, images, opts)
-    provider = Process.delete(@unparsed_provider_key)
+  defp vision_retry_opts(opts) do
+    {retry_on, opts} = Keyword.pop(opts, :retry_on)
+    {attempts, opts} = Keyword.pop(opts, :retry_on_attempts, 2)
+    {List.wrap(retry_on), max(attempts, 0), opts}
+  end
 
-    if attempts_left > 0 and :empty in conditions and empty_vision_answer?(result) do
-      opts = opts |> Keyword.put(:cache, false) |> ignore_provider(provider)
-      describe_rotating(endpoint_uuid, images, opts, conditions, attempts_left - 1, result)
-    else
-      after_empty(result, empty)
+  # `retry_on:` on a vision verb, as on `complete/3` (`retry_reason/4`): an
+  # answer with nothing in it (`:empty_response`, or a JSON request's
+  # `{:no_json_in_response, ""}` or blank `{:output_truncated, ""}` — what a
+  # model that only reasoned leaves) is asked again, through the whole gate,
+  # with the provider that gave it added to `provider.ignore` (OpenRouter).
+  # So is one that reasoned although `reasoning_enabled: false` was sent,
+  # when it names its provider. The empty attempt was billed and logged
+  # already (`:on_no_json`); its cost is in `take_unparsed_cost/0`'s sum. A
+  # retry that fails at the provider (none left to route to) hands back the
+  # empty answer's error, which the fallback models understand; a refusal of
+  # the gate is returned itself. An answer asked again only for its reasoning
+  # is usable and paid: it is kept until a better one comes (`set_aside/3`).
+  defp vision_rotating(call, opts, conditions, attempts_left, empty \\ nil, kept \\ nil) do
+    Process.delete(@unparsed_provider_key)
+    Process.delete(@vision_answer_key)
+    result = call.(opts)
+    provider = Process.delete(@unparsed_provider_key)
+    answered = Process.delete(@vision_answer_key)
+
+    case vision_rotation(result, provider, answered, conditions, opts) do
+      {:again, provider} when attempts_left > 0 ->
+        {empty, kept} = set_aside(result, empty, kept)
+        opts = opts |> Keyword.put(:cache, false) |> ignore_provider(provider)
+        vision_rotating(call, opts, conditions, attempts_left - 1, empty, kept)
+
+      _last ->
+        finish_vision(result, empty, kept)
     end
+  end
+
+  # `answered` is what `run_describe_image/5` / `run_extract_text/5` noted of
+  # a fresh answer (nil for a cache hit, which is never asked again).
+  defp vision_rotation({:ok, _}, _provider, answered, conditions, opts) do
+    %{provider: provider, reasoning_tokens: tokens} =
+      answered || %{provider: nil, reasoning_tokens: 0}
+
+    if ask_again?(retry_reason(false, tokens || 0, conditions, opts), provider),
+      do: {:again, provider},
+      else: :done
+  end
+
+  defp vision_rotation(result, provider, _answered, conditions, opts) do
+    if ask_again?(retry_reason(empty_vision_answer?(result), 0, conditions, opts), provider),
+      do: {:again, provider},
+      else: :done
+  end
+
+  # A usable answer asked again for its reasoning: its cost joins
+  # `take_unparsed_cost/0`'s sum (it is set aside, and paid) until it is the
+  # one returned after all (`finish_vision/3`).
+  defp set_aside({:ok, answer} = result, empty, _kept) do
+    book_unparsed(answer[:cost])
+    {empty, result}
+  end
+
+  defp set_aside(result, _empty, kept), do: {result, kept}
+
+  defp finish_vision({:ok, _} = result, _empty, _kept), do: result
+  defp finish_vision(result, empty, nil), do: after_empty(result, empty)
+
+  # No later failure, refusal or empty answer takes a usable, paid answer
+  # away; its cost is its own `:cost` again, not the unusable sum's.
+  defp finish_vision(_result, _empty, {:ok, answer} = kept) do
+    unbook_unparsed(answer[:cost])
+    kept
   end
 
   defp after_empty(result, nil), do: result
 
+  # Only an error gets here (`finish_vision/3` returns an answer itself).
   defp after_empty({:error, reason} = result, empty) do
     if provider_failure?(reason) and not PhoenixKitAI.Images.billed_answer?(reason),
       do: empty,
       else: result
   end
 
-  defp after_empty(result, _empty), do: result
-
   defp empty_vision_answer?({:error, :empty_response}), do: true
-  defp empty_vision_answer?({:error, {:no_json_in_response, text}}), do: blank_text?(text)
+
+  defp empty_vision_answer?({:error, {tag, text}})
+       when tag in [:no_json_in_response, :output_truncated],
+       do: blank_text?(text)
+
   defp empty_vision_answer?(_result), do: false
 
   defp do_describe_image(endpoint_uuid, images, opts) do
@@ -6172,8 +6261,13 @@ defmodule PhoenixKitAI do
              model: String.t() | nil
            }}
           | {:error, term()}
-  def extract_text(endpoint_uuid, images, opts \\ []),
-    do: with_fallback_models(endpoint_uuid, opts, &do_extract_text(endpoint_uuid, images, &1))
+  def extract_text(endpoint_uuid, images, opts \\ []) do
+    {conditions, attempts, opts} = vision_retry_opts(opts)
+
+    with_fallback_models(endpoint_uuid, opts, fn opts ->
+      vision_rotating(&do_extract_text(endpoint_uuid, images, &1), opts, conditions, attempts)
+    end)
+  end
 
   defp do_extract_text(endpoint_uuid, images, opts) do
     images = List.wrap(images)

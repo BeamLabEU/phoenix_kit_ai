@@ -76,6 +76,36 @@ defmodule PhoenixKitAI.AutomationNodes do
     help:
       "Asks the model to answer without thinking first: a reasoning model (DeepSeek, Qwen…) can otherwise think at length, and every token of it is paid. Works on OpenRouter, Anthropic, DeepSeek and Z.ai connections, where the model can answer without thinking; another provider may ignore it or refuse the request."
   }
+  # Every node that asks a model asks again, on another provider, when the
+  # answer is empty (a model that only reasoned wrote nothing) or reasoned
+  # although "Reasoning off" said not to (`retry_on:`; the second condition
+  # applies only when `reasoning_enabled: false` is sent), the chat and the
+  # vision verbs alike. The fallback models come after.
+  @retry_on [retry_on: [:empty, :unexpected_reasoning]]
+
+  # "Max tokens" and "Temperature": blank by default, and blank sends nothing,
+  # so a node saved before they existed makes the same request (and cache
+  # key) as before. What blank means differs by call path: a vision call
+  # never applies the endpoint's stored sampling, a chat call does.
+  @max_tokens %{
+    key: "max_tokens",
+    label: "Max tokens",
+    type: :integer,
+    advanced: true,
+    help:
+      "The longest answer, in tokens (on most models thinking counts towards it); a longer one is cut off, and a JSON answer cut off fails the step. Empty: none is sent, so the provider's own limit applies."
+  }
+  @temperature %{
+    key: "temperature",
+    label: "Temperature",
+    type: :number,
+    advanced: true,
+    help:
+      "From 0 to 2: lower is steadier, higher more varied. Empty: none is sent, so the model's own default applies."
+  }
+  # Judge and Classify: a picture goes the vision way, text alone the chat
+  # way (`complete/3`), where the endpoint's stored value is the default.
+  @judging_blank "Empty: the endpoint's own value when there is text alone; with a picture none is sent, so the provider's own applies."
   @example_schema %{
     "type" => "object",
     "properties" => %{
@@ -185,6 +215,8 @@ defmodule PhoenixKitAI.AutomationNodes do
           schema_field(),
           @format_text,
           @reasoning_off,
+          @max_tokens,
+          @temperature,
           @fallbacks
         ],
         sample: %{
@@ -233,6 +265,8 @@ defmodule PhoenixKitAI.AutomationNodes do
           %{key: "instructions", label: "What to look for", type: :text},
           %{key: "reasons", label: "Ask for a reason per score", type: :boolean, default: true},
           @reasoning_off,
+          judging_sampling(@max_tokens),
+          judging_sampling(@temperature),
           @fallbacks
         ],
         sample: %{
@@ -262,6 +296,8 @@ defmodule PhoenixKitAI.AutomationNodes do
           %{key: "min_confidence", label: "Drop labels below", type: :number, default: 0},
           %{key: "instructions", label: "Instructions", type: :text},
           @reasoning_off,
+          judging_sampling(@max_tokens),
+          judging_sampling(@temperature),
           @fallbacks
         ],
         sample: %{
@@ -291,6 +327,8 @@ defmodule PhoenixKitAI.AutomationNodes do
             default: "Subjects, setting, clothing, colours, mood, style. One to three words each."
           },
           @reasoning_off,
+          @max_tokens,
+          @temperature,
           @fallbacks
         ],
         sample: %{"tags" => ["red coat", "rain", "street", "night"]}
@@ -324,6 +362,8 @@ defmodule PhoenixKitAI.AutomationNodes do
             help: "Added to the prompt, e.g. \"Leave out watermarks.\""
           },
           @reasoning_off,
+          @max_tokens,
+          @temperature,
           @fallbacks
         ],
         sample: %{"text" => "CAFÉ", "language" => "fr"}
@@ -354,6 +394,16 @@ defmodule PhoenixKitAI.AutomationNodes do
             default: true
           },
           @reasoning_off,
+          %{
+            @max_tokens
+            | help:
+                "The longest answer, in tokens (on most models thinking counts towards it); a longer one is cut off, and a JSON answer cut off fails the step. Empty: the endpoint's own Max tokens; a value here replaces it for this step."
+          },
+          %{
+            @temperature
+            | help:
+                "From 0 to 2: lower is steadier, higher more varied. Empty: the endpoint's own Temperature; a value here replaces it for this step."
+          },
           @fallbacks
         ],
         sample: %{"text" => "…"}
@@ -439,8 +489,27 @@ defmodule PhoenixKitAI.AutomationNodes do
             default: "{{ file_uuid }}"
           },
           %{key: "frames", label: "Frames", type: :integer, default: 8},
-          %{key: "width", label: "Frame width (pixels)", type: :integer, default: 640},
+          %{
+            key: "width",
+            label: "Frame width (pixels)",
+            type: :integer,
+            default: 640,
+            help: "The widest a frame may be; a narrower video keeps its own width."
+          },
           %{key: "audio", label: "Also the sound", type: :boolean, default: true},
+          %{
+            key: "audio_quality",
+            label: "Audio quality",
+            type: :select,
+            # A node saved before this setting existed has none and gets this.
+            default: "48k",
+            options: [
+              {"32 kbit/s (smaller, enough for speech)", "32k"},
+              {"48 kbit/s", "48k"},
+              {"64 kbit/s", "64k"}
+            ],
+            help: "The MP3's bitrate. Speech is mono at 16 kHz at any of them."
+          },
           %{
             key: "keep",
             label: "Keep frames and sound as",
@@ -510,14 +579,16 @@ defmodule PhoenixKitAI.AutomationNodes do
     {prompt, schema} = formatted(s, s["prompt"], ctx)
 
     with :ok <- schema_given(s, schema, ctx),
+         {:ok, sampling} <- sampling(s),
          {:ok, images} <- media(s["image"]),
          {:ok, r} <-
            PhoenixKitAI.describe_image(
              s["endpoint"],
              images,
              common(s, ctx) ++
-               vision_retry() ++
+               @retry_on ++
                reasoning(s) ++
+               sampling ++
                opt(:prompt, blank(prompt)) ++ opt(:schema, schema) ++ fallbacks(s)
            ) do
       with :ok <- fits_schema(r[:json], schema) do
@@ -617,15 +688,17 @@ defmodule PhoenixKitAI.AutomationNodes do
         _ -> :photography
       end
 
-    with {:ok, subject} <- subject(s, ctx),
+    with {:ok, sampling} <- sampling(s),
+         {:ok, subject} <- subject(s, ctx),
          {:ok, r} <-
            Judging.judge(
              s["endpoint"],
              subject,
              criteria,
              common(s, ctx) ++
-               judging_retry(s) ++
+               @retry_on ++
                reasoning(s) ++
+               sampling ++
                opt(:instructions, blank(s["instructions"])) ++
                [reasons: s["reasons"] != false] ++ fallbacks(s)
            ) do
@@ -649,15 +722,17 @@ defmodule PhoenixKitAI.AutomationNodes do
   end
 
   def run_classify(_input, s, ctx) do
-    with {:ok, subject} <- subject(s, ctx),
+    with {:ok, sampling} <- sampling(s),
+         {:ok, subject} <- subject(s, ctx),
          {:ok, r} <-
            Judging.classify(
              s["endpoint"],
              subject,
              List.wrap(s["labels"]),
              common(s, ctx) ++
-               judging_retry(s) ++
+               @retry_on ++
                reasoning(s) ++
+               sampling ++
                [multi: s["multi"] == true, min_confidence: s["min_confidence"] || 0] ++
                opt(:instructions, blank(s["instructions"])) ++ fallbacks(s)
            ) do
@@ -688,14 +763,15 @@ defmodule PhoenixKitAI.AutomationNodes do
       "List up to #{count} tags for this image. #{s["instructions"]} " <>
         ~s(Answer with JSON only: {"tags": ["…"]}.)
 
-    with {:ok, images} <- media(s["image"]),
+    with {:ok, sampling} <- sampling(s),
+         {:ok, images} <- media(s["image"]),
          {:ok, r} <-
            PhoenixKitAI.describe_image(
              s["endpoint"],
              images,
              common(s, ctx) ++
-               vision_retry() ++
-               reasoning(s) ++ [prompt: prompt, schema: schema] ++ fallbacks(s)
+               @retry_on ++
+               reasoning(s) ++ sampling ++ [prompt: prompt, schema: schema] ++ fallbacks(s)
            ),
          {:ok, raw} <- tag_list(r[:json]) do
       tags =
@@ -715,13 +791,16 @@ defmodule PhoenixKitAI.AutomationNodes do
   defp tag_list(_), do: {:error, {:schema_mismatch, ["tags"]}}
 
   def run_read_text(_input, s, ctx) do
-    with {:ok, images} <- media(s["image"]),
+    with {:ok, sampling} <- sampling(s),
+         {:ok, images} <- media(s["image"]),
          {:ok, r} <-
            PhoenixKitAI.extract_text(
              s["endpoint"],
              images,
              common(s, ctx) ++
+               @retry_on ++
                reasoning(s) ++
+               sampling ++
                opt(:language, blank(s["language"])) ++
                opt(:instructions, blank(s["instructions"])) ++ fallbacks(s)
            ) do
@@ -744,16 +823,16 @@ defmodule PhoenixKitAI.AutomationNodes do
       if(blank(s["system"]), do: [%{role: "system", content: s["system"]}], else: []) ++
         [%{role: "user", content: prompt}]
 
-    opts =
-      common(s, ctx) ++
-        opt(:schema, schema) ++
-        if(s["retry_empty"] != false,
-          do: [retry_on: [:empty, :unexpected_reasoning], require_content: true],
-          else: []
-        ) ++
-        reasoning(s) ++ fallbacks(s)
-
     with :ok <- schema_given(s, schema, ctx),
+         {:ok, sampling} <- sampling(s),
+         opts =
+           common(s, ctx) ++
+             opt(:schema, schema) ++
+             if(s["retry_empty"] != false,
+               do: @retry_on ++ [require_content: true],
+               else: []
+             ) ++
+             reasoning(s) ++ sampling ++ fallbacks(s),
          {:ok, response} <- PhoenixKitAI.complete_trying(s["endpoint"], messages, opts),
          :ok <- fits_schema(response["json"], schema) do
       text =
@@ -897,7 +976,8 @@ defmodule PhoenixKitAI.AutomationNodes do
            PhoenixKitAI.Video.split(bytes,
              frames: s["frames"],
              width: s["width"],
-             audio: s["audio"] != false
+             audio: s["audio"] != false,
+             audio_bitrate: s["audio_quality"]
            ),
          {:ok, frames, audio} <- keep_media(keep(s, ctx), r, ctx) do
       {:ok, %{"frames" => frames, "audio" => audio, "duration" => Float.round(r.duration, 2)}}
@@ -1078,19 +1158,48 @@ defmodule PhoenixKitAI.AutomationNodes do
   defp retry_attempt?(%{attempt: attempt}) when is_integer(attempt), do: attempt > 1
   defp retry_attempt?(_ctx), do: false
 
-  # Vision calls: an empty answer is asked again from another provider.
-  # (`describe_image/3` rotates only on `:empty`: an answer that reasoned
-  # although told not to is kept, and paid, as it is.)
-  defp vision_retry, do: [retry_on: [:empty]]
+  # Max tokens and Temperature, checked: blank sends nothing; a value out of
+  # range fails the step for good (the same value fails every try).
+  defp sampling(s) do
+    with {:ok, max_tokens} <- max_tokens(blank(s["max_tokens"])),
+         {:ok, temperature} <- temperature(blank(s["temperature"])) do
+      {:ok, opt(:max_tokens, max_tokens) ++ opt(:temperature, temperature)}
+    end
+  end
 
-  # Judge and Classify: a subject of text alone goes to `complete/3`, which
-  # can also ask again elsewhere when an answer reasoned although
-  # "Reasoning off" said not to; a picture goes to `describe_image/3`, which
-  # rotates on `:empty` only and passes over the other condition.
-  defp judging_retry(s) do
-    if s["reasoning_off"] == true,
-      do: [retry_on: [:empty, :unexpected_reasoning]],
-      else: vision_retry()
+  defp max_tokens(nil), do: {:ok, nil}
+  defp max_tokens(n) when is_integer(n) and n > 0, do: {:ok, n}
+
+  defp max_tokens(v) when is_binary(v) do
+    case Integer.parse(String.trim(v)) do
+      {n, ""} -> max_tokens(n)
+      _ -> invalid_setting("max_tokens")
+    end
+  end
+
+  defp max_tokens(_v), do: invalid_setting("max_tokens")
+
+  defp temperature(nil), do: {:ok, nil}
+  defp temperature(t) when is_number(t) and t >= 0 and t <= 2, do: {:ok, t}
+
+  defp temperature(v) when is_binary(v) do
+    case Float.parse(String.trim(v)) do
+      {t, ""} -> temperature(t)
+      _ -> invalid_setting("temperature")
+    end
+  rescue
+    # A number past a float's range ("1e400", 309 nines) raises.
+    ArgumentError -> invalid_setting("temperature")
+  end
+
+  defp temperature(_v), do: invalid_setting("temperature")
+
+  defp invalid_setting(key), do: {:error, {:fatal, {:invalid_setting, key}}}
+
+  # Judge and Classify say what blank means on each of their two paths.
+  defp judging_sampling(%{help: help} = setting) do
+    first = help |> String.split(" Empty: ") |> hd()
+    %{setting | help: first <> " " <> @judging_blank}
   end
 
   # "Reasoning off": the call's own `reasoning_enabled: false`, sent on the

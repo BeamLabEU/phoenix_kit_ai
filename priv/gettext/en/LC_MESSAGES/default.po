@@ -1317,7 +1317,7 @@ msgstr "Translation failed."
 msgid "Type"
 msgstr "Type"
 
-#: lib/phoenix_kit_ai/errors.ex:552
+#: lib/phoenix_kit_ai/errors.ex:558
 #, elixir-autogen, elixir-format
 msgid "Unexpected error: %{reason}"
 msgstr "Unexpected error: %{reason}"
@@ -3437,17 +3437,17 @@ msgstr ""
 msgid "You are not allowed to do this"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:562
+#: lib/phoenix_kit_ai/errors.ex:568
 #, elixir-autogen, elixir-format
 msgid "guard events"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:561
+#: lib/phoenix_kit_ai/errors.ex:567
 #, elixir-autogen, elixir-format
 msgid "journal entries"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:560
+#: lib/phoenix_kit_ai/errors.ex:566
 #, elixir-autogen, elixir-format
 msgid "the content of journal entries"
 msgstr ""
@@ -4458,7 +4458,7 @@ msgstr ""
 msgid "Who is notified"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:576
+#: lib/phoenix_kit_ai/errors.ex:582
 #, elixir-autogen, elixir-format
 msgid "unknown"
 msgstr ""
@@ -5475,8 +5475,8 @@ msgstr ""
 msgid "Nothing prices this model's calls: the provider reports no cost and no price is set, so they are logged at no cost and spending limits do not count them. Set a price on the endpoint."
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:477
-#: lib/phoenix_kit_ai/errors.ex:547
+#: lib/phoenix_kit_ai/errors.ex:483
+#: lib/phoenix_kit_ai/errors.ex:553
 #, elixir-autogen, elixir-format
 msgid "Nothing to judge: no image and no text"
 msgstr ""
@@ -5522,7 +5522,7 @@ msgstr ""
 msgid "The cost of %{model} cannot be counted on this endpoint, and this site refuses calls it cannot count. Set a price on the endpoint."
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:483
+#: lib/phoenix_kit_ai/errors.ex:489
 #, elixir-autogen, elixir-format
 msgid "The file could not be read from the media library"
 msgstr ""
@@ -5547,7 +5547,7 @@ msgstr ""
 msgid "The site's check for AI calls failed, so the call was not made"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:480
+#: lib/phoenix_kit_ai/errors.ex:486
 #, elixir-autogen, elixir-format
 msgid "The value given as media is not a file or an address"
 msgstr ""
@@ -5577,22 +5577,22 @@ msgstr ""
 msgid "ffmpeg is not installed on the server, so the video could not be split"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:460
+#: lib/phoenix_kit_ai/errors.ex:466
 #, elixir-autogen, elixir-format
 msgid "JSON is chosen, but the schema is empty or not an object"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:468
+#: lib/phoenix_kit_ai/errors.ex:474
 #, elixir-autogen, elixir-format
 msgid "The answer is not a JSON object"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:464
+#: lib/phoenix_kit_ai/errors.ex:470
 #, elixir-autogen, elixir-format
 msgid "The answer lacks fields the schema requires: %{fields}"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:472
+#: lib/phoenix_kit_ai/errors.ex:478
 #, elixir-autogen, elixir-format
 msgid "The file is too large (%{size} MB; at most %{max} MB)"
 msgstr ""
@@ -5602,22 +5602,22 @@ msgstr ""
 msgid "The video's sound could not be taken"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:535
+#: lib/phoenix_kit_ai/errors.ex:541
 #, elixir-autogen, elixir-format
 msgid "A criterion is not valid: each needs a name, a scale from low to high and a weight of 0 or more"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:528
+#: lib/phoenix_kit_ai/errors.ex:534
 #, elixir-autogen, elixir-format
 msgid "Add at least one criterion to judge by"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:539
+#: lib/phoenix_kit_ai/errors.ex:545
 #, elixir-autogen, elixir-format
 msgid "Add at least one label to choose from"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:542
+#: lib/phoenix_kit_ai/errors.ex:548
 #, elixir-autogen, elixir-format
 msgid "Each label needs a name, and no two labels may have the same one"
 msgstr ""
@@ -5642,53 +5642,53 @@ msgstr ""
 msgid "Routes only to providers that take every parameter of the request (a JSON schema, tools), instead of ones that would ignore some."
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:487
+#: lib/phoenix_kit_ai/errors.ex:493
 #, elixir-autogen, elixir-format
 msgid "The frames could not be kept: no storage is set up. Set it up under Media, or keep the frames as data in the item"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:492
+#: lib/phoenix_kit_ai/errors.ex:498
 #, elixir-autogen, elixir-format
 msgid "The frames could not be stored in the media library"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:495
+#: lib/phoenix_kit_ai/errors.ex:501
 #, elixir-autogen, elixir-format
 msgid "The frames could not be stored: the site has no Owner to own the files"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:499
+#: lib/phoenix_kit_ai/errors.ex:505
 #, elixir-autogen, elixir-format
 msgid "The judge did not answer with scores"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:515
+#: lib/phoenix_kit_ai/errors.ex:521
 #, elixir-autogen, elixir-format
 msgid "The judge gave no score for: %{criteria}"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:518
+#: lib/phoenix_kit_ai/errors.ex:524
 #, elixir-autogen, elixir-format
 msgid "The judge gave no score for: %{missing}; and scored outside the scale for: %{range}"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:510
+#: lib/phoenix_kit_ai/errors.ex:516
 #, elixir-autogen, elixir-format
 msgid "The judge scored outside the scale for: %{criteria}"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:507
-#: lib/phoenix_kit_ai/errors.ex:526
+#: lib/phoenix_kit_ai/errors.ex:513
+#: lib/phoenix_kit_ai/errors.ex:532
 #, elixir-autogen, elixir-format
 msgid "The judge's scores could not be used"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:545
+#: lib/phoenix_kit_ai/errors.ex:551
 #, elixir-autogen, elixir-format
 msgid "The model picked none of the labels"
 msgstr ""
 
-#: lib/phoenix_kit_ai/errors.ex:531
+#: lib/phoenix_kit_ai/errors.ex:537
 #, elixir-autogen, elixir-format
 msgid "Two criteria have the same key"
 msgstr ""
@@ -5813,4 +5813,14 @@ msgstr ""
 #: lib/phoenix_kit_ai/web/lab.ex:856
 #, elixir-autogen, elixir-format
 msgid "Too many files at once: 10 at most."
+msgstr ""
+
+#: lib/phoenix_kit_ai/errors.ex:460
+#, elixir-autogen, elixir-format
+msgid "Max tokens must be a whole number above 0"
+msgstr ""
+
+#: lib/phoenix_kit_ai/errors.ex:463
+#, elixir-autogen, elixir-format
+msgid "Temperature must be a number from 0 to 2"
 msgstr ""

@@ -1315,7 +1315,7 @@ msgstr "翻译失败。"
 msgid "Type"
 msgstr "类型"
 
-#: lib/phoenix_kit_ai/errors.ex:552
+#: lib/phoenix_kit_ai/errors.ex:558
 #, elixir-autogen, elixir-format
 msgid "Unexpected error: %{reason}"
 msgstr "意外错误：%{reason}"
@@ -3426,17 +3426,17 @@ msgstr "保留期限已被他人更改，请重新加载页面"
 msgid "You are not allowed to do this"
 msgstr "您无权执行此操作"
 
-#: lib/phoenix_kit_ai/errors.ex:562
+#: lib/phoenix_kit_ai/errors.ex:568
 #, elixir-autogen, elixir-format
 msgid "guard events"
 msgstr "任务守卫事件"
 
-#: lib/phoenix_kit_ai/errors.ex:561
+#: lib/phoenix_kit_ai/errors.ex:567
 #, elixir-autogen, elixir-format
 msgid "journal entries"
 msgstr "日志条目"
 
-#: lib/phoenix_kit_ai/errors.ex:560
+#: lib/phoenix_kit_ai/errors.ex:566
 #, elixir-autogen, elixir-format
 msgid "the content of journal entries"
 msgstr "日志条目的内容"
@@ -4428,7 +4428,7 @@ msgstr "翻译成 %{variable}："
 msgid "Who is notified"
 msgstr "通知对象"
 
-#: lib/phoenix_kit_ai/errors.ex:576
+#: lib/phoenix_kit_ai/errors.ex:582
 #, elixir-autogen, elixir-format
 msgid "unknown"
 msgstr "未知"
@@ -5443,8 +5443,8 @@ msgstr "未在通话中。"
 msgid "Nothing prices this model's calls: the provider reports no cost and no price is set, so they are logged at no cost and spending limits do not count them. Set a price on the endpoint."
 msgstr "该模型的调用没有定价：服务商不报告费用，也未设置价格，因此调用按零费用记录，支出上限不会计入。请在端点上设置价格。"
 
-#: lib/phoenix_kit_ai/errors.ex:477
-#: lib/phoenix_kit_ai/errors.ex:547
+#: lib/phoenix_kit_ai/errors.ex:483
+#: lib/phoenix_kit_ai/errors.ex:553
 #, elixir-autogen, elixir-format
 msgid "Nothing to judge: no image and no text"
 msgstr "无可评估内容：既没有图片也没有文本"
@@ -5490,7 +5490,7 @@ msgstr "作答模型的端点"
 msgid "The cost of %{model} cannot be counted on this endpoint, and this site refuses calls it cannot count. Set a price on the endpoint."
 msgstr "无法在此端点上计算 %{model} 的费用，而本网站会拒绝无法计费的调用。请在端点上设置价格。"
 
-#: lib/phoenix_kit_ai/errors.ex:483
+#: lib/phoenix_kit_ai/errors.ex:489
 #, elixir-autogen, elixir-format
 msgid "The file could not be read from the media library"
 msgstr "无法从媒体库读取该文件"
@@ -5515,7 +5515,7 @@ msgstr "本网站不允许此 AI 调用"
 msgid "The site's check for AI calls failed, so the call was not made"
 msgstr "网站的 AI 调用检查失败，因此未发起调用"
 
-#: lib/phoenix_kit_ai/errors.ex:480
+#: lib/phoenix_kit_ai/errors.ex:486
 #, elixir-autogen, elixir-format
 msgid "The value given as media is not a file or an address"
 msgstr "作为媒体给出的值既不是文件也不是地址"
@@ -5545,22 +5545,22 @@ msgstr "该文件不是 ffmpeg 可读取的视频"
 msgid "ffmpeg is not installed on the server, so the video could not be split"
 msgstr "服务器上未安装 ffmpeg，因此无法拆分视频"
 
-#: lib/phoenix_kit_ai/errors.ex:460
+#: lib/phoenix_kit_ai/errors.ex:466
 #, elixir-autogen, elixir-format
 msgid "JSON is chosen, but the schema is empty or not an object"
 msgstr "已选择 JSON，但架构为空或不是对象"
 
-#: lib/phoenix_kit_ai/errors.ex:468
+#: lib/phoenix_kit_ai/errors.ex:474
 #, elixir-autogen, elixir-format
 msgid "The answer is not a JSON object"
 msgstr "答案不是 JSON 对象"
 
-#: lib/phoenix_kit_ai/errors.ex:464
+#: lib/phoenix_kit_ai/errors.ex:470
 #, elixir-autogen, elixir-format
 msgid "The answer lacks fields the schema requires: %{fields}"
 msgstr "答案缺少架构要求的字段：%{fields}"
 
-#: lib/phoenix_kit_ai/errors.ex:472
+#: lib/phoenix_kit_ai/errors.ex:478
 #, elixir-autogen, elixir-format
 msgid "The file is too large (%{size} MB; at most %{max} MB)"
 msgstr "文件太大（%{size} MB；最多 %{max} MB）"
@@ -5570,22 +5570,22 @@ msgstr "文件太大（%{size} MB；最多 %{max} MB）"
 msgid "The video's sound could not be taken"
 msgstr "无法提取视频的声音"
 
-#: lib/phoenix_kit_ai/errors.ex:535
+#: lib/phoenix_kit_ai/errors.ex:541
 #, elixir-autogen, elixir-format
 msgid "A criterion is not valid: each needs a name, a scale from low to high and a weight of 0 or more"
 msgstr "有一个标准无效：每个标准都需要名称、从低到高的评分范围，以及不小于 0 的权重"
 
-#: lib/phoenix_kit_ai/errors.ex:528
+#: lib/phoenix_kit_ai/errors.ex:534
 #, elixir-autogen, elixir-format
 msgid "Add at least one criterion to judge by"
 msgstr "请至少添加一个评分标准"
 
-#: lib/phoenix_kit_ai/errors.ex:539
+#: lib/phoenix_kit_ai/errors.ex:545
 #, elixir-autogen, elixir-format
 msgid "Add at least one label to choose from"
 msgstr "请至少添加一个可供选择的标签"
 
-#: lib/phoenix_kit_ai/errors.ex:542
+#: lib/phoenix_kit_ai/errors.ex:548
 #, elixir-autogen, elixir-format
 msgid "Each label needs a name, and no two labels may have the same one"
 msgstr "每个标签都需要名称，且两个标签不能同名"
@@ -5610,53 +5610,53 @@ msgstr "OpenRouter 的提供商名称，用逗号分隔。此端点的聊天、�
 msgid "Routes only to providers that take every parameter of the request (a JSON schema, tools), instead of ones that would ignore some."
 msgstr "只路由到接受请求全部参数（JSON 架构、工具）的提供商，而不是会忽略部分参数的提供商。"
 
-#: lib/phoenix_kit_ai/errors.ex:487
+#: lib/phoenix_kit_ai/errors.ex:493
 #, elixir-autogen, elixir-format
 msgid "The frames could not be kept: no storage is set up. Set it up under Media, or keep the frames as data in the item"
 msgstr "无法保存帧：尚未设置存储。请在“媒体”中设置，或将帧作为数据保留在条目中"
 
-#: lib/phoenix_kit_ai/errors.ex:492
+#: lib/phoenix_kit_ai/errors.ex:498
 #, elixir-autogen, elixir-format
 msgid "The frames could not be stored in the media library"
 msgstr "无法将帧保存到媒体库"
 
-#: lib/phoenix_kit_ai/errors.ex:495
+#: lib/phoenix_kit_ai/errors.ex:501
 #, elixir-autogen, elixir-format
 msgid "The frames could not be stored: the site has no Owner to own the files"
 msgstr "无法存储帧：网站没有可拥有这些文件的所有者"
 
-#: lib/phoenix_kit_ai/errors.ex:499
+#: lib/phoenix_kit_ai/errors.ex:505
 #, elixir-autogen, elixir-format
 msgid "The judge did not answer with scores"
 msgstr "评审没有给出分数"
 
-#: lib/phoenix_kit_ai/errors.ex:515
+#: lib/phoenix_kit_ai/errors.ex:521
 #, elixir-autogen, elixir-format
 msgid "The judge gave no score for: %{criteria}"
 msgstr "评审未给出以下分数：%{criteria}"
 
-#: lib/phoenix_kit_ai/errors.ex:518
+#: lib/phoenix_kit_ai/errors.ex:524
 #, elixir-autogen, elixir-format
 msgid "The judge gave no score for: %{missing}; and scored outside the scale for: %{range}"
 msgstr "评审未给出以下分数：%{missing}；以下分数超出范围：%{range}"
 
-#: lib/phoenix_kit_ai/errors.ex:510
+#: lib/phoenix_kit_ai/errors.ex:516
 #, elixir-autogen, elixir-format
 msgid "The judge scored outside the scale for: %{criteria}"
 msgstr "以下分数超出范围：%{criteria}"
 
-#: lib/phoenix_kit_ai/errors.ex:507
-#: lib/phoenix_kit_ai/errors.ex:526
+#: lib/phoenix_kit_ai/errors.ex:513
+#: lib/phoenix_kit_ai/errors.ex:532
 #, elixir-autogen, elixir-format
 msgid "The judge's scores could not be used"
 msgstr "无法使用评审的分数"
 
-#: lib/phoenix_kit_ai/errors.ex:545
+#: lib/phoenix_kit_ai/errors.ex:551
 #, elixir-autogen, elixir-format
 msgid "The model picked none of the labels"
 msgstr "模型没有选择任何标签"
 
-#: lib/phoenix_kit_ai/errors.ex:531
+#: lib/phoenix_kit_ai/errors.ex:537
 #, elixir-autogen, elixir-format
 msgid "Two criteria have the same key"
 msgstr "两个标准的键相同"
@@ -5781,3 +5781,13 @@ msgstr "文件过大：最多 100 MB。"
 #, elixir-autogen, elixir-format
 msgid "Too many files at once: 10 at most."
 msgstr "一次选择的文件过多：最多 10 个。"
+
+#: lib/phoenix_kit_ai/errors.ex:460
+#, elixir-autogen, elixir-format
+msgid "Max tokens must be a whole number above 0"
+msgstr "Max tokens 必须是大于 0 的整数"
+
+#: lib/phoenix_kit_ai/errors.ex:463
+#, elixir-autogen, elixir-format
+msgid "Temperature must be a number from 0 to 2"
+msgstr "Temperature 必须是 0 到 2 之间的数字"

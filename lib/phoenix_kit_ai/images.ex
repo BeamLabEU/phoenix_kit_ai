@@ -767,7 +767,10 @@ defmodule PhoenixKitAI.Images do
       latency_ms: response["latency_ms"],
       model: response["model"] || endpoint.model,
       # who answered, for a `retry_on:` retry that routes elsewhere
-      provider: Completion.answered_provider(response)
+      provider: Completion.answered_provider(response),
+      # whether it reasoned, for a `retry_on:` that asks again an answer
+      # which reasoned although told not to
+      reasoning_tokens: Completion.extract_reasoning_tokens(response)
     }
 
     case parsed_answer(response, text, truncated, opts) do
@@ -978,7 +981,9 @@ defmodule PhoenixKitAI.Images do
          prompt: prompt,
          usage: result.usage,
          latency_ms: result.latency_ms,
-         model: result.model
+         model: result.model,
+         provider: result[:provider],
+         reasoning_tokens: result[:reasoning_tokens]
        }}
     end
   end
