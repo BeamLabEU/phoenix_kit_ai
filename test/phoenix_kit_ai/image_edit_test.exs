@@ -411,6 +411,27 @@ defmodule PhoenixKitAI.ImageEditTest do
       assert File.read!(first) == @jpeg
       assert File.read!(second) == @png
     end
+
+    test "provider_options never replace the model, and a tuple is left out, not raised on" do
+      stub_multipart(200, %{"data" => [%{"b64_json" => Base.encode64(@png)}]})
+
+      ep =
+        endpoint_fixture(%{
+          provider: "openai",
+          model: "gpt-image-1",
+          base_url: "https://api.openai.com/v1"
+        })
+
+      assert {:ok, _} =
+               PhoenixKitAI.edit_image(ep.uuid, "Cut out", inputs(),
+                 provider_options: %{model: "dall-e-2", size: {512, 512}, moderation: "low"}
+               )
+
+      assert_received {:multipart, "/v1/images/edits", params}
+      assert params["model"] == "gpt-image-1"
+      assert params["moderation"] == "low"
+      refute Map.has_key?(params, "size")
+    end
   end
 
   describe "input validation" do

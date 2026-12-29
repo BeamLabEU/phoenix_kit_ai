@@ -122,9 +122,23 @@ defmodule PhoenixKitAI.Translations do
     safe_ai(fn -> if PhoenixKitAI.enabled?(), do: endpoint_options(), else: [] end, [])
   end
 
+  # Every page: filtered after paging, a first page of embedding endpoints
+  # would leave nothing and turn translation off for the whole install.
   defp endpoint_options do
-    {endpoints, _} = PhoenixKitAI.list_endpoints(enabled: true)
-    for e <- endpoints, Endpoint.kind(e) not in [:tts, :embedding], do: {e.uuid, e.name}
+    {endpoints, total} = PhoenixKitAI.list_endpoints(enabled: true, page_size: 200)
+
+    for e <- all_endpoints(2, total, endpoints),
+        Endpoint.kind(e) not in [:tts, :embedding],
+        do: {e.uuid, e.name}
+  end
+
+  defp all_endpoints(page, total, acc) do
+    {endpoints, _} = PhoenixKitAI.list_endpoints(enabled: true, page: page, page_size: 200)
+    acc = acc ++ endpoints
+
+    if endpoints == [] or length(acc) >= total,
+      do: acc,
+      else: all_endpoints(page + 1, total, acc)
   end
 
   @doc "Configured AI prompts as `[{uuid, name}]`. Empty when unavailable."

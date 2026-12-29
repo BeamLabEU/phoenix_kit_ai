@@ -23,6 +23,7 @@ defmodule PhoenixKitAI.SweepFixesTest do
     Translation
   }
 
+  alias PhoenixKitAI.Components.AITranslate.FormGlue
   alias PhoenixKitAI.Providers.{BedrockConverse, ElevenLabs, HTTP}
 
   @model "google/gemma-4-26b"
@@ -650,6 +651,143 @@ defmodule PhoenixKitAI.SweepFixesTest do
                  },
                  @ctx
                )
+    end
+  end
+
+  describe "found in the second review of the diff" do
+    test "a scoped job's events leave the form alone" do
+      socket = %Phoenix.LiveView.Socket{
+        assigns: %{
+          __changed__: %{},
+          ai_in_flight: ["fr"],
+          ai_dispatched: ["fr"],
+          ai_progress: 0,
+          ai_total: 1,
+          ai_status: :in_progress
+        }
+      }
+
+      for {event, payload} <- [
+            {:translation_started, %{target_lang: "de", resource_scope: "2"}},
+            {:translation_completed,
+             %{target_lang: "fr", resource_scope: "2", fields: %{"title" => "v2"}}},
+            {:translation_failed, %{target_lang: "fr", resource_scope: "2", reason: :x}}
+          ] do
+        assert FormGlue.handle_ai_translation_event(socket, event, payload, fn s, _ -> s end) ==
+                 socket
+      end
+    end
+
+    test "translate_query clears the endpoint's reasoning effort and budget", %{ep: ep} do
+      {:ok, ep} =
+        PhoenixKitAI.update_endpoint(ep, %{
+          reasoning_enabled: true,
+          reasoning_effort: "high",
+          reasoning_max_tokens: 4000
+        })
+
+      stub(fn _ -> answer("sleeping cat") end)
+      assert PhoenixKitAI.translate_query(ep.uuid, "спящая кошка") == "sleeping cat"
+      [body] = bodies()
+      assert body["reasoning"] == %{"enabled" => false}
+    end
+
+    test "a blank embedding text is refused before the role's prefix and before any batch",
+         %{ep: ep} do
+      stub(fn _ -> flunk("no call expected") end)
+
+      {:ok, e5} =
+        PhoenixKitAI.create_endpoint(%{
+          name: "Sweep-E5-#{System.unique_integer([:positive])}",
+          provider: "openrouter",
+          model: "intfloat/multilingual-e5-large",
+          api_key: "sk-or-v1-test"
+        })
+
+      assert {:error, :empty_input} = PhoenixKitAI.embed(e5.uuid, "", role: :query)
+
+      assert {:error, :empty_input} =
+               PhoenixKitAI.embed_many(ep.uuid, ["alpha", " "], batch_size: 1, cache: false)
+
+      assert bodies() == []
+    end
+
+    test "a map variable goes into a prompt as JSON, not a raise" do
+      prompt = %Prompt{content: "Answer.", system_prompt: "Context: {{context}}"}
+
+      assert {:ok, ~s(Context: {"country":"France"})} =
+               Prompt.render_system_prompt(prompt, %{"context" => %{"country" => "France"}})
+    end
+
+    test "a translation's own retry_on is kept, and a null answer says why", %{ep: ep} do
+      {:ok, prompt} =
+        PhoenixKitAI.create_prompt(%{
+          name: "Sweep-R-#{System.unique_integer([:positive])}",
+          content: "Translate to {{TargetLanguage}}: {{SourceFields}}"
+        })
+
+      stub(fn _ -> answer("") end)
+
+      assert {:error, _} =
+               Translation.translate_fields(
+                 ep.uuid,
+                 prompt.uuid,
+                 "en",
+                 "es",
+                 %{"title" => "Hello"},
+                 retry_on: []
+               )
+
+      assert length(bodies()) == 1
+
+      cut =
+        answer(nil, %{
+          "choices" => [
+            %{
+              "finish_reason" => "length",
+              "message" => %{"role" => "assistant", "content" => nil}
+            }
+          ]
+        })
+
+      assert {:error, {:ai_error, {:output_truncated, nil}}} =
+               Translation.handle_ai_response(cut, %{"title" => "Hello"})
+    end
+
+    test "translation sees a chat endpoint past a page of embedding ones", %{ep: ep} do
+      {:ok, _} = PhoenixKitAI.update_endpoint(ep, %{enabled: false})
+
+      for i <- 1..21 do
+        {:ok, _} =
+          PhoenixKitAI.create_endpoint(%{
+            name: "Sweep-Emb-#{i}-#{System.unique_integer([:positive])}",
+            provider: "openrouter",
+            model: "openai/text-embedding-3-small",
+            api_key: "sk-or-v1-test",
+            sort_order: 1
+          })
+      end
+
+      {:ok, chat} =
+        PhoenixKitAI.create_endpoint(%{
+          name: "Sweep-Chat-#{System.unique_integer([:positive])}",
+          provider: "openrouter",
+          model: @model,
+          api_key: "sk-or-v1-test",
+          sort_order: 1000
+        })
+
+      assert {chat.uuid, chat.name} in PhoenixKitAI.Translations.list_endpoints()
+    end
+
+    test "Video frames takes a whole number written as a float" do
+      for settings <- [%{"frames" => "8.0"}, %{"width" => "640.0"}, %{"frames" => 8.0}] do
+        assert {:error, {:fatal, :video_came_out_empty}} =
+                 AutomationNodes.run_video_frames(%{}, Map.put(settings, "video", nil), @ctx)
+      end
+
+      assert {:error, {:fatal, {:invalid_setting, "frames"}}} =
+               AutomationNodes.run_video_frames(%{}, %{"video" => nil, "frames" => "8.5"}, @ctx)
     end
   end
 end

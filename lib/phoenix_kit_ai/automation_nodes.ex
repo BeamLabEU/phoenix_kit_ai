@@ -1259,13 +1259,26 @@ defmodule PhoenixKitAI.AutomationNodes do
     case blank(v) do
       nil -> {:ok, default}
       n when is_integer(n) and n >= min and n <= max -> {:ok, n}
-      n when is_binary(n) -> parsed_int(Integer.parse(String.trim(n)), default, key, min, max)
+      n when is_float(n) and n == trunc(n) -> int_setting(trunc(n), default, key, min, max)
+      n when is_binary(n) -> parsed_int(String.trim(n), default, key, min, max)
       _ -> invalid_setting(key)
     end
   end
 
-  defp parsed_int({n, ""}, default, key, min, max), do: int_setting(n, default, key, min, max)
-  defp parsed_int(_parsed, _default, key, _min, _max), do: invalid_setting(key)
+  # "8", and a whole number written as a float ("8.0", "1e1") as the video
+  # step itself reads one.
+  defp parsed_int(text, default, key, min, max) do
+    case Integer.parse(text) do
+      {n, ""} ->
+        int_setting(n, default, key, min, max)
+
+      _ ->
+        case float_parse(text) do
+          {f, ""} when f == trunc(f) -> int_setting(trunc(f), default, key, min, max)
+          _ -> invalid_setting(key)
+        end
+    end
+  end
 
   # A confidence to keep labels from: 0 to 1, as the model is asked to give
   # them (50, meant as a percent, dropped every label and passed).

@@ -587,7 +587,24 @@ defmodule PhoenixKitAI.Prompt do
   defp get_variable_value(variables, name, default) do
     case variable_value(variables, name) do
       nil -> default
-      value -> to_string(value)
+      value -> variable_text(value)
+    end
+  end
+
+  # A map or a tuple has no text form: it goes in as JSON (inspected if JSON
+  # cannot carry it), never as a `Protocol.UndefinedError` out of the call.
+  defp variable_text(value) when is_map(value) or is_tuple(value), do: structured_text(value)
+
+  defp variable_text(value) do
+    to_string(value)
+  rescue
+    _ in [Protocol.UndefinedError, ArgumentError] -> structured_text(value)
+  end
+
+  defp structured_text(value) do
+    case PhoenixKitAI.Json.encode(value) do
+      {:ok, json} -> json
+      {:error, _} -> inspect(value)
     end
   end
 

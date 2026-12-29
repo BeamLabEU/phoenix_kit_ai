@@ -201,7 +201,15 @@ defmodule PhoenixKitAI.Translation do
 
     ai_opts =
       opts
-      |> Keyword.take([:source, :attribution, :cache, :task, :user_uuid])
+      |> Keyword.take([
+        :source,
+        :attribution,
+        :cache,
+        :task,
+        :user_uuid,
+        :retry_on,
+        :retry_on_attempts
+      ])
       |> Keyword.put_new(:source, "PhoenixKitAI.Translation")
       |> Keyword.put_new(:task, "ai.translation")
       |> put_user(opts[:actor_uuid])
@@ -439,6 +447,21 @@ defmodule PhoenixKitAI.Translation do
         message = Map.put(message, "content", text)
         choices = [Map.put(choice, "message", message) | rest]
         handle_ai_response(Map.put(response, "choices", choices), fields)
+    end
+  end
+
+  # No text at all (`"content": null`): said by its finish reason when it
+  # has one, as the clause above says a cut-off or filtered text.
+  def handle_ai_response(%{"choices" => [%{"message" => %{"content" => nil}} | _]} = response, _f) do
+    cond do
+      PhoenixKitAI.Completion.truncated?(response) ->
+        {:error, {:ai_error, {:output_truncated, nil}}}
+
+      PhoenixKitAI.Completion.filtered?(response) ->
+        {:error, {:ai_error, :content_policy}}
+
+      true ->
+        {:error, {:ai_error, {:unexpected_response, response_shape(response)}}}
     end
   end
 

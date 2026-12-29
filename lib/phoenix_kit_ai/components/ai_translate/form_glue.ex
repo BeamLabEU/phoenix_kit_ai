@@ -632,6 +632,15 @@ defmodule PhoenixKitAI.Components.AITranslate.FormGlue do
           map(),
           (Phoenix.LiveView.Socket.t(), Ecto.Changeset.t() -> Phoenix.LiveView.Socket.t())
         ) :: Phoenix.LiveView.Socket.t()
+  # A job for one slice of the resource (`resource_scope`, a publishing
+  # version) shares the resource's topic, but the form dispatches only
+  # unscoped jobs: its event is someone else's, and applying it would put
+  # that version's text into this form and drop a language still running.
+  def handle_ai_translation_event(socket, event, %{resource_scope: scope}, _assign_cs)
+      when event in [:translation_started, :translation_completed, :translation_failed] and
+             is_binary(scope) and scope != "",
+      do: socket
+
   def handle_ai_translation_event(socket, :translation_started, %{target_lang: lang}, _assign_cs)
       when is_binary(lang) do
     if lang in socket.assigns.ai_in_flight do

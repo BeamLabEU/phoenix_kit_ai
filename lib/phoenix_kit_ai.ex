@@ -3565,6 +3565,20 @@ defmodule PhoenixKitAI do
   # OpenRouter's multimodal `{"content": [image_url part]}` inputs.
   # A blank text is refused before any call, as the other verbs refuse empty
   # input: the provider answers 400, for the whole batch.
+  # A blank text among the inputs, checked before a role's template turns
+  # "" into "query: " and before `embed_many/3` pays for the batches ahead
+  # of it.
+  defp refuse_blank_texts(input) when is_binary(input),
+    do: if(blank_text?(input), do: {:error, :empty_input}, else: :ok)
+
+  defp refuse_blank_texts(inputs) when is_list(inputs) do
+    if Enum.any?(inputs, &(is_binary(&1) and blank_text?(&1))),
+      do: {:error, :empty_input},
+      else: :ok
+  end
+
+  defp refuse_blank_texts(_input), do: :ok
+
   defp prepare_embed_input(input, _opts) when is_binary(input) do
     if blank_text?(input), do: {:error, :empty_input}, else: {:ok, input}
   end
@@ -5165,7 +5179,8 @@ defmodule PhoenixKitAI do
     # `models:` is an OpenRouter chat option; an embedding never sends it
     opts = opts |> call_model_opts() |> Keyword.delete(:models)
 
-    with {:ok, endpoint} <- resolve_endpoint(endpoint_uuid),
+    with :ok <- refuse_blank_texts(input),
+         {:ok, endpoint} <- resolve_endpoint(endpoint_uuid),
          # The role's convention is the model's: the call's `model:` decides.
          {:ok, convention} <- EmbeddingConventions.resolve(with_call_model(endpoint, opts), opts),
          {:ok, admission} <- authorize(endpoint, opts, :embed, []),
@@ -5266,7 +5281,8 @@ defmodule PhoenixKitAI do
   def embed_many(_endpoint_uuid, [], _opts), do: {:error, :empty_input}
 
   def embed_many(endpoint_uuid, inputs, opts) when is_list(inputs) do
-    with {:ok, endpoint} <- resolve_endpoint(endpoint_uuid) do
+    with :ok <- refuse_blank_texts(inputs),
+         {:ok, endpoint} <- resolve_endpoint(endpoint_uuid) do
       model = with_call_model(endpoint, call_model_opts(opts)).model
       {auto_source, _stacktrace, _context} = capture_caller_info()
 
@@ -5498,7 +5514,7 @@ defmodule PhoenixKitAI do
         # The output cap above leaves no room to think: a reasoning endpoint
         # would spend it all reasoning and answer nothing, every call billed
         # and the query silently left untranslated.
-        |> Keyword.put_new(:reasoning_enabled, false)
+        |> reasoning_off_by_default()
         |> Keyword.put_new(:source, "PhoenixKitAI.translate_query")
 
       endpoint_uuid |> complete(messages, call_opts) |> translation_answer(query)
@@ -5521,6 +5537,15 @@ defmodule PhoenixKitAI do
   end
 
   defp translation_answer(_error, query), do: query
+
+  # Reasoning off unless the caller says otherwise, with the endpoint's
+  # stored effort and budget cleared too: `"enabled": false` beside
+  # `"effort": "high"` is a contradiction a provider may refuse.
+  defp reasoning_off_by_default(opts) do
+    if Keyword.has_key?(opts, :reasoning_enabled),
+      do: opts,
+      else: opts ++ [reasoning_enabled: false, reasoning_effort: nil, reasoning_max_tokens: nil]
+  end
 
   # "English", "en", and regional tags such as "en-US" / "en_GB".
   defp english?(to) do
