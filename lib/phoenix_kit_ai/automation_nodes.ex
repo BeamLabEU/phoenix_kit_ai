@@ -1514,7 +1514,12 @@ defmodule PhoenixKitAI.AutomationNodes do
   # run's total counts it. An engine that does not say so gets
   # `{:error, reason}` as before.
   defp settle(result, ctx) do
-    case settle(result) do
+    cut_off? = PhoenixKitAI.take_cut_off()
+
+    result
+    |> cut_off(cut_off?)
+    |> settle()
+    |> case do
       {:error, reason} = error ->
         cost = add_cost(Process.delete(@failed_cost_key), PhoenixKitAI.take_unparsed_cost())
 
@@ -1526,6 +1531,11 @@ defmodule PhoenixKitAI.AutomationNodes do
         other
     end
   end
+
+  # An empty answer cut off at the output limit, kept because no other host
+  # could take the retry: the same step asked again is cut off again.
+  defp cut_off({:error, :empty_response}, true), do: {:error, {:fatal, :output_truncated}}
+  defp cut_off(result, _cut_off?), do: result
 
   defp positive_cost?(nil), do: false
   defp positive_cost?(cost), do: Decimal.positive?(to_decimal(cost))

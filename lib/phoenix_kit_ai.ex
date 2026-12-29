@@ -3270,10 +3270,17 @@ defmodule PhoenixKitAI do
   # The per-process sum of billed but unusable answers (see
   # `take_unparsed_cost/0`), and who gave the last unusable vision answer.
   @unparsed_cost_key {__MODULE__, :last_unparsed_cost}
+  # Whether the answer a `retry_on:` call settled on was empty and stopped
+  # at the output limit (`take_cut_off/0`).
+  @cut_off_key {__MODULE__, :empty_cut_off}
   @unparsed_provider_key {__MODULE__, :last_unparsed_provider}
+  @unparsed_truncated_key {__MODULE__, :last_unparsed_truncated}
   # Who gave the last fresh vision answer and whether it reasoned, for a
   # `retry_on:` that asks again an answer which reasoned although told not to.
   @vision_answer_key {__MODULE__, :last_vision_answer}
+  # The cache key a retrying verb's first attempt was looked up under
+  # (`with_cache/6`), for its retries to store their answer under.
+  @cache_note_key {__MODULE__, :cache_note}
 
   defp note_unparsed_answer({:error, {tag, _}} = error, response, logged)
        when tag in [:no_json_in_response, :output_truncated] do
@@ -3962,6 +3969,9 @@ defmodule PhoenixKitAI do
 
       # Nor for who answered: `vision_rotating/6` routes a retry elsewhere.
       Process.put(@unparsed_provider_key, raw[:provider])
+      # Nor whether it stopped at the output limit (not asked again of the
+      # same host, `ask_again?/2`).
+      Process.put(@unparsed_truncated_key, raw[:truncated] == true)
 
       logged
     end)
@@ -4026,27 +4036,98 @@ defmodule PhoenixKitAI do
   # `json:`, `extract_text/3`'s `fields:`), the
   # fetch, and the zero-cost row a hit writes. Logging stays in the run_*
   # functions and the verbs' error branches.
+  #
+  # Under `retry_on:` / `require_content:` the call's `:cache_accept` (set by
+  # the retrying verb) says which answers the retry would reject: those are
+  # never stored, and a stored one is a miss. The first attempt notes its key
+  # (`@cache_note_key`); a retry, whose `provider.ignore` changes its own
+  # key, stores an answer it accepts under the first attempt's key instead
+  # (`:cache_store_as`), so the request is cached with its good answer.
   defp with_cache(verb, endpoint, opts, material, row, fun) do
     model = sent_model(endpoint, opts, verb)
+    accept = Keyword.get(opts, :cache_accept)
+    meta = if accept, do: %{accept: accept}, else: %{}
 
-    key = fn ->
-      material =
-        case RequestCache.caller_key(opts) do
-          nil ->
-            material.()
+    case Keyword.get(opts, :cache_store_as) do
+      %{} = note ->
+        result = fun.()
 
-          caller_key ->
-            caller_material(caller_key, opts)
+        if note_matches?(note, verb, endpoint, model),
+          do: RequestCache.store_result(note.key, note.ttl, result, meta),
+          else: result
+
+      nil ->
+        # The key's note is this call's own until the call returns: a call
+        # made inside it (a usage sink's, say) notes its own key meanwhile,
+        # and the retry that follows must store under this one.
+        slot = {@cache_note_key, make_ref()}
+
+        key = fn ->
+          key = RequestCache.key(verb, endpoint, model, cache_material(material, opts))
+          note_cache_key(slot, key, verb, endpoint, model, opts)
+          key
         end
 
-      RequestCache.key(verb, endpoint, model, material)
-    end
+        result =
+          RequestCache.fetch(
+            key,
+            opts,
+            fun,
+            Map.merge(meta, %{
+              verb: verb,
+              endpoint_uuid: endpoint.uuid,
+              on_hit: cached_row(endpoint, verb, model, row, log_cache_hit?(opts))
+            })
+          )
 
-    RequestCache.fetch(key, opts, fun, %{
-      verb: verb,
-      endpoint_uuid: endpoint.uuid,
-      on_hit: cached_row(endpoint, verb, model, row, log_cache_hit?(opts))
-    })
+        restore_cache_note(slot)
+        result
+    end
+  end
+
+  defp cache_material(material, opts) do
+    case RequestCache.caller_key(opts) do
+      nil -> material.()
+      caller_key -> caller_material(caller_key, opts)
+    end
+  end
+
+  defp restore_cache_note(slot) do
+    case Process.delete(slot) do
+      nil -> Process.delete(@cache_note_key)
+      note -> Process.put(@cache_note_key, note)
+    end
+  end
+
+  defp note_cache_key(slot, key, verb, endpoint, model, opts) do
+    case RequestCache.mode(opts) do
+      {_mode, ttl} ->
+        Process.put(slot, %{
+          key: key,
+          ttl: ttl,
+          verb: verb,
+          endpoint_uuid: endpoint.uuid,
+          updated_at: Map.get(endpoint, :updated_at),
+          model: model
+        })
+
+      false ->
+        :ok
+    end
+  end
+
+  # The retry asks the same of the same endpoint and model: an endpoint
+  # edited meanwhile, or another model (a fallback), has a key of its own.
+  defp note_matches?(note, verb, endpoint, model) do
+    note.verb == verb and note.endpoint_uuid == endpoint.uuid and
+      note.updated_at == Map.get(endpoint, :updated_at) and note.model == model
+  end
+
+  # A retry under `retry_on:`: no lookup (its answer is what was asked for),
+  # and an answer the caller accepts is stored under the first attempt's key.
+  defp retry_cache_opts(opts, note) do
+    opts = Keyword.put(opts, :cache, false)
+    if note, do: Keyword.put(opts, :cache_store_as, note), else: opts
   end
 
   # A thinking budget not below `max_tokens` is not sent (`Completion`);
@@ -4527,14 +4608,19 @@ defmodule PhoenixKitAI do
     also the `{:no_json_in_response, ""}` of an empty answer), or that reasoned although
     `reasoning_enabled: false` was sent, is asked again with the upstream
     provider that gave it added to `provider.ignore` (OpenRouter), up to
-    `:retry_on_attempts` more times (default 2). An answer that reasoned is
-    asked again only when it names that provider: a direct connection has no
-    other host to go to. Every attempt writes its own
-    usage row; retries skip the request cache. The last answer is returned,
-    with `"attempts_cost"` (what the attempts cost together) when it was
-    asked more than once.
+    `:retry_on_attempts` more times (default 2). An answer that reasoned, and
+    an empty answer that stopped at the output limit (`finish_reason`
+    `"length"`), are asked again only on an OpenRouter endpoint whose answer
+    names that provider: anywhere else the retry is the same request to the
+    same host, which would be cut off (and paid) again. Every attempt writes
+    its own usage row. The last answer is returned, with `"attempts_cost"`
+    (what the attempts cost together) when it was asked more than once.
+    With `cache:`, an answer the retry would ask again is never stored, and
+    one stored by a caller who accepts it is a miss; the answer a retry
+    settles on is stored under the request's own key.
   - `:require_content` - `true` turns an empty answer into
-    `{:error, :empty_response}` (after any `retry_on` retries).
+    `{:error, :empty_response}` (after any `retry_on` retries); with `cache:`,
+    an empty answer is never stored, and a stored one is a miss.
   - `:provider` - OpenRouter only: provider preferences sent as the request's
     `provider` object, e.g. `%{sort: "price", quantizations: ["fp8"],
     ignore: ["SomeHost"]}` or `%{order: ["deepinfra"], allow_fallbacks:
@@ -4613,8 +4699,10 @@ defmodule PhoenixKitAI do
   def complete(endpoint_uuid, messages, opts \\ []) do
     {retry_on, opts} = Keyword.pop(opts, :retry_on)
     {require_content, opts} = Keyword.pop(opts, :require_content, false)
+    conditions = retry_conditions(List.wrap(retry_on), endpoint_uuid)
+    opts = chat_cache_accept(opts, conditions, require_content)
 
-    case List.wrap(retry_on) do
+    case conditions do
       [] ->
         endpoint_uuid |> do_complete(messages, opts) |> require_content(require_content)
 
@@ -4627,6 +4715,47 @@ defmodule PhoenixKitAI do
         |> require_content(require_content)
     end
   end
+
+  # `retry_on:`'s conditions, with `:routes` added when a retry can go to
+  # another host: an OpenRouter endpoint, where the answer's upstream
+  # provider is added to `provider.ignore`. Anywhere else (a provider's own
+  # API, a compatible server) the retry is the same request to the same host.
+  defp retry_conditions([], _endpoint), do: []
+
+  defp retry_conditions(conditions, endpoint) do
+    case resolve_endpoint(endpoint) do
+      {:ok, endpoint} ->
+        if Endpoint.openrouter?(endpoint), do: [:routes | conditions], else: conditions
+
+      _ ->
+        conditions
+    end
+  end
+
+  # The upstream provider a retry can route away from: nil when it cannot
+  # (`retry_conditions/2`).
+  defp route_from(provider, conditions),
+    do: if(:routes in conditions, do: provider)
+
+  # Which answers the request cache may keep and hand back under
+  # `retry_on:` / `require_content:` (`with_cache/6`): never one the retry
+  # would ask again, nor an empty one the call refuses or retries. Without
+  # either option every answer is, as before.
+  defp chat_cache_accept(opts, [], false), do: opts
+
+  defp chat_cache_accept(opts, conditions, require_content) do
+    Keyword.put(opts, :cache_accept, fn response ->
+      chat_answer_kept?(response, conditions, require_content == true, opts)
+    end)
+  end
+
+  defp chat_answer_kept?(response, conditions, require_content?, opts) when is_map(response) do
+    if Completion.empty_answer?(response) and (require_content? or :empty in conditions),
+      do: false,
+      else: rotation({:ok, response}, nil, conditions, opts) == :done
+  end
+
+  defp chat_answer_kept?(_response, _conditions, _require_content?, _opts), do: true
 
   @doc false
   # `complete/3` with the vision verbs' `fallback_models:`, for a judgement of
@@ -4663,15 +4792,17 @@ defmodule PhoenixKitAI do
          previous \\ nil
        ) do
     Process.delete(@unparsed_answer_key)
+    Process.delete(@cache_note_key)
     result = do_complete(endpoint_uuid, messages, opts)
     unparsed = Process.delete(@unparsed_answer_key)
+    note = Keyword.get(opts, :cache_store_as) || Process.delete(@cache_note_key)
 
     case rotation(result, unparsed, conditions, opts) do
       {:again, provider, cost} when attempts_left > 0 ->
         # Counted in the answer's `attempts_cost` (or booked back by
         # `finish_rotation/3`) from here on, not twice.
         if match?({:error, _}, result), do: unbook_unparsed(cost)
-        next_opts = opts |> Keyword.put(:cache, false) |> ignore_provider(provider)
+        next_opts = opts |> retry_cache_opts(note) |> ignore_provider(provider)
         spent = add_costs(spent || Decimal.new(0), cost)
 
         complete_rotating(
@@ -4753,25 +4884,37 @@ defmodule PhoenixKitAI do
   # the same host would reason, and be paid, again. An empty answer is worth
   # another try even there.
   defp rotation({:ok, response}, _unparsed, conditions, opts) do
-    provider = Completion.answered_provider(response)
+    provider = response |> Completion.answered_provider() |> route_from(conditions)
 
     reason =
       retry_reason(
         Completion.empty_answer?(response),
         Completion.extract_reasoning_tokens(response),
         conditions,
-        opts
+        opts,
+        Completion.truncated?(response)
       )
 
     if ask_again?(reason, provider),
       do: {:again, provider, response["cost"]},
-      else: :done
+      else: settled(reason)
   end
 
   defp rotation({:error, {:no_json_in_response, text}}, %{} = unparsed, conditions, _opts) do
     if :empty in conditions and blank_text?(text),
-      do: {:again, unparsed.provider, unparsed.cost},
+      do: {:again, route_from(unparsed.provider, conditions), unparsed.cost},
       else: :done
+  end
+
+  # A JSON request whose answer stopped at the output limit with nothing in
+  # it: asked again only where another host can take it (`ask_again?/2`).
+  defp rotation({:error, {:output_truncated, text}}, %{} = unparsed, conditions, opts) do
+    reason = retry_reason(blank_text?(text), 0, conditions, opts, true)
+    provider = route_from(unparsed.provider, conditions)
+
+    if ask_again?(reason, provider),
+      do: {:again, provider, unparsed.cost},
+      else: settled(reason)
   end
 
   defp rotation(_result, _unparsed, _conditions, _opts), do: :done
@@ -4824,11 +4967,13 @@ defmodule PhoenixKitAI do
   # Why an answer that came back is asked again under `retry_on:`, for chat
   # and the vision verbs alike: it is empty (a model that only reasoned wrote
   # nothing, so it is empty too), or it reasoned although
-  # `reasoning_enabled: false` was sent. Nil when it is kept.
-  defp retry_reason(empty?, reasoning_tokens, conditions, opts) do
+  # `reasoning_enabled: false` was sent. Nil when it is kept. An empty answer
+  # that stopped at the output limit (`cut_off?`) is `:empty_cut_off`: the same
+  # request with the same limit stops there again.
+  defp retry_reason(empty?, reasoning_tokens, conditions, opts, cut_off? \\ false) do
     cond do
       :empty in conditions and empty? ->
-        :empty
+        if cut_off?, do: :empty_cut_off, else: :empty
 
       :unexpected_reasoning in conditions and Keyword.get(opts, :reasoning_enabled) == false and
           reasoning_tokens > 0 ->
@@ -4840,9 +4985,12 @@ defmodule PhoenixKitAI do
   end
 
   # An answer that reasoned is a usable, paid answer: it is asked again only
-  # when the retry can go to another host (see `rotation/4`).
+  # when the retry can go to another host (see `rotation/4`). So is an empty
+  # answer cut off at the output limit: asked of the same host, with the same
+  # limit, it is cut off (and paid) again; another host may not reason as long.
   defp ask_again?(nil, _provider), do: false
   defp ask_again?(:unexpected_reasoning, nil), do: false
+  defp ask_again?(:empty_cut_off, nil), do: false
   defp ask_again?(_reason, _provider), do: true
 
   defp ignore_provider(opts, nil), do: opts
@@ -5020,6 +5168,9 @@ defmodule PhoenixKitAI do
       :run_budget,
       :run_since,
       :fallback_models,
+      # the retrying verb's cache bookkeeping (`with_cache/6`)
+      :cache_accept,
+      :cache_store_as,
       # delivery options: how the call is made, not what is asked
       :retry,
       :timeout,
@@ -6235,7 +6386,9 @@ defmodule PhoenixKitAI do
   when the answer is empty (`:empty_response`, or a JSON request's
   `{:no_json_in_response, ""}` or `{:output_truncated, ""}`: a model that
   only reasoned wrote nothing), with the provider that gave it added to
-  `provider.ignore` on OpenRouter, as `complete/3` does; each attempt goes
+  `provider.ignore` on OpenRouter, as `complete/3` does (an empty answer
+  that stopped at the output limit only there, where another host can
+  answer); each attempt goes
   through the gate and writes its row (the empty ones as unparsed, their
   cost in `take_unparsed_cost/0`). `:unexpected_reasoning` in `retry_on`
   also asks again an answer that reasoned although `reasoning_enabled:
@@ -6263,17 +6416,51 @@ defmodule PhoenixKitAI do
            }}
           | {:error, term()}
   def describe_image(endpoint_uuid, images, opts \\ []) do
-    {conditions, attempts, opts} = vision_retry_opts(opts)
+    {conditions, attempts, opts} = vision_retry_opts(opts, endpoint_uuid)
+    opts = vision_cache_accept(opts, conditions)
 
     with_fallback_models(endpoint_uuid, opts, fn opts ->
       vision_rotating(&do_describe_image(endpoint_uuid, images, &1), opts, conditions, attempts)
     end)
   end
 
-  defp vision_retry_opts(opts) do
+  # A vision answer the retry asks again (one that reasoned although told
+  # not to, `retry_on: [:unexpected_reasoning]`) is never stored by the
+  # request cache. An empty one is an error, which it never stores anyway.
+  # What a fresh answer reasoned is noted by the run (`note_vision_answer/1`).
+  defp vision_cache_accept(opts, conditions) do
+    if conditions == [] and Keyword.get(opts, :reasoning_enabled) != false do
+      opts
+    else
+      Keyword.put(opts, :cache_accept, &vision_answer_kept?(&1, conditions, opts))
+    end
+  end
+
+  # A stored vision answer no longer says what it reasoned, so one that
+  # reasoned although `reasoning_enabled: false` was sent is never stored,
+  # whoever asked: a later caller under `retry_on: [:unexpected_reasoning]`
+  # would take it as it is. A stored answer (no fresh note) is therefore
+  # one that did not.
+  defp vision_answer_kept?(_answer, conditions, opts) do
+    case Process.get(@vision_answer_key) do
+      %{provider: provider, reasoning_tokens: tokens} ->
+        tokens = tokens || 0
+
+        retry_reason(false, tokens, [:unexpected_reasoning], opts) == nil and
+          not ask_again?(
+            retry_reason(false, tokens, conditions, opts),
+            route_from(provider, conditions)
+          )
+
+      _ ->
+        true
+    end
+  end
+
+  defp vision_retry_opts(opts, endpoint) do
     {retry_on, opts} = Keyword.pop(opts, :retry_on)
     {attempts, opts} = Keyword.pop(opts, :retry_on_attempts, 2)
-    {List.wrap(retry_on), max(attempts, 0), opts}
+    {retry_conditions(List.wrap(retry_on), endpoint), max(attempts, 0), opts}
   end
 
   # `retry_on:` on a vision verb, as on `complete/3` (`retry_reason/4`): an
@@ -6290,15 +6477,19 @@ defmodule PhoenixKitAI do
   # is usable and paid: it is kept until a better one comes (`set_aside/3`).
   defp vision_rotating(call, opts, conditions, attempts_left, empty \\ nil, kept \\ nil) do
     Process.delete(@unparsed_provider_key)
+    Process.delete(@unparsed_truncated_key)
     Process.delete(@vision_answer_key)
+    Process.delete(@cache_note_key)
     result = call.(opts)
     provider = Process.delete(@unparsed_provider_key)
+    cut_off? = Process.delete(@unparsed_truncated_key) == true
     answered = Process.delete(@vision_answer_key)
+    note = Keyword.get(opts, :cache_store_as) || Process.delete(@cache_note_key)
 
-    case vision_rotation(result, provider, answered, conditions, opts) do
+    case vision_rotation(result, {provider, cut_off?}, answered, conditions, opts) do
       {:again, provider} when attempts_left > 0 ->
         {empty, kept} = set_aside(result, empty, kept)
-        opts = opts |> Keyword.put(:cache, false) |> ignore_provider(provider)
+        opts = opts |> retry_cache_opts(note) |> ignore_provider(provider)
         vision_rotating(call, opts, conditions, attempts_left - 1, empty, kept)
 
       _last ->
@@ -6312,16 +6503,43 @@ defmodule PhoenixKitAI do
     %{provider: provider, reasoning_tokens: tokens} =
       answered || %{provider: nil, reasoning_tokens: 0}
 
+    provider = route_from(provider, conditions)
+
     if ask_again?(retry_reason(false, tokens || 0, conditions, opts), provider),
       do: {:again, provider},
       else: :done
   end
 
-  defp vision_rotation(result, provider, _answered, conditions, opts) do
-    if ask_again?(retry_reason(empty_vision_answer?(result), 0, conditions, opts), provider),
+  # `cut_off?`: the unusable answer stopped at the output limit (noted by
+  # `log_unparsed_answer/5`: a blank `{:output_truncated, ""}` says so itself,
+  # a plain-text `:empty_response` does not).
+  defp vision_rotation(result, {provider, cut_off?}, _answered, conditions, opts) do
+    provider = route_from(provider, conditions)
+    cut_off? = cut_off? or match?({:error, {:output_truncated, _}}, result)
+    reason = retry_reason(empty_vision_answer?(result), 0, conditions, opts, cut_off?)
+
+    if ask_again?(reason, provider),
       do: {:again, provider},
-      else: :done
+      else: settled(reason)
   end
+
+  # The answer kept: noted when it is empty and was cut off, which asking
+  # again with the same limit would only repeat (`take_cut_off/0`; each
+  # attempt's gate clears the note).
+  defp settled(:empty_cut_off) do
+    Process.put(@cut_off_key, true)
+    :done
+  end
+
+  defp settled(_reason), do: :done
+
+  @doc false
+  # Whether the last `retry_on: [:empty]` call in this process settled on an
+  # empty answer cut off at the output limit, where nothing could route the
+  # retry elsewhere; clears it. The Automation nodes read it so a step does
+  # not ask the same again (and pay for it again).
+  @spec take_cut_off() :: boolean()
+  def take_cut_off, do: Process.delete(@cut_off_key) == true
 
   # A usable answer asked again for its reasoning: its cost joins
   # `take_unparsed_cost/0`'s sum (it is set aside, and paid) until it is the
@@ -6443,7 +6661,8 @@ defmodule PhoenixKitAI do
            }}
           | {:error, term()}
   def extract_text(endpoint_uuid, images, opts \\ []) do
-    {conditions, attempts, opts} = vision_retry_opts(opts)
+    {conditions, attempts, opts} = vision_retry_opts(opts, endpoint_uuid)
+    opts = vision_cache_accept(opts, conditions)
 
     with_fallback_models(endpoint_uuid, opts, fn opts ->
       vision_rotating(&do_extract_text(endpoint_uuid, images, &1), opts, conditions, attempts)
@@ -7371,6 +7590,7 @@ defmodule PhoenixKitAI do
     :ok = ProviderError.clear()
     :ok = OpenAICompatible.clear_billed_refusal()
     _ = PhoenixKitAI.Completion.take_timeouts()
+    Process.delete(@cut_off_key)
 
     with {:ok, endpoint} <- validate_endpoint(endpoint),
          :ok <- serves(endpoint, verb),
