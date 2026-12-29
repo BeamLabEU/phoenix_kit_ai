@@ -864,6 +864,8 @@ defmodule PhoenixKitAI.Experiments do
       |> Keyword.drop([:temperature, :max_tokens])
       |> words_with_pictures(%{"outputs" => ["text", "image"]}, endpoint)
 
+    _ = PhoenixKitAI.take_unparsed_cost()
+
     result =
       if images == [],
         do: PhoenixKitAI.generate_image(endpoint, prompt, opts),
@@ -883,8 +885,9 @@ defmodule PhoenixKitAI.Experiments do
         end
 
       # It chose to answer in words.
+      # Its row is written, unparsed (it was billed): the cost is the reply's.
       {:error, {:no_image_in_response, text}} when is_binary(text) and text != "" ->
-        {:ok, %{output: text}}
+        {:ok, %{output: text, cost: PhoenixKitAI.take_unparsed_cost()}}
 
       other ->
         other
@@ -944,6 +947,7 @@ defmodule PhoenixKitAI.Experiments do
 
         args ->
           base = %{output: words, request_uuid: row, model: response["model"]}
+          _ = PhoenixKitAI.take_unparsed_cost()
           {:ok, with_picture(base, draw_for(exp, r, endpoint, turns, media, call_opts, args))}
       end
     end
@@ -958,8 +962,18 @@ defmodule PhoenixKitAI.Experiments do
         picture_prompt: drawn.prompt
       })
 
-  defp with_picture(base, {:error, reason}),
-    do: Map.merge(base, %{output: base.output || "", picture_error: picture_error(reason)})
+  # A picture model that answered in words was billed (its row is unparsed,
+  # with its cost): that cost is the reply's too.
+  defp with_picture(base, {:error, reason}) do
+    base
+    |> Map.merge(%{output: base.output || "", picture_error: picture_error(reason)})
+    |> then(fn reply ->
+      case PhoenixKitAI.take_unparsed_cost() do
+        nil -> reply
+        cost -> Map.put(reply, :extra_cost, cost)
+      end
+    end)
+  end
 
   defp picture_call(response) do
     Enum.find_value(PhoenixKitAI.extract_tool_calls(response), fn

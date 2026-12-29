@@ -148,6 +148,7 @@ defmodule PhoenixKitAI do
   alias PhoenixKitAI.Money
   alias PhoenixKitAI.ProviderError
   alias PhoenixKitAI.Providers.BedrockConverse
+  alias PhoenixKitAI.Providers.OpenAICompatible
   alias PhoenixKitAI.Request
   alias PhoenixKitAI.Reservations
   alias PhoenixKitAI.Runs
@@ -2941,7 +2942,26 @@ defmodule PhoenixKitAI do
     # when the row is written — in `:async` mode by the writer process, which
     # the reservation is handed to (ending it at enqueue would leave the call
     # counted neither in flight nor in the journal for the whole queue delay).
-    write_or_queue(attrs, if(refused_attrs?(attrs), do: nil, else: :current))
+    attrs
+    |> put_timeouts()
+    |> write_or_queue(if(refused_attrs?(attrs), do: nil, else: :current))
+  end
+
+  # Attempts of this call that timed out (asked again under
+  # `retry: [retry_timeouts: true]`, or the last one): each may have been
+  # billed, at a cost nobody reported. Counted on the call's one row,
+  # `timed_out_attempts`.
+  defp put_timeouts(attrs) do
+    case PhoenixKitAI.Completion.take_timeouts() do
+      0 ->
+        attrs
+
+      n ->
+        Map.update(attrs, :metadata, %{timed_out_attempts: n}, fn
+          %{} = metadata -> Map.put(metadata, :timed_out_attempts, n)
+          _other -> %{timed_out_attempts: n}
+        end)
+    end
   end
 
   defp write_or_queue(attrs, reservation) do
@@ -3344,14 +3364,18 @@ defmodule PhoenixKitAI do
           {:ok, transcription_result(words, endpoint, :chat, audio, answer, logged)}
 
         {:error, {tag, _}} = error ->
-          log_transcription(
-            endpoint,
-            audio,
-            :chat,
-            Map.merge(answer, %{text: text, language: nil}),
-            unparsed_marks(tag),
-            trace
-          )
+          logged =
+            log_transcription(
+              endpoint,
+              audio,
+              :chat,
+              Map.merge(answer, %{text: text, language: nil}),
+              unparsed_marks(tag),
+              trace
+            )
+
+          # Billed, and unusable: counted as a vision answer of the kind is.
+          book_logged_unparsed(logged)
 
           error
       end
@@ -3870,6 +3894,17 @@ defmodule PhoenixKitAI do
   # per item; an error tuple has no room for the money it ran up.
   @spec take_unparsed_cost() :: Decimal.t() | nil
   def take_unparsed_cost, do: Process.delete(@unparsed_cost_key)
+
+  @doc false
+  # Adds a billed answer the caller could not use (a judgement whose scores
+  # did not read, say) to `take_unparsed_cost/0`'s sum.
+  @spec note_unparsed_cost(Decimal.t() | number() | nil) :: :ok
+  def note_unparsed_cost(cost) do
+    case PhoenixKitAI.Money.to_decimal(cost) do
+      {:ok, cost} -> book_unparsed(cost)
+      :error -> :ok
+    end
+  end
 
   # What was added to that sum since `before` (a value read earlier), or nil.
   defp unparsed_cost_since(before) do
@@ -4751,6 +4786,9 @@ defmodule PhoenixKitAI do
   end
 
   defp book_unparsed(_cost), do: :ok
+
+  defp book_logged_unparsed({:ok, %Request{cost: cost}}), do: book_unparsed(cost)
+  defp book_logged_unparsed(_logged), do: :ok
 
   defp unbook_unparsed(%Decimal{} = cost) do
     case Process.get(@unparsed_cost_key) do
@@ -7030,6 +7068,7 @@ defmodule PhoenixKitAI do
 
     metadata =
       base_metadata
+      |> maybe_put_byok(usage)
       |> maybe_add_content(:input, capture_content, fn -> prompt end)
       |> maybe_add_content(:response, capture_content, fn -> result[:text] end)
       |> Map.merge(cost_metadata)
@@ -7070,7 +7109,46 @@ defmodule PhoenixKitAI do
   defp image_op_cost(_type, _endpoint, _result, usage, _trace),
     do: {Money.round_cost(usage[:cost]), %{}}
 
-  defp log_failed_image_op_request(endpoint, type, prompt, images, reason, trace) do
+  # An image request answered in words only, over the chat transport: the
+  # call was billed, so it is logged as the vision path logs a billed answer
+  # it could not use (`log_unparsed_answer/5`): a row with its usage and
+  # cost, `unparsed: true`, and the cost in `take_unparsed_cost/0`'s sum.
+  # The verb still returns `{:error, {:no_image_in_response, text}}`.
+  defp log_failed_image_op_request(
+         endpoint,
+         type,
+         prompt,
+         images,
+         {:no_image_in_response, _text} = reason,
+         trace
+       ) do
+    case OpenAICompatible.take_billed_refusal() do
+      %{} = raw ->
+        logged =
+          log_image_op_request(
+            endpoint,
+            type,
+            prompt,
+            images,
+            raw,
+            %{unparsed: true, error_reason: "no_image_in_response"},
+            trace
+          )
+
+        with {:ok, %Request{cost: %Decimal{} = cost}} <- logged,
+             do: Process.put(@unparsed_cost_key, add_costs(Process.get(@unparsed_cost_key), cost))
+
+        logged
+
+      nil ->
+        log_image_op_failure(endpoint, type, prompt, images, reason, trace)
+    end
+  end
+
+  defp log_failed_image_op_request(endpoint, type, prompt, images, reason, trace),
+    do: log_image_op_failure(endpoint, type, prompt, images, reason, trace)
+
+  defp log_image_op_failure(endpoint, type, prompt, images, reason, trace) do
     capture_content = capture_request_content?(trace[:capture])
     prompt = to_string(prompt)
     emit_image_telemetry(type, endpoint, %{}, %{error: reason}, trace, images, [], :error)
@@ -7291,6 +7369,8 @@ defmodule PhoenixKitAI do
     # public) must not reach a refusal or failure row written here without an
     # HTTP request of its own (`PhoenixKitAI.ProviderError`).
     :ok = ProviderError.clear()
+    :ok = OpenAICompatible.clear_billed_refusal()
+    _ = PhoenixKitAI.Completion.take_timeouts()
 
     with {:ok, endpoint} <- validate_endpoint(endpoint),
          :ok <- serves(endpoint, verb),
@@ -7803,6 +7883,7 @@ defmodule PhoenixKitAI do
       |> maybe_put_answered_model(endpoint.model, response["model"])
       |> maybe_put_answered_provider(response)
       |> maybe_put_reasoning_tokens(response)
+      |> maybe_put_byok(usage)
 
     metadata =
       if capture_content do
@@ -7932,6 +8013,12 @@ defmodule PhoenixKitAI do
     do: Map.put(metadata, :content_redacted, true)
 
   defp provider_words(metadata, _words, _capture?), do: metadata
+
+  # An OpenRouter BYOK call: the row's cost is OpenRouter's fee plus the
+  # provider's charge (`Completion.extract_usage/1`); both parts are kept,
+  # and `upstream: nil` says the provider's charge was not reported.
+  defp maybe_put_byok(metadata, %{byok: %{} = byok}), do: Map.put(metadata, :byok, byok)
+  defp maybe_put_byok(metadata, _usage), do: metadata
 
   # The model the provider says answered, where it is not the one asked
   # for (a provider may route a request to another model;

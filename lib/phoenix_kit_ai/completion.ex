@@ -1135,7 +1135,7 @@ defmodule PhoenixKitAI.Completion do
       integer(usage["total_tokens"]) || sum(integer(input), integer(output))
     )
     |> maybe_add(:seconds, seconds(usage["seconds"] || usage["prompt_audio_seconds"]))
-    |> maybe_add(:cost, parse_cost(usage["cost"]))
+    |> maybe_add(:cost, reported_cost(usage))
   end
 
   defp transcription_usage(_usage), do: %{}
@@ -1413,8 +1413,9 @@ defmodule PhoenixKitAI.Completion do
       prompt_tokens: usage["prompt_tokens"] || usage["input_tokens"] || 0,
       completion_tokens: usage["completion_tokens"] || usage["output_tokens"] || 0,
       total_tokens: usage["total_tokens"] || 0,
-      cost: parse_cost(usage["cost"] || usage["total_cost"])
+      cost: reported_cost(usage)
     }
+    |> maybe_add(:byok, byok(usage))
   end
 
   def extract_usage(_response) do
@@ -1460,6 +1461,46 @@ defmodule PhoenixKitAI.Completion do
     do: provider
 
   def answered_provider(_response), do: nil
+
+  # What the call cost the site. On an OpenRouter BYOK call (the site's own
+  # provider key, `is_byok: true`) `cost` is only OpenRouter's fee, "the
+  # total amount charged to your account", and the provider bills the key
+  # for the inference itself: `cost_details.upstream_inference_cost`, "the
+  # actual cost charged by the upstream AI provider"
+  # (https://openrouter.ai/docs/use-cases/usage-accounting). Both are spent,
+  # so both are counted. Without `is_byok` the upstream figure is already in
+  # `cost` (OpenRouter's own example shows them equal) and is not added.
+  defp reported_cost(%{"is_byok" => true, "cost_details" => %{} = details} = usage) do
+    fee = parse_cost(usage["cost"] || usage["total_cost"])
+
+    case parse_cost(details["upstream_inference_cost"]) do
+      nil -> fee
+      upstream -> Decimal.add(fee || Decimal.new(0), upstream)
+    end
+  end
+
+  defp reported_cost(usage), do: parse_cost(usage["cost"] || usage["total_cost"])
+
+  # A BYOK call's two parts, for the row (`byok` in its metadata): OpenRouter's
+  # fee and the provider's charge. `upstream` nil when OpenRouter did not
+  # report it: the row's cost is then the fee alone, and says so.
+  defp byok(%{"is_byok" => true} = usage) do
+    upstream =
+      case usage["cost_details"] do
+        %{} = details -> parse_cost(details["upstream_inference_cost"])
+        _ -> nil
+      end
+
+    %{
+      fee: money_text(parse_cost(usage["cost"] || usage["total_cost"])),
+      upstream: money_text(upstream)
+    }
+  end
+
+  defp byok(_usage), do: nil
+
+  defp money_text(%Decimal{} = d), do: Decimal.to_string(d, :normal)
+  defp money_text(nil), do: nil
 
   # A cost the provider sent: a number (or a decimal string), never negative.
   defp parse_cost(cost) when is_number(cost) or is_binary(cost) do
@@ -2008,6 +2049,7 @@ defmodule PhoenixKitAI.Completion do
 
   defp post_with_retry(url, headers, body, opts, policy, attempt) do
     result = post_once(url, headers, body, opts)
+    if result == {:error, :timeout}, do: note_timeout()
 
     if policy && attempt < policy[:max_attempts] && retryable?(result, policy) do
       delay = retry_delay(policy, attempt, retry_after(result))
@@ -2058,6 +2100,20 @@ defmodule PhoenixKitAI.Completion do
   defp strip_retry_after(other), do: other
 
   @doc false
+  @timeouts_key {__MODULE__, :timed_out_attempts}
+
+  # A timed-out attempt writes no row of its own (one asked again under
+  # `retry_timeouts: true`), or only an error row at no cost (the last), yet
+  # the provider may have done, and billed, the work. How many attempts timed
+  # out goes on the call's row (`take_timeouts/0`), so the journal says the
+  # call may have cost more than its row; what they cost is not known.
+  defp note_timeout, do: Process.put(@timeouts_key, Process.get(@timeouts_key, 0) + 1)
+
+  @doc false
+  # The timed-out attempts since the last take (see `note_timeout/0`).
+  @spec take_timeouts() :: non_neg_integer()
+  def take_timeouts, do: Process.delete(@timeouts_key) || 0
+
   # Public for testing: the pause before retry number `attempt` (1-based).
   def retry_delay(policy, attempt, retry_after_s) do
     exp = policy[:base_delay] * Integer.pow(2, attempt - 1)
