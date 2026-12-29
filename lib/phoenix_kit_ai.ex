@@ -5514,7 +5514,7 @@ defmodule PhoenixKitAI do
         # The output cap above leaves no room to think: a reasoning endpoint
         # would spend it all reasoning and answer nothing, every call billed
         # and the query silently left untranslated.
-        |> reasoning_off_by_default()
+        |> reasoning_off_by_default(endpoint_uuid)
         |> Keyword.put_new(:source, "PhoenixKitAI.translate_query")
 
       endpoint_uuid |> complete(messages, call_opts) |> translation_answer(query)
@@ -5540,11 +5540,23 @@ defmodule PhoenixKitAI do
 
   # Reasoning off unless the caller says otherwise, with the endpoint's
   # stored effort and budget cleared too: `"enabled": false` beside
-  # `"effort": "high"` is a contradiction a provider may refuse.
-  defp reasoning_off_by_default(opts) do
-    if Keyword.has_key?(opts, :reasoning_enabled),
-      do: opts,
-      else: opts ++ [reasoning_enabled: false, reasoning_effort: nil, reasoning_max_tokens: nil]
+  # `"effort": "high"` is a contradiction a provider may refuse. Asked only of
+  # a provider that has such a switch: OpenAI, Mistral and xAI would be sent a
+  # `reasoning` object they do not know, and a refusal of it here is silent
+  # (the query comes back untranslated).
+  defp reasoning_off_by_default(opts, endpoint_uuid) do
+    with false <- Keyword.has_key?(opts, :reasoning_enabled),
+         {:ok, endpoint} <- resolve_endpoint(endpoint_uuid),
+         true <- reasoning_switch?(endpoint) do
+      opts ++ [reasoning_enabled: false, reasoning_effort: nil, reasoning_max_tokens: nil]
+    else
+      _ -> opts
+    end
+  end
+
+  defp reasoning_switch?(endpoint) do
+    Endpoint.openrouter?(endpoint) or Completion.anthropic?(endpoint) or
+      Completion.thinking_switch?(endpoint)
   end
 
   # "English", "en", and regional tags such as "en-US" / "en_GB".

@@ -117,6 +117,7 @@ defmodule PhoenixKitAI.Video do
     else
       {:error, :not_a_video} -> {:error, :not_a_video}
       {:error, :timeout} -> {:error, :timeout}
+      {:error, :ffmpeg_missing} -> {:error, :ffmpeg_missing}
       _ -> {:error, :not_a_video}
     end
   end
@@ -138,18 +139,24 @@ defmodule PhoenixKitAI.Video do
   defp frames(path, duration, opts) do
     n = opts[:frames] |> int(8) |> clamp(1, 32)
     width = opts[:width] |> int(640) |> clamp(64, 2048)
-    opts = Keyword.put_new(opts, :timeout, div(opts[:total_timeout] || 270_000, n + 2))
+    # One deadline for all of them, not an equal share each: the first frame
+    # to run out of time ends the video anyway, and a share of 32 is too short
+    # for one slow seek in a large one.
+    deadline = now_ms() + (opts[:total_timeout] || 270_000)
 
     0..(n - 1)
     |> Enum.reduce_while([], fn i, acc ->
       at = duration * (i + 0.5) / n
 
+      left = max(deadline - now_ms(), 0)
+      opts = Keyword.put(opts, :timeout, min(opts[:timeout] || left, left))
+
       case run(ffmpeg(), frame_args(path, at, width), opts) do
         {:ok, jpeg} when byte_size(jpeg) > 0 ->
           {:cont, ["data:image/jpeg;base64," <> Base.encode64(jpeg) | acc]}
 
-        {:error, :timeout} ->
-          {:halt, {:error, :timeout}}
+        {:error, reason} when reason in [:timeout, :ffmpeg_missing] ->
+          {:halt, {:error, reason}}
 
         # A frame past the picture's end (a seek that lands on nothing) is
         # left out rather than failing the video.
@@ -210,9 +217,12 @@ defmodule PhoenixKitAI.Video do
     case run(ffmpeg(), args, Keyword.put(opts, :timeout, opts[:audio_timeout] || 120_000)) do
       {:ok, mp3} when byte_size(mp3) > 0 -> {:ok, "data:audio/mpeg;base64," <> Base.encode64(mp3)}
       {:ok, _} -> {:ok, nil}
+      {:error, :ffmpeg_missing} -> {:error, :ffmpeg_missing}
       {:error, reason} -> {:error, {:audio_failed, reason}}
     end
   end
+
+  defp now_ms, do: System.monotonic_time(:millisecond)
 
   defp run(exe, args, opts) do
     timeout = opts[:timeout] || 60_000
