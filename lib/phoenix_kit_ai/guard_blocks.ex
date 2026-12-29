@@ -81,6 +81,16 @@ defmodule PhoenixKitAI.GuardBlocks do
   @spec private?(String.t()) :: boolean()
   def private?(group), do: Enum.any?(tasks_of(group), & &1.private)
 
+  @doc """
+  Whether `block`'s reason is private now: stored so when it was set, or its
+  group private since (a task of the group declared `private: true` later).
+  Its stored flag alone would show a reason the group now hides.
+  """
+  @spec private_block?(map()) :: boolean()
+  def private_block?(%{private: true}), do: true
+  def private_block?(%{block_group: group}) when is_binary(group), do: private?(group)
+  def private_block?(_block), do: false
+
   # ===========================================
   # THE CHECK
   # ===========================================
@@ -142,7 +152,7 @@ defmodule PhoenixKitAI.GuardBlocks do
         nil
 
       block ->
-        if Guard.reasons_visible?(viewer, block.private),
+        if Guard.reasons_visible?(viewer, private_block?(block)),
           do: block,
           else: %{block | reason: nil, lift_note: nil}
     end

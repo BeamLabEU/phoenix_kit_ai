@@ -340,6 +340,7 @@ defmodule PhoenixKitAI.Capabilities do
   end
 
   defp plain_kind(provider, base_url) do
+    provider = if is_binary(provider), do: Endpoint.base_provider(provider), else: provider
     host = host(base_url)
 
     if Enum.any?(@plain_catalogues, fn {key, plain_host} ->
@@ -366,8 +367,7 @@ defmodule PhoenixKitAI.Capabilities do
   defp default_base_url(provider) when is_binary(provider) do
     case Endpoint.default_base_url(provider) do
       url when is_binary(url) and url != "" -> normalize_base_url(url)
-      _ when provider == "anthropic" -> @anthropic_base_url
-      _ -> nil
+      _ -> if Endpoint.base_provider(provider) == "anthropic", do: @anthropic_base_url
     end
   end
 

@@ -18,7 +18,7 @@ defmodule PhoenixKitAI.OpenRouterClient do
   ## Usage Examples
 
       # Validate an API key
-      {:ok, %{credits: _}} = PhoenixKitAI.OpenRouterClient.validate_api_key("sk-or-v1-...")
+      {:ok, %{valid: true}} = PhoenixKitAI.OpenRouterClient.validate_api_key("sk-or-v1-...")
 
       # Fetch available models
       {:ok, models} = PhoenixKitAI.OpenRouterClient.fetch_models("sk-or-v1-...")
@@ -74,17 +74,7 @@ defmodule PhoenixKitAI.OpenRouterClient do
 
     case http_get(url, headers) do
       {:ok, %{status_code: 200, body: body}} ->
-        case Json.decode(body) do
-          {:ok, %{"data" => data}} when is_list(data) ->
-            Logger.debug("API key valid - found #{length(data)} models")
-            {:ok, %{valid: true, models_count: length(data)}}
-
-          {:ok, _data} ->
-            {:ok, %{valid: true}}
-
-          {:error, _} ->
-            {:error, :invalid_json_response}
-        end
+        valid_key_answer(body)
 
       {:ok, %{status_code: 401}} ->
         Logger.warning("OpenRouter 401 response during API key validation")
@@ -1165,6 +1155,13 @@ defmodule PhoenixKitAI.OpenRouterClient do
       # Discovery shares the saved endpoint's host policy with completions.
       # A redirect must not turn an allowed URL into an internal request.
       redirect: false,
+      # The body is read here as text: Req's own decoding turns an HTML 502
+      # sent as JSON into a decode error carrying the whole body.
+      decode_body: false,
+      # Req would retry the GET by itself, three times and honouring any
+      # Retry-After uncapped: the 15 s timeout above would become a minute
+      # or more on a dead host, longer on a 429.
+      retry: false,
       receive_timeout: @timeout,
       connect_options: [timeout: @timeout]
     ]
@@ -1172,7 +1169,7 @@ defmodule PhoenixKitAI.OpenRouterClient do
     # `:req_options` is empty in production. Tests opt in via
     # `Application.put_env(:phoenix_kit_ai, :req_options, plug: {Req.Test, Stub})`
     # to route through `Req.Test` stubs without external HTTP traffic.
-    opts = base_opts ++ Application.get_env(:phoenix_kit_ai, :req_options, [])
+    opts = Keyword.merge(base_opts, Application.get_env(:phoenix_kit_ai, :req_options, []))
 
     case Req.get(url, opts) do
       {:ok, %Req.Response{status: status, body: body}} ->
@@ -1199,8 +1196,36 @@ defmodule PhoenixKitAI.OpenRouterClient do
     end
   end
 
+  defp valid_key_answer(body) do
+    case Json.decode(body) do
+      {:ok, %{"data" => data}} when is_list(data) ->
+        Logger.debug("API key valid - found #{length(data)} models")
+        {:ok, %{valid: true, models_count: length(data)}}
+
+      # An error sent with a 200 (OpenRouter does) is no valid key.
+      {:ok, %{"error" => %{"code" => 401}}} ->
+        {:error, :invalid_api_key}
+
+      {:ok, %{"error" => error} = map}
+      when not is_nil(error) and not is_map_key(map, "data") ->
+        {:error, {:api_error, error_status(error)}}
+
+      {:ok, _data} ->
+        {:ok, %{valid: true}}
+
+      {:error, _} ->
+        {:error, :invalid_json_response}
+    end
+  end
+
+  defp error_status(%{"code" => code}) when is_integer(code) and code in 100..599, do: code
+  defp error_status(_error), do: 502
+
   defp normalize_models(models, model_type, kind) do
+    # A row that is not a model with an id (`null`, `{"name": …}`) would
+    # crash the reads below: it is left out.
     models
+    |> Enum.filter(&match?(%{"id" => id} when is_binary(id) and id != "", &1))
     |> Enum.map(&{&1, catalogue_capabilities(kind, &1)})
     |> Enum.filter(fn {model, caps} -> model_matches_type?(model, model_type, caps) end)
     |> Enum.map(fn {model, capabilities} ->

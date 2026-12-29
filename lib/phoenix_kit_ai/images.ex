@@ -1186,18 +1186,11 @@ defmodule PhoenixKitAI.Images do
       "Image 1 is the original photograph. Image 2 is an edited version of it; the requested edit was: #{intent}. " <>
         "Judge only image 2 against image 1."
 
+    # The options `describe/3` takes, so a provider pin or "reasoning off"
+    # reaches the comparison as it reaches a description.
     describe_opts =
       opts
-      |> Keyword.take([
-        :model,
-        :temperature,
-        :max_tokens,
-        :on_no_json,
-        :require_parameters,
-        :timeout,
-        :retry,
-        :concurrency
-      ])
+      |> Keyword.take([:model, :on_no_json | @vision_options])
       |> Keyword.merge(prompt: prompt, schema: @compare_schema, schema_name: "edit_check")
 
     case describe(endpoint, [before, after_image], describe_opts) do

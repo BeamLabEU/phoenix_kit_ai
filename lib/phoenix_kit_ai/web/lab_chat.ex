@@ -251,6 +251,10 @@ defmodule PhoenixKitAI.Web.LabChat do
       {:error, :busy} ->
         {:noreply, assign(socket, error: gettext("Wait for the answers to the last message."))}
 
+      {:error, :not_yours} ->
+        {:noreply,
+         assign(socket, error: gettext("Only the person who started this chat can continue it."))}
+
       {:error, _} ->
         {:noreply, assign(socket, error: gettext("The message could not be sent."))}
     end
@@ -258,7 +262,7 @@ defmodule PhoenixKitAI.Web.LabChat do
 
   def handle_event("save_title", %{"label" => label}, socket) when is_binary(label) do
     with %{} = chat <- socket.assigns.chat,
-         true <- Lab.may_see?(socket, chat),
+         true <- Lab.may_change?(socket, chat),
          {:ok, chat} <- Experiments.update_meta(chat, %{"label" => label}) do
       {:noreply, socket |> assign(chat: chat) |> Lab.load_history()}
     else
@@ -268,7 +272,7 @@ defmodule PhoenixKitAI.Web.LabChat do
 
   def handle_event("delete", _params, socket) do
     with %{} = chat <- socket.assigns.chat,
-         true <- Lab.may_see?(socket, chat),
+         true <- Lab.may_change?(socket, chat),
          :ok <- Experiments.delete(chat) do
       {:noreply,
        socket |> assign(chat: nil) |> Lab.load_history() |> push_patch(to: Lab.path(:chat))}
@@ -285,7 +289,7 @@ defmodule PhoenixKitAI.Web.LabChat do
     # (renamed in another tab), and every event of the form carries it.
     with true <- String.trim(label) != String.trim(socket.assigns.setup["label"] || ""),
          true <- String.trim(label) != String.trim(chat.label || ""),
-         true <- Lab.may_see?(socket, chat),
+         true <- Lab.may_change?(socket, chat),
          {:ok, chat} <- Experiments.update_meta(chat, %{"label" => label}) do
       socket |> assign(chat: chat) |> Lab.load_history()
     else
@@ -331,7 +335,7 @@ defmodule PhoenixKitAI.Web.LabChat do
   defp do_switch(socket, chat, r, picked, current, source, model) do
     with true <- picked != "",
          true <- picked != current or model != r.model,
-         true <- Lab.may_see?(socket, chat),
+         true <- Lab.may_change?(socket, chat),
          {:ok, chat} <- Experiments.switch_model(chat, source, model) do
       socket |> assign(chat: chat, switch_pending: nil) |> Lab.load_history()
     else
@@ -390,7 +394,11 @@ defmodule PhoenixKitAI.Web.LabChat do
   end
 
   # The first message starts the chat with the models and system prompt set.
-  defp ensure_chat(%{assigns: %{chat: %{} = chat}}), do: {:ok, chat}
+  # Only the chat's owner (or a manager) continues it: one who may only see
+  # it gets an error rather than turns written into someone else's chat.
+  defp ensure_chat(%{assigns: %{chat: %{} = chat}} = socket) do
+    if Lab.may_change?(socket, chat), do: {:ok, chat}, else: {:error, :not_yours}
+  end
 
   defp ensure_chat(socket) do
     a = socket.assigns
@@ -689,7 +697,7 @@ defmodule PhoenixKitAI.Web.LabChat do
                 endpoints={Lab.answering_endpoints(@endpoints)}
                 connections={@connections}
                 disabled={busy?(@chat)}
-                class="select select-xs select-bordered max-w-44"
+                class="select select-xs max-w-44"
               />
               <input
                 :if={!@switch_pending and not connection_target?(chat_target(@chat))}

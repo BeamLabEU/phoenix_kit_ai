@@ -453,7 +453,9 @@ defmodule PhoenixKitAI.Web.Experiments do
   end
 
   def handle_event("delete", %{"uuid" => uuid}, socket) do
-    with %{} = exp <- Lab.visible(socket, uuid), :ok <- Experiments.delete(exp) do
+    with %{} = exp <- Lab.visible(socket, uuid),
+         true <- Lab.may_change?(socket, exp),
+         :ok <- Experiments.delete(exp) do
       socket = Lab.load_history(socket)
 
       if socket.assigns.experiment && socket.assigns.experiment.uuid == uuid,
@@ -976,7 +978,7 @@ defmodule PhoenixKitAI.Web.Experiments do
   defp value_text(v), do: to_string(v)
 
   defp save_meta(socket, exp, label, note) do
-    if Lab.may_see?(socket, exp) and is_binary(label) and is_binary(note) do
+    if Lab.may_change?(socket, exp) and is_binary(label) and is_binary(note) do
       case Experiments.update_meta(exp, %{"label" => label, "note" => note}) do
         {:ok, exp} ->
           {:noreply, socket |> assign(experiment: exp) |> Lab.load_history()}
@@ -1068,10 +1070,12 @@ defmodule PhoenixKitAI.Web.Experiments do
 
             <label :if={@prompts != []} class="flex flex-col gap-1">
               <span class="text-xs opacity-70">{gettext("Start from a saved prompt")}</span>
-              <select name="f[prompt_uuid]" class="select select-sm select-bordered w-full max-w-md">
-                <option value="">{gettext("None (write your own)")}</option>
-                <option :for={p <- @prompts} value={p.uuid} selected={@form["prompt_uuid"] == p.uuid}>{p.name}</option>
-              </select>
+              <span class="select select-sm w-full max-w-md">
+                <select name="f[prompt_uuid]">
+                  <option value="">{gettext("None (write your own)")}</option>
+                  <option :for={p <- @prompts} value={p.uuid} selected={@form["prompt_uuid"] == p.uuid}>{p.name}</option>
+                </select>
+              </span>
             </label>
 
             <details class="collapse collapse-arrow bg-base-200/40 rounded-box" open={@form["system"] != ""}>

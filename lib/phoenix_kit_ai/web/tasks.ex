@@ -417,7 +417,7 @@ defmodule PhoenixKitAI.Web.Tasks do
         end),
       blocks:
         Enum.map(blocks, fn block ->
-          visible? = Guard.reasons_visible?(viewer, block.private)
+          visible? = Guard.reasons_visible?(viewer, GuardBlocks.private_block?(block))
 
           %{
             uuid: block.uuid,

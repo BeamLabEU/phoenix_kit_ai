@@ -122,8 +122,10 @@ defmodule PhoenixKitAI.CallCost do
     end
   end
 
-  defp price("manual", endpoint, _model, _input_tokens) do
-    case ManualPrice.get(endpoint) do
+  # The manual price names its model: it prices only that one, not the
+  # answer's other model (a snapshot, a fallback) before the table can.
+  defp price("manual", endpoint, model, _input_tokens) do
+    case ManualPrice.get(Map.put(endpoint, :model, model)) do
       nil -> nil
       pricing -> {:per_million, pricing}
     end

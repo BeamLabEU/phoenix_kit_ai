@@ -166,6 +166,18 @@ defmodule PhoenixKitAI.Providers.ElevenLabs do
   """
   @spec decode_speech(binary(), boolean()) ::
           {:ok, binary(), [map()] | nil} | {:error, :invalid_audio_response}
+  # A JSON error object sent with a 200 is not audio: kept as the clip, it
+  # would be logged, cached and played as noise.
+  def decode_speech("{" <> _ = body, false) do
+    case Json.decode(body) do
+      {:ok, %{} = answer} when is_map_key(answer, "detail") or is_map_key(answer, "error") ->
+        {:error, :invalid_audio_response}
+
+      _ ->
+        {:ok, body, nil}
+    end
+  end
+
   def decode_speech(body, false) when byte_size(body) > 0, do: {:ok, body, nil}
 
   def decode_speech(body, true) do

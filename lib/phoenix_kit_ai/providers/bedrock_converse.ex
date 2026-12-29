@@ -250,8 +250,12 @@ defmodule PhoenixKitAI.Providers.BedrockConverse do
   # A Converse answer in the chat-completions shape.
   @spec response(map(), String.t()) :: map()
   def response(%{} = answer, model) do
-    blocks = get_in(answer, ["output", "message", "content"]) || []
-    blocks = if is_list(blocks), do: blocks, else: []
+    # Matched, not `get_in`: a `message` that is not a map would raise.
+    blocks =
+      case answer do
+        %{"output" => %{"message" => %{"content" => blocks}}} when is_list(blocks) -> blocks
+        _ -> []
+      end
 
     message =
       %{"role" => "assistant", "content" => joined(blocks, &text_of/1)}

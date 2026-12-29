@@ -839,10 +839,7 @@
               <% end %>
 
               <%!-- Enable Thinking Checkbox --%>
-              <% reasoning_enabled =
-                @form.params["reasoning_enabled"] == "true" ||
-                  @form.params["reasoning_enabled"] == true ||
-                  (@endpoint && @endpoint.reasoning_enabled == true) %>
+              <% reasoning_enabled = flag_on?(@form, @endpoint, :reasoning_enabled) %>
 
               <div class="bg-base-200 rounded-lg p-4 mt-4">
                 <div class="fieldset">
@@ -901,11 +898,7 @@
                         </label>
                         <.checkbox
                           name="endpoint[reasoning_exclude]"
-                          checked={
-                            @form.params["reasoning_exclude"] == "true" ||
-                              @form.params["reasoning_exclude"] == true ||
-                              (@endpoint && @endpoint.reasoning_exclude == true)
-                          }
+                          checked={flag_on?(@form, @endpoint, :reasoning_exclude)}
                           label={gettext("Hide from response")}
                           class="checkbox-sm"
                         />

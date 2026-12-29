@@ -396,6 +396,11 @@ defmodule PhoenixKitAI.VisionBatch do
     Enum.map(group, &item_result(&1.id, :unparsed, nil, reason, nil))
   end
 
+  # The run's ceiling refused the group before any call: its items are
+  # skipped, as an ungrouped item refused so is (`to_item_result/2`).
+  defp group_results(group, {:error, {:run_budget_reached, _run}} = error, _opts),
+    do: Enum.map(group, &to_item_result(&1.id, error))
+
   defp group_results(group, {:error, reason}, _opts),
     do: Enum.map(group, &item_result(&1.id, :error, nil, reason, nil))
 

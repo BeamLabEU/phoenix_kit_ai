@@ -467,15 +467,17 @@ defmodule PhoenixKitAI.Prompt do
 
   def format_variables_for_display(_), do: ""
 
-  # Valid variable name: letter or underscore, followed by letters/digits/underscores.
-  # Matches common templating conventions and disallows leading digits.
-  @valid_variable_name ~r/^[a-zA-Z_][a-zA-Z0-9_]*$/
+  # Valid variable name: what `@variable_regex` substitutes — letters, digits
+  # and underscores. A rule stricter than the renderer's flagged
+  # `{{1st_name}}` as "sent as written" while it was substituted.
+  @valid_variable_name ~r/^\w+$/
 
   @doc """
   Checks if content has valid variable syntax.
 
-  A valid variable name starts with a letter or underscore and contains only
-  letters, digits, and underscores. Leading digits are not allowed.
+  A valid variable name contains only letters, digits, and underscores, as
+  rendering substitutes them; a `{{...}}` with anything else (a space, a
+  dash) is sent to the model as written.
 
   Returns `true` if all `{{...}}` patterns contain valid variable names,
   or if there are no variables.
@@ -492,7 +494,7 @@ defmodule PhoenixKitAI.Prompt do
       false
 
       iex> PhoenixKitAI.Prompt.valid_content?("Hello {{1st_name}}!")
-      false
+      true
   """
   def valid_content?(content) when is_binary(content) do
     # Find all {{...}} patterns including potentially invalid ones
@@ -585,7 +587,24 @@ defmodule PhoenixKitAI.Prompt do
   defp get_variable_value(variables, name, default) do
     case variable_value(variables, name) do
       nil -> default
-      value -> to_string(value)
+      value -> variable_text(value)
+    end
+  end
+
+  # A map or a tuple has no text form: it goes in as JSON (inspected if JSON
+  # cannot carry it), never as a `Protocol.UndefinedError` out of the call.
+  defp variable_text(value) when is_map(value) or is_tuple(value), do: structured_text(value)
+
+  defp variable_text(value) do
+    to_string(value)
+  rescue
+    _ in [Protocol.UndefinedError, ArgumentError] -> structured_text(value)
+  end
+
+  defp structured_text(value) do
+    case PhoenixKitAI.Json.encode(value) do
+      {:ok, json} -> json
+      {:error, _} -> inspect(value)
     end
   end
 

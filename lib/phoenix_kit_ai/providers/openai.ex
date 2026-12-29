@@ -32,12 +32,13 @@ defmodule PhoenixKitAI.Providers.OpenAI do
     with {:ok, files} <- files(refs),
          {:ok, mask} <- mask_file(options[:mask]) do
       form =
-        [{"model", OpenAICompatible.model(endpoint, options)}, {"prompt", prompt}] ++
-          Enum.map(files, fn {bytes, type} ->
-            {"image[]", {bytes, filename: "image.#{extension(type)}", content_type: type}}
-          end) ++
-          mask_field(mask) ++
-          option_fields(options, @edit_options)
+        ([{"model", OpenAICompatible.model(endpoint, options)}, {"prompt", prompt}] ++
+           Enum.map(files, fn {bytes, type} ->
+             {"image[]", {bytes, filename: "image.#{extension(type)}", content_type: type}}
+           end) ++
+           mask_field(mask) ++
+           option_fields(options, @edit_options))
+        |> with_provider_options(options)
 
       url = Completion.url(endpoint, "/images/edits")
       started = System.monotonic_time(:millisecond)
@@ -97,6 +98,27 @@ defmodule PhoenixKitAI.Providers.OpenAI do
   end
 
   defp put_size(options), do: options
+
+  # `provider_options` (`input_fidelity`, `moderation` …), as generation
+  # merges them: a scalar one replaces a field of the same name. The model,
+  # prompt and images are the call's own: the guard approved that model, so
+  # an option never swaps it. A value with no text form (a tuple) is left out.
+  @structural_fields ~w(model prompt image[] mask)
+
+  defp with_provider_options(form, %{provider_options: extra}) when is_map(extra) do
+    fields =
+      for {k, v} <- extra,
+          name = to_string(k),
+          name not in @structural_fields,
+          v not in [nil, ""],
+          is_binary(v) or is_number(v) or is_boolean(v) or is_atom(v),
+          do: {name, to_string(v)}
+
+    names = Enum.map(fields, &elem(&1, 0))
+    Enum.reject(form, fn {name, _} -> name in names end) ++ fields
+  end
+
+  defp with_provider_options(form, _options), do: form
 
   defp option_fields(options, keys) do
     for key <- keys,

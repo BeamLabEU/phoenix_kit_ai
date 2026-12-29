@@ -34,7 +34,7 @@ defmodule PhoenixKitAI.Tasks do
   ## Fitness
 
   `fitness/2` compares a task's hard needs (`:vision`, `:file_input`,
-  `:audio_input`, `:image_output`, `:tools`, `:json_schema`) with `PhoenixKitAI.Capabilities.for_endpoint/1` (the
+  `:audio_input`, `:video_input`, `:image_output`, `:tools`, `:json_schema`) with `PhoenixKitAI.Capabilities.for_endpoint/1` (the
   catalogue, the endpoint's declaration filling what it does not know):
   `:fit`, `{:unfit, missing}` when the model says no to something, or
   `{:unknown, unclear}` when nobody knows. `:json` is soft — the module falls
@@ -552,6 +552,18 @@ defmodule PhoenixKitAI.Tasks do
       :error
   end
 
+  # A need the module does not know (`:vison`) would leave the task with no
+  # requirement at all and an unfit model never refused: dropped, with a
+  # warning naming it.
+  defp known_needs(%TaskSpec{key: key, needs: needs}) do
+    {known, unknown} = needs |> List.wrap() |> Enum.split_with(&(&1 in TaskSpec.needs()))
+
+    if unknown != [],
+      do: Logger.warning("[PhoenixKitAI] task #{key} declares unknown needs #{inspect(unknown)}")
+
+    known
+  end
+
   defp valid_spec(entry, module) do
     case entry do
       %TaskSpec{key: key} = spec when is_binary(key) and key != "" ->
@@ -559,7 +571,7 @@ defmodule PhoenixKitAI.Tasks do
           %{
             spec
             | module: module,
-              needs: Enum.filter(List.wrap(spec.needs), &(&1 in TaskSpec.needs())),
+              needs: known_needs(spec),
               user_limits: spec.user_limits != false
           }
         ]

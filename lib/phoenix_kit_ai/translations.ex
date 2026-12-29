@@ -113,17 +113,32 @@ defmodule PhoenixKitAI.Translations do
   end
 
   @doc """
-  Configured AI endpoints as `[{uuid, name}]`, those of a speech-only provider
-  left out. Empty when unavailable.
+  Configured AI endpoints as `[{uuid, name}]`, those that cannot chat left
+  out (a speech-only provider, an embedding model): a translation asked of
+  one fails every time. Empty when unavailable.
   """
   @spec list_endpoints() :: [{String.t(), String.t()}]
   def list_endpoints do
     safe_ai(fn -> if PhoenixKitAI.enabled?(), do: endpoint_options(), else: [] end, [])
   end
 
+  # Every page: filtered after paging, a first page of embedding endpoints
+  # would leave nothing and turn translation off for the whole install.
   defp endpoint_options do
-    {endpoints, _} = PhoenixKitAI.list_endpoints(enabled: true)
-    for e <- endpoints, not Endpoint.speech_only?(e.provider), do: {e.uuid, e.name}
+    {endpoints, total} = PhoenixKitAI.list_endpoints(enabled: true, page_size: 200)
+
+    for e <- all_endpoints(2, total, endpoints),
+        Endpoint.kind(e) not in [:tts, :embedding],
+        do: {e.uuid, e.name}
+  end
+
+  defp all_endpoints(page, total, acc) do
+    {endpoints, _} = PhoenixKitAI.list_endpoints(enabled: true, page: page, page_size: 200)
+    acc = acc ++ endpoints
+
+    if endpoints == [] or length(acc) >= total,
+      do: acc,
+      else: all_endpoints(page + 1, total, acc)
   end
 
   @doc "Configured AI prompts as `[{uuid, name}]`. Empty when unavailable."
@@ -639,9 +654,11 @@ defmodule PhoenixKitAI.Translations do
   @doc """
   Enqueue one job per missing target language. `base_params` is
   `enqueue_params` minus `:target_lang`. Returns
-  `{:ok, %{enqueued, conflicts, errors, in_flight}}` — `in_flight` is the
-  langs a host should mark spinning (newly enqueued + conflicts; never the
-  errored ones, since no broadcast will arrive to clear them).
+  `{:ok, %{enqueued, conflicts, errors, in_flight, enqueued_langs}}` —
+  `in_flight` is the langs a host should mark spinning (newly enqueued +
+  conflicts; never the errored ones, since no broadcast will arrive to clear
+  them); `enqueued_langs` the ones this call started (a conflict is someone
+  else's job, whose result is not this caller's to apply).
   """
   @spec enqueue_all_missing(map(), [String.t()]) ::
           {:ok,
@@ -649,7 +666,8 @@ defmodule PhoenixKitAI.Translations do
              enqueued: non_neg_integer(),
              conflicts: non_neg_integer(),
              errors: [{String.t(), term()}],
-             in_flight: [String.t()]
+             in_flight: [String.t()],
+             enqueued_langs: [String.t()]
            }}
           | {:error, term()}
   def enqueue_all_missing(%{} = base_params, missing_langs) when is_list(missing_langs) do
@@ -669,7 +687,8 @@ defmodule PhoenixKitAI.Translations do
            enqueued: length(enqueued),
            conflicts: length(conflicts),
            errors: errors,
-           in_flight: enqueued ++ conflicts
+           in_flight: enqueued ++ conflicts,
+           enqueued_langs: enqueued
          }}
 
       {:error, _} = err ->
