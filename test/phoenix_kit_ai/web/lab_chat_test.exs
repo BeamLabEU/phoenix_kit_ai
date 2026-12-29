@@ -561,6 +561,61 @@ defmodule PhoenixKitAI.Web.LabChatTest do
            )
   end
 
+  test "Auto: a picture model that answers in words, not a picture, has its cost on the reply", %{
+    endpoint: e
+  } do
+    test_pid = self()
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      {:ok, raw, conn} = Plug.Conn.read_body(conn)
+      body = JSON.decode!(raw)
+      send(test_pid, {:asked, body})
+
+      message =
+        if body["modalities"] do
+          %{"role" => "assistant", "content" => "I would rather describe it: a red apple."}
+        else
+          %{
+            "role" => "assistant",
+            "content" => "",
+            "tool_calls" => [
+              %{
+                "id" => "call_1",
+                "type" => "function",
+                "function" => %{
+                  "name" => "make_picture",
+                  "arguments" => JSON.encode!(%{"prompt" => "A red apple"})
+                }
+              }
+            ]
+          }
+        end
+
+      Req.Test.json(conn, %{
+        "model" => body["model"],
+        "choices" => [%{"message" => message}],
+        "usage" => %{"prompt_tokens" => 3, "completion_tokens" => 2, "cost" => 0.01}
+      })
+    end)
+
+    {:ok, chat} =
+      Experiments.start_chat(%{
+        input: %{"reply" => "auto", "outputs" => ["text"]},
+        targets: [%{endpoint_uuid: e.uuid}]
+      })
+
+    {:ok, chat} = Experiments.send_turn(chat, %{"text" => "Please draw an apple"}, sync: true)
+    assert_receive {:asked, _chat_call}, 2_000
+    assert_receive {:asked, %{"modalities" => _}}, 2_000
+
+    [r] = chat.results
+    reply = Experiments.reply_to(r, 0)
+    assert reply["picture_error"] == "The model returned no image"
+    # The words were billed (the row is unparsed, with its cost): the chat
+    # call's cost and the picture model's are the reply's.
+    assert Decimal.equal?(Decimal.new(reply["cost"]), Decimal.new("0.02"))
+  end
+
   test "a reply can be a picture, with words, from the conversation so far", %{conn: conn} do
     e = fixture_endpoint(%{name: "Painter", provider: "openrouter", model: "g/image-model"})
     Application.put_env(:phoenix_kit_ai, :experiment_files, MarkupFiles)

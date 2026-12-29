@@ -570,6 +570,15 @@ defmodule PhoenixKitAI.TaskLimits do
   # ===========================================
 
   @doc """
+  Whether a call of `spec` is held to a task-wide limit (`:task` scope, any
+  unit or period): its calls are then admitted one at a time under the
+  task's lock (`PhoenixKitAI.Reservations.lock_all/2`), whoever makes them.
+  """
+  @spec task_limited?(TaskSpec.t() | nil) :: boolean()
+  def task_limited?(%TaskSpec{} = spec), do: effective(spec, nil).task != %{}
+  def task_limited?(_spec), do: false
+
+  @doc """
   Every limit in force for `spec` (and `user_uuid`) with what is used of it:
   the task's first, then the user's; month before day; money, requests,
   tokens.
@@ -585,6 +594,10 @@ defmodule PhoenixKitAI.TaskLimits do
       []
     else
       user_uuid = if limits.user != %{}, do: user_uuid
+      # In flight before the journal: a call whose row is written (and its
+      # reservation ended) between the two reads is counted twice for a
+      # moment, never not at all.
+      flights = Map.new(@scopes, &{&1, in_flight(&1, task_key, user_uuid)})
       usage = usage(task_key, user_uuid, now, limits.task != %{})
       keys = period_keys(now)
       windows = windows(now)
@@ -592,7 +605,7 @@ defmodule PhoenixKitAI.TaskLimits do
       for scope <- @scopes,
           used = usage[scope],
           used != nil,
-          flight = in_flight(scope, task_key, user_uuid),
+          flight = flights[scope],
           period <- [:month, :day],
           unit <- @units,
           limit = get_in(limits, [scope, unit, period]),

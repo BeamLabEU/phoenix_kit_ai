@@ -71,10 +71,12 @@ defmodule PhoenixKitAI.Web.Lab do
   """
   def may_change?(socket, exp) do
     actor = PhoenixKitWeb.Actor.uuid(socket)
-    # The page's scope, as `Access.can?/2` reads it: the Lab keeps no
-    # session reference for `Access.manage_scope/1` to rebuild from.
-    (actor != nil and exp.user_uuid == actor) or
-      PhoenixKitAI.Guard.may_manage?(socket.assigns[:phoenix_kit_current_scope])
+    # Another person's item: the right to manage AI as it is now, in the
+    # page's scope and the session's (`Access.may_manage?/1`), so a right
+    # taken away while the page is open stops the next write, not only once
+    # the scope-change notice arrives. Each Lab page keeps its session
+    # reference (`Access.assign_session/2` in its mount).
+    (actor != nil and exp.user_uuid == actor) or Access.may_manage?(socket)
   end
 
   @doc "The item by uuid when the person may see it, else nil."

@@ -97,7 +97,7 @@ defmodule PhoenixKitAI.Judging do
       prompt = judge_prompt(criteria, opts[:instructions], reasons?)
 
       with {:ok, answer} <- ask(endpoint, subject, prompt, schema, opts),
-           {:ok, scores} <- read_scores(answer.json, criteria) do
+           {:ok, scores} <- answer.json |> read_scores(criteria) |> paid(answer) do
         {:ok, Map.merge(totals(scores, criteria), answer_fields(answer, answer.json))}
       end
     end
@@ -122,7 +122,9 @@ defmodule PhoenixKitAI.Judging do
       prompt = classify_prompt(labels, multi?, opts[:instructions])
 
       with {:ok, answer} <- ask(endpoint, subject, prompt, schema, opts) do
-        read_labels(answer, labels, multi?, Keyword.get(opts, :min_confidence, 0))
+        answer
+        |> read_labels(labels, multi?, Keyword.get(opts, :min_confidence, 0))
+        |> paid(answer)
       end
     end
   end
@@ -473,6 +475,16 @@ defmodule PhoenixKitAI.Judging do
   defp label_entry(_), do: {nil, nil}
 
   # ── helpers ─────────────────────────────────────────────────────────
+
+  # A paid answer that did not read: its cost joins
+  # `PhoenixKitAI.take_unparsed_cost/0`'s sum, which a caller booking what a
+  # step cost reads (the error has no room for it).
+  defp paid({:error, _} = error, answer) do
+    PhoenixKitAI.note_unparsed_cost(answer[:cost])
+    error
+  end
+
+  defp paid(ok, _answer), do: ok
 
   defp get(map, key), do: Map.get(map, key) || Map.get(map, Atom.to_string(key))
 

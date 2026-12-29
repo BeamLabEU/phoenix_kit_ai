@@ -21,6 +21,8 @@ defmodule PhoenixKitAI.Providers.OpenAICompatible do
   alias PhoenixKitAI.{Completion, Endpoint, OpenRouterClient}
   alias PhoenixKitAI.Providers.HTTP
 
+  @billed_refusal_key {__MODULE__, :billed_refusal}
+
   @generation_options ~w(n response_format size quality style background output_format aspect_ratio resolution seed)a
 
   @impl true
@@ -242,9 +244,36 @@ defmodule PhoenixKitAI.Providers.OpenAICompatible do
          model: map["model"] || model
        }}
     else
-      [] -> {:error, {:no_image_in_response, text}}
-      {:error, _} = error -> error
+      [] ->
+        # Answered in words (a refusal, a question back): billed all the same.
+        # The error has no room for the usage, so it is noted for the verb's
+        # row (`take_billed_refusal/0`).
+        Process.put(@billed_refusal_key, %{
+          text: text,
+          usage: Completion.extract_usage(map),
+          latency_ms: latency_ms,
+          model: map["model"] || model
+        })
+
+        {:error, {:no_image_in_response, text}}
+
+      {:error, _} = error ->
+        error
     end
+  end
+
+  @doc false
+  # The usage of the last chat-image answer that came back with no image
+  # (`{:no_image_in_response, text}`), taken once: `%{text, usage,
+  # latency_ms, model}` or nil. Cleared at every verb's gate.
+  @spec take_billed_refusal() :: map() | nil
+  def take_billed_refusal, do: Process.delete(@billed_refusal_key)
+
+  @doc false
+  @spec clear_billed_refusal() :: :ok
+  def clear_billed_refusal do
+    Process.delete(@billed_refusal_key)
+    :ok
   end
 
   defp message_image_urls(message) do

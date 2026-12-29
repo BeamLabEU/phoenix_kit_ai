@@ -617,11 +617,11 @@ defmodule PhoenixKitAI.AutomationNodes do
                sampling ++
                opt(:prompt, blank(prompt)) ++ opt(:schema, schema) ++ fallbacks(s)
            ) do
-      with :ok <- fits_schema(r[:json], schema) do
+      with :ok <- paid(fits_schema(r[:json], schema), r[:cost]) do
         done(answer(r[:text], r[:json], r[:model], schema), r[:cost])
       end
     end
-    |> settle()
+    |> settle(ctx)
   end
 
   # The format's part of the request: a schema for JSON, an instruction
@@ -744,7 +744,7 @@ defmodule PhoenixKitAI.AutomationNodes do
         r.cost
       )
     end
-    |> settle()
+    |> settle(ctx)
   end
 
   def run_classify(_input, s, ctx) do
@@ -773,7 +773,7 @@ defmodule PhoenixKitAI.AutomationNodes do
         r.cost
       )
     end
-    |> settle()
+    |> settle(ctx)
   end
 
   def run_tags(_input, s, ctx) do
@@ -804,7 +804,7 @@ defmodule PhoenixKitAI.AutomationNodes do
                @retry_on ++
                reasoning(s) ++ sampling ++ [prompt: prompt, schema: schema] ++ fallbacks(s)
            ),
-         {:ok, raw} <- tag_list(r[:json]) do
+         {:ok, raw} <- paid(tag_list(r[:json]), r[:cost]) do
       tags =
         raw
         |> Enum.filter(&is_binary/1)
@@ -815,7 +815,7 @@ defmodule PhoenixKitAI.AutomationNodes do
 
       done(%{"tags" => tags, "model" => r[:model]}, r[:cost])
     end
-    |> settle()
+    |> settle(ctx)
   end
 
   defp tag_list(%{"tags" => tags}) when is_list(tags), do: {:ok, tags}
@@ -837,7 +837,7 @@ defmodule PhoenixKitAI.AutomationNodes do
            ) do
       done(%{"text" => r[:text], "language" => r[:language], "model" => r[:model]}, r[:cost])
     end
-    |> settle()
+    |> settle(ctx)
   end
 
   def run_chat(_input, s, ctx) do
@@ -865,7 +865,7 @@ defmodule PhoenixKitAI.AutomationNodes do
              ) ++
              reasoning(s) ++ sampling ++ fallbacks(s),
          {:ok, response} <- PhoenixKitAI.complete_trying(s["endpoint"], messages, opts),
-         :ok <- fits_schema(response["json"], schema) do
+         :ok <- paid(fits_schema(response["json"], schema), response_cost(response)) do
       text =
         case PhoenixKitAI.Completion.extract_content(response) do
           {:ok, t} -> t
@@ -874,7 +874,7 @@ defmodule PhoenixKitAI.AutomationNodes do
 
       done(answer(text, response["json"], response["model"], schema), response_cost(response))
     end
-    |> settle()
+    |> settle(ctx)
   end
 
   # The usage row's cost (priced whatever the provider reported), else the
@@ -906,7 +906,7 @@ defmodule PhoenixKitAI.AutomationNodes do
       _ ->
         with {:ok, text} <- one_text(s["text"]),
              {:ok, response} <- PhoenixKitAI.embed(s["endpoint"], text, opts),
-             {:ok, vector} <- one_vector(response) do
+             {:ok, vector} <- paid(one_vector(response), response_cost(response)) do
           done(
             %{
               "vector" => vector,
@@ -919,7 +919,7 @@ defmodule PhoenixKitAI.AutomationNodes do
           )
         end
     end
-    |> settle()
+    |> settle(ctx)
   end
 
   # Only when asked: a node saved before "Normalise vectors" existed has no
@@ -952,7 +952,7 @@ defmodule PhoenixKitAI.AutomationNodes do
 
   defp embed_each(endpoint, texts, opts) do
     with {:ok, response} <- PhoenixKitAI.embed_many(endpoint, texts, opts),
-         {:ok, _first} <- one_vector(response) do
+         {:ok, _first} <- paid(one_vector(response), response_cost(response)) do
       # Paired by the index the provider gave, not by position: a missing
       # vector leaves its text out instead of shifting the rest.
       pairs =
@@ -1032,7 +1032,7 @@ defmodule PhoenixKitAI.AutomationNodes do
          {:ok, frames, audio} <- keep_media(keep(s, ctx), r, ctx) do
       {:ok, %{"frames" => frames, "audio" => audio, "duration" => Float.round(r.duration, 2)}}
     end
-    |> settle()
+    |> settle(ctx)
   end
 
   defp video_timeout({:error, :timeout}), do: {:error, :video_timeout}
@@ -1161,7 +1161,7 @@ defmodule PhoenixKitAI.AutomationNodes do
            ) do
       done(%{"text" => r[:text], "language" => r[:language], "model" => r[:model]}, r[:cost])
     end
-    |> settle()
+    |> settle(ctx)
   end
 
   # The speech verb takes bytes or a data URL, not an address: a URL is
@@ -1504,6 +1504,51 @@ defmodule PhoenixKitAI.AutomationNodes do
     :budget_unmigrated,
     :task_limit_unmigrated
   ]
+
+  @failed_cost_key {__MODULE__, :failed_cost}
+
+  # A step that failed after it was billed (an answer that did not fit its
+  # schema, an empty answer asked again) still cost what it cost: when the
+  # run takes a failed step's cost (`ctx.error_cost`, the Automation engine
+  # says so), the error carries it, `{:error, reason, %{cost: cost}}`, so the
+  # run's total counts it. An engine that does not say so gets
+  # `{:error, reason}` as before.
+  defp settle(result, ctx) do
+    cut_off? = PhoenixKitAI.take_cut_off()
+
+    result
+    |> cut_off(cut_off?)
+    |> settle()
+    |> case do
+      {:error, reason} = error ->
+        cost = add_cost(Process.delete(@failed_cost_key), PhoenixKitAI.take_unparsed_cost())
+
+        if is_map(ctx) and Map.get(ctx, :error_cost) == true and positive_cost?(cost),
+          do: {:error, reason, %{cost: cost}},
+          else: error
+
+      other ->
+        other
+    end
+  end
+
+  # An empty answer cut off at the output limit, kept because no other host
+  # could take the retry: the same step asked again is cut off again.
+  defp cut_off({:error, :empty_response}, true), do: {:error, {:fatal, :output_truncated}}
+  defp cut_off(result, _cut_off?), do: result
+
+  defp positive_cost?(nil), do: false
+  defp positive_cost?(cost), do: Decimal.positive?(to_decimal(cost))
+
+  # A paid answer the step could not use: its cost is kept for the error
+  # (`settle/2`).
+  defp paid(:ok, _cost), do: :ok
+  defp paid({:ok, _} = ok, _cost), do: ok
+
+  defp paid(error, cost) do
+    if cost, do: Process.put(@failed_cost_key, add_cost(Process.get(@failed_cost_key), cost))
+    error
+  end
 
   defp settle({:error, {:fatal, _}} = e), do: e
 

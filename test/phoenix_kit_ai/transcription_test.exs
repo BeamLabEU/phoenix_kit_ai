@@ -260,7 +260,9 @@ defmodule PhoenixKitAI.TranscriptionTest do
       assert {:error, {:no_json_in_response, "Sure!" <> _}} =
                PhoenixKitAI.transcribe(ep.uuid, wav(0.2), model: "google/gemini-2.5-flash")
 
-      assert [%Request{status: "success", metadata: %{"unparsed" => true}}] = rows(ep)
+      assert [%Request{status: "success", metadata: %{"unparsed" => true}} = row] = rows(ep)
+      # Counted as a billed, unusable answer, as a vision one is.
+      assert Decimal.eq?(PhoenixKitAI.take_unparsed_cost(), row.cost)
     end
 
     test "a provider error is one error row without the audio" do

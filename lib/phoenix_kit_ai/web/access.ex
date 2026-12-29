@@ -73,6 +73,23 @@ defmodule PhoenixKitAI.Web.Access do
   def manage_scope(socket), do: scope_with(socket, &Guard.may_manage?/1)
 
   @doc """
+  Whether the session a page runs in may manage AI now, read from the
+  session alone (`assign_session/2`): for a nested LiveView that has no scope
+  of its own (the Lab's live call panel). `false` without a live session.
+  """
+  @spec session_may_manage?(Phoenix.LiveView.Socket.t()) :: boolean()
+  def session_may_manage?(socket) do
+    with {token_uuid, user_uuid} <- socket.assigns[:ai_session_ref],
+         {:ok, %Scope{} = scope} <- SessionRef.scope_for_session(token_uuid, user_uuid) do
+      Guard.may_manage?(scope)
+    else
+      _gone -> false
+    end
+  rescue
+    _db_error -> false
+  end
+
+  @doc """
   `manage_scope/1` for deciding AI reviews: `ai.review`, `ai.manage` or an
   Owner (`Guard.may_review?/1`), in both scopes.
   """

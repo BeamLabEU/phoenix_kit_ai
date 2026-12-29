@@ -24,7 +24,9 @@ defmodule PhoenixKitAI.RequestCache do
   row marked `cached: true` (attribution and the prompt link intact), so
   reports stay truthful — a hit does not count against a spend cap because
   it costs nothing. `[:phoenix_kit_ai, :cache, :hit | :miss | :refresh]`
-  fires per lookup. Only `{:ok, _}` results are stored; concurrent misses
+  fires per lookup. Only `{:ok, _}` results are stored, and only answers the
+  caller can use (a verb under `retry_on:` / `require_content:` says which,
+  `fetch/4`'s `:accept`); concurrent misses
   on the same key each call the provider (no single-flight).
 
   Entries live in a public ETS table owned by this process (reads and
@@ -107,7 +109,10 @@ defmodule PhoenixKitAI.RequestCache do
   is stored. `meta` is the telemetry metadata; its `:on_hit` entry, a
   one-arity function, runs on a hit with the stored value and is not
   emitted; when it returns `{:replace, value}`, that value is returned
-  instead of the stored one (the stored entry is unchanged).
+  instead of the stored one (the stored entry is unchanged). Its `:accept`
+  entry, a one-arity function, says whether a value is one the caller can
+  use: a value it rejects is not stored, and a stored one it rejects is a
+  miss (`fun` runs, and an answer it accepts takes the entry's place).
   """
   @spec fetch(key() | (-> key()), keyword(), (-> {:ok, term()} | {:error, term()}), map()) ::
           {:ok, term()} | {:error, term()}
@@ -121,7 +126,7 @@ defmodule PhoenixKitAI.RequestCache do
 
       {:refresh, ttl} ->
         emit(:refresh, meta)
-        store(resolve_key(key), ttl, fun.())
+        store(resolve_key(key), ttl, fun.(), meta)
     end
   end
 
@@ -200,7 +205,7 @@ defmodule PhoenixKitAI.RequestCache do
   def flags_table, do: @flags_table
 
   defp use_cached(key, ttl, fun, meta) do
-    case get(key) do
+    case get(key) |> usable(meta) do
       {:ok, value} ->
         emit(:hit, meta)
 
@@ -211,9 +216,21 @@ defmodule PhoenixKitAI.RequestCache do
 
       :miss ->
         emit(:miss, meta)
-        store(key, ttl, fun.())
+        store(key, ttl, fun.(), meta)
     end
   end
+
+  defp usable({:ok, value} = hit, meta), do: if(accepted?(value, meta), do: hit, else: :miss)
+  defp usable(:miss, _meta), do: :miss
+
+  defp accepted?(value, %{accept: accept}) when is_function(accept, 1), do: accept.(value) == true
+  defp accepted?(_value, _meta), do: true
+
+  @doc false
+  # Stores `result` under `key` when it is `{:ok, value}` the caller accepts
+  # (`meta.accept`): a retry storing its answer under the first attempt's key.
+  @spec store_result(key(), ttl(), term(), map()) :: term()
+  def store_result(key, ttl, result, meta), do: store(key, ttl, result, meta)
 
   # A hit must never fail because its bookkeeping did.
   defp run_on_hit(on_hit, value) when is_function(on_hit, 1) do
@@ -226,15 +243,19 @@ defmodule PhoenixKitAI.RequestCache do
 
   defp run_on_hit(_other, _value), do: :ok
 
-  defp store(key, ttl, {:ok, value} = ok) do
-    put(key, value, ttl)
+  defp store(key, ttl, {:ok, value} = ok, meta) do
+    if accepted?(value, meta), do: put(key, value, ttl)
     ok
   end
 
-  defp store(_key, _ttl, other), do: other
+  defp store(_key, _ttl, other, _meta), do: other
 
   defp emit(event, meta) do
-    :telemetry.execute([:phoenix_kit_ai, :cache, event], %{count: 1}, Map.delete(meta, :on_hit))
+    :telemetry.execute(
+      [:phoenix_kit_ai, :cache, event],
+      %{count: 1},
+      Map.drop(meta, [:on_hit, :accept])
+    )
   rescue
     _ -> :ok
   end

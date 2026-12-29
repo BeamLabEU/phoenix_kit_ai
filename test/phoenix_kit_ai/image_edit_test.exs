@@ -289,17 +289,30 @@ defmodule PhoenixKitAI.ImageEditTest do
       assert [%{metadata: %{"response" => ^text}}] = logged_requests()
     end
 
-    test "prose-only answers surface as no_image_in_response with the prose, and log an error" do
-      stub_capturing(200, chat_payload(%{"content" => "I can't modify photos of people."}))
+    test "prose-only answers surface as no_image_in_response with the prose, and log the billed call" do
+      stub_capturing(
+        200,
+        chat_payload(%{"content" => "I can't modify photos of people."}, %{
+          "prompt_tokens" => 1290,
+          "completion_tokens" => 12,
+          "cost" => 0.004
+        })
+      )
+
       ep = endpoint_fixture()
 
       assert {:error, {:no_image_in_response, "I can't modify photos of people."}} =
                PhoenixKitAI.edit_image(ep.uuid, "Restyle", inputs(), transport: :chat)
 
+      # Billed like any answer: its usage and cost are on the row, which is
+      # marked as an answer that could not be used (as a vision answer is).
       assert [req] = logged_requests()
-      assert req.status == "error"
-      assert req.error_message == "The model returned no image"
-      assert req.metadata["error_reason"] =~ "no_image_in_response"
+      assert req.status == "success"
+      assert Decimal.eq?(req.cost, "0.004")
+      assert req.input_tokens == 1290
+      assert req.metadata["unparsed"] == true
+      assert req.metadata["error_reason"] == "no_image_in_response"
+      assert Decimal.eq?(PhoenixKitAI.take_unparsed_cost(), "0.004")
     end
 
     test "providers without a dedicated adapter use the chat path with neither modalities nor usage.include" do
