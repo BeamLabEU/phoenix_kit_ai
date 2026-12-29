@@ -64,10 +64,6 @@ defmodule PhoenixKitAI.Web.LabLive do
   defp panel_for(socket, uuid),
     do: assign(socket, own_item: nil, panel_id: "live-talk-" <> (uuid || "new"))
 
-  @doc false
-  # Like the chat page: recompute the gate and drop what is no longer allowed
-  # — the open conversation (its words and audio) stays rendered otherwise,
-  # and the panel keeps writing to it.
   # The panel read its right to change the call at mount: a lost (or
   # gained) right mounts it again, under another id.
   defp recheck_change(socket, item) do
@@ -83,6 +79,10 @@ defmodule PhoenixKitAI.Web.LabLive do
         )
   end
 
+  @doc false
+  # Like the chat page: recompute the gate and drop what is no longer allowed
+  # — the open conversation (its words and audio) stays rendered otherwise,
+  # and the panel keeps writing to it.
   def phoenix_kit_scope_changed(socket) do
     socket = Lab.load_history(socket)
 

@@ -591,10 +591,10 @@ defmodule PhoenixKitAI.Prompt do
     end
   end
 
-  # A map or a tuple has no text form: it goes in as JSON (inspected if JSON
-  # cannot carry it), never as a `Protocol.UndefinedError` out of the call.
-  defp variable_text(value) when is_map(value) or is_tuple(value), do: structured_text(value)
-
+  # A value with a text form of its own is that text (a `Decimal`, a date: a
+  # struct is a map too, and as JSON it would arrive in quotes). A plain map
+  # or a tuple has none: it goes in as JSON (inspected if JSON cannot carry
+  # it), never as a `Protocol.UndefinedError` out of the call.
   defp variable_text(value) do
     to_string(value)
   rescue

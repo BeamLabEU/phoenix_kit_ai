@@ -348,6 +348,12 @@ defmodule PhoenixKitAI.TranslateWorker do
       if last_attempt?,
         do: {:error, {:adapter_error, {:exception, MessageShape.describe(e)}}},
         else: reraise(e, __STACKTRACE__)
+  catch
+    # An exit (a query's or a GenServer's timeout) or a throw, the same way.
+    kind, reason ->
+      if last_attempt?,
+        do: {:error, {:adapter_error, {:exception, caught(kind, reason)}}},
+        else: :erlang.raise(kind, reason, __STACKTRACE__)
   end
 
   defp last_attempt?(%Oban.Job{attempt: attempt, max_attempts: max})
@@ -520,6 +526,7 @@ defmodule PhoenixKitAI.TranslateWorker do
   defp classify_ai_detail({:api_error, status}) when is_integer(status), do: "api_error_#{status}"
   defp classify_ai_detail({:connection_error, _reason}), do: "connection_error"
   defp classify_ai_detail({:exit, _reason}), do: "exit"
+  defp classify_ai_detail({:output_truncated, _text}), do: "output_truncated"
 
   # The refusals made before any HTTP (`PhoenixKitAI.Guard`, `TaskLimits`,
   # `Budget`): the tag only, never the scope, the unit or the missing needs.
@@ -580,7 +587,7 @@ defmodule PhoenixKitAI.TranslateWorker do
   def retryable?({:ai_error, {:api_error, 429}}), do: true
 
   def retryable?({:ai_error, {:api_error, status}})
-      when status in [500, 502, 503, 504, 522, 524, 529],
+      when status in [500, 502, 503, 504, 520, 521, 522, 523, 524, 529],
       do: true
 
   # §9.5 — insurance, not a fix: §2 of the translation-control design doc

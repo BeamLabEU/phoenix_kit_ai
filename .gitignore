@@ -21,3 +21,6 @@ phoenix_kit_ai-*.tar
 
 # Ignore log files
 *.log
+
+# Directories of `@tag :tmp_dir` tests.
+/tmp/

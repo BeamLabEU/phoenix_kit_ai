@@ -29,7 +29,15 @@ defmodule PhoenixKitAI.CallCost do
   provider's own cost.
   """
 
-  alias PhoenixKitAI.{AnthropicPricing, Capabilities, Completion, Endpoint, ManualPrice, Money}
+  alias PhoenixKitAI.{
+    AnthropicPricing,
+    Capabilities,
+    Completion,
+    Endpoint,
+    ManualPrice,
+    Money,
+    Request
+  }
 
   @sources ["catalogue", "manual", "table"]
 
@@ -122,12 +130,16 @@ defmodule PhoenixKitAI.CallCost do
     end
   end
 
-  # The manual price names its model: it prices only that one, not the
-  # answer's other model (a snapshot, a fallback) before the table can.
+  # The manual price names its model: it prices that one, not another model
+  # that answered (a fallback) before the table can. A dated snapshot of it is
+  # the same model (`Request.other_model/2`): Anthropic answers an alias with
+  # one, and the table would otherwise win over the operator's own price.
   defp price("manual", endpoint, model, _input_tokens) do
-    case ManualPrice.get(Map.put(endpoint, :model, model)) do
-      nil -> nil
-      pricing -> {:per_million, pricing}
+    with nil <- Request.other_model(Map.get(endpoint, :model), model),
+         %{} = pricing <- ManualPrice.get(endpoint) do
+      {:per_million, pricing}
+    else
+      _ -> nil
     end
   end
 
