@@ -8,14 +8,18 @@ defmodule PhoenixKitAI.Reservations do
   over many items) and a limit is passed by what they cost together.
 
   The call gate (`authorize/5` in `PhoenixKitAI`) checks and reserves in one
-  step, one at a time per person (`lock/2`: per user, per visitor's
-  `subject_key`, else per endpoint), so two calls of one person cannot both
-  pass on the same spend. A reservation is the call's expected cost
+  step, one at a time per person (per user, per visitor's `subject_key`,
+  else per endpoint) and per shared cap or limit the call is held to (the
+  site-wide and per-endpoint caps while set, a task-wide limit, a run's
+  `run_budget:`; `lock_all/2`), so two calls cannot both pass on the same
+  spend. A reservation is the call's expected cost
   (`estimate/3`: the typical cost of the model's recent calls of that kind,
   else its price for a typical call), one request, and its typical tokens,
-  under the keys it counts toward (`keys/3`). It ends when the call's row is
-  written (`release_current/0`, from the usage-row writer), when the
-  calling process ends, or after `@ttl_ms` at the latest.
+  under the keys it counts toward (`keys/4`, plus `{:run, tag}` for a call
+  tagged with a run). It ends when the call's row is written
+  (`release_current/0`, from the usage-row writer), when the verb returns
+  without one (`scoped/1`: it raised, or wrote no row), when the calling
+  process ends, or after `@ttl_ms` at the latest.
 
   Per node, like `PhoenixKitAI.Limiter`: in a cluster each node counts its
   own calls in flight. Without the process (a host not starting the
@@ -39,6 +43,7 @@ defmodule PhoenixKitAI.Reservations do
   # "No priced call yet" is kept briefly, and forgotten when one is written.
   @no_estimate_ttl_ms 60_000
   @stack :phoenix_kit_ai_reservation_stack
+  @held :phoenix_kit_ai_reservation_locks_held
 
   # ── reserving ──────────────────────────────────────────────────────
 
@@ -48,6 +53,56 @@ defmodule PhoenixKitAI.Reservations do
   """
   @spec lock(term(), (-> result)) :: result when result: var
   def lock(key, fun), do: :global.trans({{__MODULE__, key}, self()}, fun, [node()])
+
+  @doc """
+  Runs `fun` while holding every lock `keys_fun` names, taken in term order
+  so two calls never wait on each other: a person's lock and the locks of
+  the shared caps and limits the call is held to (`PhoenixKitAI.Budget.shared_lock_keys/1`,
+  a task's, a run's). The keys are asked again under the locks, and a key
+  that appeared meanwhile (a cap set between the two reads) is taken too
+  before `fun` runs. A lock the process already holds (an admission inside
+  an admission) is not taken again: these locks do not count.
+  """
+  @spec lock_all((-> [term()]), (-> result)) :: result when result: var
+  def lock_all(keys_fun, fun), do: lock_round(keys_fun, MapSet.new(keys_fun.()), fun)
+
+  # A key can appear only when a setting changes, so a second round is rare.
+  # The set only grows, and a call has a handful of possible keys (its
+  # person, `:all`, its endpoint, its task, its run), so the rounds end, and
+  # `fun` never runs without a lock the call is held to.
+  defp lock_round(keys_fun, keys, fun) do
+    keys
+    |> Enum.sort()
+    |> hold(fn ->
+      needed = MapSet.new(keys_fun.())
+
+      if MapSet.subset?(needed, keys),
+        do: {:done, fun.()},
+        else: {:more, needed}
+    end)
+    |> case do
+      {:more, needed} -> lock_round(keys_fun, MapSet.union(keys, needed), fun)
+      {:done, result} -> result
+    end
+  end
+
+  defp hold([], fun), do: fun.()
+
+  defp hold([key | rest], fun) do
+    held = Process.get(@held, MapSet.new())
+
+    if MapSet.member?(held, key) do
+      hold(rest, fun)
+    else
+      Process.put(@held, MapSet.put(held, key))
+
+      try do
+        __MODULE__.lock(key, fn -> hold(rest, fun) end)
+      after
+        Process.put(@held, MapSet.delete(Process.get(@held, MapSet.new()), key))
+      end
+    end
+  end
 
   @doc """
   Reserves `amount` (dollars) and `tokens` under `keys` for the calling
@@ -91,6 +146,32 @@ defmodule PhoenixKitAI.Reservations do
       [] ->
         :ok
     end
+  end
+
+  @doc """
+  Runs `fun` (a verb's body) and then ends every reservation it left on the
+  calling process's stack: one whose row was never written because the body
+  raised, exited or threw (rescued by a long-lived caller, a LiveView say)
+  would otherwise count for `@ttl_ms`. Reservations taken before `fun` (an
+  outer call's) are kept; the paths that end a reservation themselves
+  (`release_current/0`, `take_current/0`) have already taken theirs off.
+  """
+  @spec scoped((-> result)) :: result when result: var
+  def scoped(fun) do
+    depth = length(Process.get(@stack, []))
+
+    try do
+      fun.()
+    after
+      release_above(depth)
+    end
+  end
+
+  defp release_above(depth) do
+    stack = Process.get(@stack, [])
+    {left, kept} = Enum.split(stack, max(length(stack) - depth, 0))
+    if left != [], do: Process.put(@stack, kept)
+    Enum.each(left, &release/1)
   end
 
   @doc """

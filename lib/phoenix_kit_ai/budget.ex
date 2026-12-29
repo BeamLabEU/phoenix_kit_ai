@@ -64,9 +64,11 @@ defmodule PhoenixKitAI.Budget do
   daily windows are rolling, not a calendar day: spend from 23:00 still
   counts at 09:00. The check reads the usage table plus the calls let through
   and not yet written to it (`PhoenixKitAI.Reservations`, an estimate, on
-  this node); callers checked under different locks (two people against the
-  site-wide cap) can still both pass before either reserves, and an
-  estimate can fall short of the real cost. It also fails
+  this node). Calls held to the same cap are admitted one at a time: one
+  person's under the person's lock, and everyone's under the cap's own lock
+  while a site-wide or per-endpoint cap is set (`shared_lock_keys/1`), so
+  two people cannot both pass on the same spend. An estimate can still fall
+  short of the real cost, and each node counts its own calls. It also fails
   open — a database error reads as zero spend and no cap (for the monthly cap,
   as the last good sum) — because the module would otherwise refuse everything
   on a blip. A warning names the exception, once per outage per scope per node.
@@ -221,14 +223,16 @@ defmodule PhoenixKitAI.Budget do
         scope not in @user_scopes or who != nil,
         # A model asked straight through a connection has no endpoint to cap.
         scope != :endpoint or endpoint.uuid != nil do
-      spent = add_in_flight(spent(scope, endpoint, who, limit, now), scope, endpoint, who)
+      # What is in flight is read before the journal: a call whose row is
+      # written (and its reservation ended) between the two reads is then
+      # counted twice for a moment, never not at all.
+      flight = PhoenixKitAI.Reservations.in_flight(flight_key(scope, endpoint, who))
+      spent = add_in_flight(spent(scope, endpoint, who, limit, now), scope, flight)
       %{scope: scope, spent: spent, limit: limit, remaining: subtract(limit, spent)}
     end
   end
 
-  defp add_in_flight(spent, scope, endpoint, who) do
-    flight = PhoenixKitAI.Reservations.in_flight(flight_key(scope, endpoint, who))
-
+  defp add_in_flight(spent, scope, flight) do
     case {scope, spent} do
       {:user_calls, n} when is_integer(n) -> n + flight.requests
       {_, %Decimal{} = d} -> Decimal.add(d, flight.money)
@@ -264,6 +268,22 @@ defmodule PhoenixKitAI.Budget do
       {:user, user} -> {:who, user}
       {:subject, subject} -> {:who, subject}
     end
+  end
+
+  @doc """
+  The locks beside the person's (`lock_key/2`) that a call on `endpoint` is
+  admitted under (`PhoenixKitAI.Reservations.lock_all/2`): `:all` while a
+  site-wide cap (daily or monthly) is set, `{:endpoint, uuid}` while the
+  per-endpoint cap is. Two people checked against the same shared cap then
+  take the same lock, so they cannot both pass on the same spend; with no
+  shared cap set, calls of different people are admitted side by side.
+  """
+  @spec shared_lock_keys(Endpoint.t()) :: [term()]
+  def shared_lock_keys(%Endpoint{uuid: uuid}) do
+    limits = limits()
+
+    if(positive?(limits[:global]) or positive?(limits[:global_month]), do: [:all], else: []) ++
+      if(uuid != nil and positive?(limits[:endpoint]), do: [{:endpoint, uuid}], else: [])
   end
 
   # Whom the per-user scopes count: a PhoenixKit user, else the call's

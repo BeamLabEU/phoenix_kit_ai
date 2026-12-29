@@ -37,11 +37,15 @@ defmodule PhoenixKitAI.Runs do
           end
       end
 
-  `ceiling/3` answers the same question without a call (`remaining`,
-  `reached?`), for a job that wants to stop before it starts a page. Like the
-  caps it reads the journal before the call, so calls running at the same
-  time overshoot by what they cost, and with `request_log_mode: :async` the
-  last few rows may not be counted yet. `vision_batch/3` stops on it as on
+  The check before a call also counts the run's calls let through and not
+  yet in the journal (`PhoenixKitAI.Reservations`, their expected cost, on
+  this node), and the run's calls are admitted one at a time, so calls
+  started in parallel do not all pass on the same spend; an estimate can
+  still fall short of a call's real cost. `ceiling/3` answers the question
+  without a call (`remaining`, `reached?`), for a job that wants to stop
+  before it starts a page; it reads the journal alone, so with
+  `request_log_mode: :async` the last few rows may not be counted yet.
+  `vision_batch/3` stops on it as on
   its own `budget:` (`stopped: :run_budget`).
   `{:error, :run_budget_without_run}` for a `run_budget:` without a usable
   `run:`, `{:error, {:invalid_run_budget, reason}}` for an amount that is not
@@ -160,15 +164,27 @@ defmodule PhoenixKitAI.Runs do
         :ok
 
       budget ->
+        # In flight before the journal: a call whose row is written (and
+        # its reservation ended) between the two reads is counted twice for
+        # a moment, never not at all.
         with {:ok, tag} <- ceiling_run(opts[:run]),
+             flight = PhoenixKitAI.Reservations.in_flight({:run, tag}).money,
              {:ok, status} <- ceiling_of(tag, budget, since(opts)) do
-          reached(status)
+          status |> with_in_flight(flight) |> reached()
         else
           # A journal that cannot be read: open, like the spend caps.
           {:error, :journal_unavailable} -> :ok
           {:error, _reason} = error -> error
         end
     end
+  end
+
+  # The run's calls let through and not yet in the journal count too
+  # (`PhoenixKitAI.Reservations`, their expected cost, on this node): calls
+  # started in parallel cannot all pass on the same spend.
+  defp with_in_flight(%{spent: spent, ceiling: ceiling} = status, flight) do
+    spent = Decimal.add(spent, flight)
+    %{status | spent: spent, reached?: Decimal.compare(spent, ceiling) != :lt}
   end
 
   defp reached(%{reached?: true, run: tag}), do: {:error, {:run_budget_reached, tag}}

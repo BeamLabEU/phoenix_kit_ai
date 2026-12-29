@@ -4844,6 +4844,10 @@ defmodule PhoenixKitAI do
   defp require_content(result, _required), do: result
 
   defp do_complete(endpoint_uuid, messages, opts) do
+    Reservations.scoped(fn -> do_complete_reserved(endpoint_uuid, messages, opts) end)
+  end
+
+  defp do_complete_reserved(endpoint_uuid, messages, opts) do
     opts = call_model_opts(opts)
 
     with {:ok, endpoint} <- resolve_endpoint(endpoint_uuid),
@@ -5176,6 +5180,10 @@ defmodule PhoenixKitAI do
   @spec embed(String.t() | Endpoint.t(), embed_input() | [embed_input()], keyword()) ::
           {:ok, map()} | {:error, term()}
   def embed(endpoint_uuid, input, opts \\ []) do
+    Reservations.scoped(fn -> embed_reserved(endpoint_uuid, input, opts) end)
+  end
+
+  defp embed_reserved(endpoint_uuid, input, opts) do
     # `models:` is an OpenRouter chat option; an embedding never sends it
     opts = opts |> call_model_opts() |> Keyword.delete(:models)
 
@@ -5687,6 +5695,10 @@ defmodule PhoenixKitAI do
            }}
           | {:error, term()}
   def speak(endpoint_uuid, text, opts \\ []) when is_binary(text) do
+    Reservations.scoped(fn -> speak_reserved(endpoint_uuid, text, opts) end)
+  end
+
+  defp speak_reserved(endpoint_uuid, text, opts) do
     with :ok <- if(blank_text?(text), do: {:error, :empty_input}, else: :ok),
          {:ok, endpoint} <- resolve_endpoint(endpoint_uuid),
          {:ok, admission} <- authorize(endpoint, opts, :speak, []) do
@@ -5805,6 +5817,10 @@ defmodule PhoenixKitAI do
            }}
           | {:error, term()}
   def transcribe(endpoint_uuid, audio, opts \\ []) do
+    Reservations.scoped(fn -> transcribe_reserved(endpoint_uuid, audio, opts) end)
+  end
+
+  defp transcribe_reserved(endpoint_uuid, audio, opts) do
     opts =
       opts |> call_model_opts() |> Keyword.delete(:models) |> Keyword.put_new(:temperature, 0)
 
@@ -5872,6 +5888,10 @@ defmodule PhoenixKitAI do
            %{images: [%{url: String.t() | nil, data: binary() | nil}], text: String.t() | nil}}
           | {:error, term()}
   def generate_image(endpoint_uuid, prompt, opts \\ []) when is_binary(prompt) do
+    Reservations.scoped(fn -> generate_image_reserved(endpoint_uuid, prompt, opts) end)
+  end
+
+  defp generate_image_reserved(endpoint_uuid, prompt, opts) do
     opts = call_model_opts(opts)
 
     with {:ok, endpoint} <- resolve_endpoint(endpoint_uuid),
@@ -5931,6 +5951,10 @@ defmodule PhoenixKitAI do
           | {:error, term()}
   def edit_image(endpoint_uuid, prompt, images, opts \\ [])
       when is_binary(prompt) and is_list(images) do
+    Reservations.scoped(fn -> edit_image_reserved(endpoint_uuid, prompt, images, opts) end)
+  end
+
+  defp edit_image_reserved(endpoint_uuid, prompt, images, opts) do
     opts = call_model_opts(opts)
 
     with {:ok, endpoint} <- resolve_endpoint(endpoint_uuid),
@@ -6017,6 +6041,10 @@ defmodule PhoenixKitAI do
         ) ::
           {:ok, map()} | {:error, term()}
   def process_image(endpoint_uuid, images, operations, opts \\ []) when is_list(images) do
+    Reservations.scoped(fn -> process_image_reserved(endpoint_uuid, images, operations, opts) end)
+  end
+
+  defp process_image_reserved(endpoint_uuid, images, operations, opts) do
     opts = call_model_opts(opts)
 
     with {:ok, endpoint} <- resolve_endpoint(endpoint_uuid),
@@ -6295,6 +6323,10 @@ defmodule PhoenixKitAI do
   defp empty_vision_answer?(_result), do: false
 
   defp do_describe_image(endpoint_uuid, images, opts) do
+    Reservations.scoped(fn -> do_describe_image_reserved(endpoint_uuid, images, opts) end)
+  end
+
+  defp do_describe_image_reserved(endpoint_uuid, images, opts) do
     images = List.wrap(images)
 
     with {:ok, endpoint} <- resolve_endpoint(endpoint_uuid),
@@ -6381,6 +6413,10 @@ defmodule PhoenixKitAI do
   end
 
   defp do_extract_text(endpoint_uuid, images, opts) do
+    Reservations.scoped(fn -> do_extract_text_reserved(endpoint_uuid, images, opts) end)
+  end
+
+  defp do_extract_text_reserved(endpoint_uuid, images, opts) do
     images = List.wrap(images)
 
     with {:ok, endpoint} <- resolve_endpoint(endpoint_uuid),
@@ -6446,6 +6482,12 @@ defmodule PhoenixKitAI do
       )
 
   defp do_compare_images(endpoint_uuid, before, after_image, opts) do
+    Reservations.scoped(fn ->
+      do_compare_images_reserved(endpoint_uuid, before, after_image, opts)
+    end)
+  end
+
+  defp do_compare_images_reserved(endpoint_uuid, before, after_image, opts) do
     with {:ok, endpoint} <- resolve_endpoint(endpoint_uuid),
          {:ok, admission} <-
            authorize(endpoint, opts, :compare_images, Guard.implied_needs(:compare_images, opts)) do
@@ -7275,19 +7317,33 @@ defmodule PhoenixKitAI do
     do:
       if(Endpoint.speech_only?(endpoint.provider), do: {:error, :speech_only_provider}, else: :ok)
 
-  # The checks and the reservation are one step per person: two calls of
-  # one person cannot both pass on the same spend.
+  # The checks and the reservation are one step per person, and per shared
+  # cap or limit the call is held to: two calls of one person, or of two
+  # people under the same site-wide, endpoint, task or run limit, cannot both
+  # pass on the same spend. Calls under no shared limit stay side by side;
+  # a run's calls take the run's lock (any of them can be held to its
+  # ceiling, and each reserves under the run).
   defp admit_and_reserve(false, endpoint, opts, _verb, implied),
     do: admit(endpoint, opts, implied, false)
 
   defp admit_and_reserve(true, endpoint, opts, verb, implied) do
-    Reservations.lock(Budget.lock_key(endpoint, opts), fn ->
+    person = Budget.lock_key(endpoint, opts)
+
+    Reservations.lock_all(fn -> [person | shared_lock_keys(endpoint, opts)] end, fn ->
       with {:ok, admission} <- admit(endpoint, opts, implied, true),
            :ok <- spend_rules(endpoint, opts, verb, implied) do
         reserve(endpoint, opts, verb)
         {:ok, admission}
       end
     end)
+  end
+
+  defp shared_lock_keys(endpoint, opts) do
+    task = Tasks.for_call(opts[:task])
+
+    Budget.shared_lock_keys(endpoint) ++
+      if(TaskLimits.task_limited?(task), do: [{:task, task.key}], else: []) ++
+      run_key(opts)
   end
 
   # What the call is expected to cost, held until its row is written
@@ -7298,7 +7354,17 @@ defmodule PhoenixKitAI do
 
     endpoint
     |> Reservations.keys(Budget.who(opts), task && task.key, TaskLimits.user_uuid_of(opts))
+    |> Kernel.++(run_key(opts))
     |> Reservations.reserve(amount, tokens)
+  end
+
+  # A call tagged with a run counts toward that run's ceiling while in flight
+  # (`Runs.check_ceiling/1`).
+  defp run_key(opts) do
+    case Guard.run_tag(opts[:run]) do
+      nil -> []
+      tag -> [{:run, tag}]
+    end
   end
 
   # After the module's own checks: a call the site cannot price is refused
