@@ -26,7 +26,7 @@ defmodule PhoenixKitAI.Web.Lab do
   import PhoenixKitWeb.Components.Core.Icon, only: [icon: 1]
 
   alias PhoenixKit.Utils.Routes
-  alias PhoenixKitAI.{Capabilities, Endpoint, Experiments}
+  alias PhoenixKitAI.{Capabilities, Endpoint, Experiments, Transcription}
   alias PhoenixKitAI.Web.Access
 
   # ── addresses ────────────────────────────────────────────────────────
@@ -542,6 +542,27 @@ defmodule PhoenixKitAI.Web.Lab do
 
   def picture_choices(_endpoint), do: []
 
+  @doc """
+  The models of an endpoint's connection that can write speech down: the
+  ones whose catalogue says they hear audio, and speech-to-text models
+  (`Experiments.hears/2`).
+  """
+  def hearing_choices(%Endpoint{} = endpoint) do
+    hearing =
+      endpoint
+      |> Capabilities.resolved_base_url()
+      |> Capabilities.catalogue()
+      |> Enum.filter(fn {id, caps} ->
+        Map.get(caps, :audio_input) == :yes or
+          Transcription.transport(endpoint, model: id) == :transcriptions
+      end)
+      |> MapSet.new(fn {id, _} -> id end)
+
+    Enum.filter(model_choices(endpoint), fn {id, _} -> id in hearing end)
+  end
+
+  def hearing_choices(_endpoint), do: []
+
   defp choice_label(id, %Capabilities{name: name} = caps) do
     base = if is_binary(name) and name != "", do: name, else: id
 
@@ -570,17 +591,25 @@ defmodule PhoenixKitAI.Web.Lab do
     doc: "Bumped when the catalogue changed, to draw the lists again."
   )
 
+  attr(:hearing, :boolean,
+    default: false,
+    doc: "List only the models that can write speech down (a transcript)."
+  )
+
   @doc "One list of models per endpoint and per connection, for the pickers' `list=`."
   def model_lists(assigns) do
     ~H"""
     <datalist :for={e <- redraw(@endpoints, @rev)} id={"lab-models-" <> e.uuid} data-rev={@rev}>
-      <option :for={{id, label} <- model_choices(e)} value={id}>{label}</option>
+      <option :for={{id, label} <- choices(e, @hearing)} value={id}>{label}</option>
     </datalist>
     <datalist :for={c <- redraw(@connections, @rev)} id={"lab-models-c-" <> c.uuid} data-rev={@rev}>
-      <option :for={{id, label} <- model_choices(Experiments.connection_endpoint(c.uuid, nil))} value={id}>{label}</option>
+      <option :for={{id, label} <- choices(Experiments.connection_endpoint(c.uuid, nil), @hearing)} value={id}>{label}</option>
     </datalist>
     """
   end
+
+  defp choices(endpoint, true), do: hearing_choices(endpoint)
+  defp choices(endpoint, _all), do: model_choices(endpoint)
 
   # The lists depend on the catalogue too: naming `rev` makes a refresh
   # redraw them (change tracking sees only the assigns an expression names).
@@ -660,10 +689,16 @@ defmodule PhoenixKitAI.Web.Lab do
   attr(:connections, :list, default: [])
   attr(:disabled, :boolean, default: false)
 
+  attr(:hearing, :boolean,
+    default: false,
+    doc: "Offer only the endpoints whose model can write speech down (a transcript)."
+  )
+
   @doc """
   One model of a run or chat: the endpoint first (its own model is the
   default), then optionally another model on the same connection, picked
-  from its catalogue or typed.
+  from its catalogue or typed. For a transcript (`hearing`), the endpoints
+  whose model is known not to hear are left out (the row's own stays).
   """
   def model_row(assigns) do
     conn_uuid = assigns.target["connection_uuid"]
@@ -689,7 +724,7 @@ defmodule PhoenixKitAI.Web.Lab do
 
     ~H"""
     <div class="flex flex-wrap gap-2 items-center flex-1 min-w-0">
-      <.source_select name={@name <> "[source]"} value={@value} endpoints={answering_endpoints(@endpoints)} connections={@connections}
+      <.source_select name={@name <> "[source]"} value={@value} endpoints={row_endpoints(@endpoints, @hearing, @value)} connections={@connections}
         disabled={@disabled} class="select select-sm w-56" />
       <.model_input
         :if={@connection?}
@@ -1003,6 +1038,16 @@ defmodule PhoenixKitAI.Web.Lab do
   @doc "Those of the endpoints that can answer: a speech-only provider's only read aloud."
   def answering_endpoints(endpoints),
     do: Enum.reject(endpoints, &PhoenixKitAI.Endpoint.speech_only?(&1.provider))
+
+  # For a transcript: the endpoints whose model may hear, and the row's own.
+  defp row_endpoints(endpoints, true, value),
+    do:
+      Enum.filter(
+        answering_endpoints(endpoints),
+        &(&1.uuid == value or Experiments.hears(&1, nil) != :no)
+      )
+
+  defp row_endpoints(endpoints, _all, _value), do: answering_endpoints(endpoints)
 
   defp speech_only?(%{provider: provider}), do: PhoenixKitAI.Endpoint.speech_only?(provider)
   defp speech_only?(_endpoint), do: false

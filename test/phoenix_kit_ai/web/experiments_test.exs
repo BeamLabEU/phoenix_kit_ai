@@ -298,6 +298,7 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
         do: assert(has_element?(view, "#experiment-answer-as button[phx-value-output=#{out}]"))
 
     assert has_element?(view, "button[phx-value-output=text][aria-pressed=true]")
+    assert has_element?(view, "button[phx-value-output=transcript][aria-pressed=false]")
     refute has_element?(view, "button[phx-value-mode=transcript]")
 
     # All three at once.
@@ -364,20 +365,217 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
     assert render(view) =~ "Not spoken: No credits"
   end
 
-  test "an older transcript run reopens with its own format", %{conn: conn, endpoint: e} do
-    {:ok, exp} =
-      Experiments.run(
-        %{
-          input: %{"message" => "names", "mode" => "transcript", "language" => "et"},
-          targets: [%{endpoint_uuid: e.uuid}]
-        },
-        sync: true,
-        call: fn _e, _r, _m -> {:ok, %{output: "tere"}} end
+  describe "Transcript" do
+    defmodule AudioFiles do
+      @moduledoc false
+      # A short PCM WAV for every audio attachment.
+      @wav <<"RIFF", 36 + 3200::little-32, "WAVE", "fmt ", 16::little-32, 1::little-16,
+             1::little-16, 16_000::little-32, 32_000::little-32, 2::little-16, 16::little-16,
+             "data", 3200::little-32, :binary.copy(<<7>>, 3200)::binary>>
+
+      def read(%{"content_type" => "audio/" <> _}), do: {:ok, @wav, "audio/wav"}
+      def read(_attachment), do: {:ok, "png", "image/png"}
+      def store_bytes(_bytes, _name, _type, _user), do: {:error, :not_here}
+    end
+
+    setup do
+      PhoenixKitAI.enable_system()
+      PhoenixKitAI.RequestCache.clear()
+      Application.put_env(:phoenix_kit_ai, :experiment_files, AudioFiles)
+
+      Application.put_env(:phoenix_kit_ai, :req_options,
+        plug: {Req.Test, __MODULE__},
+        retry: false
       )
 
-    {:ok, view, _} = live(conn, "/en/admin/ai/lab/#{exp.uuid}")
-    assert has_element?(view, "button[phx-value-mode=transcript][aria-pressed=true]")
-    assert has_element?(view, "input[name='f[language]'][value=et]")
+      on_exit(fn ->
+        Application.delete_env(:phoenix_kit_ai, :experiment_files)
+        Application.delete_env(:phoenix_kit_ai, :req_options)
+      end)
+
+      :ok
+    end
+
+    defp clip(name),
+      do: %{
+        "file_uuid" => UUIDv7.generate(),
+        "name" => name,
+        "content_type" => "audio/wav",
+        "kind" => "audio",
+        "bytes" => 3244
+      }
+
+    # Answers come from a task: wait until the run is done.
+    defp settled(uuid, tries \\ 50) do
+      case Experiments.get(uuid) do
+        %{status: "done"} = exp ->
+          exp
+
+        _ when tries > 0 ->
+          Process.sleep(40)
+          settled(uuid, tries - 1)
+
+        exp ->
+          exp
+      end
+    end
+
+    test "each model writes down every audio file; kept, costed and logged under the Lab", %{
+      conn: conn
+    } do
+      test_pid = self()
+
+      # A model that hears, through chat: each call is one file.
+      Req.Test.stub(__MODULE__, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        body = JSON.decode!(raw)
+        send(test_pid, {:asked, conn.request_path, body["model"], raw})
+        n = System.unique_integer([:positive])
+
+        Req.Test.json(conn, %{
+          "model" => body["model"],
+          "choices" => [
+            %{
+              "message" => %{
+                "role" => "assistant",
+                "content" => ~s({"text": "#{body["model"]} heard #{n}", "language": "et"})
+              }
+            }
+          ],
+          "usage" => %{"prompt_tokens" => 10, "completion_tokens" => 5, "cost" => 0.0001}
+        })
+      end)
+
+      a = fixture_endpoint(%{name: "Hears A", model: "google/gemini-2.5-flash"})
+      b = fixture_endpoint(%{name: "Hears B", model: "openai/gpt-4o-audio-preview"})
+
+      {:ok, view, _} = live(conn, "/en/admin/ai/lab")
+
+      view |> element("button[phx-value-output=transcript]") |> render_click()
+      assert has_element?(view, "button[phx-value-output=transcript][aria-pressed=true]")
+      assert has_element?(view, "button[phx-value-output=text][aria-pressed=false]")
+      assert has_element?(view, "#experiment-answer-transcript input[name='f[language]']")
+      assert has_element?(view, "#experiment-answer-transcript select[name='f[transport]']")
+      refute has_element?(view, "#experiment-answer-text")
+
+      # Two audio files from the library (what storing them sends the page).
+      send(view.pid, {:stored, 0, {:ok, clip("order.wav")}})
+      send(view.pid, {:stored, 0, {:ok, clip("names.wav")}})
+      assert render(view) =~ "names.wav"
+
+      view |> element("button", "Add a model") |> render_click()
+
+      view
+      |> form("#experiment-form", %{
+        "f" => %{
+          "message" => "Names: Kärt, Tõnu",
+          "language" => "et",
+          "transport" => "chat"
+        },
+        "t" => %{"0" => %{"source" => a.uuid}, "1" => %{"source" => b.uuid}}
+      })
+      |> render_submit()
+
+      [exp | _] = Experiments.list()
+      assert %{"mode" => "transcript", "language" => "et", "transport" => "chat"} = exp.input
+      exp = settled(exp.uuid)
+
+      assert [ra, rb] = exp.results
+
+      for {r, model} <- [{ra, a.model}, {rb, b.model}] do
+        assert r.status == "ok"
+        assert r.output =~ "— order.wav —\n#{model} heard"
+        assert r.output =~ "— names.wav —\n#{model} heard"
+        assert [%{"name" => "order.wav"}, %{"name" => "names.wav"}] = r.output_json["files"]
+        # Both files' calls are counted.
+        assert Decimal.equal?(r.cost, Decimal.new("0.0002"))
+      end
+
+      # One call per file and model, each with the audio and the instructions.
+      for _ <- 1..4 do
+        assert_received {:asked, "/api/v1/chat/completions", _model, raw}
+        assert raw =~ "input_audio"
+        assert raw =~ "Kärt"
+      end
+
+      # Logged as the Lab's calls, under its task.
+      rows = TestRepo.all(PhoenixKitAI.Request)
+      assert length(rows) == 4
+      assert Enum.all?(rows, &(&1.request_type == "transcription"))
+      assert Enum.all?(rows, &(&1.metadata["task"] == "ai.playground"))
+
+      # Each model's text in its column, and in the history.
+      html = render(view)
+      assert html =~ "#{a.model} heard"
+      assert html =~ "#{b.model} heard"
+      assert has_element?(view, "#lab-item-#{exp.uuid}")
+    end
+
+    test "an older transcript run reopens as a transcript, its answer shown", %{
+      conn: conn,
+      endpoint: e
+    } do
+      # Saved before the outputs were a set: the mode alone, no "outputs".
+      {:ok, exp} =
+        Experiments.run(
+          %{
+            input: %{"message" => "names", "mode" => "transcript", "language" => "et"},
+            attachments: [clip("old.wav")],
+            targets: [%{endpoint_uuid: e.uuid}]
+          },
+          sync: true,
+          call: fn _e, _r, _m -> {:ok, %{output: "tere", json: %{"language" => "et"}}} end
+        )
+
+      {:ok, view, _} = live(conn, "/en/admin/ai/lab/#{exp.uuid}")
+      assert has_element?(view, "button[phx-value-output=transcript][aria-pressed=true]")
+      assert has_element?(view, "button[phx-value-output=text][aria-pressed=false]")
+      assert has_element?(view, "input[name='f[language]'][value=et]")
+      assert has_element?(view, "#experiment-results", "tere")
+    end
+
+    test "only the models that can write speech down are offered", %{conn: conn} do
+      deaf =
+        fixture_endpoint(%{
+          name: "Deaf",
+          model: "x/deaf",
+          provider_settings: %{"capabilities" => %{"model" => "x/deaf", "audio_input" => "no"}}
+        })
+
+      whisper = fixture_endpoint(%{name: "Whisper", provider: "openai", model: "whisper-1"})
+
+      {:ok, view, _} = live(conn, "/en/admin/ai/lab")
+      assert has_element?(view, "select[name='t[0][source]'] option", "Deaf")
+
+      view |> element("button[phx-value-output=transcript]") |> render_click()
+      refute has_element?(view, "select[name='t[0][source]'] option[value='#{deaf.uuid}']")
+      assert has_element?(view, "select[name='t[0][source]'] option[value='#{whisper.uuid}']")
+
+      # Back to text: every endpoint again.
+      view |> element("button[phx-value-output=text]") |> render_click()
+      assert has_element?(view, "button[phx-value-output=text][aria-pressed=true]")
+      assert has_element?(view, "select[name='t[0][source]'] option[value='#{deaf.uuid}']")
+    end
+
+    test "a transcript without an audio file says so, and nothing is sent", %{
+      conn: conn,
+      endpoint: e
+    } do
+      Req.Test.stub(__MODULE__, fn _conn -> flunk("no call expected") end)
+      {:ok, view, _} = live(conn, "/en/admin/ai/lab")
+      view |> element("button[phx-value-output=transcript]") |> render_click()
+
+      html =
+        view
+        |> form("#experiment-form", %{
+          "f" => %{"message" => "names"},
+          "t" => %{"0" => %{"source" => e.uuid}}
+        })
+        |> render_submit()
+
+      assert html =~ "Add an audio file to write down"
+      assert Experiments.list() == []
+    end
   end
 
   test "a spoken answer shows a player", %{conn: conn, endpoint: e} do
