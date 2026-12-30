@@ -130,7 +130,9 @@ defmodule PhoenixKitAI.Experiments do
   def delete(e, opts \\ [])
 
   def delete(%Experiment{} = e, opts) do
-    uuids = if opts[:files] == true, do: file_uuids(preload(e)), else: []
+    # Read again: a page's copy can be older than the files (a live call's
+    # page holds the item as it was when the call began).
+    uuids = if opts[:files] == true, do: file_uuids(get(e.uuid) || preload(e)), else: []
 
     with {:ok, _} <- repo().delete(e, stale_error_field: :uuid) do
       broadcast(e.uuid)
@@ -139,10 +141,11 @@ defmodule PhoenixKitAI.Experiments do
   end
 
   @doc """
-  Deletes a person's own runs and chats made more than `days` days ago,
-  starred ones kept: what the Lab's "Clean up" does, when someone clicks it
-  (nothing is ever deleted by itself). `files: true` also trashes the files
-  no other item uses, as `delete/2`. `{:ok, %{deleted: n, trashed: m}}`.
+  Deletes a person's own runs and chats last changed more than `days` days
+  ago, starred ones kept: what the Lab's "Clean up" does, when someone
+  clicks it (nothing is ever deleted by itself). An old chat that got a
+  message since is not old. `files: true` also trashes the files no other
+  item uses, as `delete/2`. `{:ok, %{deleted: n, trashed: m}}`.
   """
   def delete_older(user_uuid, days, opts \\ [])
 
@@ -152,15 +155,18 @@ defmodule PhoenixKitAI.Experiments do
 
     old =
       from(e in Experiment,
-        where: e.user_uuid == ^user_uuid and not e.starred and e.inserted_at < ^cutoff
+        where: e.user_uuid == ^user_uuid and not e.starred,
+        where: e.inserted_at < ^cutoff and e.updated_at < ^cutoff
       )
-      |> repo().all()
-      |> repo().preload(:results)
 
-    uuids = if opts[:files] == true, do: Enum.flat_map(old, &file_uuids/1), else: []
-    ids = Enum.map(old, & &1.uuid)
+    uuids =
+      if opts[:files] == true,
+        do: old |> repo().all() |> repo().preload(:results) |> Enum.flat_map(&file_uuids/1),
+        else: []
 
-    {deleted, _} = repo().delete_all(from(e in Experiment, where: e.uuid in ^ids))
+    # The same conditions again, not the uuids just read: an item starred or
+    # continued meanwhile stays, and so do its files (`trash_unused/1`).
+    {deleted, ids} = repo().delete_all(from(e in old, select: e.uuid))
     Enum.each(ids, &broadcast/1)
 
     {:ok, %{deleted: deleted, trashed: trash_unused(Enum.uniq(uuids))}}
@@ -168,7 +174,10 @@ defmodule PhoenixKitAI.Experiments do
 
   def delete_older(_user_uuid, _days, _opts), do: {:ok, %{deleted: 0, trashed: 0}}
 
-  @doc "Every library file an item uses: its attachments, its chat's and its answers'."
+  @doc """
+  Every library file an item uses: its attachments, its chat's and its
+  answers', and the original of an image marked up before it was sent.
+  """
   def file_uuids(%Experiment{} = e) do
     results = if is_list(e.results), do: Enum.map(e.results, & &1.output_json), else: []
 
@@ -178,11 +187,7 @@ defmodule PhoenixKitAI.Experiments do
   end
 
   defp collect_file_uuids(%{} = map) do
-    own =
-      case map["file_uuid"] do
-        uuid when is_binary(uuid) -> [uuid]
-        _ -> []
-      end
+    own = Enum.filter([map["file_uuid"], map["marked_from"]], &is_binary/1)
 
     own ++ Enum.flat_map(Map.values(map), &collect_file_uuids/1)
   end
@@ -193,23 +198,41 @@ defmodule PhoenixKitAI.Experiments do
   # The files no item left uses, moved to the trash: a rerun shares its
   # first run's files, so one still named by another item stays. Only
   # files of the Lab's own library are touched (`Files.trash/1`).
+  defp trash_unused([]), do: 0
+
   defp trash_unused(uuids) do
+    used = still_used(uuids)
+
     uuids
-    |> Enum.reject(&used?/1)
+    |> Enum.reject(&(&1 in used))
     |> Enum.count(&(files().trash(&1) == :ok))
   end
 
-  defp used?(uuid) do
-    repo().exists?(
-      from(e in Experiment,
-        where:
-          fragment("strpos(?::text, ?) > 0", e.attachments, ^uuid) or
-            fragment("strpos(?::text, ?) > 0", e.input, ^uuid)
-      )
-    ) or
-      repo().exists?(
-        from(r in Result, where: fragment("strpos(?::text, ?) > 0", r.output_json, ^uuid))
-      )
+  # One read of the history, however many files are asked about.
+  defp still_used(uuids) do
+    named =
+      for path <- ["$.**.file_uuid", "$.**.marked_from"],
+          {schema, column} <- [
+            {Experiment, :attachments},
+            {Experiment, :input},
+            {Result, :output_json}
+          ] do
+        from(x in schema,
+          select: %{
+            uuid:
+              fragment(
+                "jsonb_path_query(?, (?::text)::jsonpath) #>> '{}'",
+                field(x, ^column),
+                ^path
+              )
+          }
+        )
+      end
+      |> Enum.reduce(&union_all(&2, ^&1))
+
+    from(n in subquery(named), where: n.uuid in ^uuids, distinct: true, select: n.uuid)
+    |> repo().all()
+    |> MapSet.new()
   end
 
   # ── running ──────────────────────────────────────────────────────────
@@ -250,6 +273,8 @@ defmodule PhoenixKitAI.Experiments do
       end)
 
     exp = preload(exp)
+    # A file trashed with another item, still in the composer, is in use again.
+    Files.revive(exp.attachments)
     broadcast(exp.uuid)
 
     if opts[:sync] do
@@ -683,6 +708,7 @@ defmodule PhoenixKitAI.Experiments do
 
     with :ok <- not_empty(text, attachments),
          {:ok, exp} <- claim_turn(exp, SafeJSON.safe(turn_entry(text, attachments, turn))) do
+      Files.revive(attachments)
       broadcast(exp.uuid)
       answer_turn(exp, opts)
     end
@@ -1526,13 +1552,23 @@ defmodule PhoenixKitAI.Experiments do
     media = load_media(exp.attachments)
 
     exp.results
-    |> stream(&answer(exp, &1, media, opts), opts[:timeout] || 300_000)
+    |> stream(&answer(exp, &1, media, opts), opts[:timeout] || run_timeout(exp, media))
     |> Stream.run()
   catch
     kind, reason ->
       Logger.error("[PhoenixKitAI.Experiments] run failed: #{describe(kind, reason)}")
   after
     safe_finish(exp, "No answer")
+  end
+
+  # A model has 5 minutes; a transcript has them for each audio file, since
+  # it asks once per file, but less than `finish_abandoned/1`'s 30 minutes.
+  defp run_timeout(exp, media) do
+    clips = Enum.count(media, &match?({:ok, _, _, "audio/" <> _}, &1))
+
+    if check_key(exp) == "transcript",
+      do: min(300_000 * max(clips, 1), 1_500_000),
+      else: 300_000
   end
 
   # The database can fail here too; `finish_abandoned/1` closes what this
@@ -1696,17 +1732,20 @@ defmodule PhoenixKitAI.Experiments do
 
   @doc """
   Whether a model can write speech down, by the checks a transcript run
-  makes: `:yes` for a speech-to-text model (`Transcription.transport/2`
-  sends it to `/audio/transcriptions`), else what its catalogue says of
-  `:audio_input` (`:yes`, `:no` or `:unknown`). An empty model is the
-  endpoint's own.
+  makes: what its catalogue (or the endpoint's declaration) says of
+  `:audio_input`, and where that is unknown, `:yes` for a speech-to-text
+  model (`Transcription.transport/2` sends it to `/audio/transcriptions`).
+  `:yes`, `:no` or `:unknown`. An empty model is the endpoint's own.
   """
   def hears(%Endpoint{} = endpoint, model) do
     model = blank_nil(model) || endpoint.model
 
-    if Transcription.transport(endpoint, model: model) == :transcriptions,
-      do: :yes,
-      else: Map.get(model_caps(endpoint, model), :audio_input, :unknown)
+    # A known "no" wins: `transcribe/3` refuses it on either path.
+    with :unknown <- Map.get(model_caps(endpoint, model), :audio_input, :unknown) do
+      if Transcription.transport(endpoint, model: model) == :transcriptions,
+        do: :yes,
+        else: :unknown
+    end
   end
 
   # A transcript needs audio and a model that hears it; other attachments
@@ -2004,7 +2043,7 @@ defmodule PhoenixKitAI.Experiments do
 
   # An image answer: with images attached, they are edited or restyled by
   # the message; without, the message is the picture to make. What comes
-  # back is kept in the Playground library.
+  # back is kept in the AI Lab library.
   defp made_call("image", exp, endpoint, media, call_opts) do
     input = exp.input || %{}
     system = with_format(input["system"], text_format(input), input["format"])
@@ -2036,7 +2075,7 @@ defmodule PhoenixKitAI.Experiments do
 
   # Audio: the message spoken by a text-to-speech model (`speak/3`); the
   # system prompt is its instructions (tone, accent, pace) where the model
-  # takes them. The clip is kept in the Playground library.
+  # takes them. The clip is kept in the AI Lab library.
   defp made_call("audio", exp, endpoint, _media, call_opts) do
     input = exp.input || %{}
 
@@ -2065,7 +2104,9 @@ defmodule PhoenixKitAI.Experiments do
 
   # A transcript: every audio attachment written down, one call each (in
   # order, the costs added up); other attachments are not sent. The message,
-  # if any, is the instructions (names, spelling, what it is about).
+  # if any, is the instructions (names, spelling, what it is about). A file
+  # that fails does not lose the others, already paid for: it shows its
+  # reason in its place. All of them failed: the first one's error.
   defp made_call("transcript", exp, endpoint, media, call_opts) do
     input = exp.input || %{}
 
@@ -2081,22 +2122,18 @@ defmodule PhoenixKitAI.Experiments do
 
     clips = for {:ok, a, bytes, type} <- media, Parts.kind(type) == :audio, do: {a, bytes, type}
 
-    clips
-    |> Enum.reduce_while({:ok, []}, fn {a, bytes, type}, {:ok, done} ->
-      case PhoenixKitAI.transcribe(endpoint, %{data: bytes, content_type: type}, opts) do
-        {:ok, t} -> {:cont, {:ok, [{a, t} | done]}}
-        {:error, _} = error -> {:halt, error}
-      end
-    end)
-    |> case do
-      {:ok, done} -> {:ok, transcripts(Enum.reverse(done))}
-      error -> error
-    end
+    done =
+      for {a, bytes, type} <- clips,
+          do: {a, PhoenixKitAI.transcribe(endpoint, %{data: bytes, content_type: type}, opts)}
+
+    if Enum.any?(done, &match?({_a, {:ok, _}}, &1)),
+      do: {:ok, transcripts(done)},
+      else: done |> hd() |> elem(1)
   end
 
   # One file: its text, and what the call said of it (a table row per
   # model). Several: each under its name, and the files in `"files"`.
-  defp transcripts([{_a, t}]) do
+  defp transcripts([{_a, {:ok, t}}]) do
     %{
       output: t.text,
       json: transcript_facts(t),
@@ -2106,19 +2143,25 @@ defmodule PhoenixKitAI.Experiments do
     }
   end
 
-  defp transcripts([{_a, first} | _] = done) do
-    costs = Enum.map(done, fn {_a, t} -> made_cost(t) end)
-    seconds = done |> Enum.map(fn {_a, t} -> t[:duration] end) |> Enum.filter(&is_number/1)
+  defp transcripts(done) do
+    [first | _] = written = for {_a, {:ok, t}} <- done, do: t
+    costs = Enum.map(written, &made_cost/1)
+    seconds = written |> Enum.map(& &1[:duration]) |> Enum.filter(&is_number/1)
 
     %{
-      output: Enum.map_join(done, "\n\n", fn {a, t} -> "— #{a["name"]} —\n#{t.text}" end),
+      output:
+        Enum.map_join(done, "\n\n", fn {a, t} -> "— #{a["name"]} —\n#{transcript_text(t)}" end),
       json:
         %{
           "path" => first[:transport] && to_string(first[:transport]),
           "seconds" => if(seconds != [], do: Enum.sum(seconds)),
           "files" =>
-            Enum.map(done, fn {a, t} ->
-              Map.merge(%{"name" => a["name"], "text" => t.text}, transcript_facts(t))
+            Enum.map(done, fn
+              {a, {:ok, t}} ->
+                Map.merge(%{"name" => a["name"], "text" => t.text}, transcript_facts(t))
+
+              {a, {:error, reason}} ->
+                %{"name" => a["name"], "error" => Errors.message(reason)}
             end)
         }
         |> Map.reject(fn {_k, v} -> is_nil(v) end),
@@ -2127,6 +2170,9 @@ defmodule PhoenixKitAI.Experiments do
       model: first[:model]
     }
   end
+
+  defp transcript_text({:ok, t}), do: t.text
+  defp transcript_text({:error, reason}), do: "(Not written down: #{Errors.message(reason)})"
 
   defp transcript_facts(t) do
     %{
@@ -2321,7 +2367,7 @@ defmodule PhoenixKitAI.Experiments do
   # ── helpers ──────────────────────────────────────────────────────────
 
   # Where attachments are read from and image answers stored: the AI
-  # Playground library; tests name a stand-in (`:experiment_files`).
+  # AI Lab library; tests name a stand-in (`:experiment_files`).
   defp files, do: Application.get_env(:phoenix_kit_ai, :experiment_files, Files)
 
   defp stringify(map), do: Map.new(map, fn {k, v} -> {to_string(k), v} end)

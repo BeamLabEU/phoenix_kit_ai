@@ -69,6 +69,30 @@ defmodule PhoenixKitAI.Experiments.Files do
 
   def trash(_file_uuid), do: {:error, :not_found}
 
+  @doc """
+  Takes attachments about to be used out of the trash. A composer still
+  holds the files of an item just deleted with them; sent again, they would
+  go with the trash's purge. Files of other libraries are left alone.
+  """
+  def revive(attachments) when is_list(attachments) do
+    uuids =
+      for %{"file_uuid" => uuid} <- attachments, {:ok, uuid} <- [cast_uuid(uuid)], do: uuid
+
+    with [_ | _] = trashed <-
+           uuids |> Storage.get_files() |> Enum.filter(&(&1.status == "trashed")),
+         %{uuid: lib} <- Libraries.get_system_library_by_slug(@slug) do
+      for %{library_uuid: ^lib} = file <- trashed, do: Storage.revive_duplicate(file)
+    end
+
+    :ok
+  rescue
+    e ->
+      Logger.warning("[PhoenixKitAI.Experiments.Files] reviving failed: #{inspect(e.__struct__)}")
+      :ok
+  end
+
+  def revive(_attachments), do: :ok
+
   defp rename(lib) do
     case Libraries.rename_library(lib, @name) do
       {:ok, renamed} -> renamed

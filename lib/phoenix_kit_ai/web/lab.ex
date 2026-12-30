@@ -152,8 +152,8 @@ defmodule PhoenixKitAI.Web.Lab do
 
   @cleanup_days [30, 90, 365]
 
-  # "Clean up": the person's own items older than the days picked, starred
-  # ones kept; clicked, never by itself.
+  # "Clean up": the person's own items not touched for the days picked,
+  # starred ones kept; clicked, never by itself.
   def handle_history("history_cleanup", %{"days" => days} = params, socket) do
     with user when is_binary(user) <- PhoenixKitWeb.Actor.uuid(socket),
          days when days in @cleanup_days <- parse_days(days),
@@ -553,8 +553,10 @@ defmodule PhoenixKitAI.Web.Lab do
       |> Capabilities.resolved_base_url()
       |> Capabilities.catalogue()
       |> Enum.filter(fn {id, caps} ->
-        Map.get(caps, :audio_input) == :yes or
-          Transcription.transport(endpoint, model: id) == :transcriptions
+        case Map.get(caps, :audio_input, :unknown) do
+          :unknown -> Transcription.transport(endpoint, model: id) == :transcriptions
+          hears -> hears == :yes
+        end
       end)
       |> MapSet.new(fn {id, _} -> id end)
 

@@ -499,7 +499,12 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
       end
 
       # Logged as the Lab's calls, under its task.
-      rows = TestRepo.all(PhoenixKitAI.Request)
+      # This run's rows: a call an earlier test left running can still log one.
+      rows =
+        PhoenixKitAI.Request
+        |> TestRepo.all()
+        |> Enum.filter(&(&1.metadata["run"] == "experiment:" <> exp.uuid))
+
       assert length(rows) == 4
       assert Enum.all?(rows, &(&1.request_type == "transcription"))
       assert Enum.all?(rows, &(&1.metadata["task"] == "ai.playground"))
@@ -509,6 +514,59 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
       assert html =~ "#{a.model} heard"
       assert html =~ "#{b.model} heard"
       assert has_element?(view, "#lab-item-#{exp.uuid}")
+    end
+
+    test "a file that fails keeps the others' text and cost" do
+      Req.Test.stub(__MODULE__, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        n = Process.get(:asked, 0)
+        Process.put(:asked, n + 1)
+        model = JSON.decode!(raw)["model"]
+
+        if n == 1 do
+          conn |> Plug.Conn.put_status(500) |> Req.Test.json(%{"error" => %{"message" => "no"}})
+        else
+          Req.Test.json(conn, %{
+            "model" => model,
+            "choices" => [
+              %{"message" => %{"role" => "assistant", "content" => ~s({"text": "part #{n}"})}}
+            ],
+            "usage" => %{"prompt_tokens" => 1, "completion_tokens" => 1, "cost" => 0.0001}
+          })
+        end
+      end)
+
+      e = fixture_endpoint(%{name: "Hears", model: "google/gemini-2.5-flash"})
+
+      {:ok, exp} =
+        Experiments.run(
+          %{
+            input: %{"mode" => "transcript", "outputs" => ["text"], "transport" => "chat"},
+            attachments: [clip("a.wav"), clip("b.wav"), clip("c.wav")],
+            targets: [%{endpoint_uuid: e.uuid}]
+          },
+          sync: true
+        )
+
+      assert [%{status: "ok"} = r] = exp.results
+      assert r.output =~ "— a.wav —\npart 0"
+      assert r.output =~ "— b.wav —\n(Not written down: "
+      assert r.output =~ "— c.wav —\npart 2"
+      assert [%{"text" => _}, %{"error" => _}, %{"text" => _}] = r.output_json["files"]
+      assert Decimal.equal?(r.cost, Decimal.new("0.0002"))
+    end
+
+    test "a speech-to-text model declared not to take audio is not offered" do
+      e =
+        fixture_endpoint(%{
+          name: "Whisper off",
+          provider: "openai",
+          model: "whisper-1",
+          provider_settings: %{"capabilities" => %{"model" => "whisper-1", "audio_input" => "no"}}
+        })
+
+      assert Experiments.hears(e, nil) == :no
+      assert Experiments.hears(e, "whisper-2") == :yes
     end
 
     test "an older transcript run reopens as a transcript, its answer shown", %{
