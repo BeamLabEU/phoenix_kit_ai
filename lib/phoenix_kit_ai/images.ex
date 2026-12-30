@@ -34,7 +34,9 @@ defmodule PhoenixKitAI.Images do
   `:output_format`, `:output_compression`, `:n`, `:seed`,
   `:response_format`, `:style`, `:mask`. Control options: `:model` (override the endpoint's
   model — e.g. to compare two OpenRouter models on one endpoint),
-  `:transport`, `:provider_options` (passed through untouched),
+  `:transport`, `:provider_options` (passed through untouched, except a
+  `provider` in them on OpenRouter's chat transport: it is merged like
+  `:provider_routing`),
   `:provider_routing` (OpenRouter, over the endpoint's provider
   preferences), `:strict`, `:preserve`, `:finish`,
   `:prompt_overrides`.

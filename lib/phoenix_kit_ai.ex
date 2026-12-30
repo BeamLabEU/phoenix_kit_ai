@@ -3398,6 +3398,7 @@ defmodule PhoenixKitAI do
              prompt: prompt,
              language: opts[:language],
              temperature: opts[:temperature],
+             provider: opts[:provider],
              timeout: opts[:timeout],
              retry: opts[:retry],
              concurrency: opts[:concurrency]
@@ -3436,6 +3437,7 @@ defmodule PhoenixKitAI do
     :reasoning_max_tokens,
     :reasoning_exclude,
     :require_parameters,
+    :provider,
     :timeout,
     :retry,
     :concurrency
@@ -5964,6 +5966,9 @@ defmodule PhoenixKitAI do
     `:top_p`, `:seed` and the `:reasoning_*` options
   - `:max_audio_bytes` — default the app env `:max_audio_bytes`, 25 MB
   - `:transport` — `:chat` or `:transcriptions`, see above
+  - `:provider` — **OpenRouter only**: provider preferences of this call,
+    merged over the endpoint's, whose restrictions hold (see
+    `PhoenixKitAI.Completion.provider_preferences/2`)
   - as on every verb: `:task`, `:user_uuid`, `:source`, `:attribution`,
     `:run`, `:step`, `:cache`, `:capture_request_content` (`false` keeps
     this call's instructions and words out of its row), `:timeout`,

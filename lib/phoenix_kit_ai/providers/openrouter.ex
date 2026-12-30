@@ -16,7 +16,9 @@ defmodule PhoenixKitAI.Providers.OpenRouter do
   Speech to text is always `:chat` (`transcription_transport/2`): OpenRouter
   serves audio only as an `input_audio` part of a chat request.
 
-  `provider_options` becomes OpenRouter's `provider.options` object;
+  `provider_options` becomes OpenRouter's `provider.options` object (over
+  chat it goes to the top of the body instead, except a `provider` in it,
+  which is merged like `provider_routing`);
   `provider_routing` (`order`, `only`, `ignore`, `sort`,
   `allow_fallbacks`) is merged into the same `provider` object, over the
   endpoint's own provider preferences and by the rule of
@@ -96,7 +98,7 @@ defmodule PhoenixKitAI.Providers.OpenRouter do
   # `chat_edit/5` puts them, at the top of the body).
   defp chat(endpoint, prompt, refs, options) do
     options = provider_option_as_routing(endpoint, options)
-    extras = put_provider(@chat_extras, endpoint, Map.delete(options, :provider_options))
+    extras = put_provider(@chat_extras, endpoint, Map.delete(options, :provider_options), :chat)
 
     OpenAICompatible.chat_edit(endpoint, prompt, refs, options, extras)
   end
@@ -122,14 +124,14 @@ defmodule PhoenixKitAI.Providers.OpenRouter do
   defp body(endpoint, prompt, options) do
     %{"model" => OpenAICompatible.model(endpoint, options), "prompt" => prompt}
     |> OpenAICompatible.put_options(options, @typed_options)
-    |> put_provider(endpoint, options)
+    |> put_provider(endpoint, options, :images)
   end
 
   # `provider_options` → provider.options; the endpoint's preferences and
   # the call's `provider_routing` → the rest of the provider object (order /
   # only / ignore / sort / allow_fallbacks / zdr / data_collection).
-  defp put_provider(body, endpoint, options) do
-    routing = routing(endpoint, options[:provider_routing])
+  defp put_provider(body, endpoint, options, api) do
+    routing = routing(endpoint, options[:provider_routing], api)
 
     provider =
       case options[:provider_options] do
@@ -145,9 +147,9 @@ defmodule PhoenixKitAI.Providers.OpenRouter do
 
   # A gateway a host pointed at this adapter (`:provider_adapters`) has no
   # OpenRouter preferences: only the call's own routing goes out.
-  defp routing(endpoint, call_routing) do
+  defp routing(endpoint, call_routing, api) do
     if Endpoint.openrouter?(endpoint),
-      do: Completion.provider_preferences(endpoint, provider: string_keys(call_routing)),
+      do: Completion.provider_preferences(endpoint, [provider: string_keys(call_routing)], api),
       else: string_keys(call_routing)
   end
 

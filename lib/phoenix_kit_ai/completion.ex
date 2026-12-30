@@ -1027,7 +1027,7 @@ defmodule PhoenixKitAI.Completion do
   form with the audio as `file`, the `model`, and `prompt`, `language` and
   `temperature` when given. Mistral is never sent `prompt` (it refuses
   fields it does not know). An OpenRouter endpoint's provider preferences go
-  along as the `provider` field (`provider_preferences/2`). Same timeout,
+  along as the `provider` field (`provider_preferences/3`). Same timeout,
   retries and concurrency slot as chat.
 
   `audio` is a `PhoenixKitAI.Transcription.audio()`. Returns `{:ok, %{text,
@@ -1086,7 +1086,7 @@ defmodule PhoenixKitAI.Completion do
 
   # In a multipart form OpenRouter takes the `provider` object as JSON text.
   defp provider_field(endpoint, opts) do
-    case provider_preferences(endpoint, opts) do
+    case provider_preferences(endpoint, opts, :transcriptions) do
       prefs when map_size(prefs) == 0 -> nil
       prefs -> JSON.encode!(prefs)
     end
@@ -1596,11 +1596,9 @@ defmodule PhoenixKitAI.Completion do
   `data_collection: "deny"`, `allow_fallbacks: false`,
   `require_parameters: true` and lower `max_price` prices hold.
 
-  OpenRouter documents `zdr`, `data_collection`, `only`, `ignore`, `order`
-  and `allow_fallbacks` for each of these APIs, but `max_price`,
-  `quantizations` and `require_parameters` for chat and embeddings alone:
-  its images and transcriptions APIs are sent them too and may not apply
-  them.
+  Chat, speech and pictures made over chat are chat requests, and like
+  embeddings take the whole object. OpenRouter's images and transcriptions
+  APIs list fewer keys and are sent only those (`provider_preferences/3`).
 
   Keys may be atoms or strings. A value that cannot be sent as JSON (a
   tuple, a pid) is left out with a warning, and anything that is not a map
@@ -1627,6 +1625,26 @@ defmodule PhoenixKitAI.Completion do
       do: Map.put(prefs, "require_parameters", true),
       else: prefs
   end
+
+  # The keys OpenRouter's schema lists for the APIs that take fewer than chat.
+  @api_preferences %{
+    images: ~w(allow_fallbacks data_collection ignore only options order sort zdr),
+    transcriptions: ~w(allow_fallbacks data_collection ignore only options order zdr)
+  }
+
+  @doc """
+  `provider_preferences/2` for one of OpenRouter's APIs: `:chat` (embeddings
+  too) takes every key, `:images` and `:transcriptions` only those its
+  schema lists. `zdr`, `data_collection`, `ignore`, `only`, `order` and
+  `allow_fallbacks` go to all of them; `max_price`, `quantizations` and
+  `require_parameters` do not go to these two (nor `sort` to
+  `:transcriptions`), so they do not hold there.
+  """
+  @spec provider_preferences(map(), keyword(), :chat | :images | :transcriptions) :: map()
+  def provider_preferences(endpoint, opts, :chat), do: provider_preferences(endpoint, opts)
+
+  def provider_preferences(endpoint, opts, api),
+    do: endpoint |> provider_preferences(opts) |> Map.take(Map.fetch!(@api_preferences, api))
 
   # A call's preference replaces the endpoint's, except where the
   # endpoint's is a restriction a call must not lift: the providers it

@@ -18,6 +18,12 @@ defmodule PhoenixKitAI.OpenRouterRestrictionsTest do
     "ignore" => ["novita"],
     "max_price" => %{"prompt" => 1}
   }
+  @wav <<"RIFF", 40::little-32, "WAVE", "fmt ", 16::little-32, 1::little-16, 1::little-16,
+         16_000::little-32, 32_000::little-32, 2::little-16, 16::little-16, "data", 4::little-32,
+         0::32>>
+  # What OpenRouter's schema does not list for `/images` and
+  # `/audio/transcriptions`, which are not sent it.
+  @chat_only ["max_price", "quantizations", "require_parameters"]
   # What a call could try to get around them with.
   @lifting %{zdr: false, data_collection: "allow", ignore: [], max_price: %{prompt: 9}}
 
@@ -108,6 +114,12 @@ defmodule PhoenixKitAI.OpenRouterRestrictionsTest do
   defp path_of(path) when path in [:image_generation, :image_edit], do: "/api/v1/images"
   defp path_of(_chat), do: "/api/v1/chat/completions"
 
+  # What of the preferences goes to the path's API.
+  defp listed(path, prefs) when path in [:image_generation, :image_edit, :transcriptions],
+    do: Map.drop(prefs, @chat_only)
+
+  defp listed(_chat, prefs), do: prefs
+
   # The body the call sent.
   defp body(path, ep, opts \\ []) do
     call(path, ep, opts)
@@ -116,18 +128,25 @@ defmodule PhoenixKitAI.OpenRouterRestrictionsTest do
     JSON.decode!(raw)
   end
 
+  # The multipart form's `provider` field, JSON text.
+  defp form_provider(raw) do
+    assert [_, json] = Regex.run(~r/name="provider"\r\n(?:[^\r]+\r\n)*\r\n([^\r]*)\r\n/, raw)
+    JSON.decode!(json)
+  end
+
   for {path, option} <- @paths do
     describe "#{path}" do
       test "sends the endpoint's restrictions" do
-        assert body(unquote(path), endpoint(@restrictions))["provider"] == @restrictions
+        assert body(unquote(path), endpoint(@restrictions))["provider"] ==
+                 listed(unquote(path), @restrictions)
       end
 
       test "a call adds its own preferences and cannot lift the endpoint's" do
         own = Map.merge(@lifting, %{sort: "price", ignore: ["other"]})
         sent = body(unquote(path), endpoint(@restrictions), [{unquote(option), own}])
 
-        assert sent["provider"] ==
-                 Map.merge(@restrictions, %{"sort" => "price", "ignore" => ["novita", "other"]})
+        held = Map.merge(@restrictions, %{"sort" => "price", "ignore" => ["novita", "other"]})
+        assert sent["provider"] == listed(unquote(path), held)
       end
 
       test "without preferences on the endpoint the call's own go out, or nothing" do
@@ -148,7 +167,9 @@ defmodule PhoenixKitAI.OpenRouterRestrictionsTest do
         )
 
       assert sent["provider"] ==
-               Map.put(@restrictions, "options", %{"guidance" => 3, "zdr" => false})
+               :image_generation
+               |> listed(@restrictions)
+               |> Map.put("options", %{"guidance" => 3, "zdr" => false})
     end
 
     test "stay at the top of a chat body, and a `provider` among them lifts nothing" do
@@ -172,10 +193,6 @@ defmodule PhoenixKitAI.OpenRouterRestrictionsTest do
   end
 
   describe "transcription" do
-    @wav <<"RIFF", 40::little-32, "WAVE", "fmt ", 16::little-32, 1::little-16, 1::little-16,
-           16_000::little-32, 32_000::little-32, 2::little-16, 16::little-16, "data",
-           4::little-32, 0::32>>
-
     test "the chat path sends the restrictions" do
       PhoenixKitAI.transcribe(endpoint(@restrictions).uuid, @wav)
 
@@ -190,8 +207,24 @@ defmodule PhoenixKitAI.OpenRouterRestrictionsTest do
                )
 
       assert_received {:post, "/api/v1/audio/transcriptions", raw}
-      assert [_, json] = Regex.run(~r/name="provider"\r\n(?:[^\r]+\r\n)*\r\n([^\r]*)\r\n/, raw)
-      assert JSON.decode!(json) == @restrictions
+      assert form_provider(raw) == listed(:transcriptions, @restrictions)
+    end
+
+    test "a call adds its own preferences on both paths and cannot lift the endpoint's" do
+      own = Map.merge(@lifting, %{order: ["a"], ignore: ["other"]})
+      held = Map.merge(@restrictions, %{"order" => ["a"], "ignore" => ["novita", "other"]})
+
+      PhoenixKitAI.transcribe(endpoint(@restrictions).uuid, @wav, provider: own)
+      assert_received {:post, "/api/v1/chat/completions", raw}
+      assert JSON.decode!(raw)["provider"] == held
+
+      PhoenixKitAI.transcribe(endpoint(@restrictions).uuid, @wav,
+        provider: own,
+        transport: :transcriptions
+      )
+
+      assert_received {:post, "/api/v1/audio/transcriptions", raw}
+      assert form_provider(raw) == listed(:transcriptions, held)
     end
 
     test "and no such field without preferences" do
@@ -199,6 +232,33 @@ defmodule PhoenixKitAI.OpenRouterRestrictionsTest do
 
       assert_received {:post, "/api/v1/audio/transcriptions", raw}
       refute raw =~ ~s(name="provider")
+    end
+  end
+
+  describe "keys OpenRouter lists for chat and embeddings only" do
+    @more %{
+      "zdr" => true,
+      "sort" => "price",
+      "require_parameters" => true,
+      "quantizations" => ["fp8"],
+      "max_price" => %{"prompt" => 1}
+    }
+
+    test "go out with speech and pictures over chat" do
+      assert body(:image_edit_by_chat, endpoint(@more))["provider"] == @more
+      assert body(:speech, endpoint(@more))["provider"] == @more
+    end
+
+    test "do not go to the images and transcriptions APIs, from the endpoint or the call" do
+      for path <- [:image_generation, :image_edit],
+          {stored, own} <- [{@more, %{}}, {%{"zdr" => true}, @more}] do
+        assert body(path, endpoint(stored), provider_routing: own)["provider"] ==
+                 %{"zdr" => true, "sort" => "price"}
+      end
+
+      PhoenixKitAI.transcribe(endpoint(@more).uuid, @wav, transport: :transcriptions)
+      assert_received {:post, "/api/v1/audio/transcriptions", raw}
+      assert form_provider(raw) == %{"zdr" => true}
     end
   end
 
