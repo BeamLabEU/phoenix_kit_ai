@@ -106,10 +106,10 @@ defmodule PhoenixKitAI.Web.LabLive do
     do: {:noreply, push_navigate(socket, to: Lab.path(:live))}
 
   # Leaves by navigation, so a call still running on it ends (and is billed).
-  def handle_event("delete", _params, socket) do
+  def handle_event("delete", params, socket) do
     with %{} = item <- socket.assigns.item,
          true <- Lab.may_change?(socket, item),
-         :ok <- Experiments.delete(item) do
+         {:ok, socket} <- Lab.delete_item(socket, item, params) do
       {:noreply, push_navigate(socket, to: Lab.path(:live))}
     else
       _ -> {:noreply, socket}
@@ -152,10 +152,7 @@ defmodule PhoenixKitAI.Web.LabLive do
     >
       <Lab.conversation_modes live={true} />
       <div :if={@item} class="flex justify-end">
-        <button id="lab-live-delete" type="button" class="btn btn-ghost btn-xs text-error" phx-click="delete"
-          data-confirm={gettext("Delete this chat? Its files stay in the library.")}>
-          <.icon name="hero-trash" class="w-4 h-4" /> {gettext("Delete")}
-        </button>
+        <Lab.delete_menu id="lab-live-delete" chat label />
       </div>
       <div id="live-call-panel">
         {live_render(@socket, PhoenixKitAI.Web.LiveTalk,

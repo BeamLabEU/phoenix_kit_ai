@@ -13,11 +13,13 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
   alias PhoenixKit.Test.Fixtures
   alias PhoenixKit.Users.Auth.Scope
   alias PhoenixKitAI.Experiments
+  alias PhoenixKitAI.Experiments.Experiment
+  alias PhoenixKitAI.Test.Repo, as: TestRepo
 
   setup %{conn: conn} do
     owner = Fixtures.user_fixture()
     e = fixture_endpoint(%{name: "Rater"})
-    {:ok, conn: put_test_scope(conn, Scope.for_user(owner)), endpoint: e}
+    {:ok, conn: put_test_scope(conn, Scope.for_user(owner)), endpoint: e, owner: owner}
   end
 
   defp fake(exp, r, _media) do
@@ -117,7 +119,7 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
     assert html =~ "Keeper"
     refute html =~ "Something else"
 
-    view |> element("#experiment-results button[phx-click=delete]") |> render_click()
+    view |> element("#experiment-delete-keep") |> render_click()
     assert Experiments.get(exp.uuid) == nil
     assert_patch(view, Routes.path("/admin/ai/lab"))
   end
@@ -128,6 +130,57 @@ defmodule PhoenixKitAI.Web.ExperimentsTest do
 
     assert to =~ "/admin/ai/lab"
     assert flash["error"] =~ "no longer exists"
+  end
+
+  test "Clean up deletes the person's own old unstarred items, when clicked", %{
+    conn: conn,
+    owner: owner
+  } do
+    old_at =
+      NaiveDateTime.utc_now()
+      |> NaiveDateTime.add(-100 * 86_400)
+      |> NaiveDateTime.truncate(:second)
+
+    insert = fn starred ->
+      TestRepo.insert!(%Experiment{
+        kind: "compose",
+        user_uuid: owner.uuid,
+        starred: starred,
+        input: %{"message" => "old"},
+        status: "done",
+        inserted_at: old_at,
+        updated_at: old_at
+      })
+    end
+
+    old = insert.(false)
+    starred = insert.(true)
+
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab")
+    assert has_element?(view, "#lab-cleanup-form")
+    # Opening the page deleted nothing.
+    assert Experiments.get(old.uuid)
+
+    html = view |> form("#lab-cleanup-form", %{"days" => "90"}) |> render_submit()
+    assert html =~ "Deleted 1 item older than 90 days."
+
+    refute Experiments.get(old.uuid)
+    assert Experiments.get(starred.uuid)
+  end
+
+  test "an item's Delete menu offers keeping or trashing its files", %{conn: conn, endpoint: e} do
+    exp = kept(e)
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/#{exp.uuid}")
+    assert has_element?(view, "#experiment-delete-keep", "Delete, keep its files")
+
+    assert has_element?(
+             view,
+             "#experiment-delete-files[phx-value-files=true]",
+             "Delete with its files"
+           )
+
+    view |> element("#experiment-delete-files") |> render_click()
+    refute Experiments.get(exp.uuid)
   end
 
   test "junk event parameters do not crash the page", %{conn: conn} do

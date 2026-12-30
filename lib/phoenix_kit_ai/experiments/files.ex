@@ -1,7 +1,8 @@
 defmodule PhoenixKitAI.Experiments.Files do
   @moduledoc """
-  Where Playground media lives: the "AI Playground" storage library, so an
-  experiment can be rerun next week with the very bytes it used.
+  Where the Lab's media lives: the "AI Lab" storage library, so a run can
+  be repeated next week with the very bytes it used. (It was named "AI
+  Playground" before the Lab; `library/0` renames it once, keeping its slug.)
 
   An upload is stored there; a file picked from another library is copied in
   (`Storage.link_copy/3`, else a full copy), so editing or deleting the
@@ -18,17 +19,26 @@ defmodule PhoenixKitAI.Experiments.Files do
   alias PhoenixKitAI.Parts
 
   @slug "ai-playground"
+  @name "AI Lab"
+  @old_name "AI Playground"
 
   def library_slug, do: @slug
 
-  @doc "The library, created the first time it is needed."
+  @doc """
+  The library, created the first time it is needed. One made before the
+  Lab, still named "AI Playground", is renamed "AI Lab" (the slug stays);
+  if that name is taken, it keeps the old one.
+  """
   def library do
     case Libraries.get_system_library_by_slug(@slug) do
       nil ->
-        case Libraries.create_system_library(%{"name" => "AI Playground", "slug" => @slug}) do
+        case Libraries.create_system_library(%{"name" => @name, "slug" => @slug}) do
           {:ok, lib} -> {:ok, lib}
           error -> lookup_again(error)
         end
+
+      %{name: @old_name} = lib ->
+        {:ok, rename(lib)}
 
       lib ->
         {:ok, lib}
@@ -36,6 +46,34 @@ defmodule PhoenixKitAI.Experiments.Files do
   rescue
     # The exception's module only — its message can carry row values.
     e -> {:error, {:storage, e.__struct__}}
+  end
+
+  @doc """
+  Moves a file of this library to the trash in Storage (restorable there):
+  `:ok`, or `{:error, reason}`. A file of another library is never touched
+  (`{:error, :other_library}`).
+  """
+  def trash(file_uuid) when is_binary(file_uuid) do
+    with {:ok, lib} <- library(),
+         %Storage.File{} = file <- Storage.get_file(file_uuid) || {:error, :not_found},
+         true <- file.library_uuid == lib.uuid || {:error, :other_library},
+         {:ok, _} <- Storage.trash_file(file) do
+      :ok
+    else
+      {:error, reason} -> {:error, reason}
+      other -> {:error, other}
+    end
+  rescue
+    e -> {:error, {:storage, e.__struct__}}
+  end
+
+  def trash(_file_uuid), do: {:error, :not_found}
+
+  defp rename(lib) do
+    case Libraries.rename_library(lib, @name) do
+      {:ok, renamed} -> renamed
+      _error -> lib
+    end
   end
 
   defp lookup_again(error) do
@@ -92,9 +130,9 @@ defmodule PhoenixKitAI.Experiments.Files do
   end
 
   @doc """
-  Copies a file of any library into the Playground's, for keeps, when
+  Copies a file of any library into the Lab's, for keeps, when
   `scope` may read it (`Libraries.can?/3`). A file already in the
-  Playground library is used as it is.
+  Lab's library is used as it is.
   """
   def copy_in(file_uuid, %Scope{} = scope) do
     user_uuid = Scope.user_uuid(scope)

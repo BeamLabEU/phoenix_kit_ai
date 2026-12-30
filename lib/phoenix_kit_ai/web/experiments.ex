@@ -1,6 +1,6 @@
 defmodule PhoenixKitAI.Web.Experiments do
   @moduledoc """
-  AI → Lab, the Compare tab (the frame and history: `PhoenixKitAI.Web.Lab`):
+  AI → Lab, the One-shot tab (the frame and history: `PhoenixKitAI.Web.Lab`):
   one message with any mix of images, video, audio (a file or a recording
   made here) and documents, sent to several models at once, the answers
   side by side (and as a table when they answer in JSON or by criteria).
@@ -11,7 +11,7 @@ defmodule PhoenixKitAI.Web.Experiments do
   and the experiment keeps the template and the values to edit later.
 
   Answers come as text, JSON, scores by criteria, images (the attached
-  images edited, or a new one made; kept in the AI Playground library) or a
+  images edited, or a new one made; kept in the AI Lab library) or, in older runs, a
   transcript of the attached audio; any other format is the "Custom"
   answer, an instruction sent with the message. An attached image can be
   marked up (boxes, arrows, a pen) before it is sent: the marked copy is
@@ -441,7 +441,8 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   # ── events: history ──────────────────────────────────────────────────
 
-  def handle_event(event, params, socket) when event in ~w(history_search history_all star) do
+  def handle_event(event, params, socket)
+      when event in ~w(history_search history_all star history_cleanup) do
     {:noreply, socket} = Lab.handle_history(event, params, socket)
     {:noreply, refresh_current(socket)}
   end
@@ -456,10 +457,10 @@ defmodule PhoenixKitAI.Web.Experiments do
     end
   end
 
-  def handle_event("delete", %{"uuid" => uuid}, socket) do
+  def handle_event("delete", %{"uuid" => uuid} = params, socket) do
     with %{} = exp <- Lab.visible(socket, uuid),
          true <- Lab.may_change?(socket, exp),
-         :ok <- Experiments.delete(exp) do
+         {:ok, socket} <- Lab.delete_item(socket, exp, params) do
       socket = Lab.load_history(socket)
 
       if socket.assigns.experiment && socket.assigns.experiment.uuid == uuid,
@@ -618,7 +619,7 @@ defmodule PhoenixKitAI.Web.Experiments do
   defp stored_failed(socket, {:error, reason}) do
     # The reason's kind only: a storage error can carry a file name.
     Logger.warning("[PhoenixKitAI.Web.Experiments] storing a file failed: #{reason_kind(reason)}")
-    put_flash(socket, :error, gettext("A file could not be stored in the AI Playground library."))
+    put_flash(socket, :error, gettext("A file could not be stored in the AI Lab library."))
   end
 
   defp stored_failed(socket, _other), do: stored_failed(socket, {:error, :unknown})
@@ -1128,7 +1129,7 @@ defmodule PhoenixKitAI.Web.Experiments do
                   <span class="loading loading-spinner loading-xs"></span> {gettext("Storing…")}
                 </span>
               </div>
-              <p class="text-xs opacity-60">{gettext("Images, video, audio and documents, mixed; a recording is sent to the models as audio. Each file is kept in the AI Playground library so the run can be repeated.")}</p>
+              <p class="text-xs opacity-60">{gettext("Images, video, audio and documents, mixed; a recording is sent to the models as audio. Each file is kept in the AI Lab library so the run can be repeated.")}</p>
               <p :for={err <- upload_errors(@uploads.media)} class="text-xs text-error">{Lab.upload_error(err)}</p>
               <div :for={entry <- @uploads.media.entries} class="flex items-center gap-2 text-xs">
                 <progress class="progress progress-primary w-32" value={entry.progress} max="100"></progress>
@@ -1233,7 +1234,7 @@ defmodule PhoenixKitAI.Web.Experiments do
                 <div :if={output_on?(@form, "image")} class="space-y-1" id="experiment-answer-image">
                   <p class="text-xs font-medium opacity-70">{gettext("Image")}</p>
                   <p class="text-xs opacity-70">
-                    {gettext("With images attached, each model edits them as the message says; without, it makes a new one. Pick image models (e.g. google/gemini-2.5-flash-image). The pictures are kept in the AI Playground library.")}
+                    {gettext("With images attached, each model edits them as the message says; without, it makes a new one. Pick image models (e.g. google/gemini-2.5-flash-image). The pictures are kept in the AI Lab library.")}
                   </p>
                   <p :if={output_on?(@form, "text")} class="text-xs opacity-70">
                     {gettext("With Text on too, models that can (Gemini's image models on OpenRouter) also write about what they made.")}
@@ -1244,7 +1245,7 @@ defmodule PhoenixKitAI.Web.Experiments do
                 <div :if={output_on?(@form, "audio")} class="space-y-2" id="experiment-answer-audio">
                   <p class="text-xs font-medium opacity-70">{gettext("Audio")}</p>
                   <p class="text-xs opacity-70">
-                    {gettext("Each model's answer, spoken. A speaking model (openai/gpt-audio or gpt-audio-mini) answers in its own voice; any other model writes its answer and the speaking model below reads it aloud. The clips are kept in the AI Playground library.")}
+                    {gettext("Each model's answer, spoken. A speaking model (openai/gpt-audio or gpt-audio-mini) answers in its own voice; any other model writes its answer and the speaking model below reads it aloud. The clips are kept in the AI Lab library.")}
                   </p>
                   <Lab.speech_fields
                     prefix="f"
@@ -1311,10 +1312,7 @@ defmodule PhoenixKitAI.Web.Experiments do
             <button type="button" class="btn btn-ghost btn-xs" phx-click="star" phx-value-uuid={@experiment.uuid}>
               <.icon name={if @experiment.starred, do: "hero-star-solid", else: "hero-star"} class={if @experiment.starred, do: "w-4 h-4 text-warning", else: "w-4 h-4"} />
             </button>
-            <button type="button" class="btn btn-ghost btn-xs text-error" phx-click="delete" phx-value-uuid={@experiment.uuid}
-              data-confirm={gettext("Delete this run and its answers? Its files stay in the library.")}>
-              <.icon name="hero-trash" class="w-4 h-4" />
-            </button>
+            <Lab.delete_menu id="experiment-delete" uuid={@experiment.uuid} />
           </div>
 
           <form phx-submit="save_meta" class="flex flex-wrap gap-2">

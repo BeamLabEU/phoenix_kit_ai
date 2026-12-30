@@ -14,7 +14,8 @@ defmodule PhoenixKitAI.Web.Lab do
   in its own tab and mode.
 
   A tab's LiveView calls `mount_history/2`, routes the history events
-  (`"history_search"`, `"history_all"`, `"star"`) to `handle_history/3`,
+  (`"history_search"`, `"history_all"`, `"star"`, `"history_cleanup"`) to
+  `handle_history/3`,
   `:reload_history` to `reload/1`, and renders `lab/1` with its content in
   the inner block.
   """
@@ -149,7 +150,82 @@ defmodule PhoenixKitAI.Web.Lab do
     {:noreply, load_history(socket)}
   end
 
+  @cleanup_days [30, 90, 365]
+
+  # "Clean up": the person's own items older than the days picked, starred
+  # ones kept; clicked, never by itself.
+  def handle_history("history_cleanup", %{"days" => days} = params, socket) do
+    with user when is_binary(user) <- PhoenixKitWeb.Actor.uuid(socket),
+         days when days in @cleanup_days <- parse_days(days),
+         {:ok, %{deleted: n, trashed: t}} <-
+           Experiments.delete_older(user, days, files: params["files"] == "true") do
+      {:noreply,
+       socket
+       |> Phoenix.LiveView.put_flash(:info, cleanup_text(n, t, days))
+       |> load_history()}
+    else
+      _ -> {:noreply, socket}
+    end
+  end
+
   def handle_history(_event, _params, socket), do: {:noreply, socket}
+
+  defp parse_days(days) when is_binary(days) do
+    case Integer.parse(days) do
+      {n, ""} -> n
+      _ -> nil
+    end
+  end
+
+  defp parse_days(_days), do: nil
+
+  defp cleanup_text(0, _trashed, days),
+    do:
+      gettext(
+        "Nothing of yours older than %{days} days was left to delete (starred items are kept).",
+        days: days
+      )
+
+  defp cleanup_text(n, trashed, days) do
+    ngettext(
+      "Deleted 1 item older than %{days} days.",
+      "Deleted %{count} items older than %{days} days.",
+      n,
+      days: days
+    ) <> files_text(trashed)
+  end
+
+  @doc """
+  Deletes an item from its page's Delete menu (`delete_menu/1`): with its
+  files when `params["files"]` is `"true"`. `{:ok, socket}` with a notice
+  of the files trashed, or `:error` when it could not be deleted.
+  """
+  def delete_item(socket, exp, params) do
+    files? = is_map(params) and params["files"] == "true"
+
+    case Experiments.delete(exp, files: files?) do
+      :ok ->
+        {:ok, socket}
+
+      {:ok, trashed} ->
+        {:ok,
+         Phoenix.LiveView.put_flash(socket, :info, gettext("Deleted.") <> files_text(trashed))}
+
+      _error ->
+        :error
+    end
+  end
+
+  defp files_text(0), do: ""
+
+  defp files_text(n),
+    do:
+      " " <>
+        ngettext(
+          "1 file moved to the trash in Storage.",
+          "%{count} files moved to the trash in Storage.",
+          n
+        )
 
   @doc """
   An item changed somewhere: the history is read again, at most every
@@ -271,12 +347,78 @@ defmodule PhoenixKitAI.Web.Lab do
               </div>
             </li>
           </ul>
+          <details id="lab-cleanup" class="border-t border-base-300 px-3 py-2 text-xs">
+            <summary class="cursor-pointer opacity-70">{gettext("Clean up")}</summary>
+            <form id="lab-cleanup-form" phx-submit="history_cleanup" class="space-y-2 pt-2">
+              <p class="opacity-70">
+                {gettext("Deletes your own runs and chats older than the days below; starred ones are kept. Nothing is deleted by itself.")}
+              </p>
+              <label class="select select-xs w-full">
+                <select name="days" aria-label={gettext("Older than")}>
+                  <option value="30">{gettext("Older than 30 days")}</option>
+                  <option value="90" selected>{gettext("Older than 90 days")}</option>
+                  <option value="365">{gettext("Older than a year")}</option>
+                </select>
+              </label>
+              <label class="label cursor-pointer justify-start gap-2 py-0">
+                <input type="checkbox" name="files" value="true" class="checkbox checkbox-xs" />
+                <span class="label-text text-xs">{gettext("Their files too (to the trash in Storage)")}</span>
+              </label>
+              <button type="submit" class="btn btn-xs btn-outline btn-error w-full"
+                data-confirm={gettext("Delete your unstarred runs and chats older than the age picked?")}>
+                {gettext("Delete old items")}
+              </button>
+            </form>
+          </details>
         </aside>
 
         <div class="space-y-4 min-w-0">
           {render_slot(@inner_block)}
         </div>
       </div>
+    </div>
+    """
+  end
+
+  @doc """
+  An item's Delete menu: delete it and keep its files in the AI Lab
+  library, or delete it with the files only it used (they go to the trash
+  in Storage). Sends `"delete"`, with `files: "true"` for the second, and
+  `uuid` when given.
+  """
+  attr(:id, :string, required: true)
+  attr(:uuid, :string, default: nil)
+  attr(:chat, :boolean, default: false)
+  attr(:label, :boolean, default: false, doc: "show the word Delete beside the icon")
+
+  def delete_menu(assigns) do
+    ~H"""
+    <div class="dropdown dropdown-end" id={@id}>
+      <div tabindex="0" role="button" class="btn btn-ghost btn-xs text-error" aria-label={gettext("Delete")} title={gettext("Delete")}>
+        <.icon name="hero-trash" class="w-4 h-4" /><span :if={@label}>{gettext("Delete")}</span>
+      </div>
+      <ul tabindex="0" class="dropdown-content menu z-20 mt-1 w-64 rounded-box bg-base-100 border border-base-300 shadow p-1 text-sm">
+        <li>
+          <button type="button" phx-click="delete" phx-value-uuid={@uuid} id={@id <> "-keep"}
+            data-confirm={
+              if @chat,
+                do: gettext("Delete this chat? Its files stay in the AI Lab library."),
+                else: gettext("Delete this run and its answers? Its files stay in the AI Lab library.")
+            }>
+            {gettext("Delete, keep its files")}
+          </button>
+        </li>
+        <li>
+          <button type="button" phx-click="delete" phx-value-uuid={@uuid} phx-value-files="true" id={@id <> "-files"}
+            data-confirm={
+              if @chat,
+                do: gettext("Delete this chat, and move the files only it used to the trash in Storage?"),
+                else: gettext("Delete this run and its answers, and move the files only it used to the trash in Storage?")
+            }>
+            {gettext("Delete with its files")}
+          </button>
+        </li>
+      </ul>
     </div>
     """
   end
