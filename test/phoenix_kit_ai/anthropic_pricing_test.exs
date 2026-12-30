@@ -23,6 +23,27 @@ defmodule PhoenixKitAI.AnthropicPricingTest do
     assert_in_delta AnthropicPricing.cost("claude-haiku-5-5", 100_001, 1_000), 0.0525005, 1.0e-12
   end
 
+  test "Claude Opus 5.6, Sonnet 5.6, Fable 5.2 and Mythos 5.2 are priced, whatever the prompt's size" do
+    for {model, input, output} <- [
+          {"claude-opus-5-6", 4, 20},
+          {"claude-sonnet-5-6", 2, 10},
+          {"claude-fable-5-2", 8, 40},
+          {"claude-mythos-5-2", 8, 40}
+        ],
+        id <- [model, model <> "-20261201", model <> "-latest"],
+        tokens <- [1_000, 100_001, 900_000] do
+      assert %{"input" => in_rate, "output" => out_rate} =
+               AnthropicPricing.per_million(id, tokens),
+             id
+
+      assert Decimal.equal?(in_rate, input) and Decimal.equal?(out_rate, output), id
+
+      assert_in_delta AnthropicPricing.cost(id, tokens, 1_000),
+                      (tokens * input + 1_000 * output) / 1_000_000,
+                      1.0e-9
+    end
+  end
+
   test "an unknown model or tokens that are not counts have no price" do
     assert AnthropicPricing.cost("claude-unknown-9", 10, 10) == nil
     assert AnthropicPricing.per_token("claude-unknown-9") == nil
