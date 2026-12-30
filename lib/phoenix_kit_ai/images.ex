@@ -35,7 +35,8 @@ defmodule PhoenixKitAI.Images do
   `:response_format`, `:style`, `:mask`. Control options: `:model` (override the endpoint's
   model — e.g. to compare two OpenRouter models on one endpoint),
   `:transport`, `:provider_options` (passed through untouched),
-  `:provider_routing` (OpenRouter), `:strict`, `:preserve`, `:finish`,
+  `:provider_routing` (OpenRouter, over the endpoint's provider
+  preferences), `:strict`, `:preserve`, `:finish`,
   `:prompt_overrides`.
 
   Endpoint defaults apply underneath: `provider_settings["aspect_ratio"]`

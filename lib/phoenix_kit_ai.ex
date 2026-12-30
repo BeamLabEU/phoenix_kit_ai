@@ -5851,6 +5851,9 @@ defmodule PhoenixKitAI do
     provider offers anything equivalent). When `true`, the result
     includes character-level timing data — see `Returns` below. No
     price difference; adds some latency.
+  - `:provider` - **OpenRouter only**: provider preferences of this call,
+    merged over the endpoint's, whose restrictions hold (see
+    `PhoenixKitAI.Completion.provider_preferences/2`)
   - `:response_format` - Audio format (default `"mp3"`). ElevenLabs takes
     `"mp3"`, `"opus"`, `"wav"` and `"pcm"`, or one of its own names
     (`"mp3_44100_192"`, which hands back `format: "mp3"`)

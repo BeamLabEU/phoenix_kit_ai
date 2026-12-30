@@ -885,19 +885,25 @@ provided the API exposes `<base_url>/chat/completions` and `/models`.
   `provider:` preferences; `normalize: true` L2-normalises.
   `embed_many/3` splits a list by the table's limits and merges in order.
 - **Provider preferences**: `Completion.provider_preferences/2` builds
-  OpenRouter's `provider` object for chat and embeddings: the endpoint's
+  OpenRouter's `provider` object: the endpoint's
   `provider_settings["provider_preferences"]`, the call's `provider:` over
   it (OpenRouter endpoints only; non-JSON values dropped with a warning),
   and the guard's `require_parameters: true` over both. A call cannot lift
   the endpoint's restrictions: `ignore` lists are joined (so a `retry_on:`
   retry keeps the endpoint's exclusions), `only` is the providers both
-  allow, and the endpoint's `data_collection: "deny"`, `allow_fallbacks:
-  false`, `require_parameters: true` and lower `max_price` prices hold. The
+  allow, and the endpoint's `zdr: true`, `data_collection: "deny"`,
+  `allow_fallbacks: false`, `require_parameters: true` and lower `max_price`
+  prices hold (OpenRouter documents `max_price`, `quantizations` and
+  `require_parameters` for chat and embeddings only). The
   endpoint form edits `ignore` ("Never route to these providers") and
   `require_parameters` on an OpenRouter endpoint; an endpoint's own
   `require_parameters` makes the guard leave out the parameters the
-  model's list lacks, as a hard need does. Image generation and editing
-  do not send these preferences.
+  model's list lacks, as a hard need does. Every request to OpenRouter sends
+  the object: chat (vision and transcription's chat path are chat),
+  embeddings, speech, `/images` and the chat transport of pictures
+  (`Providers.OpenRouter`; the call's part is `provider_routing:`), and
+  `/audio/transcriptions` (as JSON in a form field). A new OpenRouter path
+  must send it too, or an endpoint's data restrictions do not hold there.
 - **`retry_on: [:empty]`** on `complete/3` also asks again after a JSON
   request's empty answer (`{:no_json_in_response, ""}`; who answered and
   its cost come from the process dictionary, same process), and

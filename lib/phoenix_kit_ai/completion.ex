@@ -547,6 +547,8 @@ defmodule PhoenixKitAI.Completion do
     `output_format` when present.
   - `:voice_settings` - **ElevenLabs only**: a map of `stability`,
     `similarity_boost`, `style`, `speed`, `use_speaker_boost`.
+  - `:provider` - **OpenRouter only**: provider preferences of this call
+    over the endpoint's (see `provider_preferences/2`).
   - `:seed` - **ElevenLabs only**: the same seed asks for the same reading.
   - `:with_timestamps` - **xAI and ElevenLabs**, ignored by other providers
     (neither Mistral's Voxtral TTS nor OpenAI's `/audio/speech` offer
@@ -595,14 +597,16 @@ defmodule PhoenixKitAI.Completion do
     headers = OpenRouterClient.build_headers_from_endpoint(endpoint)
     voice = Keyword.get(opts, :voice) || Keyword.get(opts, :voice_id) || @openrouter_voice
 
-    body = %{
-      "model" => endpoint.model,
-      "stream" => true,
-      "modalities" => ["text", "audio"],
-      "audio" => %{"voice" => voice, "format" => "pcm16"},
-      "usage" => %{"include" => true},
-      "messages" => speech_messages(text, opts)
-    }
+    body =
+      %{
+        "model" => endpoint.model,
+        "stream" => true,
+        "modalities" => ["text", "audio"],
+        "audio" => %{"voice" => voice, "format" => "pcm16"},
+        "usage" => %{"include" => true},
+        "messages" => speech_messages(text, opts)
+      }
+      |> put_provider_preferences(endpoint, opts)
 
     start_time = System.monotonic_time(:millisecond)
     label = call_label(endpoint, "speech")
@@ -1022,8 +1026,9 @@ defmodule PhoenixKitAI.Completion do
   (also Groq's, Mistral's and other OpenAI-compatible APIs'): a multipart
   form with the audio as `file`, the `model`, and `prompt`, `language` and
   `temperature` when given. Mistral is never sent `prompt` (it refuses
-  fields it does not know). Same timeout, retries and concurrency slot as
-  chat.
+  fields it does not know). An OpenRouter endpoint's provider preferences go
+  along as the `provider` field (`provider_preferences/2`). Same timeout,
+  retries and concurrency slot as chat.
 
   `audio` is a `PhoenixKitAI.Transcription.audio()`. Returns `{:ok, %{text,
   language, duration, usage, latency_ms, model}}`; `usage` has
@@ -1056,6 +1061,7 @@ defmodule PhoenixKitAI.Completion do
       |> add_field("prompt", prompt)
       |> add_field("language", opts[:language])
       |> add_field("temperature", opts[:temperature])
+      |> add_field("provider", provider_field(endpoint, opts))
 
     start_time = System.monotonic_time(:millisecond)
 
@@ -1075,6 +1081,14 @@ defmodule PhoenixKitAI.Completion do
       {:error, reason} ->
         Logger.warning("Transcription transport error: #{inspect(reason)}")
         {:error, {:connection_error, reason}}
+    end
+  end
+
+  # In a multipart form OpenRouter takes the `provider` object as JSON text.
+  defp provider_field(endpoint, opts) do
+    case provider_preferences(endpoint, opts) do
+      prefs when map_size(prefs) == 0 -> nil
+      prefs -> JSON.encode!(prefs)
     end
   end
 
@@ -1566,7 +1580,10 @@ defmodule PhoenixKitAI.Completion do
   end
 
   @doc """
-  The OpenRouter `provider` object a chat or embeddings call sends: the
+  The OpenRouter `provider` object a call sends, whatever it asks for (chat,
+  embeddings, speech, transcription; pictures through
+  `PhoenixKitAI.Providers.OpenRouter`, where the call's part is
+  `provider_routing:`): the
   endpoint's `provider_settings["provider_preferences"]`, then the call's
   `provider:` over it (a map or keyword list, e.g. `%{order: ["deepinfra"],
   allow_fallbacks: false}`, `%{only: [...]}`, `%{sort: "price"}`,
@@ -1575,9 +1592,15 @@ defmodule PhoenixKitAI.Completion do
   guard set `:require_parameters`, which wins over either. Each of the
   call's keys replaces the endpoint's, except the endpoint's restrictions,
   which a call cannot lift: `ignore` is both lists together, `only` the
-  providers both allow, and the endpoint's `data_collection: "deny"`,
-  `allow_fallbacks: false`, `require_parameters: true` and lower
-  `max_price` prices hold.
+  providers both allow, and the endpoint's `zdr: true`,
+  `data_collection: "deny"`, `allow_fallbacks: false`,
+  `require_parameters: true` and lower `max_price` prices hold.
+
+  OpenRouter documents `zdr`, `data_collection`, `only`, `ignore`, `order`
+  and `allow_fallbacks` for each of these APIs, but `max_price`,
+  `quantizations` and `require_parameters` for chat and embeddings alone:
+  its images and transcriptions APIs are sent them too and may not apply
+  them.
 
   Keys may be atoms or strings. A value that cannot be sent as JSON (a
   tuple, a pid) is left out with a warning, and anything that is not a map
