@@ -13,7 +13,7 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
   import Mox
 
   alias PhoenixKitAI.Experiments
-  alias PhoenixKitAI.Test.RealtimeMock
+  alias PhoenixKitAI.Test.{RealtimeMock, Repo}
 
   defmodule ClipFiles do
     @moduledoc false
@@ -217,6 +217,34 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
     assert {:error, {:live_redirect, _}} =
              view |> element("#lab-live-delete-keep") |> render_click()
 
+    assert Experiments.get(item.uuid) == nil
+  end
+
+  test "a clean-up that deletes the open conversation leaves its page", %{conn: conn} do
+    me = Fixtures.user_fixture()
+    endpoint = fixture_endpoint(%{provider: "xai", model: "grok-4", api_key: "xai-key"})
+
+    {:ok, item} =
+      Experiments.start_live(%{targets: [%{endpoint_uuid: endpoint.uuid}]}, user_uuid: me.uuid)
+
+    conn = put_test_scope(conn, Scope.for_user(me))
+    {:ok, view, _} = live(conn, "/en/admin/ai/lab/live/#{item.uuid}")
+
+    # Nothing that old: the page stays.
+    view |> form("#lab-cleanup-form", %{"days" => "90"}) |> render_submit()
+    assert has_element?(view, "#lab-live-delete")
+
+    old =
+      NaiveDateTime.utc_now() |> NaiveDateTime.add(-100, :day) |> NaiveDateTime.truncate(:second)
+
+    Repo.update_all(Experiments.Experiment,
+      set: [inserted_at: old, updated_at: old]
+    )
+
+    assert {:error, {:live_redirect, %{to: to}}} =
+             view |> form("#lab-cleanup-form", %{"days" => "90"}) |> render_submit()
+
+    assert to =~ "/admin/ai/lab/live"
     assert Experiments.get(item.uuid) == nil
   end
 

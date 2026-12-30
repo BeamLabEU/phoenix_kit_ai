@@ -6,6 +6,8 @@ defmodule PhoenixKitAI.LabCleanupTest do
   """
   use PhoenixKitAI.DataCase, async: false
 
+  import Ecto.Query
+
   alias PhoenixKit.Modules.Storage.Libraries
   alias PhoenixKit.Test.Fixtures
   alias PhoenixKitAI.Experiments
@@ -89,7 +91,58 @@ defmodule PhoenixKitAI.LabCleanupTest do
     end
   end
 
+  describe "delete/2 with files" do
+    test "reads the item again: a page's copy can be older than its files" do
+      stale = item(%{})
+      turns = [%{"text" => "hi", "attachments" => [file("late-1")]}]
+
+      Repo.update_all(from(e in Experiment, where: e.uuid == ^stale.uuid),
+        set: [input: %{"turns" => turns}]
+      )
+
+      assert {:ok, 1} = Experiments.delete(stale, files: true)
+      assert_received {:trashed, "late-1"}
+    end
+
+    test "a marked-up image's original goes too, unless another item uses it" do
+      marked = Map.put(file("marked-1"), "marked_from", "original-1")
+      first = item(%{attachments: [marked]})
+      second = item(%{attachments: [Map.put(file("marked-2"), "marked_from", "original-1")]})
+
+      assert {:ok, 1} = Experiments.delete(first, files: true)
+      assert_received {:trashed, "marked-1"}
+      refute_received {:trashed, "original-1"}
+
+      assert {:ok, 2} = Experiments.delete(second, files: true)
+      assert_received {:trashed, "original-1"}
+    end
+
+    test "a file an answer or a chat message of another item uses stays" do
+      exp = item(%{attachments: [file("in-answer"), file("in-chat"), file("alone")]})
+      item(%{answer_images: [[file("in-answer")]]})
+      chat = item(%{})
+      turns = [%{"text" => "hi", "attachments" => [file("in-chat")]}]
+
+      Repo.update_all(from(e in Experiment, where: e.uuid == ^chat.uuid),
+        set: [input: %{"turns" => turns}]
+      )
+
+      assert {:ok, 1} = Experiments.delete(exp, files: true)
+      assert_received {:trashed, "alone"}
+    end
+  end
+
   describe "delete_older/3" do
+    test "an old chat that got a message since stays" do
+      me = Fixtures.user_fixture().uuid
+      chat = item(%{user: me, days_ago: 40})
+      now = NaiveDateTime.truncate(NaiveDateTime.utc_now(), :second)
+      Repo.update_all(from(e in Experiment, where: e.uuid == ^chat.uuid), set: [updated_at: now])
+
+      assert {:ok, %{deleted: 0}} = Experiments.delete_older(me, 30, files: true)
+      assert Experiments.get(chat.uuid)
+    end
+
     test "deletes the person's own unstarred items past the age, nothing else" do
       me = Fixtures.user_fixture().uuid
       other = Fixtures.user_fixture().uuid
@@ -147,6 +200,41 @@ defmodule PhoenixKitAI.LabCleanupTest do
       assert {:ok, lib} = Files.library()
       assert lib.uuid == old.uuid
       assert Libraries.get_library(old.uuid).name == "AI Lab"
+    end
+
+    test "a trashed file used by a new run comes out of the trash" do
+      {:ok, lib} = Files.library()
+      user = Fixtures.user_fixture().uuid
+
+      stored =
+        Repo.insert!(%PhoenixKit.Modules.Storage.File{
+          original_file_name: "a.png",
+          file_name: "a.png",
+          mime_type: "image/png",
+          file_type: "image",
+          ext: "png",
+          size: 1,
+          file_checksum: "c1",
+          user_file_checksum: "u1",
+          status: "active",
+          user_uuid: user,
+          library_uuid: lib.uuid
+        })
+
+      assert :ok = Files.trash(stored.uuid)
+      assert Repo.reload!(stored).status == "trashed"
+
+      {:ok, _} =
+        Experiments.run(
+          %{
+            input: %{"message" => "again"},
+            attachments: [file(stored.uuid)],
+            targets: [%{endpoint_uuid: UUIDv7.generate()}]
+          },
+          sync: true
+        )
+
+      assert Repo.reload!(stored).status == "active"
     end
 
     test "the Lab's calls are the task named Lab" do

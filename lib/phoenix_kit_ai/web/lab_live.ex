@@ -116,6 +116,16 @@ defmodule PhoenixKitAI.Web.LabLive do
     end
   end
 
+  # The clean-up can delete the conversation open here; its panel would go
+  # on writing to it.
+  def handle_event("history_cleanup" = event, params, socket) do
+    {:noreply, socket} = Lab.handle_history(event, params, socket)
+
+    if socket.assigns.item && Experiments.get(socket.assigns.item.uuid) == nil,
+      do: {:noreply, push_navigate(socket, to: Lab.path(:live))},
+      else: {:noreply, socket}
+  end
+
   def handle_event(event, params, socket), do: Lab.handle_history(event, params, socket)
 
   @impl true

@@ -75,8 +75,8 @@ host supplies endpoint and router (`config/` exists only for tests).
   context module.
 - **No file storage of its own.** Image verbs take bytes or URLs in and hand bytes back;
   the caller stores results (core's Storage, usually). The one exception is
-  AI → Playground's composer, which keeps the media of each experiment in core's
-  Storage, in a system library "AI Playground" (`ai-playground`,
+  AI → Lab's composer, which keeps the media of each experiment in core's
+  Storage, in a system library "AI Lab" (slug `ai-playground`,
   `PhoenixKitAI.Experiments.Files`): an upload is stored there and a file
   picked from another library is copied in, so the experiment can be run
   again after the original is edited or deleted; an image answer's pictures
@@ -1688,14 +1688,15 @@ Test database `phoenix_kit_ai_test`.
   `openai/gpt-audio-mini`) on the same connection, step `"<n>:voice"`, its
   cost added to the result's. A speech failure keeps the written answer and
   records `output_json["audio_error"]`. Clips and pictures are kept in the
-  AI Playground library (`output_json["audio"]`, `["images"]`). A run saved
+  AI Lab library (`output_json["audio"]`, `["images"]`). A run saved
   before outputs were a set reopens and reruns as it was: `mode: "image"`
   is Image, `mode: "audio"` without `outputs` still reads the message
   aloud. Transcript is a fourth answer, alone (`mode: "transcript"`,
   `outputs: ["text"]`, the shape older runs kept): each model writes down
   every audio attachment with `transcribe/3`, one call per file, the costs
   added up (several files: each under its name in `output`, and in
-  `output_json["files"]`); `language` and `transport` (`"chat"`,
+  `output_json["files"]`; one that failed shows its reason there and the
+  others are kept; the model has 5 minutes per file, 25 at most); `language` and `transport` (`"chat"`,
   `"transcriptions"`, empty for automatic) ride in the input, and the
   message is the instructions. With it on, the model pickers offer only
   what `Experiments.hears/2` does not rule out. The Lab
@@ -1705,7 +1706,7 @@ Test database `phoenix_kit_ai_test`.
   description` lines). Where attachments are read and pictures stored is
   the app env `:experiment_files` (default `Experiments.Files`; tests name
   a stand-in).
-- Experiments (`PhoenixKitAI.Experiments`, AI → Playground): one message
+- Experiments (`PhoenixKitAI.Experiments`, AI → Lab): one message
   with any mix of images, audio (a file or a voice note), video and
   documents (`PhoenixKitAI.Parts` builds the content parts), sent to up to
   twelve endpoint + model pairs at once, each answering in its own task.
@@ -1718,8 +1719,13 @@ Test database `phoenix_kit_ai_test`.
   `step: "<position>"`, `cache: false`. `rerun/3` makes a child
   (`parent_uuid`) with changes, and the page shows each model's earlier
   answer under the new one. History: `list/1` (`q:` over label, note and
-  message; `starred:`, `user:`), `update_meta/2`, `delete/1` (the files stay
-  in the library). The page lists everyone's experiments for an Owner and
+  message; `starred:`, `user:`), `update_meta/2`, `delete/2` (the files stay
+  in the library; `files: true` moves the ones no other item names, by
+  `file_uuid` or `marked_from`, to Storage's trash) and `delete_older/3`
+  (the Lab's "Clean up": a person's own unstarred items not changed for N
+  days). A file sent again after that comes out of the trash
+  (`Files.revive/1`, in `run/2` and `send_turn/3`): the composer still holds
+  a deleted item's files. The page lists everyone's experiments for an Owner and
   for `ai.view_usage` (who sees every request's content anyway), else one's
   own. Each model runs in a task of its own, not linked to the run
   (`async_stream_nolink`): a crash, exit or timeout is that model's error and
@@ -1762,7 +1768,7 @@ Test database `phoenix_kit_ai_test`.
   none the newest pictures the model made in the chat are read back from the library and
   edited ("now make it yellow"); with Text on too an OpenRouter endpoint
   takes the chat path and writes as well. The pictures are kept in the AI
-  Playground library as the reply's `"images"`. Audio with a speaking model
+  Lab library as the reply's `"images"`. Audio with a speaking model
   (`speaking_model?/1`) is one `speak/3` call with `answer: true` and the
   conversation as its text (an attachment is `skipped`); with any other
   model the written answer is read aloud by `input["voice_model"]`
@@ -1840,7 +1846,7 @@ Test database `phoenix_kit_ai_test`.
   are messages (`record_heard/2`, `"spoken": true`), the agent's are its
   replies (`record_said/2`; one before anyone spoke is turn -1, a second
   answer to the same message is added to the first). The audio of both
-  sides is kept in the AI Playground library: each message's clip in its
+  sides is kept in the AI Lab library: each message's clip in its
   `attachments`, each answer's in `"audio"` (`"more_audio"` after an
   interruption); the call is drawn in the chat card, and its cost adds up
   on the conversation (`add_live_cost/2`). xAI bills the call by the minute: the page writes a usage row
