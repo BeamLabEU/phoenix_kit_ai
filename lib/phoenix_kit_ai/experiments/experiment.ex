@@ -1,8 +1,8 @@
 defmodule PhoenixKitAI.Experiments.Experiment do
   @moduledoc """
-  One Playground send: what was asked (`input`: system prompt, message,
+  One Lab item (a run or a chat): what was asked (`input`: system prompt, message,
   output mode, schema or criteria, sampling), the files it carried
-  (`attachments`, copies in the "AI Playground" storage library), the models
+  (`attachments`, copies in the "AI Lab" storage library), the models
   asked (`targets`), and a label, note and star for finding it again.
   `parent_uuid` is the experiment it was edited from.
   """

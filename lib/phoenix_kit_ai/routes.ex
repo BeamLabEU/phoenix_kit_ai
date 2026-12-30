@@ -40,8 +40,8 @@ defmodule PhoenixKitAI.Routes do
         as: :ai_prompt_edit_localized
       )
 
-      # The Lab: Compare (runs), Chat and Voice. /playground and /experiments
-      # are its old addresses.
+      # The Lab: One-shot (runs) and Conversation (turn by turn, and Live).
+      # /lab/voice, /playground and /experiments are old addresses.
       live("/admin/ai/lab", PhoenixKitAI.Web.Experiments, :index, as: :ai_lab_localized)
 
       live("/admin/ai/lab/chat", PhoenixKitAI.Web.LabChat, :index, as: :ai_lab_chat_localized)
@@ -99,8 +99,8 @@ defmodule PhoenixKitAI.Routes do
       live("/admin/ai/prompts/new", PhoenixKitAI.Web.PromptForm, :new, as: :ai_prompt_new)
       live("/admin/ai/prompts/:id/edit", PhoenixKitAI.Web.PromptForm, :edit, as: :ai_prompt_edit)
 
-      # The Lab: Compare (runs), Chat and Voice. /playground and /experiments
-      # are its old addresses.
+      # The Lab: One-shot (runs) and Conversation (turn by turn, and Live).
+      # /lab/voice, /playground and /experiments are old addresses.
       live("/admin/ai/lab", PhoenixKitAI.Web.Experiments, :index, as: :ai_lab)
 
       live("/admin/ai/lab/chat", PhoenixKitAI.Web.LabChat, :index, as: :ai_lab_chat)
