@@ -1879,7 +1879,8 @@ defmodule PhoenixKitAI.Completion do
   #   * `enabled: false` → `{"type": "disabled"}` (`thinking_disabled: :yes`),
   #     else `{"type": "between_tools"}` (`thinking_between_tools: :yes`, the
   #     way Claude Sonnet 5.5 is told not to think); a model that takes
-  #     neither (Claude Opus 5.5 and 5.6, Sonnet 5.6) keeps thinking;
+  #     neither (Claude Opus 5.5 and 5.6, Sonnet 5.6, every Fable and
+  #     Mythos) keeps thinking;
   #   * a token budget → `{"type": "enabled", "budget_tokens": n}`
   #     (`thinking_enabled: :yes`).
   #
