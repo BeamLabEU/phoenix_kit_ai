@@ -895,8 +895,10 @@ provided the API exposes `<base_url>/chat/completions` and `/models`.
   `allow_fallbacks: false`, `require_parameters: true` and lower `max_price`
   prices hold (OpenRouter documents `max_price`, `quantizations` and
   `require_parameters` for chat and embeddings only). The
-  endpoint form edits `ignore` ("Never route to these providers") and
-  `require_parameters` on an OpenRouter endpoint; an endpoint's own
+  endpoint form edits `ignore` ("Never route to these providers"),
+  `require_parameters`, `zdr: true` and `data_collection: "deny"` (which
+  rules out training on the data, not keeping it: that is `zdr`) on an
+  OpenRouter endpoint; an endpoint's own
   `require_parameters` makes the guard leave out the parameters the
   model's list lacks, as a hard need does. Every request to OpenRouter sends
   the object: chat (vision and transcription's chat path are chat),
