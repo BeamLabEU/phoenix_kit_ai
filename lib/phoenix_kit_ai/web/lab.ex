@@ -14,7 +14,8 @@ defmodule PhoenixKitAI.Web.Lab do
   in its own tab and mode.
 
   A tab's LiveView calls `mount_history/2`, routes the history events
-  (`"history_search"`, `"history_all"`, `"star"`) to `handle_history/3`,
+  (`"history_search"`, `"history_all"`, `"star"`, `"history_cleanup"`) to
+  `handle_history/3`,
   `:reload_history` to `reload/1`, and renders `lab/1` with its content in
   the inner block.
   """
@@ -25,7 +26,7 @@ defmodule PhoenixKitAI.Web.Lab do
   import PhoenixKitWeb.Components.Core.Icon, only: [icon: 1]
 
   alias PhoenixKit.Utils.Routes
-  alias PhoenixKitAI.{Capabilities, Endpoint, Experiments}
+  alias PhoenixKitAI.{Capabilities, Endpoint, Experiments, Transcription}
   alias PhoenixKitAI.Web.Access
 
   # ── addresses ────────────────────────────────────────────────────────
@@ -149,7 +150,82 @@ defmodule PhoenixKitAI.Web.Lab do
     {:noreply, load_history(socket)}
   end
 
+  @cleanup_days [30, 90, 365]
+
+  # "Clean up": the person's own items older than the days picked, starred
+  # ones kept; clicked, never by itself.
+  def handle_history("history_cleanup", %{"days" => days} = params, socket) do
+    with user when is_binary(user) <- PhoenixKitWeb.Actor.uuid(socket),
+         days when days in @cleanup_days <- parse_days(days),
+         {:ok, %{deleted: n, trashed: t}} <-
+           Experiments.delete_older(user, days, files: params["files"] == "true") do
+      {:noreply,
+       socket
+       |> Phoenix.LiveView.put_flash(:info, cleanup_text(n, t, days))
+       |> load_history()}
+    else
+      _ -> {:noreply, socket}
+    end
+  end
+
   def handle_history(_event, _params, socket), do: {:noreply, socket}
+
+  defp parse_days(days) when is_binary(days) do
+    case Integer.parse(days) do
+      {n, ""} -> n
+      _ -> nil
+    end
+  end
+
+  defp parse_days(_days), do: nil
+
+  defp cleanup_text(0, _trashed, days),
+    do:
+      gettext(
+        "Nothing of yours older than %{days} days was left to delete (starred items are kept).",
+        days: days
+      )
+
+  defp cleanup_text(n, trashed, days) do
+    ngettext(
+      "Deleted 1 item older than %{days} days.",
+      "Deleted %{count} items older than %{days} days.",
+      n,
+      days: days
+    ) <> files_text(trashed)
+  end
+
+  @doc """
+  Deletes an item from its page's Delete menu (`delete_menu/1`): with its
+  files when `params["files"]` is `"true"`. `{:ok, socket}` with a notice
+  of the files trashed, or `:error` when it could not be deleted.
+  """
+  def delete_item(socket, exp, params) do
+    files? = is_map(params) and params["files"] == "true"
+
+    case Experiments.delete(exp, files: files?) do
+      :ok ->
+        {:ok, socket}
+
+      {:ok, trashed} ->
+        {:ok,
+         Phoenix.LiveView.put_flash(socket, :info, gettext("Deleted.") <> files_text(trashed))}
+
+      _error ->
+        :error
+    end
+  end
+
+  defp files_text(0), do: ""
+
+  defp files_text(n),
+    do:
+      " " <>
+        ngettext(
+          "1 file moved to the trash in Storage.",
+          "%{count} files moved to the trash in Storage.",
+          n
+        )
 
   @doc """
   An item changed somewhere: the history is read again, at most every
@@ -271,12 +347,78 @@ defmodule PhoenixKitAI.Web.Lab do
               </div>
             </li>
           </ul>
+          <details id="lab-cleanup" class="border-t border-base-300 px-3 py-2 text-xs">
+            <summary class="cursor-pointer opacity-70">{gettext("Clean up")}</summary>
+            <form id="lab-cleanup-form" phx-submit="history_cleanup" class="space-y-2 pt-2">
+              <p class="opacity-70">
+                {gettext("Deletes your own runs and chats older than the days below; starred ones are kept. Nothing is deleted by itself.")}
+              </p>
+              <label class="select select-xs w-full">
+                <select name="days" aria-label={gettext("Older than")}>
+                  <option value="30">{gettext("Older than 30 days")}</option>
+                  <option value="90" selected>{gettext("Older than 90 days")}</option>
+                  <option value="365">{gettext("Older than a year")}</option>
+                </select>
+              </label>
+              <label class="label cursor-pointer justify-start gap-2 py-0">
+                <input type="checkbox" name="files" value="true" class="checkbox checkbox-xs" />
+                <span class="label-text text-xs">{gettext("Their files too (to the trash in Storage)")}</span>
+              </label>
+              <button type="submit" class="btn btn-xs btn-outline btn-error w-full"
+                data-confirm={gettext("Delete your unstarred runs and chats older than the age picked?")}>
+                {gettext("Delete old items")}
+              </button>
+            </form>
+          </details>
         </aside>
 
         <div class="space-y-4 min-w-0">
           {render_slot(@inner_block)}
         </div>
       </div>
+    </div>
+    """
+  end
+
+  @doc """
+  An item's Delete menu: delete it and keep its files in the AI Lab
+  library, or delete it with the files only it used (they go to the trash
+  in Storage). Sends `"delete"`, with `files: "true"` for the second, and
+  `uuid` when given.
+  """
+  attr(:id, :string, required: true)
+  attr(:uuid, :string, default: nil)
+  attr(:chat, :boolean, default: false)
+  attr(:label, :boolean, default: false, doc: "show the word Delete beside the icon")
+
+  def delete_menu(assigns) do
+    ~H"""
+    <div class="dropdown dropdown-end" id={@id}>
+      <div tabindex="0" role="button" class="btn btn-ghost btn-xs text-error" aria-label={gettext("Delete")} title={gettext("Delete")}>
+        <.icon name="hero-trash" class="w-4 h-4" /><span :if={@label}>{gettext("Delete")}</span>
+      </div>
+      <ul tabindex="0" class="dropdown-content menu z-20 mt-1 w-64 rounded-box bg-base-100 border border-base-300 shadow p-1 text-sm">
+        <li>
+          <button type="button" phx-click="delete" phx-value-uuid={@uuid} id={@id <> "-keep"}
+            data-confirm={
+              if @chat,
+                do: gettext("Delete this chat? Its files stay in the AI Lab library."),
+                else: gettext("Delete this run and its answers? Its files stay in the AI Lab library.")
+            }>
+            {gettext("Delete, keep its files")}
+          </button>
+        </li>
+        <li>
+          <button type="button" phx-click="delete" phx-value-uuid={@uuid} phx-value-files="true" id={@id <> "-files"}
+            data-confirm={
+              if @chat,
+                do: gettext("Delete this chat, and move the files only it used to the trash in Storage?"),
+                else: gettext("Delete this run and its answers, and move the files only it used to the trash in Storage?")
+            }>
+            {gettext("Delete with its files")}
+          </button>
+        </li>
+      </ul>
     </div>
     """
   end
@@ -400,6 +542,27 @@ defmodule PhoenixKitAI.Web.Lab do
 
   def picture_choices(_endpoint), do: []
 
+  @doc """
+  The models of an endpoint's connection that can write speech down: the
+  ones whose catalogue says they hear audio, and speech-to-text models
+  (`Experiments.hears/2`).
+  """
+  def hearing_choices(%Endpoint{} = endpoint) do
+    hearing =
+      endpoint
+      |> Capabilities.resolved_base_url()
+      |> Capabilities.catalogue()
+      |> Enum.filter(fn {id, caps} ->
+        Map.get(caps, :audio_input) == :yes or
+          Transcription.transport(endpoint, model: id) == :transcriptions
+      end)
+      |> MapSet.new(fn {id, _} -> id end)
+
+    Enum.filter(model_choices(endpoint), fn {id, _} -> id in hearing end)
+  end
+
+  def hearing_choices(_endpoint), do: []
+
   defp choice_label(id, %Capabilities{name: name} = caps) do
     base = if is_binary(name) and name != "", do: name, else: id
 
@@ -428,17 +591,25 @@ defmodule PhoenixKitAI.Web.Lab do
     doc: "Bumped when the catalogue changed, to draw the lists again."
   )
 
+  attr(:hearing, :boolean,
+    default: false,
+    doc: "List only the models that can write speech down (a transcript)."
+  )
+
   @doc "One list of models per endpoint and per connection, for the pickers' `list=`."
   def model_lists(assigns) do
     ~H"""
     <datalist :for={e <- redraw(@endpoints, @rev)} id={"lab-models-" <> e.uuid} data-rev={@rev}>
-      <option :for={{id, label} <- model_choices(e)} value={id}>{label}</option>
+      <option :for={{id, label} <- choices(e, @hearing)} value={id}>{label}</option>
     </datalist>
     <datalist :for={c <- redraw(@connections, @rev)} id={"lab-models-c-" <> c.uuid} data-rev={@rev}>
-      <option :for={{id, label} <- model_choices(Experiments.connection_endpoint(c.uuid, nil))} value={id}>{label}</option>
+      <option :for={{id, label} <- choices(Experiments.connection_endpoint(c.uuid, nil), @hearing)} value={id}>{label}</option>
     </datalist>
     """
   end
+
+  defp choices(endpoint, true), do: hearing_choices(endpoint)
+  defp choices(endpoint, _all), do: model_choices(endpoint)
 
   # The lists depend on the catalogue too: naming `rev` makes a refresh
   # redraw them (change tracking sees only the assigns an expression names).
@@ -518,10 +689,16 @@ defmodule PhoenixKitAI.Web.Lab do
   attr(:connections, :list, default: [])
   attr(:disabled, :boolean, default: false)
 
+  attr(:hearing, :boolean,
+    default: false,
+    doc: "Offer only the endpoints whose model can write speech down (a transcript)."
+  )
+
   @doc """
   One model of a run or chat: the endpoint first (its own model is the
   default), then optionally another model on the same connection, picked
-  from its catalogue or typed.
+  from its catalogue or typed. For a transcript (`hearing`), the endpoints
+  whose model is known not to hear are left out (the row's own stays).
   """
   def model_row(assigns) do
     conn_uuid = assigns.target["connection_uuid"]
@@ -547,7 +724,7 @@ defmodule PhoenixKitAI.Web.Lab do
 
     ~H"""
     <div class="flex flex-wrap gap-2 items-center flex-1 min-w-0">
-      <.source_select name={@name <> "[source]"} value={@value} endpoints={answering_endpoints(@endpoints)} connections={@connections}
+      <.source_select name={@name <> "[source]"} value={@value} endpoints={row_endpoints(@endpoints, @hearing, @value)} connections={@connections}
         disabled={@disabled} class="select select-sm w-56" />
       <.model_input
         :if={@connection?}
@@ -861,6 +1038,16 @@ defmodule PhoenixKitAI.Web.Lab do
   @doc "Those of the endpoints that can answer: a speech-only provider's only read aloud."
   def answering_endpoints(endpoints),
     do: Enum.reject(endpoints, &PhoenixKitAI.Endpoint.speech_only?(&1.provider))
+
+  # For a transcript: the endpoints whose model may hear, and the row's own.
+  defp row_endpoints(endpoints, true, value),
+    do:
+      Enum.filter(
+        answering_endpoints(endpoints),
+        &(&1.uuid == value or Experiments.hears(&1, nil) != :no)
+      )
+
+  defp row_endpoints(endpoints, _all, _value), do: answering_endpoints(endpoints)
 
   defp speech_only?(%{provider: provider}), do: PhoenixKitAI.Endpoint.speech_only?(provider)
   defp speech_only?(_endpoint), do: false

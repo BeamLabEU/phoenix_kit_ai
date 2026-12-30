@@ -1243,7 +1243,7 @@ defmodule PhoenixKitAI do
   but only if the msgid exists in this module's own catalogue.
 
   Without this function, `"AI"`, `"Endpoints"`, `"Prompts"`, and
-  `"Playground"` would depend on `mix gettext.extract` never running, since
+  `"Lab"` would depend on `mix gettext.extract` never running, since
   `mix gettext.merge` deletes any `.po` entry absent from a freshly built
   `.pot` (`on_obsolete: :delete` by default) — and `"Usage"` would stay in
   the `.pot` only by coincidence, because `gettext("Usage")` happens to
@@ -1260,7 +1260,6 @@ defmodule PhoenixKitAI do
       dgettext_noop("default", "Endpoints"),
       dgettext_noop("default", "Prompts"),
       dgettext_noop("default", "Lab"),
-      dgettext_noop("default", "Playground"),
       dgettext_noop("default", "Usage"),
       dgettext_noop("default", "Tasks"),
       dgettext_noop("default", "Reviews"),
@@ -1287,9 +1286,10 @@ defmodule PhoenixKitAI do
 
   @doc """
   The AI tasks this module runs itself, found by `PhoenixKitAI.Tasks` like
-  any module's `ai_tasks/0`: the translation pipeline, the Playground and
-  dictation. The first two need no more than text in and text out; dictation
-  needs a model that hears. The Playground takes free text, so it shares the
+  any module's `ai_tasks/0`: the translation pipeline, the Lab
+  (`ai.playground`, its key from when it was the Playground) and dictation.
+  The first two need no more than text in and text out; dictation needs a
+  model that hears. The Lab takes free text, so it shares the
   `free_text` block group with other free-text tasks.
   """
   @spec ai_tasks() :: [TaskSpec.t()]
@@ -1309,7 +1309,7 @@ defmodule PhoenixKitAI do
       },
       %TaskSpec{
         key: "ai.playground",
-        label: dgettext_noop("default", "Playground"),
+        label: dgettext_noop("default", "Lab"),
         gettext_backend: PhoenixKitAI.Gettext,
         purpose:
           dgettext_noop("default", "Let an administrator try endpoints and prompts by hand."),

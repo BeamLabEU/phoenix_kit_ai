@@ -366,7 +366,7 @@ defmodule PhoenixKitAI.Web.Components.CapabilityBadges do
             "Not sure — leave it at «?», not «yes»: a «yes» switches off the protection against an unsuitable model."
           )}
         </p>
-        <p>{gettext("You can check by sending a test request in the Playground.")}</p>
+        <p>{gettext("You can check by sending a test request in the Lab.")}</p>
       </div>
     </details>
     """

@@ -139,7 +139,8 @@ defmodule PhoenixKitAI.Web.LabChat do
     {:noreply, socket}
   end
 
-  def handle_event(event, params, socket) when event in ~w(history_search history_all star) do
+  def handle_event(event, params, socket)
+      when event in ~w(history_search history_all star history_cleanup) do
     {:noreply, socket} = Lab.handle_history(event, params, socket)
     {:noreply, refresh(socket)}
   end
@@ -274,10 +275,10 @@ defmodule PhoenixKitAI.Web.LabChat do
     end
   end
 
-  def handle_event("delete", _params, socket) do
+  def handle_event("delete", params, socket) do
     with %{} = chat <- socket.assigns.chat,
          true <- Lab.may_change?(socket, chat),
-         :ok <- Experiments.delete(chat) do
+         {:ok, socket} <- Lab.delete_item(socket, chat, params) do
       {:noreply,
        socket |> assign(chat: nil) |> Lab.load_history() |> push_patch(to: Lab.path(:chat))}
     else
@@ -543,7 +544,7 @@ defmodule PhoenixKitAI.Web.LabChat do
 
   defp stored_failed(socket) do
     Logger.warning("[PhoenixKitAI.Web.LabChat] storing a file failed")
-    put_flash(socket, :error, gettext("A file could not be stored in the AI Playground library."))
+    put_flash(socket, :error, gettext("A file could not be stored in the AI Lab library."))
   end
 
   # ── helpers ──────────────────────────────────────────────────────────
@@ -746,10 +747,7 @@ defmodule PhoenixKitAI.Web.LabChat do
             <button :if={@chat} type="button" class="btn btn-ghost btn-xs btn-square" phx-click="star" phx-value-uuid={@chat.uuid} aria-label={if @chat.starred, do: gettext("Unstar"), else: gettext("Star")}>
               <.icon name={if @chat.starred, do: "hero-star-solid", else: "hero-star"} class={if @chat.starred, do: "w-4 h-4 text-warning", else: "w-4 h-4"} />
             </button>
-            <button :if={@chat} type="button" class="btn btn-ghost btn-xs btn-square text-error" phx-click="delete" aria-label={gettext("Delete")}
-              data-confirm={gettext("Delete this chat? Its files stay in the library.")}>
-              <.icon name="hero-trash" class="w-4 h-4" />
-            </button>
+            <Lab.delete_menu :if={@chat} id="lab-chat-delete" chat />
           </div>
 
           <%!-- the conversation; stays at its latest message as it grows --%>

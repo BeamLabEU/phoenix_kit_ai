@@ -154,7 +154,7 @@ msgstr "从下方列表中选择模型"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.html.heex:731
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:613
-#: lib/phoenix_kit_ai/web/experiments.ex:1400
+#: lib/phoenix_kit_ai/web/experiments.ex:1452
 #, elixir-autogen, elixir-format
 msgid "Clear"
 msgstr "清除"
@@ -169,9 +169,9 @@ msgstr "清除模型"
 
 #: lib/phoenix_kit_ai/components/ai_translate.ex:122
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:1103
-#: lib/phoenix_kit_ai/web/experiments.ex:1385
-#: lib/phoenix_kit_ai/web/lab.ex:762
-#: lib/phoenix_kit_ai/web/lab.ex:768
+#: lib/phoenix_kit_ai/web/experiments.ex:1437
+#: lib/phoenix_kit_ai/web/lab.ex:941
+#: lib/phoenix_kit_ai/web/lab.ex:947
 #, elixir-autogen, elixir-format
 msgid "Close"
 msgstr "关闭"
@@ -186,7 +186,7 @@ msgstr "在上方连接 %{provider} 集成以加载可用模型"
 msgid "Connected"
 msgstr "已连接"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:823
+#: lib/phoenix_kit_ai/web/live_talk.ex:843
 #, elixir-autogen, elixir-format
 msgid "Connecting…"
 msgstr "正在连接…"
@@ -218,8 +218,8 @@ msgstr "费用"
 msgid "Could not generate the default translation prompt."
 msgstr "无法生成默认翻译提示词。"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:349
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:378
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:352
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:381
 #, elixir-autogen, elixir-format
 msgid "Could not start translation."
 msgstr "无法开始翻译。"
@@ -342,8 +342,8 @@ msgstr "默认使用 site_url，位于"
 #: lib/phoenix_kit_ai/web/components/journal_retention_card.ex:335
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:216
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:379
-#: lib/phoenix_kit_ai/web/lab_chat.ex:745
-#: lib/phoenix_kit_ai/web/lab_live.ex:138
+#: lib/phoenix_kit_ai/web/lab.ex:397
+#: lib/phoenix_kit_ai/web/lab.ex:398
 #: lib/phoenix_kit_ai/web/prompts.html.heex:127
 #: lib/phoenix_kit_ai/web/prompts.html.heex:209
 #, elixir-autogen, elixir-format
@@ -441,7 +441,7 @@ msgstr "已启用"
 
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:648
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:855
-#: lib/phoenix_kit_ai/web/live_talk.ex:734
+#: lib/phoenix_kit_ai/web/live_talk.ex:754
 #, elixir-autogen, elixir-format
 msgid "Endpoint"
 msgstr "端点"
@@ -706,12 +706,12 @@ msgstr "缺少的变量："
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:239
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:659
 #: lib/phoenix_kit_ai/web/endpoints.html.heex:874
-#: lib/phoenix_kit_ai/web/experiments.ex:1327
-#: lib/phoenix_kit_ai/web/lab.ex:558
-#: lib/phoenix_kit_ai/web/lab.ex:848
-#: lib/phoenix_kit_ai/web/lab_chat.ex:757
-#: lib/phoenix_kit_ai/web/live_talk.ex:751
-#: lib/phoenix_kit_ai/web/live_talk.ex:752
+#: lib/phoenix_kit_ai/web/experiments.ex:1379
+#: lib/phoenix_kit_ai/web/lab.ex:737
+#: lib/phoenix_kit_ai/web/lab.ex:1027
+#: lib/phoenix_kit_ai/web/lab_chat.ex:759
+#: lib/phoenix_kit_ai/web/live_talk.ex:771
+#: lib/phoenix_kit_ai/web/live_talk.ex:772
 #, elixir-autogen, elixir-format
 msgid "Model"
 msgstr "模型"
@@ -837,13 +837,13 @@ msgstr "未连接"
 msgid "Not in current model list"
 msgstr "不在当前模型列表中"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:416
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:419
 #, elixir-autogen, elixir-format
 msgid "Nothing to translate yet — fill in the primary-language fields first."
 msgstr "暂无可翻译内容——请先填写主要语言的字段。"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:346
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:393
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:349
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:396
 #, elixir-autogen, elixir-format
 msgid "Nothing to translate."
 msgstr "没有可翻译的内容。"
@@ -1266,14 +1266,14 @@ msgstr "翻译"
 msgid "Translate to %{lang}"
 msgstr "翻译成 %{lang}"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:598
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:601
 #, elixir-autogen, elixir-format
 msgid "Translating %{count} language; some could not start."
 msgid_plural "Translating %{count} languages; some could not start."
 msgstr[0] "正在翻译 %{count} 种语言；部分语言未能启动。"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:405
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:609
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:408
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:612
 #, elixir-autogen, elixir-format
 msgid "Translating %{count} language…"
 msgid_plural "Translating %{count} languages…"
@@ -1284,28 +1284,28 @@ msgstr[0] "正在翻译 %{count} 种语言…"
 msgid "Translating to %{langs}…"
 msgstr "正在翻译成 %{langs}…"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:371
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:374
 #, elixir-autogen, elixir-format
 msgid "Translating to %{lang}…"
 msgstr "正在翻译成 %{lang}…"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:375
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:378
 #, elixir-autogen, elixir-format
 msgid "Translation already in progress."
 msgstr "翻译已在进行中。"
 
 #: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:304
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:592
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:595
 #, elixir-autogen, elixir-format
 msgid "Translation could not be started."
 msgstr "无法开始翻译。"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:731
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:743
 #, elixir-autogen, elixir-format
 msgid "Translation failed for %{lang}."
 msgstr "%{lang} 翻译失败。"
 
-#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:733
+#: lib/phoenix_kit_ai/components/ai_translate/form_glue.ex:745
 #, elixir-autogen, elixir-format
 msgid "Translation failed."
 msgstr "翻译失败。"
@@ -1413,8 +1413,8 @@ msgid "Visibility"
 msgstr "可见性"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:2311
-#: lib/phoenix_kit_ai/web/lab.ex:935
-#: lib/phoenix_kit_ai/web/live_talk.ex:739
+#: lib/phoenix_kit_ai/web/lab.ex:1124
+#: lib/phoenix_kit_ai/web/live_talk.ex:759
 #, elixir-autogen, elixir-format
 msgid "Voice"
 msgstr "语音"
@@ -1597,12 +1597,12 @@ msgid "token"
 msgid_plural "tokens"
 msgstr[0] "token"
 
-#: lib/phoenix_kit_ai.ex:1258
+#: lib/phoenix_kit_ai.ex:1259
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:705
 #: lib/phoenix_kit_ai/web/endpoints.ex:133
-#: lib/phoenix_kit_ai/web/experiments.ex:55
-#: lib/phoenix_kit_ai/web/lab_chat.ex:40
-#: lib/phoenix_kit_ai/web/lab_live.ex:25
+#: lib/phoenix_kit_ai/web/experiments.ex:61
+#: lib/phoenix_kit_ai/web/lab_chat.ex:44
+#: lib/phoenix_kit_ai/web/lab_live.ex:29
 #: lib/phoenix_kit_ai/web/prompt_form.ex:36
 #: lib/phoenix_kit_ai/web/prompts.ex:62
 #: lib/phoenix_kit_ai/web/reviews.ex:55
@@ -1611,21 +1611,15 @@ msgstr[0] "token"
 msgid "AI"
 msgstr "AI"
 
-#: lib/phoenix_kit_ai.ex:1259
+#: lib/phoenix_kit_ai.ex:1260
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:850
 #: lib/phoenix_kit_ai/web/endpoints.ex:98
-#: lib/phoenix_kit_ai/web/lab.ex:842
+#: lib/phoenix_kit_ai/web/lab.ex:1021
 #, elixir-autogen, elixir-format
 msgid "Endpoints"
 msgstr "端点"
 
-#: lib/phoenix_kit_ai.ex:1262
-#: lib/phoenix_kit_ai.ex:1311
-#, elixir-autogen, elixir-format
-msgid "Playground"
-msgstr "测试场"
-
-#: lib/phoenix_kit_ai.ex:1260
+#: lib/phoenix_kit_ai.ex:1261
 #: lib/phoenix_kit_ai/web/prompt_form.ex:87
 #: lib/phoenix_kit_ai/web/prompts.ex:65
 #, elixir-autogen, elixir-format
@@ -1637,10 +1631,10 @@ msgstr "提示词"
 msgid "Invalid image input"
 msgstr "输入图像无效"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1146
-#: lib/phoenix_kit_ai/web/experiments.ex:1270
-#: lib/phoenix_kit_ai/web/lab_chat.ex:888
-#: lib/phoenix_kit_ai/web/lab_chat.ex:894
+#: lib/phoenix_kit_ai/web/experiments.ex:1185
+#: lib/phoenix_kit_ai/web/experiments.ex:1325
+#: lib/phoenix_kit_ai/web/lab_chat.ex:890
+#: lib/phoenix_kit_ai/web/lab_chat.ex:896
 #: lib/phoenix_kit_ai/web/tasks.ex:811
 #: lib/phoenix_kit_ai/web/tasks.ex:999
 #, elixir-autogen, elixir-format
@@ -1810,7 +1804,7 @@ msgstr "您已用完过去 24 小时的 AI 额度"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:708
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:738
-#: lib/phoenix_kit_ai/web/lab.ex:839
+#: lib/phoenix_kit_ai/web/lab.ex:1018
 #, elixir-autogen, elixir-format
 msgid "New endpoint"
 msgstr "新建端点"
@@ -1913,7 +1907,7 @@ msgid "Reasoning (%{count} character)"
 msgid_plural "Reasoning (%{count} characters)"
 msgstr[0] "推理（%{count} 个字符）"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:808
+#: lib/phoenix_kit_ai/web/live_talk.ex:828
 #, elixir-autogen, elixir-format
 msgid "Speaking…"
 msgstr "正在说话…"
@@ -2088,8 +2082,8 @@ msgstr "尚不清楚端点的模型是否具备此任务所需的能力（%{need
 
 #: lib/phoenix_kit_ai/tasks.ex:637
 #: lib/phoenix_kit_ai/web/components/capability_badges.ex:84
-#: lib/phoenix_kit_ai/web/experiments.ex:854
-#: lib/phoenix_kit_ai/web/experiments.ex:1205
+#: lib/phoenix_kit_ai/web/experiments.ex:892
+#: lib/phoenix_kit_ai/web/experiments.ex:1244
 #, elixir-autogen, elixir-format
 msgid "JSON"
 msgstr "JSON"
@@ -2158,7 +2152,7 @@ msgstr "任务"
 msgid "The endpoint's model cannot do what this task needs: %{needs}"
 msgstr "端点的模型不具备此任务所需的能力：%{needs}"
 
-#: lib/phoenix_kit_ai.ex:1299
+#: lib/phoenix_kit_ai.ex:1300
 #, elixir-autogen, elixir-format
 msgid "Translation"
 msgstr "翻译"
@@ -2200,12 +2194,12 @@ msgstr "已拒绝"
 msgid "Refused before reaching the provider"
 msgstr "在到达提供商之前已被拒绝"
 
-#: lib/phoenix_kit_ai.ex:1314
+#: lib/phoenix_kit_ai.ex:1315
 #, elixir-autogen, elixir-format
 msgid "Let an administrator try endpoints and prompts by hand."
 msgstr "供管理员手动试用端点和提示词。"
 
-#: lib/phoenix_kit_ai.ex:1302
+#: lib/phoenix_kit_ai.ex:1303
 #, elixir-autogen, elixir-format
 msgid "Translate the text fields of a record from one language into another, keeping the field structure."
 msgstr "将记录的文本字段从一种语言翻译成另一种语言，并保留字段结构。"
@@ -2336,7 +2330,7 @@ msgstr "限额必须是整数；金额限额则为美元数"
 msgid "A user"
 msgstr "某用户"
 
-#: lib/phoenix_kit_ai.ex:1115
+#: lib/phoenix_kit_ai.ex:1116
 #, elixir-autogen, elixir-format
 msgid "AI task guard"
 msgstr "AI 任务守卫"
@@ -2457,7 +2451,7 @@ msgid "Reached: %{limit}"
 msgstr "已达到：%{limit}"
 
 #: lib/phoenix_kit_ai/web/components/journal_retention_card.ex:132
-#: lib/phoenix_kit_ai/web/experiments.ex:1319
+#: lib/phoenix_kit_ai/web/experiments.ex:1371
 #: lib/phoenix_kit_ai/web/tasks.ex:1041
 #, elixir-autogen, elixir-format
 msgid "Save"
@@ -2615,7 +2609,7 @@ msgstr "单个用户的调用次数"
 msgid "one user's spending"
 msgstr "单个用户的支出"
 
-#: lib/phoenix_kit_ai.ex:1890
+#: lib/phoenix_kit_ai.ex:1891
 #, elixir-autogen, elixir-format
 msgid "only a holder of ai.manage may declare capabilities while only verified models are allowed"
 msgstr "仅允许已验证的模型时，只有拥有 ai.manage 权限的人才能声明能力"
@@ -2705,7 +2699,7 @@ msgstr "%{email} 已在 AI 任务 %{task} 中被封禁。"
 msgid "%{email} is no longer blocked from the AI task %{task}."
 msgstr "%{email} 对 AI 任务 %{task} 的封禁已解除。"
 
-#: lib/phoenix_kit_ai.ex:1117
+#: lib/phoenix_kit_ai.ex:1118
 #, elixir-autogen, elixir-format
 msgid "An AI task is near or at a limit, a spending cap refused a call, a task's model no longer fits it, a request was flagged as off-purpose, a task is used unusually, or a person was blocked or unblocked"
 msgstr "AI 任务接近或达到限额、支出上限拒绝了调用、AI 任务的模型不再适用、请求被标记为偏离用途、AI 任务使用异常，或有人被封禁或解除封禁"
@@ -2784,7 +2778,7 @@ msgstr "无人"
 msgid "Nobody but an Owner lifts their own block"
 msgstr "只有所有者才能解除自己的封禁"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1318
+#: lib/phoenix_kit_ai/web/experiments.ex:1370
 #: lib/phoenix_kit_ai/web/tasks.ex:1293
 #, elixir-autogen, elixir-format
 msgid "Note"
@@ -3119,11 +3113,6 @@ msgstr "在哪里查看"
 msgid "Yes"
 msgstr "是"
 
-#: lib/phoenix_kit_ai/web/components/capability_badges.ex:369
-#, elixir-autogen, elixir-format
-msgid "You can check by sending a test request in the Playground."
-msgstr "您可以在测试场中发送测试请求来验证。"
-
 #: lib/phoenix_kit_ai/web/components/capability_badges.ex:308
 #, elixir-autogen, elixir-format
 msgid "an example of a model that reads images"
@@ -3258,7 +3247,7 @@ msgstr "目录已为此模型提供价格，且优先使用：此处的价格不
 msgid "Setting a price needs the “Manage the AI task guard” permission: it decides what the money limits count."
 msgstr "设置价格需要“管理 AI 任务守卫”权限：它决定金额限额如何计算。"
 
-#: lib/phoenix_kit_ai.ex:1913
+#: lib/phoenix_kit_ai.ex:1914
 #, elixir-autogen, elixir-format
 msgid "only a holder of ai.manage may set or change a manual price"
 msgstr "只有拥有 ai.manage 权限的人才能设置或更改手动价格"
@@ -3391,7 +3380,7 @@ msgstr "部分 AI 任务被声明了两次；第二次声明未被使用："
 msgid "This AI task's module is switched off, so the task cannot run"
 msgstr "此 AI 任务的模块已关闭，因此无法运行该任务"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:125
+#: lib/phoenix_kit_ai/web/live_talk.ex:126
 #, elixir-autogen, elixir-format
 msgid "The AI module is switched off."
 msgstr "AI 模块已关闭。"
@@ -4089,9 +4078,9 @@ msgstr "%{kind}，未存储"
 
 #: lib/phoenix_kit_ai/web/components/capability_badges.ex:79
 #: lib/phoenix_kit_ai/web/components/message_content.ex:115
-#: lib/phoenix_kit_ai/web/experiments.ex:803
-#: lib/phoenix_kit_ai/web/experiments.ex:1241
-#: lib/phoenix_kit_ai/web/lab_chat.ex:943
+#: lib/phoenix_kit_ai/web/experiments.ex:824
+#: lib/phoenix_kit_ai/web/experiments.ex:1296
+#: lib/phoenix_kit_ai/web/lab_chat.ex:945
 #, elixir-autogen, elixir-format
 msgid "Audio"
 msgstr "音频"
@@ -4113,10 +4102,10 @@ msgstr "如何判断：运营方或 OpenRouter 上的模型卡片会列出音频
 
 #: lib/phoenix_kit_ai/web/components/message_content.ex:91
 #: lib/phoenix_kit_ai/web/components/message_content.ex:116
-#: lib/phoenix_kit_ai/web/experiments.ex:802
-#: lib/phoenix_kit_ai/web/experiments.ex:1230
-#: lib/phoenix_kit_ai/web/lab_chat.ex:596
-#: lib/phoenix_kit_ai/web/lab_chat.ex:942
+#: lib/phoenix_kit_ai/web/experiments.ex:823
+#: lib/phoenix_kit_ai/web/experiments.ex:1285
+#: lib/phoenix_kit_ai/web/lab_chat.ex:601
+#: lib/phoenix_kit_ai/web/lab_chat.ex:944
 #, elixir-autogen, elixir-format
 msgid "Image"
 msgstr "图像"
@@ -4171,7 +4160,7 @@ msgstr "提供商拒绝了此内容"
 msgid "Dictate"
 msgstr "听写"
 
-#: lib/phoenix_kit_ai.ex:1320
+#: lib/phoenix_kit_ai.ex:1321
 #, elixir-autogen, elixir-format
 msgid "Dictation"
 msgstr "听写"
@@ -4221,7 +4210,7 @@ msgstr "我们什么也没听到。请靠近麦克风一点再试一次。"
 msgid "We couldn't write that down. Please try again."
 msgstr "无法转写这段内容，请重试。"
 
-#: lib/phoenix_kit_ai.ex:1323
+#: lib/phoenix_kit_ai.ex:1324
 #, elixir-autogen, elixir-format
 msgid "Write down what a person says on a page, word for word."
 msgstr "逐字转写用户在页面上所说的话。"
@@ -4307,7 +4296,7 @@ msgstr "德语"
 msgid "Italian"
 msgstr "意大利语"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1221
+#: lib/phoenix_kit_ai/web/experiments.ex:1267
 #, elixir-autogen, elixir-format
 msgid "Language (optional)"
 msgstr "语言（可选）"
@@ -4386,7 +4375,7 @@ msgid "Stop Sequences"
 msgstr "停止序列"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.ex:2540
-#: lib/phoenix_kit_ai/web/experiments.ex:1279
+#: lib/phoenix_kit_ai/web/experiments.ex:1334
 #, elixir-autogen, elixir-format
 msgid "Temperature"
 msgstr "温度"
@@ -4463,7 +4452,7 @@ msgstr "此次运行已用完其预算，暂时到此为止"
 msgid "AI results waiting for a person to confirm or reject them"
 msgstr "等待人工确认或拒绝的 AI 结果"
 
-#: lib/phoenix_kit_ai/web/lab.ex:232
+#: lib/phoenix_kit_ai/web/lab.ex:310
 #: lib/phoenix_kit_ai/web/reviews.ex:238
 #, elixir-autogen, elixir-format
 msgid "All"
@@ -4661,743 +4650,708 @@ msgstr "视频：模型可以观看随请求发送的视频片段，画面与声
 msgid "video"
 msgstr "视频"
 
-#: lib/phoenix_kit_ai/web/lab.ex:342
+#: lib/phoenix_kit_ai/web/lab.ex:486
 #, elixir-autogen, elixir-format
 msgid "(files only)"
 msgstr "（仅文件）"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:617
-#: lib/phoenix_kit_ai/web/lab_chat.ex:542
-#, elixir-autogen, elixir-format
-msgid "A file could not be stored in the AI Playground library."
-msgstr "无法将文件保存到 AI Playground 媒体库。"
-
-#: lib/phoenix_kit_ai/web/experiments.ex:1262
+#: lib/phoenix_kit_ai/web/experiments.ex:1317
 #, elixir-autogen, elixir-format
 msgid "Add a model"
 msgstr "添加模型"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1105
-#: lib/phoenix_kit_ai/web/lab_chat.ex:903
+#: lib/phoenix_kit_ai/web/experiments.ex:1144
+#: lib/phoenix_kit_ai/web/lab_chat.ex:905
 #, elixir-autogen, elixir-format
 msgid "Add files"
 msgstr "添加文件"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1415
+#: lib/phoenix_kit_ai/web/experiments.ex:1467
 #, elixir-autogen, elixir-format
 msgid "Add from the media library"
 msgstr "从媒体库添加"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1302
+#: lib/phoenix_kit_ai/web/experiments.ex:1357
 #, elixir-autogen, elixir-format
 msgid "Answers"
 msgstr "回答"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1370
+#: lib/phoenix_kit_ai/web/experiments.ex:1422
 #, elixir-autogen, elixir-format
 msgid "Earlier answer"
 msgstr "之前的回答"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1109
+#: lib/phoenix_kit_ai/web/experiments.ex:1148
 #, elixir-autogen, elixir-format
 msgid "From the media library"
 msgstr "从媒体库"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1283
+#: lib/phoenix_kit_ai/web/experiments.ex:1338
 #, elixir-autogen, elixir-format
 msgid "Max tokens"
 msgstr "最大令牌数"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1259
+#: lib/phoenix_kit_ai/web/experiments.ex:1314
 #, elixir-autogen, elixir-format
 msgid "Models"
 msgstr "模型"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1276
+#: lib/phoenix_kit_ai/web/experiments.ex:1331
 #, elixir-autogen, elixir-format
 msgid "More"
 msgstr "更多"
 
-#: lib/phoenix_kit_ai/web/lab.ex:238
+#: lib/phoenix_kit_ai/web/lab.ex:316
 #, elixir-autogen, elixir-format
 msgid "Nothing kept yet."
 msgstr "暂无记录。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1305
+#: lib/phoenix_kit_ai/web/experiments.ex:1360
 #, elixir-autogen, elixir-format
 msgid "Open the earlier run"
 msgstr "打开之前的运行"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:430
-#: lib/phoenix_kit_ai/web/experiments.ex:433
-#: lib/phoenix_kit_ai/web/lab_chat.ex:249
+#: lib/phoenix_kit_ai/web/experiments.ex:440
+#: lib/phoenix_kit_ai/web/experiments.ex:443
+#: lib/phoenix_kit_ai/web/lab_chat.ex:254
 #, elixir-autogen, elixir-format
 msgid "Pick at least one model."
 msgstr "请至少选择一个模型。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1293
+#: lib/phoenix_kit_ai/web/experiments.ex:1348
 #, elixir-autogen, elixir-format
 msgid "Run"
 msgstr "运行"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1293
+#: lib/phoenix_kit_ai/web/experiments.ex:1348
 #, elixir-autogen, elixir-format
 msgid "Run again"
 msgstr "再次运行"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1068
+#: lib/phoenix_kit_ai/web/experiments.ex:1106
 #, elixir-autogen, elixir-format
 msgid "Running it again keeps the earlier answers to compare."
 msgstr "再次运行会保留之前的回答以便比较。"
 
-#: lib/phoenix_kit_ai/web/lab.ex:262
-#: lib/phoenix_kit_ai/web/lab_chat.ex:742
+#: lib/phoenix_kit_ai/web/lab.ex:340
+#: lib/phoenix_kit_ai/web/lab_chat.ex:747
 #, elixir-autogen, elixir-format
 msgid "Star"
 msgstr "加星标"
 
-#: lib/phoenix_kit_ai/web/lab.ex:223
+#: lib/phoenix_kit_ai/web/lab.ex:301
 #, elixir-autogen, elixir-format
 msgid "Starred only"
 msgstr "仅星标"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1124
-#: lib/phoenix_kit_ai/web/lab_chat.ex:919
+#: lib/phoenix_kit_ai/web/experiments.ex:1163
+#: lib/phoenix_kit_ai/web/lab_chat.ex:921
 #, elixir-autogen, elixir-format
 msgid "Storing…"
 msgstr "正在保存…"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1082
-#: lib/phoenix_kit_ai/web/lab_chat.ex:735
-#: lib/phoenix_kit_ai/web/lab_chat.ex:736
-#: lib/phoenix_kit_ai/web/lab_chat.ex:763
-#: lib/phoenix_kit_ai/web/live_talk.ex:756
-#: lib/phoenix_kit_ai/web/live_talk.ex:757
-#: lib/phoenix_kit_ai/web/live_talk.ex:774
+#: lib/phoenix_kit_ai/web/experiments.ex:1120
+#: lib/phoenix_kit_ai/web/lab_chat.ex:740
+#: lib/phoenix_kit_ai/web/lab_chat.ex:741
+#: lib/phoenix_kit_ai/web/lab_chat.ex:765
+#: lib/phoenix_kit_ai/web/live_talk.ex:776
+#: lib/phoenix_kit_ai/web/live_talk.ex:777
+#: lib/phoenix_kit_ai/web/live_talk.ex:794
 #, elixir-autogen, elixir-format
 msgid "System prompt"
 msgstr "系统提示词"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:801
-#: lib/phoenix_kit_ai/web/lab_chat.ex:595
-#: lib/phoenix_kit_ai/web/lab_chat.ex:944
+#: lib/phoenix_kit_ai/web/experiments.ex:822
+#: lib/phoenix_kit_ai/web/lab_chat.ex:600
+#: lib/phoenix_kit_ai/web/lab_chat.ex:946
 #, elixir-autogen, elixir-format
 msgid "Text"
 msgstr "文本"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:907
+#: lib/phoenix_kit_ai/web/experiments.ex:945
 #, elixir-autogen, elixir-format
 msgid "The JSON schema isn't valid JSON."
 msgstr "JSON 模式不是有效的 JSON。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:987
+#: lib/phoenix_kit_ai/web/experiments.ex:1025
 #, elixir-autogen, elixir-format
 msgid "The label or note is too long."
 msgstr "标签或备注过长。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1304
-#: lib/phoenix_kit_ai/web/lab_chat.ex:731
-#: lib/phoenix_kit_ai/web/live_talk.ex:754
+#: lib/phoenix_kit_ai/web/experiments.ex:1359
+#: lib/phoenix_kit_ai/web/lab_chat.ex:736
+#: lib/phoenix_kit_ai/web/live_talk.ex:774
 #, elixir-autogen, elixir-format
 msgid "Total"
 msgstr "合计"
 
-#: lib/phoenix_kit_ai/web/lab.ex:262
-#: lib/phoenix_kit_ai/web/lab_chat.ex:742
+#: lib/phoenix_kit_ai/web/lab.ex:340
+#: lib/phoenix_kit_ai/web/lab_chat.ex:747
 #, elixir-autogen, elixir-format
 msgid "Unstar"
 msgstr "取消星标"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:427
-#: lib/phoenix_kit_ai/web/lab_chat.ex:246
+#: lib/phoenix_kit_ai/web/experiments.ex:437
+#: lib/phoenix_kit_ai/web/lab_chat.ex:251
 #, elixir-autogen, elixir-format
 msgid "Write a message or add a file."
 msgstr "请输入消息或添加文件。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1089
+#: lib/phoenix_kit_ai/web/experiments.ex:1128
 #, elixir-autogen, elixir-format
 msgid "Your message, e.g. Rate the artistic value of this photo"
 msgstr "您的消息，例如：评价这张照片的艺术价值"
 
-#: lib/phoenix_kit_ai/web/lab.ex:254
+#: lib/phoenix_kit_ai/web/lab.ex:332
 #, elixir-autogen, elixir-format
 msgid "rerun"
 msgstr "重新运行"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1075
+#: lib/phoenix_kit_ai/web/experiments.ex:1113
 #, elixir-autogen, elixir-format
 msgid "None (write your own)"
 msgstr "无（自行编写）"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1072
+#: lib/phoenix_kit_ai/web/experiments.ex:1110
 #, elixir-autogen, elixir-format
 msgid "Start from a saved prompt"
 msgstr "从已保存的提示词开始"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1232
-#, elixir-autogen, elixir-format
-msgid "With images attached, each model edits them as the message says; without, it makes a new one. Pick image models (e.g. google/gemini-2.5-flash-image). The pictures are kept in the AI Playground library."
-msgstr "附有图像时，每个模型按消息编辑它们；没有图像时，则生成一张新图。请选择图像模型（例如 google/gemini-2.5-flash-image）。图像保存在 AI Playground 库中。"
-
-#: lib/phoenix_kit_ai/web/lab.ex:350
-#: lib/phoenix_kit_ai/web/lab.ex:361
+#: lib/phoenix_kit_ai/web/lab.ex:494
+#: lib/phoenix_kit_ai/web/lab.ex:505
 #, elixir-autogen, elixir-format
 msgid "%{count} message"
 msgid_plural "%{count} messages"
 msgstr[0] "%{count} 条消息"
 
-#: lib/phoenix_kit_ai/web/lab.ex:358
-#: lib/phoenix_kit_ai/web/lab.ex:364
+#: lib/phoenix_kit_ai/web/lab.ex:502
+#: lib/phoenix_kit_ai/web/lab.ex:508
 #, elixir-autogen, elixir-format
 msgid "%{count} model"
 msgid_plural "%{count} models"
 msgstr[0] "%{count} 个模型"
 
-#: lib/phoenix_kit_ai/web/lab.ex:336
+#: lib/phoenix_kit_ai/web/lab.ex:480
 #, elixir-autogen, elixir-format
 msgid "(new chat)"
 msgstr "（新对话）"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1206
+#: lib/phoenix_kit_ai/web/experiments.ex:1245
 #, elixir-autogen, elixir-format
 msgid "A JSON schema: edit the example or empty it for any JSON object. The answers line up as a table, one column per key."
 msgstr "JSON 架构：编辑示例，或清空以接受任意 JSON 对象。各答案按表格对齐，每个键一列。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1115
+#: lib/phoenix_kit_ai/web/experiments.ex:1154
 #, elixir-autogen, elixir-format
 msgid "Attach a recording"
 msgstr "附加录音"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:856
-#: lib/phoenix_kit_ai/web/experiments.ex:1198
+#: lib/phoenix_kit_ai/web/experiments.ex:894
+#: lib/phoenix_kit_ai/web/experiments.ex:1237
 #, elixir-autogen, elixir-format
 msgid "Custom"
 msgstr "自定义"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:746
-#: lib/phoenix_kit_ai/web/lab_live.ex:137
-#, elixir-autogen, elixir-format
-msgid "Delete this chat? Its files stay in the library."
-msgstr "删除此对话？其文件仍保留在库中。"
-
-#: lib/phoenix_kit_ai/web/experiments.ex:1311
-#, elixir-autogen, elixir-format
-msgid "Delete this run and its answers? Its files stay in the library."
-msgstr "删除此运行及其答案？其文件仍保留在库中。"
-
-#: lib/phoenix_kit_ai/web/experiments.ex:788
+#: lib/phoenix_kit_ai/web/experiments.ex:808
 #, elixir-autogen, elixir-format
 msgid "Describe the answer format, or pick another answer type."
 msgstr "请描述答案格式，或选择其他答案类型。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1199
+#: lib/phoenix_kit_ai/web/experiments.ex:1238
 #, elixir-autogen, elixir-format
 msgid "Describe the answer, e.g. Answer only in Morse code, or A table with three columns: object, colour, count"
 msgstr "描述答案，例如：只用摩尔斯电码回答；或：三列表格：物品、颜色、数量"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1193
+#: lib/phoenix_kit_ai/web/experiments.ex:1232
 #, elixir-autogen, elixir-format
 msgid "Each model answers in its own words."
 msgstr "每个模型用自己的话回答。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1127
-#, elixir-autogen, elixir-format
-msgid "Images, video, audio and documents, mixed; a recording is sent to the models as audio. Each file is kept in the AI Playground library so the run can be repeated."
-msgstr "图片、视频、音频和文档可混合添加；录音会作为音频发送给模型。每个文件都保存在“AI Playground”库中，以便重复运行。"
-
-#: lib/phoenix_kit_ai.ex:1261
-#: lib/phoenix_kit_ai/web/experiments.ex:54
-#: lib/phoenix_kit_ai/web/lab_chat.ex:39
-#: lib/phoenix_kit_ai/web/lab_live.ex:24
+#: lib/phoenix_kit_ai.ex:1262
+#: lib/phoenix_kit_ai.ex:1312
+#: lib/phoenix_kit_ai/web/experiments.ex:60
+#: lib/phoenix_kit_ai/web/lab_chat.ex:43
+#: lib/phoenix_kit_ai/web/lab_live.ex:28
 #, elixir-autogen, elixir-format
 msgid "Lab"
 msgstr "实验室"
 
-#: lib/phoenix_kit_ai/web/lab.ex:282
+#: lib/phoenix_kit_ai/web/lab.ex:426
 #, elixir-autogen, elixir-format
 msgid "New chat"
 msgstr "新对话"
 
-#: lib/phoenix_kit_ai/web/lab.ex:283
+#: lib/phoenix_kit_ai/web/lab.ex:427
 #, elixir-autogen, elixir-format
 msgid "New run"
 msgstr "新运行"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1212
+#: lib/phoenix_kit_ai/web/experiments.ex:1251
 #, elixir-autogen, elixir-format
 msgid "One criterion per line, as Name: what it means. Each gets a score from 1 to 10 with a reason; the scores line up as a table."
 msgstr "每行一个标准，格式为 名称：含义。每个标准获得 1 到 10 分并附理由；分数按表格对齐。"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:777
+#: lib/phoenix_kit_ai/web/lab_chat.ex:779
 #, elixir-autogen, elixir-format
 msgid "Say something to start."
 msgstr "说点什么来开始吧。"
 
-#: lib/phoenix_kit_ai/web/lab.ex:216
+#: lib/phoenix_kit_ai/web/lab.ex:294
 #, elixir-autogen, elixir-format
 msgid "Search titles, notes and messages"
 msgstr "搜索标题、备注和消息"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:924
+#: lib/phoenix_kit_ai/web/lab_chat.ex:926
 #, elixir-autogen, elixir-format
 msgid "Send"
 msgstr "发送"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1200
+#: lib/phoenix_kit_ai/web/experiments.ex:1239
 #, elixir-autogen, elixir-format
 msgid "Sent after the system prompt as the answer format."
 msgstr "作为答案格式，在系统提示之后发送。"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:91
+#: lib/phoenix_kit_ai/web/lab_chat.ex:95
 #, elixir-autogen, elixir-format
 msgid "That chat no longer exists."
 msgstr "该对话已不存在。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:97
-#: lib/phoenix_kit_ai/web/experiments.ex:109
+#: lib/phoenix_kit_ai/web/experiments.ex:103
+#: lib/phoenix_kit_ai/web/experiments.ex:115
 #, elixir-autogen, elixir-format
 msgid "That run no longer exists."
 msgstr "该运行已不存在。"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:259
+#: lib/phoenix_kit_ai/web/lab_chat.ex:264
 #, elixir-autogen, elixir-format
 msgid "The message could not be sent."
 msgstr "消息无法发送。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1064
-#: lib/phoenix_kit_ai/web/experiments.ex:1317
-#: lib/phoenix_kit_ai/web/lab_chat.ex:689
-#: lib/phoenix_kit_ai/web/live_talk.ex:729
+#: lib/phoenix_kit_ai/web/experiments.ex:1102
+#: lib/phoenix_kit_ai/web/experiments.ex:1369
+#: lib/phoenix_kit_ai/web/lab_chat.ex:694
+#: lib/phoenix_kit_ai/web/live_talk.ex:749
 #, elixir-autogen, elixir-format
 msgid "Title"
 msgstr "标题"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1063
+#: lib/phoenix_kit_ai/web/experiments.ex:1101
 #, elixir-autogen, elixir-format
 msgid "Title (optional)"
 msgstr "标题（可选）"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:857
+#: lib/phoenix_kit_ai/web/experiments.ex:825
+#: lib/phoenix_kit_ai/web/experiments.ex:1261
 #, elixir-autogen, elixir-format
 msgid "Transcript"
 msgstr "转写"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:252
-#: lib/phoenix_kit_ai/web/lab_chat.ex:343
+#: lib/phoenix_kit_ai/web/lab_chat.ex:257
+#: lib/phoenix_kit_ai/web/lab_chat.ex:348
 #, elixir-autogen, elixir-format
 msgid "Wait for the answers to the last message."
 msgstr "请等待对上一条消息的回答。"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:899
+#: lib/phoenix_kit_ai/web/lab_chat.ex:901
 #, elixir-autogen, elixir-format
 msgid "Your message"
 msgstr "您的消息"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1397
+#: lib/phoenix_kit_ai/web/experiments.ex:1449
 #, elixir-autogen, elixir-format
 msgid "Arrow"
 msgstr "箭头"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1396
+#: lib/phoenix_kit_ai/web/experiments.ex:1448
 #, elixir-autogen, elixir-format
 msgid "Box"
 msgstr "方框"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1389
+#: lib/phoenix_kit_ai/web/experiments.ex:1441
 #, elixir-autogen, elixir-format
 msgid "Drag to draw. The marked copy is stored beside the original and sent in its place."
 msgstr "拖动即可绘制。标注后的副本会保存在原图旁，并代替原图发送。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1143
+#: lib/phoenix_kit_ai/web/experiments.ex:1182
 #, elixir-autogen, elixir-format
 msgid "Draw boxes, arrows or lines on it; the marked copy is sent"
 msgstr "在图上画方框、箭头或线条；发送标注后的副本"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1144
-#: lib/phoenix_kit_ai/web/experiments.ex:1384
+#: lib/phoenix_kit_ai/web/experiments.ex:1183
+#: lib/phoenix_kit_ai/web/experiments.ex:1436
 #, elixir-autogen, elixir-format
 msgid "Mark up"
 msgstr "标注"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1398
+#: lib/phoenix_kit_ai/web/experiments.ex:1450
 #, elixir-autogen, elixir-format
 msgid "Pen"
 msgstr "画笔"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:333
+#: lib/phoenix_kit_ai/web/experiments.ex:339
 #, elixir-autogen, elixir-format
 msgid "This image is too large to mark up here."
 msgstr "此图片太大，无法在此标注。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1399
+#: lib/phoenix_kit_ai/web/experiments.ex:1451
 #, elixir-autogen, elixir-format
 msgid "Undo"
 msgstr "撤销"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1401
+#: lib/phoenix_kit_ai/web/experiments.ex:1453
 #, elixir-autogen, elixir-format
 msgid "Use the marked copy"
 msgstr "使用标注后的副本"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1141
+#: lib/phoenix_kit_ai/web/experiments.ex:1180
 #, elixir-autogen, elixir-format
 msgid "marked"
 msgstr "已标注"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1176
+#: lib/phoenix_kit_ai/web/experiments.ex:1215
 #, elixir-autogen, elixir-format
 msgid "Format"
 msgstr "格式"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:853
+#: lib/phoenix_kit_ai/web/experiments.ex:891
 #, elixir-autogen, elixir-format
 msgid "Free text"
 msgstr "自由文本"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:855
-#: lib/phoenix_kit_ai/web/experiments.ex:1211
+#: lib/phoenix_kit_ai/web/experiments.ex:893
+#: lib/phoenix_kit_ai/web/experiments.ex:1250
 #, elixir-autogen, elixir-format
 msgid "Scores per criterion"
 msgstr "按标准评分"
 
-#: lib/phoenix_kit_ai/web/lab.ex:336
+#: lib/phoenix_kit_ai/web/lab.ex:480
 #, elixir-autogen, elixir-format
 msgid "(live call)"
 msgstr "（实时通话）"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:769
+#: lib/phoenix_kit_ai/web/live_talk.ex:789
 #, elixir-autogen, elixir-format
 msgid "A live call needs an xAI endpoint (xAI's voice agent, Grok voice). Add one on the Endpoints tab."
 msgstr "实时通话需要一个 xAI 端点（xAI 的语音代理 Grok Voice）。请在“端点”标签页中添加。"
 
-#: lib/phoenix_kit_ai/web/lab.ex:292
+#: lib/phoenix_kit_ai/web/lab.ex:436
 #, elixir-autogen, elixir-format
 msgid "Conversation"
 msgstr "对话"
 
-#: lib/phoenix_kit_ai/web/lab.ex:305
+#: lib/phoenix_kit_ai/web/lab.ex:449
 #, elixir-autogen, elixir-format
 msgid "Conversation mode"
 msgstr "对话模式"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:393
+#: lib/phoenix_kit_ai/web/live_talk.ex:394
 #, elixir-autogen, elixir-format
 msgid "Could not connect to xAI's voice agent."
 msgstr "无法连接 xAI 的语音代理。"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:816
+#: lib/phoenix_kit_ai/web/live_talk.ex:836
 #, elixir-autogen, elixir-format
 msgid "End the call"
 msgstr "结束通话"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:807
-#: lib/phoenix_kit_ai/web/live_talk.ex:825
+#: lib/phoenix_kit_ai/web/live_talk.ex:827
+#: lib/phoenix_kit_ai/web/live_talk.ex:845
 #, elixir-autogen, elixir-format
 msgid "Listening…"
 msgstr "正在聆听…"
 
-#: lib/phoenix_kit_ai/web/lab.ex:318
+#: lib/phoenix_kit_ai/web/lab.ex:462
 #, elixir-autogen, elixir-format
 msgid "Live"
 msgstr "实时"
 
-#: lib/phoenix_kit_ai/web/lab.ex:349
+#: lib/phoenix_kit_ai/web/lab.ex:493
 #, elixir-autogen, elixir-format
 msgid "Live call"
 msgstr "实时通话"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:165
+#: lib/phoenix_kit_ai/web/live_talk.ex:166
 #, elixir-autogen, elixir-format
 msgid "No microphone was found."
 msgstr "未找到麦克风。"
 
-#: lib/phoenix_kit_ai/web/lab.ex:291
+#: lib/phoenix_kit_ai/web/lab.ex:435
 #, elixir-autogen, elixir-format
 msgid "One-shot"
 msgstr "单次"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:137
+#: lib/phoenix_kit_ai/web/live_talk.ex:138
 #, elixir-autogen, elixir-format
 msgid "Pick an xAI endpoint first."
 msgstr "请先选择一个 xAI 端点。"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:910
+#: lib/phoenix_kit_ai/web/lab_chat.ex:912
 #, elixir-autogen, elixir-format
 msgid "Record a voice message"
 msgstr "录制语音消息"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:813
+#: lib/phoenix_kit_ai/web/live_talk.ex:833
 #, elixir-autogen, elixir-format
 msgid "Start the call"
 msgstr "开始通话"
 
-#: lib/phoenix_kit_ai/web/lab.ex:323
+#: lib/phoenix_kit_ai/web/lab.ex:467
 #, elixir-autogen, elixir-format
 msgid "Talk and hear the answer as it is spoken; interrupt any time. One model (xAI's voice agent)."
 msgstr "说话并在回答说出时收听；可随时打断。一个模型（xAI 的语音代理）。"
 
-#: lib/phoenix_kit_ai/web/lab_live.ex:52
+#: lib/phoenix_kit_ai/web/lab_live.ex:56
 #, elixir-autogen, elixir-format
 msgid "That conversation no longer exists."
 msgstr "该对话已不存在。"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:164
+#: lib/phoenix_kit_ai/web/live_talk.ex:165
 #, elixir-autogen, elixir-format
 msgid "The browser did not allow the microphone."
 msgstr "浏览器未允许使用麦克风。"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:340
+#: lib/phoenix_kit_ai/web/live_talk.ex:341
 #, elixir-autogen, elixir-format
 msgid "The call ended."
 msgstr "通话已结束。"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:166
+#: lib/phoenix_kit_ai/web/live_talk.ex:167
 #, elixir-autogen, elixir-format
 msgid "The microphone could not be opened."
 msgstr "无法打开麦克风。"
 
-#: lib/phoenix_kit_ai/web/lab.ex:311
+#: lib/phoenix_kit_ai/web/lab.ex:455
 #, elixir-autogen, elixir-format
 msgid "Turn by turn"
 msgstr "逐轮"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:777
+#: lib/phoenix_kit_ai/web/live_talk.ex:797
 #, elixir-autogen, elixir-format
 msgid "Who the agent is and how it talks, e.g. A friendly guide to our photo library. Keep answers short."
 msgstr "代理是谁以及它如何说话，例如：我们照片库的友好向导。回答要简短。"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:843
+#: lib/phoenix_kit_ai/web/lab_chat.ex:845
 #, elixir-autogen, elixir-format
 msgid "not spoken: %{reason}"
 msgstr "未朗读：%{reason}"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1155
-#: lib/phoenix_kit_ai/web/experiments.ex:1156
+#: lib/phoenix_kit_ai/web/experiments.ex:1194
+#: lib/phoenix_kit_ai/web/experiments.ex:1195
 #, elixir-autogen, elixir-format
 msgid "Answer with"
 msgstr "回答形式"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1243
-#, elixir-autogen, elixir-format
-msgid "Each model's answer, spoken. A speaking model (openai/gpt-audio or gpt-audio-mini) answers in its own voice; any other model writes its answer and the speaking model below reads it aloud. The clips are kept in the AI Playground library."
-msgstr "每个模型的回答，以语音呈现。会说话的模型（openai/gpt-audio 或 gpt-audio-mini）用自己的声音回答；其他模型写出回答，再由下方的语音模型朗读。音频保存在 AI Playground 库中。"
-
-#: lib/phoenix_kit_ai/web/experiments.ex:1361
+#: lib/phoenix_kit_ai/web/experiments.ex:1413
 #, elixir-autogen, elixir-format
 msgid "Not spoken: %{reason}"
 msgstr "未朗读：%{reason}"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1251
+#: lib/phoenix_kit_ai/web/experiments.ex:1306
 #, elixir-autogen, elixir-format
 msgid "Speaking model (reads written answers aloud)"
 msgstr "语音模型（朗读书面回答）"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1170
-#, elixir-autogen, elixir-format
-msgid "Switch on any mix."
-msgstr "可任意组合开启。"
-
-#: lib/phoenix_kit_ai/web/experiments.ex:1177
+#: lib/phoenix_kit_ai/web/experiments.ex:1216
 #, elixir-autogen, elixir-format
 msgid "Text format"
 msgstr "文本格式"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1235
+#: lib/phoenix_kit_ai/web/experiments.ex:1290
 #, elixir-autogen, elixir-format
 msgid "With Text on too, models that can (Gemini's image models on OpenRouter) also write about what they made."
 msgstr "同时开启文本时，支持的模型（OpenRouter 上 Gemini 的图像模型）还会描述它们生成的内容。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1116
-#: lib/phoenix_kit_ai/web/lab_chat.ex:911
+#: lib/phoenix_kit_ai/web/experiments.ex:1155
+#: lib/phoenix_kit_ai/web/lab_chat.ex:913
 #, elixir-autogen, elixir-format
 msgid "Attach"
 msgstr "附加"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1118
-#: lib/phoenix_kit_ai/web/lab_chat.ex:913
+#: lib/phoenix_kit_ai/web/experiments.ex:1157
+#: lib/phoenix_kit_ai/web/lab_chat.ex:915
 #, elixir-autogen, elixir-format
 msgid "Attaching…"
 msgstr "正在附加…"
 
-#: lib/phoenix_kit_ai/web/lab.ex:939
+#: lib/phoenix_kit_ai/web/lab.ex:1128
 #, elixir-autogen, elixir-format
 msgid "Default (alloy)"
 msgstr "默认（alloy）"
 
-#: lib/phoenix_kit_ai/web/lab.ex:914
+#: lib/phoenix_kit_ai/web/lab.ex:1103
 #, elixir-autogen, elixir-format
 msgid "Its own model: %{model}"
 msgstr "自身模型：%{model}"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1216
+#: lib/phoenix_kit_ai/web/experiments.ex:1255
 #, elixir-autogen, elixir-format
 msgid "JSON and scores come as text alone, so they don't mix with Image or Audio."
 msgstr "JSON 和评分只能以文本形式返回，因此不能与图像或音频同时使用。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1164
+#: lib/phoenix_kit_ai/web/experiments.ex:1203
 #, elixir-autogen, elixir-format
 msgid "Not with JSON or scores: those are text alone."
 msgstr "不能与 JSON 或评分同时使用：它们只有文本。"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:760
+#: lib/phoenix_kit_ai/web/lab_chat.ex:762
 #, elixir-autogen, elixir-format
 msgid "One model per chat. To compare models on the same message, use One-shot."
 msgstr "每个对话一个模型。要用同一条消息比较模型，请使用 One-shot。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1185
+#: lib/phoenix_kit_ai/web/experiments.ex:1224
 #, elixir-autogen, elixir-format
 msgid "Text alone: switch Image and Audio off to use it."
 msgstr "仅文本：请关闭图像和音频后使用。"
 
-#: lib/phoenix_kit_ai/web/lab.ex:914
+#: lib/phoenix_kit_ai/web/lab.ex:1103
 #, elixir-autogen, elixir-format
 msgid "default"
 msgstr "默认"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1266
-#: lib/phoenix_kit_ai/web/lab_chat.ex:758
+#: lib/phoenix_kit_ai/web/experiments.ex:1321
+#: lib/phoenix_kit_ai/web/lab_chat.ex:760
 #, elixir-autogen, elixir-format
 msgid "No endpoint is set up yet: add one with New endpoint."
 msgstr "尚未设置任何端点：请用“新建端点”添加一个。"
 
-#: lib/phoenix_kit_ai/web/experiments.ex:1272
+#: lib/phoenix_kit_ai/web/experiments.ex:1327
 #, elixir-autogen, elixir-format
 msgid "Pick the endpoint (the connection) on the left. Leave the model empty for the endpoint's own, or pick another from the list to try it through the same connection."
 msgstr "在左侧选择端点（即连接）。模型留空则使用端点自己的模型，或从列表中选择其他模型，通过同一连接试用。"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:868
+#: lib/phoenix_kit_ai/web/lab_chat.ex:870
 #, elixir-autogen, elixir-format
 msgid "Reply with"
 msgstr "回复形式"
 
-#: lib/phoenix_kit_ai/web/lab.ex:814
+#: lib/phoenix_kit_ai/web/lab.ex:993
 #, elixir-autogen, elixir-format
 msgid "Answering…"
 msgstr "正在回答…"
 
-#: lib/phoenix_kit_ai/web/lab.ex:760
+#: lib/phoenix_kit_ai/web/lab.ex:939
 #, elixir-autogen, elixir-format
 msgid "Download"
 msgstr "下载"
 
-#: lib/phoenix_kit_ai/web/lab.ex:721
+#: lib/phoenix_kit_ai/web/lab.ex:900
 #, elixir-autogen, elixir-format
 msgid "Enlarge %{name}"
 msgstr "放大 %{name}"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:969
+#: lib/phoenix_kit_ai/web/lab_chat.ex:971
 #, elixir-autogen, elixir-format
 msgid "Every reply is a picture: it edits a picture you attach, else draws a new one."
 msgstr "每条回复都是一张图片：编辑您附上的图片，否则画一张新的。"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:966
+#: lib/phoenix_kit_ai/web/lab_chat.ex:968
 #, elixir-autogen, elixir-format
 msgid "Every reply is a picture: it edits a picture you attach, else its last one."
 msgstr "每条回复都是一张图片：编辑您附上的图片，否则编辑它上一张图片。"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:688
+#: lib/phoenix_kit_ai/web/lab_chat.ex:693
 #, elixir-autogen, elixir-format
 msgid "New chat: title (optional)"
 msgstr "新对话：标题（可选）"
 
-#: lib/phoenix_kit_ai/web/lab.ex:757
+#: lib/phoenix_kit_ai/web/lab.ex:936
 #, elixir-autogen, elixir-format
 msgid "Open alone"
 msgstr "单独打开"
 
-#: lib/phoenix_kit_ai/web/lab.ex:783
+#: lib/phoenix_kit_ai/web/lab.ex:962
 #, elixir-autogen, elixir-format
 msgid "Picture"
 msgstr "图片"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:974
+#: lib/phoenix_kit_ai/web/lab_chat.ex:976
 #, elixir-autogen, elixir-format
 msgid "Replies in words only."
 msgstr "仅以文字回复。"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:814
+#: lib/phoenix_kit_ai/web/lab_chat.ex:816
 #, elixir-autogen, elixir-format
 msgid "Skipped:"
 msgstr "已跳过："
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:688
+#: lib/phoenix_kit_ai/web/lab_chat.ex:693
 #, elixir-autogen, elixir-format
 msgid "Untitled chat"
 msgstr "未命名对话"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:768
+#: lib/phoenix_kit_ai/web/lab_chat.ex:770
 #, elixir-autogen, elixir-format
 msgid "Write the first message below. The switches beside it say what each reply is made of."
 msgstr "请在下方写第一条消息。旁边的开关决定每条回复由什么组成。"
 
-#: lib/phoenix_kit_ai/web/lab.ex:721
+#: lib/phoenix_kit_ai/web/lab.ex:900
 #, elixir-autogen, elixir-format
 msgid "picture"
 msgstr "图片"
 
-#: lib/phoenix_kit_ai/web/lab.ex:324
+#: lib/phoenix_kit_ai/web/lab.ex:468
 #, elixir-autogen, elixir-format
 msgid "Type or record a message; the switches under the conversation say what each reply is made of."
 msgstr "输入或录制一条消息；对话下方的开关决定每条回复由什么组成。"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:858
+#: lib/phoenix_kit_ai/web/lab_chat.ex:860
 #, elixir-autogen, elixir-format
 msgid "Auto"
 msgstr "自动"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:858
+#: lib/phoenix_kit_ai/web/lab_chat.ex:860
 #, elixir-autogen, elixir-format
 msgid "Choose"
 msgstr "手动选择"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:855
-#: lib/phoenix_kit_ai/web/lab_chat.ex:856
+#: lib/phoenix_kit_ai/web/lab_chat.ex:857
+#: lib/phoenix_kit_ai/web/lab_chat.ex:858
 #, elixir-autogen, elixir-format
 msgid "Reply"
 msgstr "回复"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:957
+#: lib/phoenix_kit_ai/web/lab_chat.ex:959
 #, elixir-autogen, elixir-format
 msgid "The model answers in words and makes or changes a picture when you ask for one."
 msgstr "模型用文字回答，当您要求时会生成或修改图片。"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:821
+#: lib/phoenix_kit_ai/web/lab_chat.ex:823
 #, elixir-autogen, elixir-format
 msgid "What the reply is made of"
 msgstr "回复的组成"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:826
+#: lib/phoenix_kit_ai/web/lab_chat.ex:828
 #, elixir-autogen, elixir-format
 msgid "drawn by %{model}"
 msgstr "由 %{model} 绘制"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:827
+#: lib/phoenix_kit_ai/web/lab_chat.ex:829
 #, elixir-autogen, elixir-format
 msgid "no picture: %{reason}"
 msgstr "没有图片：%{reason}"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:725
+#: lib/phoenix_kit_ai/web/lab_chat.ex:730
 #, elixir-autogen, elixir-format
 msgid "Model: switch it for the next message"
 msgstr "模型：为下一条消息切换"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:838
-#: lib/phoenix_kit_ai/web/lab_chat.ex:839
+#: lib/phoenix_kit_ai/web/lab_chat.ex:840
+#: lib/phoenix_kit_ai/web/lab_chat.ex:841
 #, elixir-autogen, elixir-format
 msgid "Read aloud (your browser's voice)"
 msgstr "朗读（使用您浏览器的语音）"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:726
+#: lib/phoenix_kit_ai/web/lab_chat.ex:731
 #, elixir-autogen, elixir-format
 msgid "Switch the model for the next message"
 msgstr "为下一条消息切换模型"
 
-#: lib/phoenix_kit_ai/web/lab.ex:668
+#: lib/phoenix_kit_ai/web/lab.ex:847
 #, elixir-autogen, elixir-format
 msgid "Any model, no endpoint (%{key})"
 msgstr "任意模型，不经端点（%{key}）"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:821
+#: lib/phoenix_kit_ai/web/live_talk.ex:841
 #, elixir-autogen, elixir-format
 msgid "Call ended."
 msgstr "通话已结束。"
@@ -5407,33 +5361,33 @@ msgstr "通话已结束。"
 msgid "Cost not counted"
 msgstr "费用不计入"
 
-#: lib/phoenix_kit_ai/web/lab.ex:662
-#: lib/phoenix_kit_ai/web/lab.ex:847
+#: lib/phoenix_kit_ai/web/lab.ex:841
+#: lib/phoenix_kit_ai/web/lab.ex:1026
 #, elixir-autogen, elixir-format
 msgid "Endpoint or connection"
 msgstr "端点或连接"
 
-#: lib/phoenix_kit_ai/web/lab.ex:686
+#: lib/phoenix_kit_ai/web/lab.ex:865
 #, elixir-autogen, elixir-format
 msgid "Key: %{key}"
 msgstr "密钥：%{key}"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:728
+#: lib/phoenix_kit_ai/web/live_talk.ex:748
 #, elixir-autogen, elixir-format
 msgid "New call: title (optional)"
 msgstr "新通话：标题（可选）"
 
-#: lib/phoenix_kit_ai/web/lab.ex:596
+#: lib/phoenix_kit_ai/web/lab.ex:775
 #, elixir-autogen, elixir-format
 msgid "No match: the text is used as typed"
 msgstr "无匹配：按输入的文本使用"
 
-#: lib/phoenix_kit_ai/web/lab.ex:595
+#: lib/phoenix_kit_ai/web/lab.ex:774
 #, elixir-autogen, elixir-format
 msgid "No model list for this choice yet: type a model"
 msgstr "此选项暂无模型列表：请输入模型"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:821
+#: lib/phoenix_kit_ai/web/live_talk.ex:841
 #, elixir-autogen, elixir-format
 msgid "Not in a call."
 msgstr "未在通话中。"
@@ -5449,38 +5403,38 @@ msgstr "该模型的调用没有定价：服务商不报告费用，也未设置
 msgid "Nothing to judge: no image and no text"
 msgstr "无可评估内容：既没有图片也没有文本"
 
-#: lib/phoenix_kit_ai/web/lab.ex:696
+#: lib/phoenix_kit_ai/web/lab.ex:875
 #, elixir-autogen, elixir-format
 msgid "Other endpoints"
 msgstr "其他端点"
 
-#: lib/phoenix_kit_ai/web/lab.ex:557
-#: lib/phoenix_kit_ai/web/lab_chat.ex:724
+#: lib/phoenix_kit_ai/web/lab.ex:736
+#: lib/phoenix_kit_ai/web/lab_chat.ex:729
 #, elixir-autogen, elixir-format
 msgid "Pick or type a model"
 msgstr "选择或输入模型"
 
-#: lib/phoenix_kit_ai/web/lab.ex:905
+#: lib/phoenix_kit_ai/web/lab.ex:1094
 #, elixir-autogen, elixir-format
 msgid "Read by"
 msgstr "朗读者"
 
-#: lib/phoenix_kit_ai/web/lab.ex:621
+#: lib/phoenix_kit_ai/web/lab.ex:800
 #, elixir-autogen, elixir-format
 msgid "Show the models"
 msgstr "显示模型"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:813
+#: lib/phoenix_kit_ai/web/live_talk.ex:833
 #, elixir-autogen, elixir-format
 msgid "Start a new call"
 msgstr "开始新通话"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:781
+#: lib/phoenix_kit_ai/web/live_talk.ex:801
 #, elixir-autogen, elixir-format
 msgid "Start the call below, allow the microphone, and talk. Speak over the agent to interrupt it."
 msgstr "在下方开始通话，允许使用麦克风，然后说话。在代理说话时开口即可打断它。"
 
-#: lib/phoenix_kit_ai/web/lab.ex:907
+#: lib/phoenix_kit_ai/web/lab.ex:1096
 #, elixir-autogen, elixir-format
 msgid "The answering model's endpoint"
 msgstr "作答模型的端点"
@@ -5520,12 +5474,12 @@ msgstr "网站的 AI 调用检查失败，因此未发起调用"
 msgid "The value given as media is not a file or an address"
 msgstr "作为媒体给出的值既不是文件也不是地址"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:728
+#: lib/phoenix_kit_ai/web/live_talk.ex:748
 #, elixir-autogen, elixir-format
 msgid "Untitled call"
 msgstr "未命名通话"
 
-#: lib/phoenix_kit_ai/web/live_talk.ex:831
+#: lib/phoenix_kit_ai/web/live_talk.ex:851
 #, elixir-autogen, elixir-format
 msgid "xAI bills a live call by the minute. Both sides are kept in the history: the words, and the audio of each message and answer."
 msgstr "xAI 按分钟对实时通话计费。双方都会保存在历史记录中：文字，以及每条消息和回答的音频。"
@@ -5757,27 +5711,27 @@ msgstr "未找到语音"
 msgid "up to %{count} characters"
 msgstr "最多 %{count} 个字符"
 
-#: lib/phoenix_kit_ai/web/lab.ex:664
+#: lib/phoenix_kit_ai/web/lab.ex:843
 #, elixir-autogen, elixir-format
 msgid "No longer available"
 msgstr "已不可用"
 
-#: lib/phoenix_kit_ai/web/lab.ex:939
+#: lib/phoenix_kit_ai/web/lab.ex:1128
 #, elixir-autogen, elixir-format
 msgid "The endpoint's default voice"
 msgstr "端点的默认语音"
 
-#: lib/phoenix_kit_ai/web/lab.ex:876
+#: lib/phoenix_kit_ai/web/lab.ex:1065
 #, elixir-autogen, elixir-format
 msgid "The file could not be uploaded."
 msgstr "无法上传文件。"
 
-#: lib/phoenix_kit_ai/web/lab.ex:874
+#: lib/phoenix_kit_ai/web/lab.ex:1063
 #, elixir-autogen, elixir-format
 msgid "The file is too large: 100 MB at most."
 msgstr "文件过大：最多 100 MB。"
 
-#: lib/phoenix_kit_ai/web/lab.ex:875
+#: lib/phoenix_kit_ai/web/lab.ex:1064
 #, elixir-autogen, elixir-format
 msgid "Too many files at once: 10 at most."
 msgstr "一次选择的文件过多：最多 10 个。"
@@ -5807,8 +5761,8 @@ msgstr "Drop labels below 必须是 0 到 1 之间的数字"
 msgid "How many must be a whole number from 1 to 200"
 msgstr "How many 必须是 1 到 200 之间的整数"
 
-#: lib/phoenix_kit_ai/web/lab_chat.ex:256
-#: lib/phoenix_kit_ai/web/live_talk.ex:133
+#: lib/phoenix_kit_ai/web/lab_chat.ex:261
+#: lib/phoenix_kit_ai/web/live_talk.ex:134
 #, elixir-autogen, elixir-format
 msgid "Only the person who started this chat can continue it."
 msgstr "只有发起此对话的人才能继续。"
@@ -5832,3 +5786,167 @@ msgstr "Frame width 必须是 64 到 2048 之间的整数"
 #, elixir-autogen, elixir-format
 msgid "Frames must be a whole number from 1 to 32"
 msgstr "Frames 必须是 1 到 32 之间的整数"
+
+#: lib/phoenix_kit_ai/web/lab.ex:224
+#, elixir-autogen, elixir-format
+msgid "1 file moved to the trash in Storage."
+msgid_plural "%{count} files moved to the trash in Storage."
+msgstr[0] "已将 %{count} 个文件移到存储的回收站。"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:628
+#: lib/phoenix_kit_ai/web/lab_chat.ex:547
+#, elixir-autogen, elixir-format
+msgid "A file could not be stored in the AI Lab library."
+msgstr "无法将文件保存到 AI Lab 媒体库。"
+
+#: lib/phoenix_kit_ai/web/lab.ex:351
+#, elixir-autogen, elixir-format
+msgid "Clean up"
+msgstr "清理"
+
+#: lib/phoenix_kit_ai/web/lab.ex:369
+#, elixir-autogen, elixir-format
+msgid "Delete old items"
+msgstr "删除旧条目"
+
+#: lib/phoenix_kit_ai/web/lab.ex:415
+#, elixir-autogen, elixir-format
+msgid "Delete this chat, and move the files only it used to the trash in Storage?"
+msgstr "删除此对话，并将仅它使用的文件移到存储的回收站？"
+
+#: lib/phoenix_kit_ai/web/lab.ex:405
+#, elixir-autogen, elixir-format
+msgid "Delete this chat? Its files stay in the AI Lab library."
+msgstr "删除此对话？其文件会保留在 AI Lab 媒体库中。"
+
+#: lib/phoenix_kit_ai/web/lab.ex:416
+#, elixir-autogen, elixir-format
+msgid "Delete this run and its answers, and move the files only it used to the trash in Storage?"
+msgstr "删除此运行及其回答，并将仅它使用的文件移到存储的回收站？"
+
+#: lib/phoenix_kit_ai/web/lab.ex:406
+#, elixir-autogen, elixir-format
+msgid "Delete this run and its answers? Its files stay in the AI Lab library."
+msgstr "删除此运行及其回答？其文件会保留在 AI Lab 媒体库中。"
+
+#: lib/phoenix_kit_ai/web/lab.ex:418
+#, elixir-autogen, elixir-format
+msgid "Delete with its files"
+msgstr "连同文件一起删除"
+
+#: lib/phoenix_kit_ai/web/lab.ex:368
+#, elixir-autogen, elixir-format
+msgid "Delete your unstarred runs and chats older than the age picked?"
+msgstr "删除您早于所选时间且未加星标的运行和对话？"
+
+#: lib/phoenix_kit_ai/web/lab.ex:408
+#, elixir-autogen, elixir-format
+msgid "Delete, keep its files"
+msgstr "删除，保留其文件"
+
+#: lib/phoenix_kit_ai/web/lab.ex:190
+#, elixir-autogen, elixir-format
+msgid "Deleted 1 item older than %{days} days."
+msgid_plural "Deleted %{count} items older than %{days} days."
+msgstr[0] "已删除 %{count} 个超过 %{days} 天的条目。"
+
+#: lib/phoenix_kit_ai/web/lab.ex:212
+#, elixir-autogen, elixir-format
+msgid "Deleted."
+msgstr "已删除。"
+
+#: lib/phoenix_kit_ai/web/lab.ex:354
+#, elixir-autogen, elixir-format
+msgid "Deletes your own runs and chats older than the days below; starred ones are kept. Nothing is deleted by itself."
+msgstr "删除您自己早于下方天数的运行和对话；已加星标的会保留。不会自动删除任何内容。"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:1298
+#, elixir-autogen, elixir-format
+msgid "Each model's answer, spoken. A speaking model (openai/gpt-audio or gpt-audio-mini) answers in its own voice; any other model writes its answer and the speaking model below reads it aloud. The clips are kept in the AI Lab library."
+msgstr "每个模型的回答，以语音呈现。会说话的模型（openai/gpt-audio 或 gpt-audio-mini）用自己的声音回答；其他模型写出回答，再由下方的语音模型朗读。音频保存在 AI Lab 库中。"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:1166
+#, elixir-autogen, elixir-format
+msgid "Images, video, audio and documents, mixed; a recording is sent to the models as audio. Each file is kept in the AI Lab library so the run can be repeated."
+msgstr "图片、视频、音频和文档可混合添加；录音会作为音频发送给模型。每个文件都保存在“AI Lab”库中，以便重复运行。"
+
+#: lib/phoenix_kit_ai/web/lab.ex:184
+#, elixir-autogen, elixir-format
+msgid "Nothing of yours older than %{days} days was left to delete (starred items are kept)."
+msgstr "没有您超过 %{days} 天的条目可删除（已加星标的会保留）。"
+
+#: lib/phoenix_kit_ai/web/lab.ex:357
+#, elixir-autogen, elixir-format
+msgid "Older than"
+msgstr "早于"
+
+#: lib/phoenix_kit_ai/web/lab.ex:358
+#, elixir-autogen, elixir-format
+msgid "Older than 30 days"
+msgstr "超过 30 天"
+
+#: lib/phoenix_kit_ai/web/lab.ex:359
+#, elixir-autogen, elixir-format
+msgid "Older than 90 days"
+msgstr "超过 90 天"
+
+#: lib/phoenix_kit_ai/web/lab.ex:360
+#, elixir-autogen, elixir-format
+msgid "Older than a year"
+msgstr "超过一年"
+
+#: lib/phoenix_kit_ai/web/lab.ex:365
+#, elixir-autogen, elixir-format
+msgid "Their files too (to the trash in Storage)"
+msgstr "连同其文件（移到存储的回收站）"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:1287
+#, elixir-autogen, elixir-format
+msgid "With images attached, each model edits them as the message says; without, it makes a new one. Pick image models (e.g. google/gemini-2.5-flash-image). The pictures are kept in the AI Lab library."
+msgstr "附有图像时，每个模型按消息编辑它们；没有图像时，则生成一张新图。请选择图像模型（例如 google/gemini-2.5-flash-image）。图像保存在 AI Lab 库中。"
+
+#: lib/phoenix_kit_ai/web/components/capability_badges.ex:369
+#, elixir-autogen, elixir-format
+msgid "You can check by sending a test request in the Lab."
+msgstr "您可以在实验室中发送测试请求来验证。"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:761
+#, elixir-autogen, elixir-format
+msgid "Add an audio file to write down: from the library, an upload or a recording."
+msgstr "请添加要转写的音频文件：从媒体库选择、上传或录制。"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:1274
+#, elixir-autogen, elixir-format
+msgid "Automatic (by the model)"
+msgstr "自动（按模型）"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:1276
+#, elixir-autogen, elixir-format
+msgid "Chat (a model that hears)"
+msgstr "聊天（能听音频的模型）"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:1263
+#, elixir-autogen, elixir-format
+msgid "Each model writes down every audio file attached: add them from the library, upload or record them. The message box above takes the instructions. Only the models that can hear audio, and speech-to-text models, are offered."
+msgstr "每个模型都会转写所附的每个音频文件：可从媒体库添加、上传或录制。上方的消息框用于填写说明。只提供能听音频的模型和语音转文字模型。"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:1128
+#, elixir-autogen, elixir-format
+msgid "Instructions (optional): names and spellings, or what the recording is about"
+msgstr "说明（可选）：人名及其拼写，或录音的主题"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:1271
+#: lib/phoenix_kit_ai/web/experiments.ex:1273
+#, elixir-autogen, elixir-format
+msgid "Path"
+msgstr "路径"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:1275
+#, elixir-autogen, elixir-format
+msgid "Speech-to-text API (e.g. whisper)"
+msgstr "语音转文字 API（例如 whisper）"
+
+#: lib/phoenix_kit_ai/web/experiments.ex:1209
+#, elixir-autogen, elixir-format
+msgid "Switch on any mix; a transcript comes alone."
+msgstr "可任意组合；转写只能单独使用。"

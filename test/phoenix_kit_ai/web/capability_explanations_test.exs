@@ -161,7 +161,7 @@ defmodule PhoenixKitAI.Web.CapabilityExplanationsTest do
         |> attr("a", "href")
 
       assert Enum.sort(hrefs) == Enum.sort(@howto_links)
-      assert has_element?(view, "#endpoint-capability-howto", "Playground")
+      assert has_element?(view, "#endpoint-capability-howto", "in the Lab")
     end
 
     test "shows each capability's value and its source", %{conn: conn} do

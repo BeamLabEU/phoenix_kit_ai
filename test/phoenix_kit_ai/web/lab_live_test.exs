@@ -215,7 +215,7 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
     assert render(find_live_child(view, "live-talk-#{item.uuid}")) =~ "What is in the library?"
 
     assert {:error, {:live_redirect, _}} =
-             view |> element("#lab-live-delete") |> render_click()
+             view |> element("#lab-live-delete-keep") |> render_click()
 
     assert Experiments.get(item.uuid) == nil
   end

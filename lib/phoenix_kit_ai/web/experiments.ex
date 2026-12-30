@@ -1,6 +1,6 @@
 defmodule PhoenixKitAI.Web.Experiments do
   @moduledoc """
-  AI → Lab, the Compare tab (the frame and history: `PhoenixKitAI.Web.Lab`):
+  AI → Lab, the One-shot tab (the frame and history: `PhoenixKitAI.Web.Lab`):
   one message with any mix of images, video, audio (a file or a recording
   made here) and documents, sent to several models at once, the answers
   side by side (and as a table when they answer in JSON or by criteria).
@@ -11,9 +11,11 @@ defmodule PhoenixKitAI.Web.Experiments do
   and the experiment keeps the template and the values to edit later.
 
   Answers come as text, JSON, scores by criteria, images (the attached
-  images edited, or a new one made; kept in the AI Playground library) or a
-  transcript of the attached audio; any other format is the "Custom"
-  answer, an instruction sent with the message. An attached image can be
+  images edited, or a new one made; kept in the AI Lab library), speech, or
+  a transcript of every attached audio file (through the speech-to-text API
+  or a chat model that hears, with an optional language; the message is the
+  instructions); any other format is the "Custom" answer, an instruction
+  sent with the message. An attached image can be
   marked up (boxes, arrows, a pen) before it is sent: the marked copy is
   stored beside the original.
   """
@@ -381,6 +383,9 @@ defmodule PhoenixKitAI.Web.Experiments do
       else: {:noreply, assign(socket, form: put_mode(form, mode))}
   end
 
+  def handle_event("toggle_output", %{"output" => "transcript"}, socket),
+    do: {:noreply, assign(socket, form: put_transcript(socket.assigns.form))}
+
   def handle_event("toggle_output", %{"output" => out}, socket),
     do: {:noreply, assign(socket, form: toggle_output(socket.assigns.form, out))}
 
@@ -407,6 +412,7 @@ defmodule PhoenixKitAI.Web.Experiments do
     a = socket.assigns
 
     with {:ok, input} <- build_input(a.form, a.vars),
+         :ok <- audio_to_write_down(input, a.attachments),
          targets when targets != [] <-
            Enum.filter(a.targets, &Lab.target_set?/1) do
       attrs = %{
@@ -441,7 +447,8 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   # ── events: history ──────────────────────────────────────────────────
 
-  def handle_event(event, params, socket) when event in ~w(history_search history_all star) do
+  def handle_event(event, params, socket)
+      when event in ~w(history_search history_all star history_cleanup) do
     {:noreply, socket} = Lab.handle_history(event, params, socket)
     {:noreply, refresh_current(socket)}
   end
@@ -456,10 +463,10 @@ defmodule PhoenixKitAI.Web.Experiments do
     end
   end
 
-  def handle_event("delete", %{"uuid" => uuid}, socket) do
+  def handle_event("delete", %{"uuid" => uuid} = params, socket) do
     with %{} = exp <- Lab.visible(socket, uuid),
          true <- Lab.may_change?(socket, exp),
-         :ok <- Experiments.delete(exp) do
+         {:ok, socket} <- Lab.delete_item(socket, exp, params) do
       socket = Lab.load_history(socket)
 
       if socket.assigns.experiment && socket.assigns.experiment.uuid == uuid,
@@ -618,7 +625,7 @@ defmodule PhoenixKitAI.Web.Experiments do
   defp stored_failed(socket, {:error, reason}) do
     # The reason's kind only: a storage error can carry a file name.
     Logger.warning("[PhoenixKitAI.Web.Experiments] storing a file failed: #{reason_kind(reason)}")
-    put_flash(socket, :error, gettext("A file could not be stored in the AI Playground library."))
+    put_flash(socket, :error, gettext("A file could not be stored in the AI Lab library."))
   end
 
   defp stored_failed(socket, _other), do: stored_failed(socket, {:error, :unknown})
@@ -747,6 +754,17 @@ defmodule PhoenixKitAI.Web.Experiments do
     mode_input(mode, f, speech_input(base, outputs, f))
   end
 
+  # A transcript writes down audio files: without one there is nothing to send.
+  defp audio_to_write_down(%{"mode" => "transcript"}, attachments) do
+    if Enum.any?(attachments, &(&1["kind"] == "audio")),
+      do: :ok,
+      else:
+        {:error,
+         gettext("Add an audio file to write down: from the library, an upload or a recording.")}
+  end
+
+  defp audio_to_write_down(_input, _attachments), do: :ok
+
   defp text_mode(f, outputs), do: if("text" in outputs, do: f["mode"] || "text", else: "text")
 
   defp speech_input(base, outputs, f) do
@@ -799,18 +817,35 @@ defmodule PhoenixKitAI.Web.Experiments do
   @modes ~w(text json judge custom)
   @all_outputs ~w(text image audio)
 
-  # What comes back: any of text (in a format), pictures and speech.
+  # What comes back: any of text (in a format), pictures and speech; or,
+  # alone, a transcript of the audio files.
   defp outputs do
     [
       {"text", gettext("Text"), "hero-document-text"},
       {"image", gettext("Image"), "hero-photo"},
-      {"audio", gettext("Audio"), "hero-speaker-wave"}
+      {"audio", gettext("Audio"), "hero-speaker-wave"},
+      {"transcript", gettext("Transcript"), "hero-microphone"}
     ]
   end
 
+  # A transcript is the audio written down, text alone: it is a text
+  # format underneath (`mode`), the one older runs kept.
+  defp transcript?(form), do: form["mode"] == "transcript"
+
+  defp put_transcript(form), do: Map.merge(form, %{"mode" => "transcript", "outputs" => ["text"]})
+
   # Each output switches on and off; one stays on. JSON and scores are
   # text alone, so pictures or speech put the format back to free text.
+  # From a transcript, the one clicked is the answer again.
   defp toggle_output(form, out) when out in @all_outputs do
+    if transcript?(form),
+      do: Map.merge(form, %{"mode" => "text", "outputs" => [out]}),
+      else: toggle_output_on(form, out)
+  end
+
+  defp toggle_output(form, _out), do: form
+
+  defp toggle_output_on(form, out) do
     outs = form["outputs"] || ["text"]
 
     outs =
@@ -830,13 +865,14 @@ defmodule PhoenixKitAI.Web.Experiments do
     end
   end
 
-  defp toggle_output(form, _out), do: form
-
-  defp output_on?(form, out), do: out in (form["outputs"] || ["text"])
+  defp output_on?(form, "transcript"), do: transcript?(form)
+  defp output_on?(form, out), do: not transcript?(form) and out in (form["outputs"] || ["text"])
 
   # JSON and scores are text alone; pictures and speech do not mix with
   # them, so whichever was chosen first greys the other out.
   defp text_only?(mode), do: mode in ["json", "judge"]
+
+  defp output_off_limits?(_form, "transcript"), do: false
 
   defp output_off_limits?(form, out),
     do:
@@ -851,14 +887,14 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   defp first_endpoint(endpoints, _targets), do: List.first(endpoints)
 
-  # The formats of a text answer; an older run's transcript keeps its own.
-  defp text_formats(mode) do
+  # The formats of a text answer.
+  defp text_formats do
     [
       {"text", gettext("Free text")},
       {"json", gettext("JSON")},
       {"judge", gettext("Scores per criterion")},
       {"custom", gettext("Custom")}
-    ] ++ if(mode == "transcript", do: [{"transcript", gettext("Transcript")}], else: [])
+    ]
   end
 
   # Picking an answer type fills its box with an example when it is empty,
@@ -1090,7 +1126,8 @@ defmodule PhoenixKitAI.Web.Experiments do
             </details>
 
             <div class="relative">
-              <textarea id="experiment-message" name="f[message]" rows="4" class="textarea textarea-bordered w-full" placeholder={gettext("Your message, e.g. Rate the artistic value of this photo")}
+              <textarea id="experiment-message" name="f[message]" rows="4" class="textarea textarea-bordered w-full"
+                placeholder={if transcript?(@form), do: gettext("Instructions (optional): names and spellings, or what the recording is about"), else: gettext("Your message, e.g. Rate the artistic value of this photo")}
                 phx-debounce="300">{@form["message"]}</textarea>
 
             </div>
@@ -1128,7 +1165,7 @@ defmodule PhoenixKitAI.Web.Experiments do
                   <span class="loading loading-spinner loading-xs"></span> {gettext("Storing…")}
                 </span>
               </div>
-              <p class="text-xs opacity-60">{gettext("Images, video, audio and documents, mixed; a recording is sent to the models as audio. Each file is kept in the AI Playground library so the run can be repeated.")}</p>
+              <p class="text-xs opacity-60">{gettext("Images, video, audio and documents, mixed; a recording is sent to the models as audio. Each file is kept in the AI Lab library so the run can be repeated.")}</p>
               <p :for={err <- upload_errors(@uploads.media)} class="text-xs text-error">{Lab.upload_error(err)}</p>
               <div :for={entry <- @uploads.media.entries} class="flex items-center gap-2 text-xs">
                 <progress class="progress progress-primary w-32" value={entry.progress} max="100"></progress>
@@ -1171,7 +1208,7 @@ defmodule PhoenixKitAI.Web.Experiments do
                     <.icon name={if(output_on?(@form, out), do: "hero-check", else: icon)} class="w-4 h-4" /> {label}
                   </button>
                 </div>
-                <span class="text-xs opacity-60">{gettext("Switch on any mix.")}</span>
+                <span class="text-xs opacity-60">{gettext("Switch on any mix; a transcript comes alone.")}</span>
               </div>
 
               <div class="rounded-box border border-base-300 bg-base-200/30 p-3 space-y-3" id="experiment-answer-options">
@@ -1180,7 +1217,7 @@ defmodule PhoenixKitAI.Web.Experiments do
                   <div class="flex flex-wrap items-center gap-1" role="group" aria-label={gettext("Format")}>
                     <span class="text-xs font-medium opacity-70 mr-1">{gettext("Text format")}</span>
                     <button
-                      :for={{mode, label} <- text_formats(@form["mode"])}
+                      :for={{mode, label} <- text_formats()}
                       type="button"
                       class={["btn btn-xs", if(@form["mode"] == mode, do: "btn-neutral", else: "btn-ghost")]}
                       phx-click="set_mode"
@@ -1219,13 +1256,29 @@ defmodule PhoenixKitAI.Web.Experiments do
                   <p class="text-xs opacity-60">
                     {gettext("JSON and scores come as text alone, so they don't mix with Image or Audio.")}
                   </p>
+                </div>
 
-                  <div :if={@form["mode"] == "transcript"} class="space-y-1">
-                    <label class="flex flex-col gap-1 w-full sm:w-64">
+                <%!-- transcript: the audio files written down --%>
+                <div :if={transcript?(@form)} class="space-y-2" id="experiment-answer-transcript">
+                  <p class="text-xs font-medium opacity-70">{gettext("Transcript")}</p>
+                  <p class="text-xs opacity-70">
+                    {gettext("Each model writes down every audio file attached: add them from the library, upload or record them. The message box above takes the instructions. Only the models that can hear audio, and speech-to-text models, are offered.")}
+                  </p>
+                  <div class="grid gap-2 sm:grid-cols-2">
+                    <label class="flex flex-col gap-1">
                       <span class="text-xs">{gettext("Language (optional)")}</span>
                       <input type="text" name="f[language]" value={@form["language"]} placeholder="en, et, ru…" class="input input-sm input-bordered w-full" phx-debounce="400" />
                     </label>
-                    <input type="hidden" name="f[transport]" value={@form["transport"]} />
+                    <label class="flex flex-col gap-1">
+                      <span class="text-xs">{gettext("Path")}</span>
+                      <span class="select select-sm w-full">
+                        <select name="f[transport]" aria-label={gettext("Path")}>
+                          <option value="" selected={@form["transport"] in ["", nil]}>{gettext("Automatic (by the model)")}</option>
+                          <option value="transcriptions" selected={@form["transport"] == "transcriptions"}>{gettext("Speech-to-text API (e.g. whisper)")}</option>
+                          <option value="chat" selected={@form["transport"] == "chat"}>{gettext("Chat (a model that hears)")}</option>
+                        </select>
+                      </span>
+                    </label>
                   </div>
                 </div>
 
@@ -1233,7 +1286,7 @@ defmodule PhoenixKitAI.Web.Experiments do
                 <div :if={output_on?(@form, "image")} class="space-y-1" id="experiment-answer-image">
                   <p class="text-xs font-medium opacity-70">{gettext("Image")}</p>
                   <p class="text-xs opacity-70">
-                    {gettext("With images attached, each model edits them as the message says; without, it makes a new one. Pick image models (e.g. google/gemini-2.5-flash-image). The pictures are kept in the AI Playground library.")}
+                    {gettext("With images attached, each model edits them as the message says; without, it makes a new one. Pick image models (e.g. google/gemini-2.5-flash-image). The pictures are kept in the AI Lab library.")}
                   </p>
                   <p :if={output_on?(@form, "text")} class="text-xs opacity-70">
                     {gettext("With Text on too, models that can (Gemini's image models on OpenRouter) also write about what they made.")}
@@ -1244,7 +1297,7 @@ defmodule PhoenixKitAI.Web.Experiments do
                 <div :if={output_on?(@form, "audio")} class="space-y-2" id="experiment-answer-audio">
                   <p class="text-xs font-medium opacity-70">{gettext("Audio")}</p>
                   <p class="text-xs opacity-70">
-                    {gettext("Each model's answer, spoken. A speaking model (openai/gpt-audio or gpt-audio-mini) answers in its own voice; any other model writes its answer and the speaking model below reads it aloud. The clips are kept in the AI Playground library.")}
+                    {gettext("Each model's answer, spoken. A speaking model (openai/gpt-audio or gpt-audio-mini) answers in its own voice; any other model writes its answer and the speaking model below reads it aloud. The clips are kept in the AI Lab library.")}
                   </p>
                   <Lab.speech_fields
                     prefix="f"
@@ -1268,9 +1321,9 @@ defmodule PhoenixKitAI.Web.Experiments do
                 </:actions>
               </Lab.models_head>
               <p :if={@endpoints == []} class="text-sm text-warning">{gettext("No endpoint is set up yet: add one with New endpoint.")}</p>
-              <Lab.model_lists endpoints={@endpoints} connections={@connections} rev={@catalogue_rev} />
+              <Lab.model_lists endpoints={@endpoints} connections={@connections} rev={@catalogue_rev} hearing={transcript?(@form)} />
               <div :for={{t, i} <- Enum.with_index(@targets)} class="flex gap-2 items-center">
-                <Lab.model_row name={"t[#{i}]"} target={t} endpoints={@endpoints} connections={@connections} />
+                <Lab.model_row name={"t[#{i}]"} target={t} endpoints={@endpoints} connections={@connections} hearing={transcript?(@form)} />
                 <button type="button" class="btn btn-ghost btn-xs btn-square" phx-click="remove_target" phx-value-i={i} aria-label={gettext("Remove")}>×</button>
               </div>
               <p class="text-xs opacity-60">{gettext("Pick the endpoint (the connection) on the left. Leave the model empty for the endpoint's own, or pick another from the list to try it through the same connection.")}</p>
@@ -1311,10 +1364,7 @@ defmodule PhoenixKitAI.Web.Experiments do
             <button type="button" class="btn btn-ghost btn-xs" phx-click="star" phx-value-uuid={@experiment.uuid}>
               <.icon name={if @experiment.starred, do: "hero-star-solid", else: "hero-star"} class={if @experiment.starred, do: "w-4 h-4 text-warning", else: "w-4 h-4"} />
             </button>
-            <button type="button" class="btn btn-ghost btn-xs text-error" phx-click="delete" phx-value-uuid={@experiment.uuid}
-              data-confirm={gettext("Delete this run and its answers? Its files stay in the library.")}>
-              <.icon name="hero-trash" class="w-4 h-4" />
-            </button>
+            <Lab.delete_menu id="experiment-delete" uuid={@experiment.uuid} />
           </div>
 
           <form phx-submit="save_meta" class="flex flex-wrap gap-2">

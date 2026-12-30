@@ -1691,7 +1691,14 @@ Test database `phoenix_kit_ai_test`.
   AI Playground library (`output_json["audio"]`, `["images"]`). A run saved
   before outputs were a set reopens and reruns as it was: `mode: "image"`
   is Image, `mode: "audio"` without `outputs` still reads the message
-  aloud, and `transcript` keeps its own format (no longer offered). The Lab
+  aloud. Transcript is a fourth answer, alone (`mode: "transcript"`,
+  `outputs: ["text"]`, the shape older runs kept): each model writes down
+  every audio attachment with `transcribe/3`, one call per file, the costs
+  added up (several files: each under its name in `output`, and in
+  `output_json["files"]`); `language` and `transport` (`"chat"`,
+  `"transcriptions"`, empty for automatic) ride in the input, and the
+  message is the instructions. With it on, the model pickers offer only
+  what `Experiments.hears/2` does not rule out. The Lab
   has no dictation button: the operating system's own dictation types into
   any box for free. Picking JSON or Scores with an empty box fills it with
   an example to edit (a schema; the eight photography criteria as `Name:
