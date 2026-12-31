@@ -162,12 +162,15 @@ defmodule PhoenixKitAI.Migrations do
 
   use Ecto.Migration
 
+  alias PhoenixKit.Migrations.ModuleChain
   alias PhoenixKit.Migrations.Postgres.Helpers
 
   @current_version 8
   @default_prefix "public"
   @marker_prefix "ai_schema:"
   @version_table "phoenix_kit_ai_model_capabilities"
+  # A namespaced marker; a table without one (or with a foreign comment) reads 0.
+  @marker [marker_prefix: @marker_prefix]
 
   @kinds ~w(model_unfit limit_warning limit_reached limit_forgiven off_purpose off_purpose_signal anomaly blocked unblocked)
   @guard_modes ~w(off self_flag classifier self_flag+classifier)
@@ -224,26 +227,19 @@ defmodule PhoenixKitAI.Migrations do
   `repo()`. No rescue: a version that cannot be read aborts the migration.
   """
   @spec migrated_version(keyword() | map()) :: non_neg_integer()
-  def migrated_version(opts \\ []) do
-    opts = with_defaults(opts, @current_version)
-    read_version(repo(), opts.prefix)
-  end
+  def migrated_version(opts \\ []),
+    do: ModuleChain.migrated_version(@version_table, opts, @marker)
 
   @doc """
   The installed version, read outside a migration (what `mix phoenix_kit.update`
-  calls) through PhoenixKit's configured repo. An invalid prefix raises; a
-  database that cannot be reached reads as `0`, which only costs a redundant
-  migration file because `up/1` re-reads the version before it changes
-  anything.
+  calls) through PhoenixKit's configured repo, by core's
+  `PhoenixKit.Migrations.ModuleChain`. An invalid prefix raises, and so does a
+  catalog that cannot be read: `0` means "not installed here", and the update
+  answers it with a migration that installs the chain.
   """
   @spec migrated_version_runtime(keyword() | map()) :: non_neg_integer()
-  def migrated_version_runtime(opts \\ []) do
-    opts = with_defaults(opts, @current_version)
-    read_version(PhoenixKit.RepoHelper.repo(), opts.prefix)
-  rescue
-    e in ArgumentError -> reraise e, __STACKTRACE__
-    _ -> 0
-  end
+  def migrated_version_runtime(opts \\ []),
+    do: ModuleChain.migrated_version_runtime(@version_table, opts, @marker)
 
   @doc """
   The SQL `up/1` runs, as data. `target` is how far to go (default
@@ -254,7 +250,7 @@ defmodule PhoenixKitAI.Migrations do
 
   def up_statements(prefix, target) when is_integer(target) and target >= 0 do
     validate_target!(target)
-    prefix = valid_prefix!(prefix)
+    prefix = ModuleChain.prefix!(prefix)
 
     if target == 0 do
       []
@@ -273,7 +269,7 @@ defmodule PhoenixKitAI.Migrations do
 
   def down_statements(prefix, target) when is_integer(target) and target >= 0 do
     validate_target!(target)
-    prefix = valid_prefix!(prefix)
+    prefix = ModuleChain.prefix!(prefix)
 
     later = Enum.flat_map(@current_version..(target + 1)//-1, &version_down(&1, prefix))
     if target == 0, do: later, else: later ++ [marker_statement(prefix, target)]
@@ -676,37 +672,37 @@ defmodule PhoenixKitAI.Migrations do
 
   defp adoption_constraints(p, prefix) do
     [
-      guarded_constraint(
+      ModuleChain.guarded_constraint(
         prefix,
         "phoenix_kit_ai_endpoints",
         "phoenix_kit_ai_endpoints_pkey",
         "ALTER TABLE #{p}phoenix_kit_ai_endpoints ADD CONSTRAINT phoenix_kit_ai_endpoints_pkey PRIMARY KEY (uuid)"
       ),
-      guarded_constraint(
+      ModuleChain.guarded_constraint(
         prefix,
         "phoenix_kit_ai_prompts",
         "phoenix_kit_ai_prompts_pkey",
         "ALTER TABLE #{p}phoenix_kit_ai_prompts ADD CONSTRAINT phoenix_kit_ai_prompts_pkey PRIMARY KEY (uuid)"
       ),
-      guarded_constraint(
+      ModuleChain.guarded_constraint(
         prefix,
         "phoenix_kit_ai_requests",
         "phoenix_kit_ai_requests_pkey",
         "ALTER TABLE #{p}phoenix_kit_ai_requests ADD CONSTRAINT phoenix_kit_ai_requests_pkey PRIMARY KEY (uuid)"
       ),
-      guarded_constraint(
+      ModuleChain.guarded_constraint(
         prefix,
         "phoenix_kit_ai_requests",
         "fk_ai_requests_endpoint_uuid",
         "ALTER TABLE #{p}phoenix_kit_ai_requests ADD CONSTRAINT fk_ai_requests_endpoint_uuid FOREIGN KEY (endpoint_uuid) REFERENCES #{p}phoenix_kit_ai_endpoints(uuid) ON DELETE SET NULL"
       ),
-      guarded_constraint(
+      ModuleChain.guarded_constraint(
         prefix,
         "phoenix_kit_ai_requests",
         "fk_ai_requests_user_uuid",
         "ALTER TABLE #{p}phoenix_kit_ai_requests ADD CONSTRAINT fk_ai_requests_user_uuid FOREIGN KEY (user_uuid) REFERENCES #{p}phoenix_kit_users(uuid) ON DELETE SET NULL"
       ),
-      guarded_constraint(
+      ModuleChain.guarded_constraint(
         prefix,
         "phoenix_kit_ai_requests",
         "phoenix_kit_ai_requests_prompt_uuid_fkey",
@@ -735,26 +731,6 @@ defmodule PhoenixKitAI.Migrations do
       "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_requests_user_spend_idx ON #{p}phoenix_kit_ai_requests USING btree (user_uuid, inserted_at) INCLUDE (cost) WHERE ((status)::text = 'success'::text)",
       "CREATE INDEX IF NOT EXISTS phoenix_kit_ai_requests_user_uuid_idx ON #{p}phoenix_kit_ai_requests USING btree (user_uuid)"
     ]
-  end
-
-  defp guarded_constraint(prefix, table, constraint_name, add_sql) do
-    """
-    DO $$
-    BEGIN
-      IF NOT EXISTS (
-        SELECT 1
-        FROM pg_constraint c
-        JOIN pg_class t ON t.oid = c.conrelid
-        JOIN pg_namespace n ON n.oid = t.relnamespace
-        WHERE c.conname = '#{constraint_name}'
-          AND t.relname = '#{table}'
-          AND n.nspname = '#{prefix}'
-      ) THEN
-        #{add_sql};
-      END IF;
-    END
-    $$
-    """
   end
 
   # ── V1 ────────────────────────────────────────────────────────────────
@@ -1157,49 +1133,19 @@ defmodule PhoenixKitAI.Migrations do
   end
 
   defp marker_statement(prefix, version) do
-    "COMMENT ON TABLE #{Helpers.qualify_table(@version_table, prefix)} IS '#{@marker_prefix}#{version}'"
+    ModuleChain.version_comment(@version_table, version, [prefix: prefix] ++ @marker)
   end
 
   # ── internals ─────────────────────────────────────────────────────────
 
   defp with_defaults(opts, version) do
     opts = Enum.into(opts, %{})
-    prefix = valid_prefix!(Map.get(opts, :prefix) || @default_prefix)
+    prefix = ModuleChain.prefix!(Map.get(opts, :prefix) || @default_prefix)
 
     opts
     |> Map.put(:prefix, prefix)
     |> Map.put_new(:version, version)
   end
-
-  # Core's rules: the prefix is interpolated into the SQL.
-  defp valid_prefix!(prefix) do
-    :ok = Helpers.validate_prefix!(prefix)
-    prefix
-  end
-
-  defp read_version(repo, prefix) do
-    query = """
-    SELECT pg_catalog.obj_description(c.oid, 'pg_class')
-    FROM pg_class c
-    JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE c.relname = $1 AND n.nspname = $2 AND c.relkind = 'r'
-    """
-
-    case repo.query(query, [@version_table, prefix], log: false) do
-      {:ok, %{rows: [[comment]]}} -> parse_version(comment)
-      {:ok, %{rows: []}} -> 0
-      {:error, error} -> raise error
-    end
-  end
-
-  defp parse_version(@marker_prefix <> n) do
-    case Integer.parse(n) do
-      {version, ""} when version >= 0 -> version
-      _ -> 0
-    end
-  end
-
-  defp parse_version(_), do: 0
 
   # Stamping a version the chain does not have would make every later version
   # look applied, so it is refused.
