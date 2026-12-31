@@ -77,6 +77,7 @@ defmodule PhoenixKitAI.Components.AITranslate do
   use Gettext, backend: PhoenixKitAI.Gettext
 
   alias PhoenixKitWeb.Components.Core.Icon
+  alias PhoenixKitWeb.Components.Core.Modal
   alias PhoenixKitWeb.Components.MultilangForm
 
   attr(:ai_translate, :map, default: nil, doc: "Config map — see moduledoc.")
@@ -108,10 +109,16 @@ defmodule PhoenixKitAI.Components.AITranslate do
   def ai_translate_modal(assigns) do
     ~H"""
     <%= if modal_renderable?(@ai_translate) do %>
-      <dialog id="ai-translation-modal" class={["modal", modal_open?(@ai_translate) && "modal-open"]}>
-        <div class="modal-box max-w-lg">
+      <Modal.modal
+        id="ai-translation-modal"
+        show={modal_open?(@ai_translate)}
+        on_close={toggle_event_name(@ai_translate)}
+        keep_in_dom
+        max_width="lg"
+        max_height="85vh"
+      >
           <div class="flex items-center justify-between mb-4">
-            <h3 class="font-bold text-lg flex items-center gap-2">
+            <h3 id="ai-translation-modal-title" class="font-bold text-lg flex items-center gap-2">
               <Icon.icon name="hero-language" class="w-5 h-5 text-primary" />
               {gettext("AI Translation")}
             </h3>
@@ -243,9 +250,7 @@ defmodule PhoenixKitAI.Components.AITranslate do
               </button>
             </div>
           </div>
-        </div>
-        <div class="modal-backdrop" phx-click={toggle_event_name(@ai_translate)}></div>
-      </dialog>
+      </Modal.modal>
     <% end %>
     """
   end

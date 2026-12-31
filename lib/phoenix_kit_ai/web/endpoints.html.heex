@@ -224,7 +224,7 @@
           <%!-- Table view content (inner_block) — md+ only via table_default's data-table-view wrapper --%>
           <.table_default_header>
                 <.table_default_row>
-                  <.table_default_header_cell :if={manual_sort?} class="w-8" />
+                  <.drag_handle_header_cell :if={manual_sort?} />
                   <.table_default_header_cell class="w-px">
                     <span class="sr-only">{gettext("Type")}</span>
                   </.table_default_header_cell>
@@ -255,13 +255,10 @@
                   </.table_default_header_cell>
                 </.table_default_row>
               </.table_default_header>
-              <.table_default_body
-                id={if manual_sort?, do: "ai-endpoints-tbody"}
-                phx-hook={if manual_sort?, do: "SortableGrid"}
-                data-sortable={if manual_sort?, do: "true"}
-                data-sortable-event={if manual_sort?, do: "reorder_endpoints"}
-                data-sortable-items={if manual_sort?, do: ".sortable-item"}
-                data-sortable-handle={if manual_sort?, do: ".pk-drag-handle"}
+              <.sortable_tbody
+                id="ai-endpoints-tbody"
+                enabled={manual_sort?}
+                event="reorder_endpoints"
               >
                 <%= for endpoint <- @endpoints do %>
                   <% stats =
@@ -273,24 +270,8 @@
                   <% integration = Map.get(@integrations_by_uuid, endpoint.integration_uuid) %>
                   <% integration_status = integration && integration.data["status"] %>
                   <% endpoint_kind = PhoenixKitAI.Endpoint.kind(endpoint) %>
-                  <.table_default_row
-                    class={
-                      [
-                        if(!endpoint.enabled, do: "opacity-60"),
-                        if(manual_sort?, do: "sortable-item")
-                      ]
-                      |> Enum.filter(& &1)
-                      |> Enum.join(" ")
-                    }
-                    data-id={if manual_sort?, do: endpoint.uuid}
-                  >
-                    <.table_default_cell
-                      :if={manual_sort?}
-                      class="pk-drag-handle cursor-grab align-middle text-base-content/40 hover:text-base-content w-8"
-                      title={gettext("Drag to reorder")}
-                    >
-                      <.icon name="hero-bars-3" class="w-4 h-4" />
-                    </.table_default_cell>
+                  <.sortable_row item_id={endpoint.uuid} class={!endpoint.enabled && "opacity-60"}>
+                    <.drag_handle_cell :if={manual_sort?} class="w-8 align-middle" />
                     <.table_default_cell
                       class="w-px text-center align-middle text-base-content/60"
                       title={
@@ -381,29 +362,17 @@
                         />
                       </.table_row_menu>
                     </.table_default_cell>
-                  </.table_default_row>
+                  </.sortable_row>
                 <% end %>
-              </.table_default_body>
+              </.sortable_tbody>
         </.table_default>
 
 
         <%!-- Pagination --%>
         <% total_pages = ceil(@total_endpoints / @page_size) %>
-        <%= if total_pages > 1 do %>
-          <div class="flex justify-center p-4 border-t border-base-300">
-            <div class="join">
-              <%= for page_num <- 1..total_pages do %>
-                <button
-                  class={"join-item btn btn-sm #{if page_num == @endpoints_page, do: "btn-active", else: ""}"}
-                  phx-click="goto_page"
-                  phx-value-page={page_num}
-                >
-                  {page_num}
-                </button>
-              <% end %>
-            </div>
-          </div>
-        <% end %>
+        <div :if={total_pages > 1} class="flex justify-center p-4 border-t border-base-300">
+          <.pagination_controls page={@endpoints_page} total_pages={total_pages} on_page="goto_page" />
+        </div>
       <% else %>
         <.empty_state
           variant="featured"
@@ -907,7 +876,7 @@
         <div class="mb-4">
           <div class="text-xs text-base-content/70">{gettext("Timestamp")}</div>
           <div class="text-sm font-mono">
-            {PhoenixKitAI.Web.Dates.datetime(@selected_request.inserted_at, @phoenix_kit_current_scope)}
+            {PhoenixKit.Utils.Date.for_viewer(@selected_request.inserted_at, @phoenix_kit_current_scope, empty: "—")}
           </div>
         </div>
 
