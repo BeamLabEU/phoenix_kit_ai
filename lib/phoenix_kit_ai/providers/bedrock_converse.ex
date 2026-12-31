@@ -59,10 +59,10 @@ defmodule PhoenixKitAI.Providers.BedrockConverse do
       `"none"` leaves the tools out (a tool round in the history still
       declares the tools it called, as below).
     * Forced tool choice (`"required"` or a function) is refused with a 400
-      by the Claude models that do not take it: Claude Fable 5.1, Mythos
-      5.1, Opus 5.5 and Sonnet 5.5 refuse it always, and an older Claude
-      refuses it while thinking. Send `"auto"` and name the tool in the
-      prompt for those.
+      by the Claude models that do not take it: Claude Fable 5.1 and 5.2,
+      Mythos 5.1 and 5.2, Opus 5.5 and 5.6, and Sonnet 5.5 and 5.6 refuse it
+      always, and an older Claude refuses it while thinking. Send `"auto"`
+      and name the tool in the prompt for those.
     * Converse refuses `toolUse` / `toolResult` blocks in a request that
       defines no tools (400 "The toolConfig field must be defined…"). When a
       transcript holds a tool round but the call passes no `:tools`, the

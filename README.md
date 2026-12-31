@@ -149,8 +149,11 @@ english = PhoenixKitAI.translate_query(chat_endpoint.uuid, "спящая кош�
 Per endpoint, `provider_settings["embedding"]` overrides the role
 conventions (`"query_template"`, `"document_template"`, `"input_type"`,
 `"instruction"`) and `provider_settings["provider_preferences"]` holds
-OpenRouter provider preferences for every chat and embedding call (a
-call's `provider:` is merged over it).
+OpenRouter provider preferences for every call: chat, embeddings,
+pictures, speech and transcription. A call's `provider:`
+(`provider_routing:` for pictures) is merged over it, but cannot lift its
+restrictions: with `%{"zdr" => true, "data_collection" => "deny"}` no
+request of the endpoint goes out without them.
 
 ### Speech to text
 

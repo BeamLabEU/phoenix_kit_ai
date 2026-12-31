@@ -861,7 +861,7 @@
                     class="text-xs opacity-70 mt-2"
                   >
                     {gettext(
-                      "Anthropic: on, the model thinks as it does by default (Claude 5 models think); off, thinking is turned off where the model allows it (not on Claude Opus 5.5 or Fable). Anthropic's OpenAI-compatible API ignores the effort level; a token limit is sent only to a model that takes a thinking budget."
+                      "Anthropic: on, the model thinks as it does by default (Claude 5 models think); off, thinking is turned off where the model allows it (not on Claude Opus 5.5 or 5.6, Sonnet 5.6, Fable or Mythos). Anthropic's OpenAI-compatible API ignores the effort level; a token limit is sent only to a model that takes a thinking budget."
                     )}
                   </p>
                 </div>
@@ -1033,7 +1033,7 @@
                 />
                 <p class="fieldset-label text-base-content/50 mt-1">
                   {gettext(
-                    "OpenRouter's provider names, separated by commas. Chat, image-reading and embedding calls of this endpoint never go to them, retries included."
+                    "OpenRouter's provider names, separated by commas. No call of this endpoint goes to them, retries included."
                   )}
                 </p>
               </div>
@@ -1065,6 +1065,28 @@
                   )}
                 </p>
               </div>
+
+              <.routing_switch
+                field="routing_zdr"
+                form={@form}
+                stored={routing_preference(@endpoint, "zdr") == true}
+                label={gettext("Only providers that keep no data (ZDR)")}
+              >
+                {gettext(
+                  "Every call of this endpoint goes only to providers with zero data retention. Unless your OpenRouter privacy settings say \"ZDR only\", providers that may keep requests solely to prevent abuse are used too. If no provider of the model qualifies, the call fails."
+                )}
+              </.routing_switch>
+
+              <.routing_switch
+                field="routing_deny_data_collection"
+                form={@form}
+                stored={routing_preference(@endpoint, "data_collection") == "deny"}
+                label={gettext("No providers that may train on the data")}
+              >
+                {gettext(
+                  "Leaves out providers that collect requests and may train on them, for every call of this endpoint. The others may still keep requests for a while: to rule that out, tick the zero data retention option. If no provider of the model qualifies, the call fails."
+                )}
+              </.routing_switch>
             </div>
           <% end %>
         </.form_section>

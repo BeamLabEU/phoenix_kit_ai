@@ -256,6 +256,37 @@ defmodule PhoenixKitAI.Web.EndpointForm do
     """
   end
 
+  attr(:field, :string, required: true)
+  attr(:form, :any, required: true)
+  attr(:stored, :boolean, required: true)
+  attr(:label, :string, required: true)
+  slot(:inner_block, required: true)
+
+  # A checkbox of the OpenRouter routing fields: as submitted, else as stored.
+  defp routing_switch(assigns) do
+    submitted = get_in(assigns.form.params, ["provider_settings", assigns.field])
+    checked = if submitted, do: submitted == "true", else: assigns.stored
+    name = "endpoint[provider_settings][#{assigns.field}]"
+    assigns = assign(assigns, name: name, checked: checked)
+
+    ~H"""
+    <div>
+      <input type="hidden" name={@name} value="false" />
+      <label class="label cursor-pointer justify-start gap-2 mt-6">
+        <input
+          type="checkbox"
+          class="checkbox checkbox-sm"
+          name={@name}
+          value="true"
+          checked={@checked}
+        />
+        <span>{@label}</span>
+      </label>
+      <p class="fieldset-label text-base-content/50 mt-1">{render_slot(@inner_block)}</p>
+    </div>
+    """
+  end
+
   attr(:id, :string, required: true)
   attr(:connections, :list, required: true)
   attr(:selected, :list, default: [])
@@ -1306,8 +1337,9 @@ defmodule PhoenixKitAI.Web.EndpointForm do
   defp both_halves(:error), do: :error
   defp both_halves(_half), do: :half
 
-  # OpenRouter routing: "never route to" (`provider_preferences.ignore`) and
-  # "only providers that take every parameter" (`require_parameters`). The
+  # OpenRouter routing: "never route to" (`provider_preferences.ignore`),
+  # "only providers that take every parameter" (`require_parameters`) and the
+  # data restrictions (`zdr: true`, `data_collection: "deny"`). The
   # fields are only on an OpenRouter form (`routing_submitted` marks them):
   # any other form leaves the stored preferences alone, and other keys of
   # the preferences (`order`, `sort`…) are kept.
@@ -1327,6 +1359,8 @@ defmodule PhoenixKitAI.Web.EndpointForm do
         "require_parameters",
         if(ps["routing_require_parameters"] == "true", do: true)
       )
+      |> put_restriction("zdr", true, ps["routing_zdr"])
+      |> put_restriction("data_collection", "deny", ps["routing_deny_data_collection"])
 
     if prefs == %{},
       do: Map.delete(settings, "provider_preferences"),
@@ -1334,6 +1368,19 @@ defmodule PhoenixKitAI.Web.EndpointForm do
   end
 
   defp put_routing_preferences(settings, _params), do: settings
+
+  # A data restriction is dropped only by its own box, unticked: a form
+  # without the box leaves it, and so does the box a value it does not stand
+  # for (`data_collection: "allow"`).
+  defp put_restriction(prefs, key, value, "true"), do: Map.put(prefs, key, value)
+
+  defp put_restriction(prefs, key, value, "false"),
+    do: if(prefs[key] == value, do: Map.delete(prefs, key), else: prefs)
+
+  defp put_restriction(prefs, _key, _value, _not_submitted), do: prefs
+
+  @routing_fields ~w(routing_submitted routing_ignore routing_require_parameters
+                     routing_zdr routing_deny_data_collection)
 
   # A refused save shows the routing fields as typed: the saved settings
   # hold them merged into `provider_preferences`, which the fields do not
@@ -1344,7 +1391,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
       |> get_in(["provider_settings"])
       |> case do
         %{} = ps ->
-          Map.take(ps, ["routing_submitted", "routing_ignore", "routing_require_parameters"])
+          Map.take(ps, @routing_fields)
 
         _ ->
           %{}
@@ -1387,6 +1434,13 @@ defmodule PhoenixKitAI.Web.EndpointForm do
       (endpoint &&
          get_in(endpoint.provider_settings || %{}, ["provider_preferences", "require_parameters"])) ==
         true
+
+  @doc false
+  # One stored provider preference, or nil.
+  def routing_preference(%{provider_settings: %{"provider_preferences" => %{} = prefs}}, key),
+    do: prefs[key]
+
+  def routing_preference(_endpoint, _key), do: nil
 
   defp put_pricing(settings, :not_submitted), do: settings
   defp put_pricing(settings, pricing) when pricing == %{}, do: Map.delete(settings, "pricing")

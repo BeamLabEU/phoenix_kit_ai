@@ -885,19 +885,30 @@ provided the API exposes `<base_url>/chat/completions` and `/models`.
   `provider:` preferences; `normalize: true` L2-normalises.
   `embed_many/3` splits a list by the table's limits and merges in order.
 - **Provider preferences**: `Completion.provider_preferences/2` builds
-  OpenRouter's `provider` object for chat and embeddings: the endpoint's
+  OpenRouter's `provider` object: the endpoint's
   `provider_settings["provider_preferences"]`, the call's `provider:` over
   it (OpenRouter endpoints only; non-JSON values dropped with a warning),
   and the guard's `require_parameters: true` over both. A call cannot lift
   the endpoint's restrictions: `ignore` lists are joined (so a `retry_on:`
   retry keeps the endpoint's exclusions), `only` is the providers both
-  allow, and the endpoint's `data_collection: "deny"`, `allow_fallbacks:
-  false`, `require_parameters: true` and lower `max_price` prices hold. The
-  endpoint form edits `ignore` ("Never route to these providers") and
-  `require_parameters` on an OpenRouter endpoint; an endpoint's own
+  allow, and the endpoint's `zdr: true`, `tee: true`,
+  `enforce_distillable_text: true`, `data_collection: "deny"`,
+  `allow_fallbacks: false`, `require_parameters: true` and lower `max_price`
+  prices hold. `/images` and `/audio/transcriptions` are sent only the keys
+  OpenRouter's schema lists for them (`provider_preferences/3`: no
+  `max_price`, `quantizations`, `require_parameters`, `tee` or
+  `enforce_distillable_text`: these do not hold there). The
+  endpoint form edits `ignore` ("Never route to these providers"),
+  `require_parameters`, `zdr: true` and `data_collection: "deny"` (which
+  rules out training on the data, not keeping it: that is `zdr`) on an
+  OpenRouter endpoint; an endpoint's own
   `require_parameters` makes the guard leave out the parameters the
-  model's list lacks, as a hard need does. Image generation and editing
-  do not send these preferences.
+  model's list lacks, as a hard need does. Every request to OpenRouter sends
+  the object: chat (vision and transcription's chat path are chat),
+  embeddings, speech, `/images` and the chat transport of pictures
+  (`Providers.OpenRouter`; the call's part is `provider_routing:`), and
+  `/audio/transcriptions` (as JSON in a form field). A new OpenRouter path
+  must send it too, or an endpoint's data restrictions do not hold there.
 - **`retry_on: [:empty]`** on `complete/3` also asks again after a JSON
   request's empty answer (`{:no_json_in_response, ""}`; who answered and
   its cost come from the process dictionary, same process), and
@@ -1549,8 +1560,9 @@ Test database `phoenix_kit_ai_test`.
   `:tools` declares the called tools from the history (Converse refuses
   tool blocks without a `toolConfig`); an empty `parameters` gets the
   empty object schema. `tool_choice: "none"` leaves the call's tools out
-  (Converse has no "none"). Forced `tool_choice` is a 400 on Claude Fable 5.1,
-  Mythos 5.1, Opus 5.5, Sonnet 5.5 and on a thinking Claude. Stop reasons
+  (Converse has no "none"). Forced `tool_choice` is a 400 on Claude Fable 5.1
+  and 5.2, Mythos 5.1 and 5.2, Opus 5.5 and 5.6, Sonnet 5.5 and 5.6 and on a
+  thinking Claude. Stop reasons
   `malformed_*` read as `"length"`, `refusal` / `guardrail_intervened` /
   `content_filtered` as `"content_filter"` (Bedrock's word in
   `native_finish_reason`). Errors keep Bedrock's status on the row; a 403
