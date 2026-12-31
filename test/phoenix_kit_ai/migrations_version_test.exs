@@ -11,7 +11,6 @@ defmodule PhoenixKitAI.MigrationsVersionTest do
   alias PhoenixKitAI.Test.Repo, as: VersionRepo
 
   @moduletag :integration
-  @moduletag :needs_unreleased_core
 
   @prefix "pk_mc_version_test"
   @table "phoenix_kit_ai_model_capabilities"

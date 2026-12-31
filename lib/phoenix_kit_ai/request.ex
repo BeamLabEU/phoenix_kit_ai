@@ -279,7 +279,8 @@ defmodule PhoenixKitAI.Request do
   def format_tokens(0), do: "0"
   def format_tokens(tokens) when tokens < 1000, do: "#{tokens}"
 
-  def format_tokens(tokens) when tokens < 1_000_000,
+  # From 999_950 on, the thousands round to 1,000: that is "1.0M", not "1,000K".
+  def format_tokens(tokens) when tokens < 999_950,
     do: "#{Number.format(Float.round(tokens / 1000, 1), locale: :current)}K"
 
   def format_tokens(tokens),

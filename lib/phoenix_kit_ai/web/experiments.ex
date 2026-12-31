@@ -1431,7 +1431,9 @@ defmodule PhoenixKitAI.Web.Experiments do
           </div>
         </div>
 
-      <.modal :if={@markup} id="markup-modal" show on_close="markup_close" max_width="5xl" max_height="85vh">
+      <%!-- `unsaved`: what is drawn lives in the browser only, so one stray
+           Escape or backdrop click must not throw it away. --%>
+      <.modal :if={@markup} id="markup-modal" show unsaved on_close="markup_close" max_width="5xl" max_height="85vh">
           <div class="flex items-center gap-2 mb-2">
             <h3 id="markup-modal-title" class="font-semibold flex-1 truncate">{gettext("Mark up")} · {@markup.name}</h3>
             <button type="button" class="btn btn-ghost btn-sm btn-square" phx-click="markup_close" aria-label={gettext("Close")}>

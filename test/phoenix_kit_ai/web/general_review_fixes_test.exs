@@ -78,6 +78,45 @@ defmodule PhoenixKitAI.Web.GeneralReviewFixesTest do
     end
   end
 
+  describe "Endpoints, core components" do
+    test "the table body with drag is another element than the one without", %{conn: conn} do
+      conn = put_test_scope(conn, scope_with([], ["Owner"]))
+      _ = fixture_endpoint()
+
+      # LiveView 1.1's client mounts no hook that a patch adds to an element
+      # it keeps: under one id, drag would be dead until a reload.
+      {:ok, view, _html} = live(conn, "/en/admin/ai/endpoints?sort=name&dir=asc")
+      refute has_element?(view, "#ai-endpoints-tbody")
+      refute has_element?(view, "tbody[phx-hook]")
+
+      render_hook(view, "sort_form", %{"sort_by" => "sort_order"})
+      assert has_element?(view, "tbody#ai-endpoints-tbody[phx-hook=SortableGrid]")
+    end
+
+    test "the pager reaches the last page from the first", %{conn: conn} do
+      now = DateTime.utc_now() |> DateTime.truncate(:second)
+
+      rows =
+        for i <- 1..141 do
+          %{
+            uuid: UUIDv7.generate(),
+            name: "Paged #{i} #{System.unique_integer([:positive])}",
+            provider: "openrouter",
+            model: "a/b",
+            api_key: "sk-test",
+            inserted_at: now,
+            updated_at: now
+          }
+        end
+
+      {141, _} = TestRepo.insert_all(Endpoint, rows)
+      last = ceil(TestRepo.aggregate(Endpoint, :count) / 20)
+
+      {:ok, view, _html} = live(conn, "/en/admin/ai/endpoints?sort=name&dir=asc")
+      assert has_element?(view, "button[phx-click='goto_page'][phx-value-page='#{last}']")
+    end
+  end
+
   describe "Usage tab" do
     test "a live refresh keeps the rows brought in with Load more", %{conn: conn} do
       ep = fixture_endpoint()

@@ -255,8 +255,11 @@
                   </.table_default_header_cell>
                 </.table_default_row>
               </.table_default_header>
+              <%!-- Another id with drag off: LiveView 1.1 mounts no hook that a
+                   patch adds to an element it keeps, so a switch to manual
+                   order has to replace the body. --%>
               <.sortable_tbody
-                id="ai-endpoints-tbody"
+                id={if manual_sort?, do: "ai-endpoints-tbody", else: "ai-endpoints-tbody-static"}
                 enabled={manual_sort?}
                 event="reorder_endpoints"
               >
@@ -371,7 +374,7 @@
         <%!-- Pagination --%>
         <% total_pages = ceil(@total_endpoints / @page_size) %>
         <div :if={total_pages > 1} class="flex justify-center p-4 border-t border-base-300">
-          <.pagination_controls page={@endpoints_page} total_pages={total_pages} on_page="goto_page" />
+          <.pagination_controls page={@endpoints_page} total_pages={total_pages} on_page="goto_page" ends />
         </div>
       <% else %>
         <.empty_state

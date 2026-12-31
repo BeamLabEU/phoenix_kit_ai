@@ -477,6 +477,8 @@ defmodule PhoenixKitAI.SchemaCoverageTest do
       assert Request.format_tokens(0) == "0"
       assert Request.format_tokens(500) == "500"
       assert Request.format_tokens(2500) == "2.5K"
+      assert Request.format_tokens(999_949) == "999.9K"
+      assert Request.format_tokens(999_950) == "1.0M"
       assert Request.format_tokens(2_500_000) == "2.5M"
     end
 
