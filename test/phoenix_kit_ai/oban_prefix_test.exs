@@ -207,13 +207,14 @@ defmodule PhoenixKitAI.ObanPrefixTest do
   # `stop_supervised!/1` returns once the supervisor process has exited, but
   # the Registry drops its entries when it processes the DOWN, which can lag
   # by a scheduler cycle — `Oban.config/1` right after the stop would still
-  # see the dead instance's config and race it.
+  # see the dead instance's config and race it. `lookup/1` is what `config/1`
+  # reads; `whereis/1` skips a dead process, so it is nil before the entry is gone.
   defp wait_until_unregistered(name, attempts \\ 200)
 
   defp wait_until_unregistered(_name, 0), do: :ok
 
   defp wait_until_unregistered(name, attempts) do
-    if Oban.Registry.whereis(name) do
+    if Oban.Registry.lookup(name) do
       Process.sleep(1)
       wait_until_unregistered(name, attempts - 1)
     else
