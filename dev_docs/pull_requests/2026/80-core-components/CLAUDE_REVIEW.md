@@ -70,3 +70,60 @@ now pass it, which also gives the gaps the PR describes.
 
 Merge after the core release, with the floor raised, the catalogues merged again and the fixes from
 `review-pr-80`.
+
+---
+
+# Second review, core 3.15.0
+
+- Date: 2026-12-31
+- PR title now: "Use core's shared pieces: migration reader and components"
+- Reviewed at: 7edf66b, open when reviewed. New since 4e0d080: #79 folded in, and a dependency update.
+
+## Notes
+
+Reviewed on `main` after #77 and #78, with the core floor raised to 3.15.0. Released core was compared
+with the unreleased checkout the first review used: the modal, the sortable parts and the pager are the
+same, the other differences are edge cases this module does not reach.
+
+"Fixed" means on the local branch `review-pr-80`: the PR merged into `main`, with the fixes on top.
+
+Tested against Hex core 3.15.0: 7 doctests, 3327 tests, 0 failures (7 excluded: no ffmpeg here),
+`mix precommit` clean.
+
+This time also tried in Chromium, with released core's scripts and the clients of LiveView 1.2.18 and
+1.1.36 (the server was 1.2.18 both times), each once with and once without the fixes:
+
+| | Without the fixes | With them |
+|---|---|---|
+| Drag after switching to Manual order, 1.1.36 | nothing moves | works, order saved |
+| The same, 1.2.18 | works | works |
+| Escape in "Mark up" | the drawing is gone | the first is refused, the second closes |
+| Save in "Mark up" | works | works |
+| Escape in the enlarged picture | closes | closes |
+
+## First review's findings
+
+- The floor (HIGH, both #79 and #80): **resolved**. 3.15.0 has `ModuleChain`, `SortParams`, the
+  sortable parts and `Number.format/2`, and `main` now asks for it.
+- Dragging, Escape, first and last page (MEDIUM): not in the PR's new commits; **fixed** on the branch.
+- The catalogues: **fixed** on the branch, generated again. Only "Drag to reorder" goes away.
+
+## New
+
+### IMPROVEMENT - MEDIUM — The version reader's tests never ran — fixed
+
+They were tagged `:needs_unreleased_core` and left out by default. The core is released: the tag and its
+exclusion are gone, and the tests run and pass.
+
+### NITPICK — 999,950 tokens read "1,000K" — fixed
+
+Older than the PR, in lines it changes. It is "1.0M" now, as core 3.15.0 does in its own short numbers.
+
+### NITPICK — The PR's own text is out of date
+
+It says the pin stays `>= 3.14.1` and that `bcrypt_elixir` 4 is held back by core. Core 3.15.0 accepts
+4.x, and the lock on `main` has 4.0.0. Its lock changes are all covered by the one on `main`.
+
+## Verdict
+
+Ready to merge together with the fixes from `review-pr-80`.
