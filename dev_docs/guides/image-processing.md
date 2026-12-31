@@ -64,7 +64,10 @@ Canonical option names, mapped per provider by the adapter:
 `:response_format`, `:style`, `:mask`. Control options: `:model`
 (override the endpoint's model — the way to compare two OpenRouter models
 on one endpoint), `:transport`, `:provider_options` (passed through
-untouched), `:provider_routing` (OpenRouter's `provider` object),
+untouched, except a `provider` in them on OpenRouter's chat transport: it
+is merged like `:provider_routing`), `:provider_routing` (OpenRouter's `provider` object, merged
+over the endpoint's `provider_settings["provider_preferences"]`, whose
+restrictions a call cannot lift),
 `:image_config` (legacy passthrough for the chat path), `:strict`,
 `:preserve`, `:finish`, `:prompt_overrides`, `:verify`, `:dry_run`,
 `:fetch_outputs`, `:max_input_bytes`, `:idempotency_key`, `:user_uuid`

@@ -16,14 +16,19 @@ defmodule PhoenixKitAI.Providers.OpenRouter do
   Speech to text is always `:chat` (`transcription_transport/2`): OpenRouter
   serves audio only as an `input_audio` part of a chat request.
 
-  `provider_options` becomes OpenRouter's `provider.options` object;
+  `provider_options` becomes OpenRouter's `provider.options` object (over
+  chat it goes to the top of the body instead, except a `provider` in it,
+  which is merged like `provider_routing`);
   `provider_routing` (`order`, `only`, `ignore`, `sort`,
-  `allow_fallbacks`) is merged into the same `provider` object.
+  `allow_fallbacks`) is merged into the same `provider` object, over the
+  endpoint's own provider preferences and by the rule of
+  `PhoenixKitAI.Completion.provider_preferences/2`: a call cannot lift the
+  endpoint's restrictions (`zdr`, `data_collection: "deny"`, `ignore`, …).
   """
 
   @behaviour PhoenixKitAI.Provider
 
-  alias PhoenixKitAI.Completion
+  alias PhoenixKitAI.{Completion, Endpoint}
   alias PhoenixKitAI.Images.ImageModel
   alias PhoenixKitAI.Providers.{HTTP, OpenAICompatible}
 
@@ -32,7 +37,7 @@ defmodule PhoenixKitAI.Providers.OpenRouter do
 
   @impl true
   def image_edit(endpoint, prompt, refs, %{transport: :chat} = options),
-    do: OpenAICompatible.chat_edit(endpoint, prompt, refs, options, chat_extras(options))
+    do: chat(endpoint, prompt, refs, options)
 
   def image_edit(endpoint, prompt, refs, options) do
     references = Enum.map(refs, &%{"type" => "image_url", "image_url" => %{"url" => &1}})
@@ -47,7 +52,7 @@ defmodule PhoenixKitAI.Providers.OpenRouter do
   # `transport: :chat`: the chat path, where a model can write about the
   # picture it makes (the images API sends pictures alone).
   def image_generate(endpoint, prompt, %{transport: :chat} = options),
-    do: OpenAICompatible.chat_edit(endpoint, prompt, [], options, chat_extras(options))
+    do: chat(endpoint, prompt, [], options)
 
   def image_generate(endpoint, prompt, options),
     do:
@@ -91,28 +96,47 @@ defmodule PhoenixKitAI.Providers.OpenRouter do
 
   # The chat path takes the routing too (`provider_options` stay where
   # `chat_edit/5` puts them, at the top of the body).
-  defp chat_extras(options),
-    do: put_provider(@chat_extras, Map.delete(options, :provider_options))
+  defp chat(endpoint, prompt, refs, options) do
+    options = provider_option_as_routing(endpoint, options)
+    extras = put_provider(@chat_extras, endpoint, Map.delete(options, :provider_options), :chat)
+
+    OpenAICompatible.chat_edit(endpoint, prompt, refs, options, extras)
+  end
+
+  # At the top of the body a `provider` among the `provider_options` would
+  # replace the whole object, the endpoint's restrictions with it: it is the
+  # call's routing, and merged as such.
+  defp provider_option_as_routing(endpoint, %{provider_options: extra} = options)
+       when is_map(extra) do
+    extra = string_keys(extra)
+
+    if Endpoint.openrouter?(endpoint) and is_map_key(extra, "provider") do
+      {provider, extra} = Map.pop(extra, "provider")
+      routing = Map.merge(string_keys(options[:provider_routing]), string_keys(provider))
+      Map.merge(options, %{provider_options: extra, provider_routing: routing})
+    else
+      options
+    end
+  end
+
+  defp provider_option_as_routing(_endpoint, options), do: options
 
   defp body(endpoint, prompt, options) do
     %{"model" => OpenAICompatible.model(endpoint, options), "prompt" => prompt}
     |> OpenAICompatible.put_options(options, @typed_options)
-    |> put_provider(options)
+    |> put_provider(endpoint, options, :images)
   end
 
-  # `provider_options` → provider.options; `provider_routing` → the rest
-  # of the provider object (order / only / ignore / sort / allow_fallbacks).
-  defp put_provider(body, options) do
-    routing =
-      case options[:provider_routing] do
-        map when is_map(map) -> Map.new(map, fn {k, v} -> {to_string(k), v} end)
-        _ -> %{}
-      end
+  # `provider_options` → provider.options; the endpoint's preferences and
+  # the call's `provider_routing` → the rest of the provider object (order /
+  # only / ignore / sort / allow_fallbacks / zdr / data_collection).
+  defp put_provider(body, endpoint, options, api) do
+    routing = routing(endpoint, options[:provider_routing], api)
 
     provider =
       case options[:provider_options] do
         map when is_map(map) and map_size(map) > 0 ->
-          Map.put(routing, "options", Map.new(map, fn {k, v} -> {to_string(k), v} end))
+          Map.put(routing, "options", string_keys(map))
 
         _ ->
           routing
@@ -120,4 +144,15 @@ defmodule PhoenixKitAI.Providers.OpenRouter do
 
     if map_size(provider) == 0, do: body, else: Map.put(body, "provider", provider)
   end
+
+  # A gateway a host pointed at this adapter (`:provider_adapters`) has no
+  # OpenRouter preferences: only the call's own routing goes out.
+  defp routing(endpoint, call_routing, api) do
+    if Endpoint.openrouter?(endpoint),
+      do: Completion.provider_preferences(endpoint, [provider: string_keys(call_routing)], api),
+      else: string_keys(call_routing)
+  end
+
+  defp string_keys(map) when is_map(map), do: Map.new(map, fn {k, v} -> {to_string(k), v} end)
+  defp string_keys(_other), do: %{}
 end

@@ -102,6 +102,97 @@ defmodule PhoenixKitAI.Web.EndpointFormTest do
       assert stored_preferences(endpoint) == %{"sort" => "price"}
     end
 
+    @zdr "routing_zdr"
+    @deny "routing_deny_data_collection"
+
+    defp ticked?(view, field) do
+      has_element?(
+        view,
+        "input[type=checkbox][name='endpoint[provider_settings][#{field}]'][checked]"
+      )
+    end
+
+    test "each data restriction is stored, shown and cleared by its own box", %{conn: conn} do
+      others = %{"sort" => "price", "only" => ["A"], "max_price" => %{"prompt" => 1}}
+
+      for {field, other_field, stored} <- [
+            {@zdr, @deny, %{"zdr" => true}},
+            {@deny, @zdr, %{"data_collection" => "deny"}}
+          ] do
+        endpoint = routing_endpoint(others)
+        edit = "/en/admin/ai/endpoints/#{endpoint.uuid}/edit"
+
+        {:ok, view, _html} = live(conn, edit)
+        refute ticked?(view, field)
+        save_routing(view, endpoint, %{field => "true"})
+        assert stored_preferences(endpoint) == Map.merge(others, stored)
+
+        # Shown as stored, and kept by a save that does not touch it.
+        {:ok, view, _html} = live(conn, edit)
+        assert ticked?(view, field)
+        refute ticked?(view, other_field)
+        save_routing(view, endpoint, %{})
+        assert stored_preferences(endpoint) == Map.merge(others, stored)
+
+        {:ok, view, _html} = live(conn, edit)
+        save_routing(view, endpoint, %{field => "false"})
+        assert stored_preferences(endpoint) == others
+
+        settings = PhoenixKitAI.get_endpoint!(endpoint.uuid).provider_settings
+        refute Map.has_key?(settings, field)
+      end
+    end
+
+    test "clearing one data restriction leaves the other", %{conn: conn} do
+      endpoint = routing_endpoint(%{"zdr" => true, "data_collection" => "deny"})
+      {:ok, view, _html} = live(conn, "/en/admin/ai/endpoints/#{endpoint.uuid}/edit")
+
+      save_routing(view, endpoint, %{@deny => "false"})
+      assert stored_preferences(endpoint) == %{"zdr" => true}
+    end
+
+    test "a value the boxes do not stand for, or a form without them, is left alone", %{
+      conn: conn
+    } do
+      endpoint = routing_endpoint(%{"data_collection" => "allow", "zdr" => false})
+      {:ok, view, _html} = live(conn, "/en/admin/ai/endpoints/#{endpoint.uuid}/edit")
+
+      save_routing(view, endpoint, %{})
+      assert stored_preferences(endpoint) == %{"data_collection" => "allow", "zdr" => false}
+
+      endpoint = routing_endpoint(%{"data_collection" => "deny", "zdr" => true})
+      {:ok, view, _html} = live(conn, "/en/admin/ai/endpoints/#{endpoint.uuid}/edit")
+
+      # What a page opened before the boxes existed submits.
+      render_submit(view, "save", %{
+        "endpoint" => %{
+          "name" => endpoint.name,
+          "provider_settings" => %{"routing_submitted" => "1", "routing_ignore" => "A"}
+        }
+      })
+
+      assert stored_preferences(endpoint) == %{
+               "data_collection" => "deny",
+               "zdr" => true,
+               "ignore" => ["A"]
+             }
+    end
+
+    test "a refused save shows the data restrictions as ticked", %{conn: conn} do
+      endpoint = routing_endpoint(%{"zdr" => true})
+      {:ok, view, _html} = live(conn, "/en/admin/ai/endpoints/#{endpoint.uuid}/edit")
+
+      view
+      |> form("#ai-endpoint-form",
+        endpoint: %{name: "", provider_settings: %{@zdr => "false", @deny => "true"}}
+      )
+      |> render_submit()
+
+      refute ticked?(view, @zdr)
+      assert ticked?(view, @deny)
+      assert stored_preferences(endpoint) == %{"zdr" => true}
+    end
+
     test "a refused save shows the providers as typed", %{conn: conn} do
       endpoint = routing_endpoint(%{"ignore" => ["A"]})
       {:ok, view, _html} = live(conn, "/en/admin/ai/endpoints/#{endpoint.uuid}/edit")
