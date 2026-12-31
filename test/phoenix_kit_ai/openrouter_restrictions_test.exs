@@ -159,6 +159,32 @@ defmodule PhoenixKitAI.OpenRouterRestrictionsTest do
     end
   end
 
+  describe "restrictions the form does not offer" do
+    @more_restrictions %{"tee" => true, "enforce_distillable_text" => true}
+
+    test "hold over a call's too, where OpenRouter takes them" do
+      lifting = %{tee: false, enforce_distillable_text: false}
+      ep = endpoint(@more_restrictions)
+
+      assert body(:chat, ep, provider: lifting)["provider"] == @more_restrictions
+      assert body(:speech, ep, provider: lifting)["provider"] == @more_restrictions
+
+      assert body(:image_edit_by_chat, ep, provider_routing: lifting)["provider"] ==
+               @more_restrictions
+
+      refute Map.has_key?(body(:image_generation, ep), "provider")
+    end
+  end
+
+  describe "pictures: provider_routing" do
+    test "may be a keyword list, as `provider:` elsewhere" do
+      for path <- [:image_generation, :image_edit, :image_edit_by_chat] do
+        assert body(path, endpoint(nil), provider_routing: [zdr: true, only: ["a"]])["provider"] ==
+                 %{"zdr" => true, "only" => ["a"]}
+      end
+    end
+  end
+
   describe "pictures: provider_options" do
     test "stay the provider's own options beside the restrictions (images API)" do
       sent =

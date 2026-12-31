@@ -1592,9 +1592,10 @@ defmodule PhoenixKitAI.Completion do
   guard set `:require_parameters`, which wins over either. Each of the
   call's keys replaces the endpoint's, except the endpoint's restrictions,
   which a call cannot lift: `ignore` is both lists together, `only` the
-  providers both allow, and the endpoint's `zdr: true`,
-  `data_collection: "deny"`, `allow_fallbacks: false`,
-  `require_parameters: true` and lower `max_price` prices hold.
+  providers both allow, and the endpoint's `zdr: true`, `tee: true`,
+  `enforce_distillable_text: true`, `data_collection: "deny"`,
+  `allow_fallbacks: false`, `require_parameters: true` and lower
+  `max_price` prices hold.
 
   Chat, speech and pictures made over chat are chat requests, and like
   embeddings take the whole object. OpenRouter's images and transcriptions
@@ -1636,9 +1637,9 @@ defmodule PhoenixKitAI.Completion do
   `provider_preferences/2` for one of OpenRouter's APIs: `:chat` (embeddings
   too) takes every key, `:images` and `:transcriptions` only those its
   schema lists. `zdr`, `data_collection`, `ignore`, `only`, `order` and
-  `allow_fallbacks` go to all of them; `max_price`, `quantizations` and
-  `require_parameters` do not go to these two (nor `sort` to
-  `:transcriptions`), so they do not hold there.
+  `allow_fallbacks` go to all of them; `max_price`, `quantizations`,
+  `require_parameters`, `tee` and `enforce_distillable_text` do not go to
+  these two (nor `sort` to `:transcriptions`), so they do not hold there.
   """
   @spec provider_preferences(map(), keyword(), :chat | :images | :transcriptions) :: map()
   def provider_preferences(endpoint, opts, :chat), do: provider_preferences(endpoint, opts)
@@ -1651,8 +1652,8 @@ defmodule PhoenixKitAI.Completion do
   # never routes to (`ignore`, joined: a `retry_on:` retry adds the one
   # that failed), the only ones it routes to (`only`, the providers both
   # allow; the endpoint's when they share none), `data_collection: "deny"`,
-  # `allow_fallbacks: false`, `require_parameters: true`, `zdr: true` and `max_price`
-  # (the lower of each price).
+  # `allow_fallbacks: false`, `require_parameters: true`, `zdr: true`, `tee: true`,
+  # `enforce_distillable_text: true` and `max_price` (the lower of each price).
   # A call's nil (or an endpoint's empty `only`) says nothing: the other side holds.
   defp merge_preference(_key, endpoint_value, nil), do: endpoint_value
   defp merge_preference("only", [], call_value), do: call_value
@@ -1672,6 +1673,8 @@ defmodule PhoenixKitAI.Completion do
   defp merge_preference("allow_fallbacks", false, _call_value), do: false
   defp merge_preference("require_parameters", true, _call_value), do: true
   defp merge_preference("zdr", true, _call_value), do: true
+  defp merge_preference("tee", true, _call_value), do: true
+  defp merge_preference("enforce_distillable_text", true, _call_value), do: true
 
   defp merge_preference("max_price", %{} = endpoint_max, %{} = call_max) do
     Map.merge(endpoint_max, call_max, fn _key, a, b ->

@@ -153,6 +153,12 @@ defmodule PhoenixKitAI.Providers.OpenRouter do
       else: string_keys(call_routing)
   end
 
+  # A keyword list too, as `provider:` of the other verbs: read as nothing, a
+  # call's `provider_routing: [zdr: true]` would go out unrestricted.
   defp string_keys(map) when is_map(map), do: Map.new(map, fn {k, v} -> {to_string(k), v} end)
+
+  defp string_keys([_ | _] = list),
+    do: if(Keyword.keyword?(list), do: list |> Map.new() |> string_keys(), else: %{})
+
   defp string_keys(_other), do: %{}
 end

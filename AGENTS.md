@@ -891,11 +891,13 @@ provided the API exposes `<base_url>/chat/completions` and `/models`.
   and the guard's `require_parameters: true` over both. A call cannot lift
   the endpoint's restrictions: `ignore` lists are joined (so a `retry_on:`
   retry keeps the endpoint's exclusions), `only` is the providers both
-  allow, and the endpoint's `zdr: true`, `data_collection: "deny"`,
+  allow, and the endpoint's `zdr: true`, `tee: true`,
+  `enforce_distillable_text: true`, `data_collection: "deny"`,
   `allow_fallbacks: false`, `require_parameters: true` and lower `max_price`
   prices hold. `/images` and `/audio/transcriptions` are sent only the keys
   OpenRouter's schema lists for them (`provider_preferences/3`: no
-  `max_price`, `quantizations` or `require_parameters`). The
+  `max_price`, `quantizations`, `require_parameters`, `tee` or
+  `enforce_distillable_text`: these do not hold there). The
   endpoint form edits `ignore` ("Never route to these providers"),
   `require_parameters`, `zdr: true` and `data_collection: "deny"` (which
   rules out training on the data, not keeping it: that is `zdr`) on an
