@@ -3220,8 +3220,8 @@ msgstr "Mancante"
 
 #: lib/phoenix_kit_ai/web/endpoint_form.html.heex:863
 #, elixir-autogen, elixir-format
-msgid "Anthropic: on, the model thinks as it does by default (Claude 5 models think); off, thinking is turned off where the model allows it (not on Claude Opus 5.5 or Fable). Anthropic's OpenAI-compatible API ignores the effort level; a token limit is sent only to a model that takes a thinking budget."
-msgstr "Anthropic: attivato, il modello ragiona come fa per impostazione predefinita (i modelli Claude 5 ragionano); disattivato, il ragionamento viene spento dove il modello lo consente (non su Claude Opus 5.5 o Fable). L'API compatibile con OpenAI di Anthropic ignora il livello di sforzo; un limite di token viene inviato solo a un modello che accetta un budget di ragionamento."
+msgid "Anthropic: on, the model thinks as it does by default (Claude 5 models think); off, thinking is turned off where the model allows it (not on Claude Opus 5.5 or 5.6, Sonnet 5.6, Fable or Mythos). Anthropic's OpenAI-compatible API ignores the effort level; a token limit is sent only to a model that takes a thinking budget."
+msgstr "Anthropic: attivato, il modello ragiona come fa per impostazione predefinita (i modelli Claude 5 ragionano); disattivato, il ragionamento viene spento dove il modello lo consente (non su Claude Opus 5.5 o 5.6, Sonnet 5.6, Fable o Mythos). L'API compatibile con OpenAI di Anthropic ignora il livello di sforzo; un limite di token viene inviato solo a un modello che accetta un budget di ragionamento."
 
 #: lib/phoenix_kit_ai/web/endpoints.ex:783
 #, elixir-autogen, elixir-format

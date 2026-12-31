@@ -9,7 +9,7 @@ defmodule PhoenixKitAI.AnthropicPricing do
   tokens. Thinking is billed as output and is already in `completion_tokens`.
   That layer does no prompt caching, so the cache rates do not apply.
 
-  **Rates as of 2026-10-22, from
+  **Rates as of 2026-12-30, from
   https://platform.claude.com/docs/en/about-claude/pricing — they drift.**
   A host can add or correct rates without a release:
 
@@ -31,10 +31,13 @@ defmodule PhoenixKitAI.AnthropicPricing do
 
   # {input, output} in US dollars per million tokens.
   @rates %{
+    "claude-fable-5-2" => {8.0, 40.0},
+    "claude-mythos-5-2" => {8.0, 40.0},
     "claude-fable-5-1" => {10.0, 50.0},
     "claude-mythos-5-1" => {10.0, 50.0},
     "claude-fable-5" => {10.0, 50.0},
     "claude-mythos-5" => {10.0, 50.0},
+    "claude-opus-5-6" => {4.0, 20.0},
     "claude-opus-5-5" => {4.0, 20.0},
     "claude-opus-5" => {5.0, 25.0},
     "claude-opus-4-8" => {5.0, 25.0},
@@ -43,6 +46,7 @@ defmodule PhoenixKitAI.AnthropicPricing do
     "claude-opus-4-5" => {5.0, 25.0},
     "claude-opus-4-1" => {15.0, 75.0},
     "claude-opus-4" => {15.0, 75.0},
+    "claude-sonnet-5-6" => {2.0, 10.0},
     "claude-sonnet-5-5" => {2.0, 10.0},
     "claude-sonnet-5" => {2.0, 10.0},
     "claude-sonnet-4-6" => {3.0, 15.0},
