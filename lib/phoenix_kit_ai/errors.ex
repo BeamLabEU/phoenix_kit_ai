@@ -29,6 +29,8 @@ defmodule PhoenixKitAI.Errors do
 
   use Gettext, backend: PhoenixKitAI.Gettext
 
+  alias PhoenixKit.Utils.Number
+
   @doc """
   Translates an error reason (atom or tagged tuple) into a user-facing
   string via gettext.
@@ -369,7 +371,10 @@ defmodule PhoenixKitAI.Errors do
     do: gettext("The site answered with HTTP status %{status}", status: status)
 
   def message({:too_large, max}) when is_integer(max),
-    do: gettext("The page is larger than %{max} bytes", max: PhoenixKitAI.Numbers.integer(max))
+    do:
+      gettext("The page is larger than %{max} bytes",
+        max: Number.format(max, locale: :current)
+      )
 
   def message({:unsupported_content_type, _type}),
     do: gettext("The page is not HTML or plain text")

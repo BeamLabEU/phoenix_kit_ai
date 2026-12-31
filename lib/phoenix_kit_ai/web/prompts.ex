@@ -23,11 +23,12 @@ defmodule PhoenixKitAI.Web.Prompts do
   require Logger
 
   alias PhoenixKit.Settings
+  alias PhoenixKit.Utils.Pagination
   alias PhoenixKitAI, as: AI
   alias PhoenixKitAI.Prompt
   alias PhoenixKitAI.Web.AuthHelpers
   alias PhoenixKitAI.Web.MessageShape
-  alias PhoenixKitAI.Web.SortHelpers
+  alias PhoenixKitWeb.SortParams
 
   # Static field list (atoms) for compile-time `?sort=…` validation.
   # Labels live in `sort_options/0` so `gettext/1` sees a literal at
@@ -92,14 +93,12 @@ defmodule PhoenixKitAI.Web.Prompts do
     {:noreply, socket}
   end
 
-  @valid_sort_fields Enum.map(@sort_field_keys, &Atom.to_string/1)
-
   defp parse_sort_params(params) do
-    SortHelpers.parse_sort_params(params,
-      valid_fields: @valid_sort_fields,
-      default_sort: :sort_order,
-      default_dir: :asc
-    )
+    {
+      SortParams.field(params["sort"], @sort_field_keys, :sort_order),
+      SortParams.dir(params["dir"], :asc),
+      Pagination.parse_page(params["page"])
+    }
   end
 
   # ===========================================
@@ -154,24 +153,15 @@ defmodule PhoenixKitAI.Web.Prompts do
 
   @impl true
   def handle_event("sort", %{"by" => field}, socket) do
-    # Validate field before converting to atom to prevent crashes from malicious input
-    field =
-      if field in @valid_sort_fields do
-        String.to_existing_atom(field)
-      else
-        :sort_order
-      end
-
-    current_sort_by = socket.assigns.sort_by
-    current_sort_dir = socket.assigns.sort_dir
-
-    # Toggle direction if same field, otherwise default to desc for usage/last_used, asc for others
-    sort_dir =
-      if field == current_sort_by do
-        if current_sort_dir == :asc, do: :desc, else: :asc
-      else
-        if field in [:usage_count, :last_used_at, :inserted_at], do: :desc, else: :asc
-      end
+    # Toggle direction if same field, otherwise default to desc for usage/last_used, asc for others.
+    # An unknown field leaves the sort as it was (no atom is made from it).
+    %{by: field, dir: sort_dir} =
+      SortParams.toggle(
+        %{by: socket.assigns.sort_by, dir: socket.assigns.sort_dir},
+        field,
+        @sort_field_keys,
+        initial_dir: &if(&1 in [:usage_count, :last_used_at, :inserted_at], do: :desc, else: :asc)
+      )
 
     # Reset to page 1 when sorting changes
     path = PhoenixKitAI.Routes.ai_path() <> "/prompts?sort=#{field}&dir=#{sort_dir}"
@@ -186,8 +176,8 @@ defmodule PhoenixKitAI.Web.Prompts do
   def handle_event("sort_form", params, socket) do
     field_str = params["sort_by"] || Atom.to_string(socket.assigns.sort_by)
     dir_str = params["sort_dir"] || Atom.to_string(socket.assigns.sort_dir)
-    field = SortHelpers.parse_sort_field(field_str, @valid_sort_fields, socket.assigns.sort_by)
-    dir = SortHelpers.parse_sort_dir(dir_str, socket.assigns.sort_dir)
+    field = SortParams.field(field_str, @sort_field_keys, socket.assigns.sort_by)
+    dir = SortParams.dir(dir_str, socket.assigns.sort_dir)
     path = PhoenixKitAI.Routes.ai_path() <> "/prompts?sort=#{field}&dir=#{dir}"
     {:noreply, push_patch(socket, to: path)}
   end

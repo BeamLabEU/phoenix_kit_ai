@@ -20,7 +20,6 @@ defmodule PhoenixKitAI.Web.Experiments do
   stored beside the original.
   """
   alias PhoenixKitAI.Json
-  alias PhoenixKitAI.Web.Dates
   use PhoenixKitWeb, :live_view
   use Gettext, backend: PhoenixKitAI.Gettext
 
@@ -28,6 +27,8 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   alias PhoenixKit.Modules.Storage.URLSigner
   alias PhoenixKit.PubSub.Manager, as: PubSubManager
+  alias PhoenixKit.Utils.Date, as: UtilsDate
+  alias PhoenixKit.Utils.Format
   alias PhoenixKitAI, as: AI
   alias PhoenixKitAI.Experiments
   alias PhoenixKitAI.Experiments.Files
@@ -515,7 +516,7 @@ defmodule PhoenixKitAI.Web.Experiments do
       path = PhoenixKitAI.TempFile.path("pk-ai-voice-", "." <> format)
 
       name =
-        "Voice note #{Dates.clock(DateTime.utc_now(), socket.assigns[:phoenix_kit_current_scope])}.#{format}"
+        "Voice note #{UtilsDate.for_viewer(DateTime.utc_now(), socket.assigns[:phoenix_kit_current_scope], as: :time)}.#{format}"
 
       with :ok <- PhoenixKitAI.TempFile.write(path, data) do
         try do
@@ -994,9 +995,7 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   defp thumb(_), do: nil
 
-  defp size_text(nil), do: ""
-  defp size_text(b) when b < 1_000_000, do: "#{div(b, 1000)} KB"
-  defp size_text(b), do: "#{Float.round(b / 1_000_000, 1)} MB"
+  defp size_text(b), do: Format.bytes(b, base: 1000, unknown: "")
 
   defp money(nil), do: "—"
 
@@ -1432,10 +1431,9 @@ defmodule PhoenixKitAI.Web.Experiments do
           </div>
         </div>
 
-      <div :if={@markup} class="modal modal-open" role="dialog" aria-modal="true" aria-labelledby="markup-title">
-        <div class="modal-box max-w-5xl">
+      <.modal :if={@markup} id="markup-modal" show on_close="markup_close" max_width="5xl" max_height="85vh">
           <div class="flex items-center gap-2 mb-2">
-            <h3 id="markup-title" class="font-semibold flex-1 truncate">{gettext("Mark up")} · {@markup.name}</h3>
+            <h3 id="markup-modal-title" class="font-semibold flex-1 truncate">{gettext("Mark up")} · {@markup.name}</h3>
             <button type="button" class="btn btn-ghost btn-sm btn-square" phx-click="markup_close" aria-label={gettext("Close")}>
               <.icon name="hero-x-mark" class="w-4 h-4" />
             </button>
@@ -1455,9 +1453,7 @@ defmodule PhoenixKitAI.Web.Experiments do
             data-label-save={gettext("Use the marked copy")}
           >
           </div>
-        </div>
-        <div class="modal-backdrop" phx-click="markup_close"></div>
-      </div>
+      </.modal>
 
       <.live_component
         module={PhoenixKitWeb.Live.Components.MediaSelectorModal}

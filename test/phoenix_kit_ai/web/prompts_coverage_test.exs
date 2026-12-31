@@ -35,12 +35,12 @@ defmodule PhoenixKitAI.Web.PromptsCoverageTest do
       assert_patch(view, PhoenixKitAI.Routes.ai_path() <> "/prompts?sort=name&dir=desc")
     end
 
-    test "sort with bogus field falls back to :sort_order", %{conn: conn} do
+    test "sort with bogus field leaves the sort as it was", %{conn: conn} do
       _ = fixture_prompt()
       {:ok, view, _html} = live(conn, "/en/admin/ai/prompts?sort=name&dir=asc")
 
       render_hook(view, "sort", %{"by" => "bogus_field_not_real"})
-      assert_patch(view, PhoenixKitAI.Routes.ai_path() <> "/prompts?sort=sort_order&dir=asc")
+      assert_patch(view, PhoenixKitAI.Routes.ai_path() <> "/prompts?sort=name&dir=asc")
     end
 
     test "goto_page with valid number patches URL", %{conn: conn} do

@@ -90,6 +90,7 @@ defmodule PhoenixKitAI.Request do
   import Ecto.Changeset
 
   alias PhoenixKit.Users.Auth.User
+  alias PhoenixKit.Utils.Number
   alias PhoenixKitAI.Endpoint
   alias PhoenixKitAI.Prompt
 
@@ -266,7 +267,9 @@ defmodule PhoenixKitAI.Request do
   @spec format_latency(integer() | nil) :: String.t()
   def format_latency(nil), do: "-"
   def format_latency(ms) when ms < 1000, do: "#{ms}ms"
-  def format_latency(ms), do: "#{PhoenixKitAI.Numbers.decimal(ms / 1000, 1)}s"
+
+  def format_latency(ms),
+    do: "#{Number.format(Float.round(ms / 1000, 1), locale: :current)}s"
 
   @doc """
   Formats the token count for display.
@@ -277,9 +280,10 @@ defmodule PhoenixKitAI.Request do
   def format_tokens(tokens) when tokens < 1000, do: "#{tokens}"
 
   def format_tokens(tokens) when tokens < 1_000_000,
-    do: "#{PhoenixKitAI.Numbers.decimal(tokens / 1000, 1)}K"
+    do: "#{Number.format(Float.round(tokens / 1000, 1), locale: :current)}K"
 
-  def format_tokens(tokens), do: "#{PhoenixKitAI.Numbers.decimal(tokens / 1_000_000, 2)}M"
+  def format_tokens(tokens),
+    do: "#{Number.format(Float.round(tokens / 1_000_000, 2), locale: :current)}M"
 
   @doc """
   Formats a cost in dollars for display, with the precision the amount needs:

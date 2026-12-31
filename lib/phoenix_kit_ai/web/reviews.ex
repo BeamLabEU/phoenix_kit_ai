@@ -25,6 +25,7 @@ defmodule PhoenixKitAI.Web.Reviews do
   require Logger
 
   alias PhoenixKit.Settings
+  alias PhoenixKit.Utils.Number
   alias PhoenixKitAI.{Review, Reviews}
   alias PhoenixKitAI.Web.Access
   alias PhoenixKitAI.Web.MessageShape
@@ -351,7 +352,7 @@ defmodule PhoenixKitAI.Web.Reviews do
           >
             {status_label(status)}
             <span :if={status == "pending" and @pending_count > 0} class="badge badge-sm ml-1">
-              {PhoenixKitAI.Numbers.integer(@pending_count)}
+              {Number.format(@pending_count, locale: :current)}
             </span>
           </.link>
         </div>
@@ -388,7 +389,7 @@ defmodule PhoenixKitAI.Web.Reviews do
             <span :if={review.subject_type || review.subject_id} class="text-base-content/70">
               {review.subject_type} {review.subject_id}
             </span>
-            <span class="ml-auto text-base-content/60">{PhoenixKitAI.Web.Dates.datetime(review.inserted_at, @phoenix_kit_current_scope)}</span>
+            <span class="ml-auto text-base-content/60">{PhoenixKit.Utils.Date.for_viewer(review.inserted_at, @phoenix_kit_current_scope, empty: "—")}</span>
           </div>
 
           <p class="text-sm break-words whitespace-pre-line" data-summary>{summary}</p>
@@ -407,7 +408,7 @@ defmodule PhoenixKitAI.Web.Reviews do
           </details>
 
           <p :if={review.status != "pending"} class="text-xs text-base-content/60">
-            {gettext("Decided %{at}", at: PhoenixKitAI.Web.Dates.datetime(review.decided_at, @phoenix_kit_current_scope))}
+            {gettext("Decided %{at}", at: PhoenixKit.Utils.Date.for_viewer(review.decided_at, @phoenix_kit_current_scope, empty: "—"))}
             <span :if={review.decision_note}>— {review.decision_note}</span>
           </p>
 
@@ -445,8 +446,8 @@ defmodule PhoenixKitAI.Web.Reviews do
         class="text-sm text-base-content/70"
       >
         {gettext("Showing the first %{shown} of %{total}. Decide some, or pick a kind, to see the rest.",
-          shown: PhoenixKitAI.Numbers.integer(length(@reviews)),
-          total: PhoenixKitAI.Numbers.integer(@total)
+          shown: Number.format(length(@reviews), locale: :current),
+          total: Number.format(@total, locale: :current)
         )}
       </p>
 

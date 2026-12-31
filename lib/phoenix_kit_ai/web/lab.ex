@@ -24,6 +24,7 @@ defmodule PhoenixKitAI.Web.Lab do
   use Gettext, backend: PhoenixKitAI.Gettext
 
   import PhoenixKitWeb.Components.Core.Icon, only: [icon: 1]
+  import PhoenixKitWeb.Components.Core.Modal, only: [modal: 1]
 
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitAI.{Capabilities, Endpoint, Experiments, Transcription}
@@ -328,7 +329,7 @@ defmodule PhoenixKitAI.Web.Lab do
                     <span class={["truncate", !e.label && "opacity-80"]}>{title(e)}</span>
                   </span>
                   <span class="block text-xs opacity-60 truncate" title={item_line(e)}>
-                    {item_line(e)} · {PhoenixKitAI.Web.Dates.short(e.inserted_at, @viewer)}
+                    {item_line(e)} · {PhoenixKit.Utils.Date.for_viewer(e.inserted_at, @viewer, as: :short, empty: "—")}
                     <span :if={e.parent_uuid}> · {gettext("rerun")}</span>
                   </span>
                 </.link>
@@ -921,19 +922,17 @@ defmodule PhoenixKitAI.Web.Lab do
   """
   def lightbox(assigns) do
     ~H"""
-    <div
+    <.modal
       :if={@lightbox}
       id="lab-lightbox"
-      class="modal modal-open"
-      role="dialog"
-      aria-modal="true"
-      aria-label={@lightbox.name}
-      phx-window-keydown="lightbox_close"
-      phx-key="Escape"
+      show
+      on_close="lightbox_close"
+      max_width="full"
+      max_height="90vh"
+      class="w-auto p-3 bg-base-100"
     >
-      <div class="modal-box max-w-[min(96vw,1400px)] w-auto p-3 bg-base-100">
         <div class="flex items-center gap-2 mb-2">
-          <p class="flex-1 truncate text-sm font-medium">{@lightbox.name}</p>
+          <p id="lab-lightbox-title" class="flex-1 truncate text-sm font-medium">{@lightbox.name}</p>
           <a href={@lightbox.src} target="_blank" rel="noopener" class="btn btn-ghost btn-sm gap-1">
             <.icon name="hero-arrow-top-right-on-square" class="w-4 h-4" /> {gettext("Open alone")}
           </a>
@@ -945,9 +944,7 @@ defmodule PhoenixKitAI.Web.Lab do
           </button>
         </div>
         <img src={@lightbox.src} alt={@lightbox.name} class="block max-h-[82vh] max-w-full mx-auto rounded-box object-contain" />
-      </div>
-      <button type="button" class="modal-backdrop" phx-click="lightbox_close" aria-label={gettext("Close")}></button>
-    </div>
+    </.modal>
     """
   end
 

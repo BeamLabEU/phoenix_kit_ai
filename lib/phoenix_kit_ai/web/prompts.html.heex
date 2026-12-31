@@ -218,20 +218,8 @@
 
       <%!-- Pagination --%>
       <% total_pages = ceil(@total_prompts / @page_size) %>
-      <%= if total_pages > 1 do %>
-        <div class="flex justify-center p-4 border-t border-base-300">
-          <div class="join">
-            <%= for page_num <- 1..total_pages do %>
-              <button
-                class={"join-item btn btn-sm #{if page_num == @prompts_page, do: "btn-active", else: ""}"}
-                phx-click="goto_page"
-                phx-value-page={page_num}
-              >
-                {page_num}
-              </button>
-            <% end %>
-          </div>
-        </div>
-      <% end %>
+      <div :if={total_pages > 1} class="flex justify-center p-4 border-t border-base-300">
+        <.pagination_controls page={@prompts_page} total_pages={total_pages} on_page="goto_page" />
+      </div>
     <% end %>
   </div>
