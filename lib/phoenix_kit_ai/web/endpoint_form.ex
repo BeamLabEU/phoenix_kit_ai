@@ -16,6 +16,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
   alias PhoenixKit.Integrations.Providers
   alias PhoenixKit.Modules.Languages
   alias PhoenixKit.Settings
+  alias PhoenixKit.Utils.Number
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitAI, as: AI
   alias PhoenixKitAI.AIModel
@@ -2681,11 +2682,16 @@ defmodule PhoenixKitAI.Web.EndpointForm do
 
   @doc """
   Formats a number with thousands separators, as the page's language groups
-  them (`PhoenixKitAI.Numbers`).
+  them (`PhoenixKit.Utils.Number.format/2`).
   """
   def format_number(nil), do: "0"
-  def format_number(num) when is_integer(num), do: PhoenixKitAI.Numbers.integer(num)
-  def format_number(num) when is_float(num), do: num |> round() |> PhoenixKitAI.Numbers.integer()
+
+  def format_number(num) when is_integer(num),
+    do: Number.format(num, locale: :current)
+
+  def format_number(num) when is_float(num),
+    do: num |> round() |> Number.format(locale: :current)
+
   def format_number(num) when is_binary(num), do: num
 
   @doc """

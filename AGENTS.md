@@ -254,9 +254,10 @@ Repo-local aliases:
   exception is `Dictate`'s `{:dictated, id, text}`: the words are what the page
   asked for, and the message never leaves the LiveView's own process.
 - **Money** is US dollars as a `Decimal` everywhere (`PhoenixKitAI.Money`).
-- **Numbers on a page** go through `PhoenixKitAI.Numbers` (`integer/1`,
-  `decimal/2`): `128,000` / `2.5` in English, `128 000` (no-break space) /
-  `2,5` in Estonian and Russian, where `128,000` reads as 128. A count that
+- **Numbers on a page** go through core's
+  `PhoenixKit.Utils.Number.format(n, locale: :current)` (round a float first
+  with `Float.round/2`): `128,000` / `2.5` in English, `128 000` (no-break
+  space) / `2,5` in Estonian and Russian, where `128,000` reads as 128. A count that
   picks a word's form is `ngettext`, never `gettext` with `%{n}`; after an
   abbreviated total ("1.5K tokens") the form is the plural of many
   (`Web.Endpoints.plural_count/1`). Dollar amounts keep their point.
@@ -488,7 +489,6 @@ lib/phoenix_kit_ai/
   migrations.ex model_capability.ex   the module's own migration chain; capability snapshot schema
   task_setting.ex task_user_limit.ex guard_event.ex   schemas of the chain's V2 tables
   errors.ex                      error atom -> gettext string
-  numbers.ex                     PhoenixKitAI.Numbers — integers and decimals as the page's language writes them
   ai_model.ex routes.ex          model struct; admin sub-routes
   gettext.ex                     PhoenixKitAI.Gettext backend
   tts_pricing.ex                 hand-maintained TTS rate table

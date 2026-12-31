@@ -22,6 +22,7 @@ defmodule PhoenixKitAI.Web.Components.RecommendationsPanel do
 
   alias Phoenix.LiveView.JS
   alias PhoenixKit.Users.Auth.Scope
+  alias PhoenixKit.Utils.Number
   alias PhoenixKitAI.{Endpoint, Recommendations, Request, Tasks}
   alias PhoenixKitAI.Web.Components.CapabilityBadges
   alias PhoenixKitWeb.Components.Core.Icon
@@ -381,5 +382,6 @@ defmodule PhoenixKitAI.Web.Components.RecommendationsPanel do
   defp note_label(:json_schema_openrouter_only),
     do: gettext("JSON schema only through OpenRouter")
 
-  defp format_number(number) when is_integer(number), do: PhoenixKitAI.Numbers.integer(number)
+  defp format_number(number) when is_integer(number),
+    do: Number.format(number, locale: :current)
 end

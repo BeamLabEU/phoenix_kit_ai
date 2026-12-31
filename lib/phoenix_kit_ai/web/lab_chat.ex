@@ -7,7 +7,6 @@ defmodule PhoenixKitAI.Web.LabChat do
   on with all of them. Kept as a *chat* in the history (`PhoenixKitAI.Experiments`,
   `kind: "chat"`): reopen it and go on, from any device.
   """
-  alias PhoenixKitAI.Web.Dates
   use PhoenixKitWeb, :live_view
   use Gettext, backend: PhoenixKitAI.Gettext
 
@@ -15,6 +14,7 @@ defmodule PhoenixKitAI.Web.LabChat do
 
   alias PhoenixKit.Modules.Storage.URLSigner
   alias PhoenixKit.PubSub.Manager, as: PubSubManager
+  alias PhoenixKit.Utils.Date, as: UtilsDate
   alias PhoenixKitAI, as: AI
   alias PhoenixKitAI.Experiments
   alias PhoenixKitAI.Experiments.Files
@@ -452,7 +452,7 @@ defmodule PhoenixKitAI.Web.LabChat do
     data = clip[:data]
 
     name =
-      "Recording #{Dates.clock(DateTime.utc_now(), socket.assigns[:phoenix_kit_current_scope])}.#{format}"
+      "Recording #{UtilsDate.for_viewer(DateTime.utc_now(), socket.assigns[:phoenix_kit_current_scope], as: :time)}.#{format}"
 
     type = "audio/" <> if(format == "mp3", do: "mpeg", else: format)
     store_async(socket, fn -> Files.store_bytes(data, name, type, user) end)

@@ -19,7 +19,6 @@ defmodule PhoenixKitAI.Web.Endpoints do
   appropriate admin permissions.
   """
 
-  alias PhoenixKitAI.Web.Dates
   use PhoenixKitWeb, :live_view
   use Gettext, backend: PhoenixKitAI.Gettext
 
@@ -28,6 +27,8 @@ defmodule PhoenixKitAI.Web.Endpoints do
   alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Date, as: UtilsDate
   alias PhoenixKit.Utils.Format
+  alias PhoenixKit.Utils.Pagination
+  alias PhoenixKit.Utils.TimeZone
   alias PhoenixKitAI, as: AI
   alias PhoenixKitAI.Endpoint
   alias PhoenixKitAI.Web.Access
@@ -36,13 +37,13 @@ defmodule PhoenixKitAI.Web.Endpoints do
   alias PhoenixKitAI.Web.Components.MessageContent
   alias PhoenixKitAI.Web.JournalRetention
   alias PhoenixKitAI.Web.MessageShape
-  alias PhoenixKitAI.Web.SortHelpers
+  alias PhoenixKitWeb.SortParams
 
   @usage_refresh_ms 500
 
   @retention_events JournalRetention.events()
 
-  @valid_usage_sort_fields ~w(inserted_at endpoint_name model total_tokens latency_ms cost status)
+  @usage_sort_fields ~w(inserted_at endpoint_name model total_tokens latency_ms cost status)a
 
   # Static field list (atoms only) — used for compile-time validation
   # of incoming `?sort=…` params. Labels live in `sort_options/0` below
@@ -58,8 +59,6 @@ defmodule PhoenixKitAI.Web.Endpoints do
     :cost,
     :last_used
   ]
-
-  @valid_sort_fields Enum.map(@sort_field_keys, &Atom.to_string/1)
 
   @doc false
   # The count a noun after an abbreviated total agrees with: "1.5K tokens" is
@@ -244,13 +243,13 @@ defmodule PhoenixKitAI.Web.Endpoints do
   end
 
   defp parse_sort_params(params) do
-    SortHelpers.parse_sort_params(params,
-      valid_fields: @valid_sort_fields,
-      default_sort: :inserted_at,
-      # Newest first, matching the value mount assigns before handle_params
-      # runs (PR #9 review, L2: the two defaults disagreed).
-      default_dir: :desc
-    )
+    # Newest first, matching the value mount assigns before handle_params
+    # runs (PR #9 review, L2: the two defaults disagreed).
+    {
+      SortParams.field(params["sort"], @sort_field_keys, :inserted_at),
+      SortParams.dir(params["dir"], :desc),
+      Pagination.parse_page(params["page"])
+    }
   end
 
   # Manual order has one direction. The selector hides its direction
@@ -260,21 +259,8 @@ defmodule PhoenixKitAI.Web.Endpoints do
   defp manual_dir(_sort_by, dir), do: dir
 
   defp parse_usage_params(params) do
-    sort_by =
-      case params["sort"] do
-        field when is_binary(field) and field in @valid_usage_sort_fields ->
-          String.to_existing_atom(field)
-
-        _ ->
-          :inserted_at
-      end
-
-    sort_dir =
-      case params["dir"] do
-        "asc" -> :asc
-        "desc" -> :desc
-        _ -> :desc
-      end
+    sort_by = SortParams.field(params["sort"], @usage_sort_fields, :inserted_at)
+    sort_dir = SortParams.dir(params["dir"], :desc)
 
     filters = %{
       endpoint: parse_endpoint_filter(params["endpoint"]),
@@ -367,17 +353,14 @@ defmodule PhoenixKitAI.Web.Endpoints do
 
   @impl true
   def handle_event("sort", %{"by" => field}, socket) do
-    current_sort_by = socket.assigns.sort_by
-    field = SortHelpers.parse_sort_field(field, @valid_sort_fields, current_sort_by)
-    current_sort_dir = socket.assigns.sort_dir
-
     # Toggle direction if same field, otherwise default to desc
-    sort_dir =
-      if field == current_sort_by do
-        if current_sort_dir == :asc, do: :desc, else: :asc
-      else
-        :desc
-      end
+    %{by: field, dir: sort_dir} =
+      SortParams.toggle(
+        %{by: socket.assigns.sort_by, dir: socket.assigns.sort_dir},
+        field,
+        @sort_field_keys,
+        initial_dir: :desc
+      )
 
     # Reset to page 1 when sorting changes, update URL with sort params
     path = PhoenixKitAI.Routes.ai_path() <> "/endpoints?sort=#{field}&dir=#{sort_dir}"
@@ -392,8 +375,8 @@ defmodule PhoenixKitAI.Web.Endpoints do
   def handle_event("sort_form", params, socket) do
     field_str = params["sort_by"] || Atom.to_string(socket.assigns.sort_by)
     dir_str = params["sort_dir"] || Atom.to_string(socket.assigns.sort_dir)
-    field = SortHelpers.parse_sort_field(field_str, @valid_sort_fields, socket.assigns.sort_by)
-    dir = manual_dir(field, SortHelpers.parse_sort_dir(dir_str, socket.assigns.sort_dir))
+    field = SortParams.field(field_str, @sort_field_keys, socket.assigns.sort_by)
+    dir = manual_dir(field, SortParams.dir(dir_str, socket.assigns.sort_dir))
     path = PhoenixKitAI.Routes.ai_path() <> "/endpoints?sort=#{field}&dir=#{dir}"
     {:noreply, push_patch(socket, to: path)}
   end
@@ -419,16 +402,13 @@ defmodule PhoenixKitAI.Web.Endpoints do
 
   @impl true
   def handle_event("usage_sort", %{"by" => field}, socket) do
-    current_sort_by = socket.assigns.usage_sort_by
-    field = SortHelpers.parse_sort_field(field, @valid_usage_sort_fields, current_sort_by)
-    current_sort_dir = socket.assigns.usage_sort_dir
-
-    sort_dir =
-      if field == current_sort_by do
-        if current_sort_dir == :asc, do: :desc, else: :asc
-      else
-        :desc
-      end
+    %{by: field, dir: sort_dir} =
+      SortParams.toggle(
+        %{by: socket.assigns.usage_sort_by, dir: socket.assigns.usage_sort_dir},
+        field,
+        @usage_sort_fields,
+        initial_dir: :desc
+      )
 
     path = build_usage_url(field, sort_dir, socket.assigns)
     {:noreply, push_patch(socket, to: path)}
@@ -729,7 +709,9 @@ defmodule PhoenixKitAI.Web.Endpoints do
 
   # Convert date filter string to DateTime for the :since filter
   # "Today" is the viewer's: from their midnight, in their time zone.
-  defp date_filter_to_datetime("today", viewer), do: Dates.day_start(viewer)
+  defp date_filter_to_datetime("today", viewer),
+    do: TimeZone.day_start(TimeZone.for_viewer(viewer))
+
   defp date_filter_to_datetime(other, _viewer), do: date_filter_to_datetime(other)
 
   defp date_filter_to_datetime("7d") do
