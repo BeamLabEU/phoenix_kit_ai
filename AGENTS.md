@@ -16,7 +16,7 @@ is no hardcoded provider whitelist. Implements the `PhoenixKit.Module`
 behaviour for auto-discovery by the host application; it is a library, and the
 host supplies endpoint and router (`config/` exists only for tests).
 
-- **Depends on:** `phoenix_kit` `>= 3.14.1 and < 4.0.0` (Hex; floor 3.14.1,
+- **Depends on:** `phoenix_kit` `>= 3.15.0 and < 4.0.0` (Hex; floor 3.15.0,
   the core this module is built and tested against, ceiling open through 3.x.
   Core 3.x does not create this module's tables). No sibling
   `phoenix_kit_*` deps. Non-kit deps: `phoenix_live_view` `~> 1.1`, `gettext` `~> 1.0`, `xai`
@@ -1768,8 +1768,7 @@ Test database `phoenix_kit_ai_test`.
   `<datalist>` per endpoint, typing still allowed); speaking models are the
   catalogue's ids naming audio, the voices OpenAI's fixed list
   (`Lab.openai_voices/0`, no provider lists them). The recorder's finish
-  button reads "Attach" (core's `send_label`, which an older core
-  ignores).
+  button reads "Attach" (core's `send_label`).
   A message can be typed or a recording ("Record a voice message", sent
   as audio to models that take it). A reply is any mix of Text, Image and
   Audio (`input["outputs"]`, `Experiments.chat_outputs/1`; a chat saved
