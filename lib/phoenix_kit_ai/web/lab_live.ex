@@ -171,6 +171,9 @@ defmodule PhoenixKitAI.Web.LabLive do
             PhoenixKitWeb.CSP.nested_session(%{
               "item_uuid" => @item && @item.uuid,
               "user_uuid" => PhoenixKitWeb.Actor.uuid(@phoenix_kit_current_scope),
+              # The panel is a process of its own, which starts with no locale.
+              "core_locale" => Gettext.get_locale(PhoenixKitWeb.Gettext),
+              "locale" => Gettext.get_locale(PhoenixKitAI.Gettext),
               # Seeing a call is not continuing or renaming it (`Lab.may_change?/2`).
               "may_change" => @may_change
             })

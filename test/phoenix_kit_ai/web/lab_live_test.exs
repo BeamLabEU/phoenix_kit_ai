@@ -62,6 +62,14 @@ defmodule PhoenixKitAI.Web.LabLiveTest do
     assert has_element?(talk, "#live-talk-no-endpoint")
   end
 
+  test "the call panel is in the page's language, connected too", %{conn: conn} do
+    fixture_endpoint(%{provider: "xai", model: "grok-4", api_key: "xai-key"})
+    {:ok, view, _} = live(conn, "/et/admin/ai/lab/live")
+    talk = find_live_child(view, "live-talk-new")
+    assert render(talk) =~ "Alusta kõnet"
+    refute render(talk) =~ "Start the call"
+  end
+
   test "the old Voice address opens the live call", %{conn: conn} do
     {:ok, view, _} = live(conn, "/en/admin/ai/lab/voice")
     assert has_element?(view, "#live-call-panel")
