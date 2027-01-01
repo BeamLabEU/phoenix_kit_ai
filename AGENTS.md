@@ -195,13 +195,13 @@ Repo-local aliases:
   that reset. New-record pages set no heading.
 - **Gettext backend** is this module's own `PhoenixKitAI.Gettext`
   (`otp_app: :phoenix_kit_ai`), catalogues in this repo's `priv/gettext/`
-  (`en`, `de`, `es`, `et`, `fr`, `it`, `ru`, `zh` — the languages core ships,
-  less `pl` and `uk`) — not core's. After adding a string run
+  (`en`, `de`, `es`, `et`, `fr`, `it`, `ru`, `uk`, `zh` — the languages core
+  ships, less `pl`) — not core's. After adding a string run
   `mix gettext.extract && mix gettext.merge priv/gettext`, then fill every
   non-English `msgstr` by hand, in the terms of
   `dev_docs/guides/translation-glossary.md` and the register core's own
   catalogue uses for the language (et: singular imperative, "sina"; ru: «вы»,
-  the infinitive on buttons; de: "Sie"; es: "usted"; fr: "vous"; it: "tu";
+  the infinitive on buttons; uk: «ви», the infinitive on buttons; de: "Sie"; es: "usted"; fr: "vous"; it: "tu";
   zh: 您; busy labels are nouns), and leave no `fuzzy` entry behind — gettext
   ignores it. `test/phoenix_kit_ai/gettext_catalogues_test.exs` fails on an
   untranslated, fuzzy or placeholder-losing entry in any language; a new

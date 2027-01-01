@@ -139,7 +139,7 @@ defmodule PhoenixKitAI.MoneyTest do
     end
 
     test "every shipped language has formats of its own, with two decimals" do
-      for locale <- ~w(en de es et fr it ru zh) do
+      for locale <- ~w(en de es et fr it ru uk zh) do
         opts = [currency: "USD"]
 
         assert format_in(locale, Decimal.new("1234.5")) ==

@@ -2,7 +2,8 @@
 
 The terms the catalogues (`priv/gettext/`) use, so a new string reads like
 the rest: Estonian and Russian in the table below, then one section per
-language added on 2026-11-08 (German, Spanish, French, Italian, Chinese). Agreed in the 2026-11-08 review
+language added on 2026-11-08 (German, Spanish, French, Italian, Chinese) and
+2027-01-01 (Ukrainian). Agreed in the 2026-11-08 review
 (`dev_docs/reviews/2026-11-08-week-review-and-hardening.md`), when 191
 entries were brought in line with it. Add a row when a new term comes in.
 
@@ -326,6 +327,73 @@ anteriore al giorno %{date}" (avoids "dal 8" / "l'11" elision problems), or the 
 | batch / item | batch / elemento |
 | fallback models | modelli di riserva |
 | refused | rifiutata |
+
+## Ukrainian (uk)
+
+Register: «ви» in sentences (Виберіть, Введіть), infinitives on buttons (Створити, Зберегти), busy labels are
+nouns (Збереження…, Завантаження…); task descriptions 3rd person (Перекладає…, Записує…). Example prompts
+addressed to the model use «ти» (Переклади…, Оціни…). The terms follow core's and `phoenix_kit_publishing`'s
+Ukrainian catalogues. Quotes «», the apostrophe is the straight one ('), as in core.
+
+| English | Ukrainian |
+|---|---|
+| AI (tab and in prose) | ШІ (завдання ШІ, модуль ШІ, запит до ШІ) |
+| endpoint | кінцева точка |
+| prompt / prompt template | промпт / шаблон промпту |
+| system prompt | системний промпт |
+| request (usage row, HTTP) | запит |
+| call (one verb invocation) | виклик |
+| usage / Usage tab | використання / «Використання» |
+| journal / entry / row | журнал / запис журналу / рядок журналу |
+| content (of an entry) | вміст |
+| retention / retention period | зберігання / строк зберігання |
+| keep forever / kept forever | зберігати завжди / зберігається завжди |
+| cleanup (nightly / manual) | очищення (нічне / ручне) |
+| cleanup boundary | межа очищення |
+| background job (Oban) | (фонове) завдання |
+| spending cap / spending limit | ліміт витрат |
+| budget | бюджет |
+| limit (task / personal) | ліміт (денний, місячний, особистий) |
+| reach a limit | вичерпати ліміт |
+| forgive / forgiven limit | пробачити / пробачений ліміт |
+| task (AI task) | завдання (завдання ШІ) |
+| guard (task guard) | контроль завдань (контроль завдань ШІ) |
+| guard event | подія контролю завдань |
+| flag / off-purpose | позначка / «не за призначенням» |
+| block / lift a block | блокування / зняти блокування |
+| watcher | спостерігач |
+| Owner | власник |
+| model / provider / operator | модель / провайдер / оператор |
+| integration / connection | інтеграція / підключення |
+| Settings → Integrations | «Налаштування → Інтеграції» |
+| credentials | облікові дані |
+| capability / declare (on an endpoint) | можливість / заявити |
+| declare (a task, by a module) | оголосити |
+| verified / not verified | перевірено / не перевірено |
+| catalogue / list price | каталог / прейскурантна ціна |
+| token (input / output) | токен (вхідні / вихідні токени) |
+| per 1M tokens | за 1 млн токенів |
+| context (window) | контекст (вікно контексту) |
+| latency | затримка |
+| cost / price | вартість / ціна |
+| embedding | ембединг |
+| image / image generation | зображення / генерація зображень |
+| aspect ratio / resolution | співвідношення сторін / роздільна здатність |
+| portrait / landscape / square | вертикальне / горизонтальне / квадратне |
+| reasoning / thinking | міркування |
+| effort level | рівень зусиль |
+| text-to-speech / read aloud | синтез мовлення / озвучити, прочитати вголос |
+| speech-to-text API / model | API / модель розпізнавання мовлення |
+| write down (a recording) | записати текстом |
+| transcript | транскрипція |
+| dictation / dictate | диктування / надиктувати |
+| recording / record (button) | запис / записати |
+| Lab / run / chat | лабораторія / запуск / чат |
+| review (AI → Reviews) | перевірка |
+| batch / item | пакет / елемент |
+| fallback models | резервні моделі |
+| default | за замовчуванням |
+| media library / trash | медіабібліотека / кошик |
 
 ## Chinese (zh)
 

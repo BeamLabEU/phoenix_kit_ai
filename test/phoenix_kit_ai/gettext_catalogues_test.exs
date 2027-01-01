@@ -12,7 +12,7 @@ defmodule PhoenixKitAI.GettextCataloguesTest do
   alias Expo.Message.{Plural, Singular}
 
   @root "priv/gettext"
-  @shipped ~w(de en es et fr it ru zh)
+  @shipped ~w(de en es et fr it ru uk zh)
 
   defp locales do
     @root
@@ -64,7 +64,7 @@ defmodule PhoenixKitAI.GettextCataloguesTest do
     end
   end
 
-  for locale <- ~w(de es et fr it ru zh) do
+  for locale <- ~w(de es et fr it ru uk zh) do
     test "#{locale}: every entry is translated, none fuzzy, placeholders kept" do
       catalogue = po(unquote(locale))
       forms = nplurals(catalogue)
