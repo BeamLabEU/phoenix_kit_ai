@@ -230,8 +230,9 @@ defmodule PhoenixKitAI.ImageEditTest do
       stub_capturing(402, %{"error" => %{"message" => "Insufficient credits"}})
       assert {:error, :insufficient_credits} = PhoenixKitAI.edit_image(ep.uuid, "x", inputs())
 
-      assert [%{status: "error"}, %{status: "error", error_message: "Insufficient credits"}] =
-               logged_requests()
+      # in any order: both rows can carry the same second
+      assert [%{status: "error"}, %{status: "error"}] = requests = logged_requests()
+      assert Enum.count(requests, &(&1.error_message == "Insufficient credits")) == 1
     end
   end
 
