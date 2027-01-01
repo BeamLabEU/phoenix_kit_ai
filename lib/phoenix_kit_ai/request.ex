@@ -297,7 +297,7 @@ defmodule PhoenixKitAI.Request do
   """
   @spec format_cost(Decimal.t() | 0 | nil) :: String.t()
   def format_cost(nil), do: "-"
-  def format_cost(0), do: Number.format_money(0, "USD", locale: :current)
+  def format_cost(0), do: PhoenixKitAI.Money.format(0)
 
   def format_cost(%Decimal{} = dollars) do
     places =
@@ -309,7 +309,7 @@ defmodule PhoenixKitAI.Request do
         true -> 2
       end
 
-    Number.format_money(dollars, "USD", decimals: places, locale: :current)
+    PhoenixKitAI.Money.format(dollars, decimals: places)
   end
 
   # Three significant digits of an amount below a millionth: its first one is at

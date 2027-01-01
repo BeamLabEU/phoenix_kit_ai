@@ -134,6 +134,12 @@ defmodule PhoenixKitAI.MixProject do
       # test/core_pin_conformance_test.exs).
       pk_dep(:phoenix_kit, ">= 3.15.0 and < 4.0.0"),
 
+      # `PhoenixKitAI.Money.format/2`: amounts as each language writes them.
+      # Already in the tree through core; named here because the module calls
+      # it directly and needs more than core's floor: `{:locale, code}` is
+      # 2.2.0, more than 15 decimals (a cost has up to 18) 2.2.1.
+      pk_dep(:beamlab_countries, "~> 2.2 and >= 2.2.1"),
+
       # LiveView is needed for the admin pages.
       {:phoenix_live_view, "~> 1.1"},
 

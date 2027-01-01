@@ -719,7 +719,7 @@ defmodule PhoenixKitAI.GuardEvents do
 
   # Every digit the amount has: a limit is shown as it was set.
   def format_amount(:money, dollars),
-    do: Number.format_money(dollars, "USD", max_decimals: 18, locale: :current)
+    do: PhoenixKitAI.Money.format(dollars, max_decimals: 18)
 
   def format_amount(_unit, amount), do: Number.format(amount, locale: :current)
 

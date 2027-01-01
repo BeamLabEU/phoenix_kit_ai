@@ -7,9 +7,6 @@ defmodule PhoenixKitAI.RequestTest do
   alias PhoenixKitAI.Web.{EndpointForm, Lab}
 
   describe "format_cost/1 in the page's language" do
-    # Core's Number.format_money/3 comes with the core release after 3.15.0.
-    @describetag :needs_unreleased_core
-
     test "separators and the sign's place follow the locale" do
       Gettext.with_locale(PhoenixKitWeb.Gettext, "et", fn ->
         assert Request.format_cost(Decimal.new("1234.5")) == "1\u00A0234,50\u00A0$"

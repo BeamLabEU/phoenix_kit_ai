@@ -2779,7 +2779,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
   end
 
   def format_price(value) when is_number(value) do
-    Number.format_money(value * 1_000_000, "USD", locale: :current)
+    Money.format(value * 1_000_000)
   end
 
   # The model types the provider can serve; chat always, speech and image

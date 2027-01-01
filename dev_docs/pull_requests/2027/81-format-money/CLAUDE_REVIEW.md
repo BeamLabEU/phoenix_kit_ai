@@ -82,3 +82,25 @@ The PR says nothing changes in English. Amounts from a thousand up now have a co
 
 - The precision steps of `format_cost/1` are kept, down to the 18 places of the column.
 - The dependency on core is stated, and the new tests are tagged instead of failing silently.
+
+## Follow-up, 2027-01-01: `beamlab_countries` instead of core
+
+The maintainer decided that modules format money with `BeamLabCountries.Formats.format_currency/3`, not core's
+`Number.format_money/3`. So the HIGH finding is fixed without a core release, and what the sections above call "on the
+branch" is on `main` with the merge of the PR (commit "Format money with beamlab_countries instead of core"):
+
+- `PhoenixKitAI.Money.format/2` is the one caller: dollars, the page's locale, English for a language without
+  formats. `Request.format_cost/1`, `GuardEvents.format_amount/2`, `EndpointForm.format_price/1` and
+  `Web.Lab.money/1` use it.
+- `beamlab_countries` `~> 2.2 and >= 2.2.1` is a direct dependency. Core already brings the package, with a
+  lower floor. The core floor stays at 3.15.0.
+- The `:needs_unreleased_core` tag is gone, so the new tests always run.
+
+**It needs 2.2.1, not 2.2.0.** 2.2.0 raises `ArgumentError` above 15 decimals, and a cost has up to 18: one
+limit shown on AI → Tasks would be enough (`format_amount/2` always asks for 18). 2.2.1 takes 30.
+
+What the reader sees changes with the CLDR signs: a dollar is `$` in English, Estonian, German and Russian,
+`US$` in Spanish and Chinese, `$US` in French and `USD` in Italian.
+
+Tested against `beamlab_countries` 2.2.1 and core 3.15.0 from Hex: 7 doctests, 3336 tests, 0 failures (7
+excluded); `mix precommit` clean, dialyzer included. Nothing was tried in a browser.

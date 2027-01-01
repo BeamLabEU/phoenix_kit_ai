@@ -22,7 +22,9 @@ host supplies endpoint and router (`config/` exists only for tests).
   `phoenix_kit_*` deps. Non-kit deps: `phoenix_live_view` `~> 1.1`, `gettext` `~> 1.0`, `xai`
   `~> 0.2` (realtime voice only — `Xai.Realtime`; `gun` is deliberately
   not added so cowlib's CVE surface stays out of the tree), `mint` `~> 1.6`
-  (`Fetch.Pinned`'s connection; already in the tree through Req), `rustler`
+  (`Fetch.Pinned`'s connection; already in the tree through Req), `beamlab_countries` `~> 2.2 and >= 2.2.1`
+  (amounts of money by language, `PhoenixKitAI.Money.format/2`; already in the
+  tree through core), `rustler`
   (optional, lets the transitive `mdex_native` NIF source-build), plus
   `lazy_html` and `mox` in `:test`.
 - **Consumed by:** `phoenix_kit_catalogue`, `phoenix_kit_publishing`,
@@ -266,8 +268,9 @@ Repo-local aliases:
   picks a word's form is `ngettext`, never `gettext` with `%{n}`; after an
   abbreviated total ("1.5K tokens") the form is the plural of many
   (`Web.Endpoints.plural_count/1`). Dollar amounts on a page
-  or in a notification go through core's `Number.format_money/3` with
-  `locale: :current` (`$1,234.50`, `1 234,50 $`): `Request.format_cost/1`,
+  or in a notification go through `PhoenixKitAI.Money.format/2`
+  (`$1,234.50`, `1 234,50 $`; `BeamLabCountries.Formats` with the page's
+  locale, not core's `Number.format_money/3`): `Request.format_cost/1`,
   `Web.Lab.money/1`, `GuardEvents.format_amount/2`. A form field, a setting and
   a log line keep the plain decimal string (`GuardEvents.format_usd/1`).
 - **Error returns** are atoms or `{atom, detail}` tuples, rendered through

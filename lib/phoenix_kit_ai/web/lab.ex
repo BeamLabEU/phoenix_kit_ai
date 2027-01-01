@@ -26,8 +26,8 @@ defmodule PhoenixKitAI.Web.Lab do
   import PhoenixKitWeb.Components.Core.Icon, only: [icon: 1]
   import PhoenixKitWeb.Components.Core.Modal, only: [modal: 1]
 
-  alias PhoenixKit.Utils.{Number, Routes}
-  alias PhoenixKitAI.{Capabilities, Endpoint, Experiments, Transcription}
+  alias PhoenixKit.Utils.Routes
+  alias PhoenixKitAI.{Capabilities, Endpoint, Experiments, Money, Transcription}
   alias PhoenixKitAI.Web.Access
 
   # ── addresses ────────────────────────────────────────────────────────
@@ -61,8 +61,7 @@ defmodule PhoenixKitAI.Web.Lab do
       else: usd(dollars)
   end
 
-  defp usd(dollars),
-    do: Number.format_money(dollars, "USD", decimals: 0, max_decimals: 5, locale: :current)
+  defp usd(dollars), do: Money.format(dollars, decimals: 0, max_decimals: 5)
 
   # ── who sees what ────────────────────────────────────────────────────
 

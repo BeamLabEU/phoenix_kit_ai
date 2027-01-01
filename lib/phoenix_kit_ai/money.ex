@@ -18,7 +18,10 @@ defmodule PhoenixKitAI.Money do
     places of the `cost` column (an attodollar — far below the cheapest token).
   * `to_json/1` is how an amount is written into a JSON map: a string, so it reads
     back as the same decimal and never as a float.
+  * `format/2` is how an amount is shown to a person, in their language.
   """
+
+  alias BeamLabCountries.Formats
 
   @max_dollars Decimal.new(1_000_000_000)
   @cost_places 18
@@ -115,6 +118,25 @@ defmodule PhoenixKitAI.Money do
     amount = Decimal.normalize(amount)
     amount = if amount.exp > -2, do: Decimal.round(amount, 2), else: amount
     Decimal.to_string(amount, :normal)
+  end
+
+  @doc """
+  Dollars as the page's language writes them (`PhoenixKitWeb.Gettext`'s locale,
+  which core sets for a page and `RecipientLocale` for a notification):
+  `"$1,234.50"`, `"1 234,50 $"`. A language without formats of its own is
+  written as English. For people only: a form field, a setting and a log line
+  keep a plain decimal string (`to_json/1`).
+
+  `opts` are `BeamLabCountries.Formats.format_currency/3`'s `:decimals`
+  (2 by default) and `:max_decimals`.
+  """
+  @spec format(Decimal.t() | number(), keyword()) :: String.t()
+  def format(dollars, opts \\ []) do
+    opts = Keyword.put(opts, :currency, "USD")
+    locale = Gettext.get_locale(PhoenixKitWeb.Gettext)
+
+    Formats.format_currency({:locale, locale}, dollars, opts) ||
+      Formats.format_currency({:locale, "en"}, dollars, opts)
   end
 
   @doc "A sum read back from the database (a `Decimal`, or nil for no rows) as dollars."
