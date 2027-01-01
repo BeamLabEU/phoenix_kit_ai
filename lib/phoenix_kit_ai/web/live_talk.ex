@@ -54,6 +54,8 @@ defmodule PhoenixKitAI.Web.LiveTalk do
 
   @impl true
   def mount(_params, session, socket) do
+    put_locale(PhoenixKitWeb.Gettext, value(session, "core_locale"))
+    put_locale(PhoenixKitAI.Gettext, value(session, "locale"))
     {endpoints, _} = AI.list_endpoints(enabled: true, page: 1, page_size: 100)
     endpoints = Enum.filter(endpoints, &Endpoint.realtime_voice_capable?(&1.provider))
     user = value(session, "user_uuid")
@@ -95,6 +97,11 @@ defmodule PhoenixKitAI.Web.LiveTalk do
      )
      |> fetch_voices()}
   end
+
+  # Core's `on_mount` sets the page's language in the page's process only; a nested
+  # view gets it from its parent, or its texts turn English once it connects.
+  defp put_locale(backend, locale) when is_binary(locale), do: Gettext.put_locale(backend, locale)
+  defp put_locale(_backend, _none), do: :ok
 
   # ── events ───────────────────────────────────────────────────────────
 

@@ -27,7 +27,9 @@ defmodule PhoenixKitAI.Test.Hooks do
   onto the socket. No-op when session has no scope (LiveView mounts
   with the same nil-scope state production sees for logged-out users).
   """
-  def on_mount(:assign_scope, _params, session, socket) do
+  def on_mount(:assign_scope, params, session, socket) do
+    put_locale(params)
+
     scope =
       case Map.get(session, "user_token") do
         token when is_binary(token) ->
@@ -54,6 +56,15 @@ defmodule PhoenixKitAI.Test.Hooks do
         {:cont, socket}
     end
   end
+
+  # Core sets the language of the address in the page's process, and only there
+  # (`PhoenixKitWeb.Users.Auth.put_gettext_locale/2`): a nested view starts without it.
+  defp put_locale(%{"locale" => locale}) do
+    Gettext.put_locale(PhoenixKitWeb.Gettext, locale)
+    Gettext.put_locale(locale)
+  end
+
+  defp put_locale(_params), do: :ok
 
   # Core's admin `on_mount` clears `page_heading` and `page_heading_path` on
   # every `handle_params` after the first, before the page's own runs, so a

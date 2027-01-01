@@ -174,6 +174,11 @@ Repo-local aliases:
   `priv/gettext/` with no compile error. Admin LiveViews do not wrap templates
   in `LayoutWrapper`. Admin assigns available: `@phoenix_kit_current_scope`,
   `@current_locale`, `@url_path`.
+- **A nested view (`live_render/3`) starts with no language**: core's
+  `on_mount` sets the locale in the page's process only. The parent passes its
+  locales in the session and the child's `mount/3` puts them
+  (`Web.LabLive` → `Web.LiveTalk`); without it the texts turn English once the
+  child connects.
 - **Edit pages are named by their record** (core's header-trail rule,
   BeamLabEU/phoenix_kit#1105): the trail stops at the list (`page_crumbs:
   [Endpoints]`, no record crumb), the tab reads "Edit <name>" (`page_title`)
