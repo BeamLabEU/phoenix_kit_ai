@@ -29,7 +29,6 @@ defmodule PhoenixKitAI.Web.Experiments do
   alias PhoenixKit.PubSub.Manager, as: PubSubManager
   alias PhoenixKit.Utils.Date, as: UtilsDate
   alias PhoenixKit.Utils.Format
-  alias PhoenixKit.Utils.Number
   alias PhoenixKitAI, as: AI
   alias PhoenixKitAI.Experiments
   alias PhoenixKitAI.Experiments.Files
@@ -1000,13 +999,7 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   defp money(nil), do: "—"
 
-  defp money(%Decimal{} = d),
-    do:
-      Number.format_money(d, "USD",
-        decimals: 0,
-        max_decimals: 5,
-        locale: :current
-      )
+  defp money(%Decimal{} = d), do: Lab.money(d)
 
   defp parent_result(nil, _r), do: nil
 

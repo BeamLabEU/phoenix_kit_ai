@@ -260,7 +260,11 @@ Repo-local aliases:
   space) / `2,5` in Estonian and Russian, where `128,000` reads as 128. A count that
   picks a word's form is `ngettext`, never `gettext` with `%{n}`; after an
   abbreviated total ("1.5K tokens") the form is the plural of many
-  (`Web.Endpoints.plural_count/1`). Dollar amounts keep their point.
+  (`Web.Endpoints.plural_count/1`). Dollar amounts on a page
+  or in a notification go through core's `Number.format_money/3` with
+  `locale: :current` (`$1,234.50`, `1 234,50 $`): `Request.format_cost/1`,
+  `Web.Lab.money/1`, `GuardEvents.format_amount/2`. A form field, a setting and
+  a log line keep the plain decimal string (`GuardEvents.format_usd/1`).
 - **Error returns** are atoms or `{atom, detail}` tuples, rendered through
   `PhoenixKitAI.Errors.message/1`.
 - No soft-delete sentinel: endpoints and prompts are hard-deleted.

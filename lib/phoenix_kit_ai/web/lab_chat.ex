@@ -15,7 +15,6 @@ defmodule PhoenixKitAI.Web.LabChat do
   alias PhoenixKit.Modules.Storage.URLSigner
   alias PhoenixKit.PubSub.Manager, as: PubSubManager
   alias PhoenixKit.Utils.Date, as: UtilsDate
-  alias PhoenixKit.Utils.Number
   alias PhoenixKitAI, as: AI
   alias PhoenixKitAI.Experiments
   alias PhoenixKitAI.Experiments.Files
@@ -631,14 +630,7 @@ defmodule PhoenixKitAI.Web.LabChat do
 
   defp money(nil), do: "—"
 
-  # A reply can cost a fraction of a hundred-thousandth of a dollar.
-  defp money(%Decimal{} = d) do
-    rounded = Decimal.round(d, 5)
-
-    if Decimal.eq?(rounded, 0) and Decimal.gt?(d, 0),
-      do: "< $0.00001",
-      else: usd(rounded)
-  end
+  defp money(%Decimal{} = d), do: Lab.money(d)
 
   defp money(s) when is_binary(s) do
     case Decimal.parse(s) do
@@ -646,14 +638,6 @@ defmodule PhoenixKitAI.Web.LabChat do
       _ -> "—"
     end
   end
-
-  defp usd(dollars),
-    do:
-      Number.format_money(dollars, "USD",
-        decimals: 0,
-        max_decimals: 5,
-        locale: :current
-      )
 
   defp seconds(nil), do: nil
   defp seconds(ms), do: "#{Float.round(ms / 1000, 1)} s"

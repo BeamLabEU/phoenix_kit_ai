@@ -2779,9 +2779,7 @@ defmodule PhoenixKitAI.Web.EndpointForm do
   end
 
   def format_price(value) when is_number(value) do
-    # `value * 1.0` forces an integer (free-tier 0 pricing) up to float
-    # before :erlang.float_to_binary/2, which raises on integer input.
-    "$#{:erlang.float_to_binary(value * 1.0 * 1_000_000, decimals: 2)}"
+    Number.format_money(value * 1_000_000, "USD", locale: :current)
   end
 
   # The model types the provider can serve; chat always, speech and image

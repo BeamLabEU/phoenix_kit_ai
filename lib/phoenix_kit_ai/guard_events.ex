@@ -59,7 +59,7 @@ defmodule PhoenixKitAI.GuardEvents do
   alias PhoenixKit.{Activity, Notifications, Settings}
   alias PhoenixKit.Users.{Auth, Roles}
   alias PhoenixKit.Users.Auth.User
-  alias PhoenixKit.Utils.{RecipientLocale, Routes}
+  alias PhoenixKit.Utils.{Number, RecipientLocale, Routes}
   alias PhoenixKitAI.{Budget, Endpoint, Guard, GuardBlock, GuardBlocks, GuardEvent, TaskLimits}
   alias PhoenixKitAI.Json
   alias PhoenixKitAI.{Request, Tasks, TaskSpec}
@@ -711,13 +711,17 @@ defmodule PhoenixKitAI.GuardEvents do
   def limit_name(:tokens, :day), do: gettext("daily token limit")
   def limit_name(:tokens, :month), do: gettext("monthly token limit")
 
-  @doc "An amount of a unit for display: dollars for money, a count otherwise."
+  @doc "An amount of a unit for display, in the page's or the recipient's language."
   @spec format_amount(TaskLimits.unit(), TaskLimits.amount() | :unmigrated) :: String.t()
   # a money limit still in the released millionths (`TaskLimits.normalize/1`):
   # shown, so the page that replaces it still opens
   def format_amount(:money, :unmigrated), do: gettext("needs to be set again in dollars")
-  def format_amount(:money, dollars), do: "$" <> format_usd(dollars)
-  def format_amount(_unit, amount), do: Integer.to_string(amount)
+
+  # Every digit the amount has: a limit is shown as it was set.
+  def format_amount(:money, dollars),
+    do: Number.format_money(dollars, "USD", max_decimals: 18, locale: :current)
+
+  def format_amount(_unit, amount), do: Number.format(amount, locale: :current)
 
   @doc ~S|Dollars with at least two decimals: `Decimal.new("1.5")` is `"1.50"`.|
   @spec format_usd(Decimal.t()) :: String.t()

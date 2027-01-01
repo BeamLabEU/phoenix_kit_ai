@@ -2,7 +2,9 @@ defmodule PhoenixKitAI.RequestTest do
   # async: false — see comment in prompt_changeset_test.exs
   use PhoenixKitAI.DataCase, async: false
 
+  alias PhoenixKitAI.GuardEvents
   alias PhoenixKitAI.Request
+  alias PhoenixKitAI.Web.{EndpointForm, Lab}
 
   describe "format_cost/1 in the page's language" do
     # Core's Number.format_money/3 comes with the core release after 3.15.0.
@@ -17,6 +19,24 @@ defmodule PhoenixKitAI.RequestTest do
 
       Gettext.with_locale(PhoenixKitWeb.Gettext, "en", fn ->
         assert Request.format_cost(Decimal.new("1234.5")) == "$1,234.50"
+      end)
+    end
+
+    test "every other dollar label follows it too" do
+      Gettext.with_locale(PhoenixKitWeb.Gettext, "et", fn ->
+        assert Lab.money(Decimal.new("0.50")) == "0,5\u00A0$"
+        assert Lab.money(Decimal.new("0")) == "0\u00A0$"
+        assert Lab.money(Decimal.new("0.000001")) == "< 0,00001\u00A0$"
+        assert GuardEvents.format_amount(:money, Decimal.new("1234.5")) == "1\u00A0234,50\u00A0$"
+        assert GuardEvents.format_amount(:money, Decimal.new("0.0000004")) == "0,0000004\u00A0$"
+        assert GuardEvents.format_amount(:tokens, 128_000) == "128\u00A0000"
+        assert EndpointForm.format_price(0.0000015) == "1,50\u00A0$"
+      end)
+    end
+
+    test "a form field keeps the plain decimal string" do
+      Gettext.with_locale(PhoenixKitWeb.Gettext, "et", fn ->
+        assert GuardEvents.format_usd(Decimal.new("1234.5")) == "1234.50"
       end)
     end
   end

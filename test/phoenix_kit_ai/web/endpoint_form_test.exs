@@ -1186,14 +1186,9 @@ defmodule PhoenixKitAI.Web.EndpointFormTest do
     end
 
     test "renders a bare integer without crashing" do
-      # `:erlang.float_to_binary/2` requires a float; integer input
-      # raises `ArgumentError`. JSON decodes a bare-integer JSON
-      # value (e.g. free-tier `0` pricing) into an Elixir integer,
-      # which `is_number/1` accepts but `float_to_binary/2` rejects.
-      # The helper coerces via `value * 1.0` before formatting — pin
-      # the integer paths so a regression would surface here.
+      # JSON decodes a bare-integer price (free-tier `0`) into an integer.
       assert EndpointForm.format_price(0) == "$0.00"
-      assert EndpointForm.format_price(2) == "$2000000.00"
+      assert EndpointForm.format_price(2) == "$2,000,000.00"
     end
   end
 

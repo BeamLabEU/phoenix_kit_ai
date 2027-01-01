@@ -31,7 +31,6 @@ defmodule PhoenixKitAI.Web.LiveTalk do
   require Logger
 
   alias PhoenixKit.Modules.Storage.URLSigner
-  alias PhoenixKit.Utils.Number
   alias PhoenixKitAI, as: AI
   alias PhoenixKitAI.Endpoint
   alias PhoenixKitAI.Errors
@@ -39,7 +38,7 @@ defmodule PhoenixKitAI.Web.LiveTalk do
   alias PhoenixKitAI.Money
   alias PhoenixKitAI.OpenRouterClient
   alias PhoenixKitAI.Realtime.Talk
-  alias PhoenixKitAI.Web.MessageShape
+  alias PhoenixKitAI.Web.{Lab, MessageShape}
 
   @default_voices [{"Eve", "eve"}, {"Ara", "ara"}, {"Leo", "leo"}, {"Rex", "rex"}, {"Sal", "sal"}]
   @default_model "grok-voice-latest"
@@ -716,24 +715,8 @@ defmodule PhoenixKitAI.Web.LiveTalk do
 
   defp clip_url(_clip), do: nil
 
-  defp total(%{results: [%{cost: %Decimal{} = c} | _]}), do: money(c)
+  defp total(%{results: [%{cost: %Decimal{} = c} | _]}), do: Lab.money(c)
   defp total(_item), do: nil
-
-  defp money(%Decimal{} = d) do
-    rounded = Decimal.round(d, 5)
-
-    if Decimal.eq?(rounded, 0) and Decimal.gt?(d, 0),
-      do: "< $0.00001",
-      else: usd(rounded)
-  end
-
-  defp usd(dollars),
-    do:
-      Number.format_money(dollars, "USD",
-        decimals: 0,
-        max_decimals: 5,
-        locale: :current
-      )
 
   # ── render ───────────────────────────────────────────────────────────
 
