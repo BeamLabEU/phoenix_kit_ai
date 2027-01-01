@@ -1,3 +1,41 @@
+## 0.36.0 - 2027-01-01
+
+No migration. Saved Automation workflows send what they sent before.
+
+### Upgrade notes
+
+- **Requires `phoenix_kit >= 3.15.0 and < 4.0.0`** (was `>= 3.14.1`). Update core together with this release (`mix deps.update phoenix_kit`); a host on an older core stays on the previous version.
+- **OpenRouter restrictions now cover pictures and speech** (#78). An endpoint with "never route to" providers, zero data retention or no training on the data sent them with chat and embeddings only. If no allowed provider can take a picture or speech call, that call now fails instead of going elsewhere.
+- **Spend figures can go up** (#75, #77). Calls that were billed and logged at no cost are now counted, and count toward the caps.
+- **A failed Automation step can report its cost.** It needs `phoenix_kit_automation` 0.2.0; an older one gets the plain error, as before.
+
+### Added
+
+- **Max tokens and Temperature on the Automation nodes** that ask a model, and Audio quality on Video frames (#73). Blank sends nothing.
+- **Delete a Lab item with its files, and Clean up** (#76). Files only that item used go to Storage's trash. Clean up deletes your own unstarred runs and chats older than 30, 90 or 365 days; nothing is deleted by itself.
+- **Transcript is back in the Lab** (#76): each model writes down every attached audio file.
+- **Two data options on an OpenRouter endpoint's form** (#78): zero data retention, and no training on the data. `transcribe/3` takes `provider:`.
+- **Prices of Claude Opus 5.6, Sonnet 5.6, Fable 5.2 and Mythos 5.2** (#77). Calls to them were logged without a cost, so no money limit counted them.
+
+### Changed
+
+- The Lab's calls are the task named Lab on Tasks and Usage, and its library is named AI Lab; one made as AI Playground is renamed once (#76).
+- Video frames no longer enlarges a small video, and its frames share one deadline (#73, #74).
+- Lists, pagers, dialogs, numbers and dates use core's components and helpers (#79, #80). The pagers always offer the first and last page.
+
+### Fixed
+
+- **Parallel calls could pass a cap, a task limit or a run's ceiling together** (#75). Each call now holds every limit it falls under while it is checked, and a run's calls in flight count toward its ceiling.
+- **Billed calls counted at no cost** (#75): attempts that timed out, an image request answered in words, a judgement or transcript that could not be read, and the provider's own charge on a bring-your-own-key OpenRouter call.
+- **A revoked manager could still change other people's Lab items** from a page left open (#75).
+- **An answer `retry_on:` or `require_content:` rejects is no longer cached**, and an empty answer cut off at the output limit is asked again only where another host can take it (#75).
+- **The picture calls ask again after an empty answer, or one that reasoned although told not to**, as chat does (#73).
+- **Translations count as the asking person's calls**, so their caps and blocks apply; a cut-off answer is refused, and a form takes only the languages it asked for (#74).
+- **Provider answers that were misread** (#74): content in parts, reasoning before JSON, an error inside a 200, malformed speech and embedding answers, and an HTML error page sent as JSON. Statuses 520 to 524 and 529 are retried.
+- **Automation settings that failed only at run time are checked before any call or download** (#74).
+- The endpoint form keeps an empty value empty and an unticked box unticked, and refuses a number with trailing text (#74).
+- **`mix phoenix_kit.update` no longer takes an unreadable database for a missing installation.** The migration version is read through core's `ModuleChain`, which raises when it cannot read it. A failed read used to count as "not installed", which could produce a migration whose rollback drops the module's tables. (#80)
+
 ## 0.35.0 - 2026-12-28
 
 No migration. Saved Automation workflows send what they sent before: every new setting is off or empty by default.

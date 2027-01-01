@@ -95,6 +95,8 @@ defmodule PhoenixKitAI.Web.UsageRetentionTest do
 
   defp iso(at), do: DateTime.to_iso8601(at)
 
+  # One day is newer than the floor on every day of the month, so the floor
+  # is what applies. Five days are older than it from the 1st to about the 3rd.
   defp period_params(kind, n, unit, forever \\ "false"),
     do: %{"retention" => %{kind => %{"n" => n, "unit" => unit, "forever" => forever}}}
 
@@ -277,7 +279,7 @@ defmodule PhoenixKitAI.Web.UsageRetentionTest do
       view = open(conn, owner)
 
       html =
-        submit_period(view, "requests", "5", "day")
+        submit_period(view, "requests", "1", "day")
 
       assert html =~ "Counting…"
       assert Retention.settings().requests == :forever
@@ -290,7 +292,7 @@ defmodule PhoenixKitAI.Web.UsageRetentionTest do
       assert html =~ "The first nightly cleanup runs no earlier than"
 
       render_click(view, "retention_save_confirm", %{})
-      assert Retention.settings().requests == {5, :day}
+      assert Retention.settings().requests == {1, :day}
       assert has_element?(view, "#ai-retention-status-first-requests", "runs no earlier than")
     end
 
@@ -658,7 +660,7 @@ defmodule PhoenixKitAI.Web.UsageRetentionTest do
       view = open(conn, owner)
 
       html =
-        count_run(view, "requests", "5", "day")
+        count_run(view, "requests", "1", "day")
 
       assert html =~ "Counting…"
 
@@ -699,7 +701,7 @@ defmodule PhoenixKitAI.Web.UsageRetentionTest do
       view = open(conn, owner)
 
       for _ <- 1..2 do
-        count_run(view, "requests", "5", "day")
+        count_run(view, "requests", "1", "day")
 
         render_async(view, @async_ms)
         view |> element("#ai-retention-run-delete") |> render_click()
@@ -821,7 +823,7 @@ defmodule PhoenixKitAI.Web.UsageRetentionTest do
       view = open(conn, owner)
 
       with_events_locked(fn ->
-        count_run(view, "guard_events", "5", "day")
+        count_run(view, "guard_events", "1", "day")
 
         render_async(view, @async_ms)
       end)
