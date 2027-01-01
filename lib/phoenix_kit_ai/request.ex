@@ -297,7 +297,7 @@ defmodule PhoenixKitAI.Request do
   """
   @spec format_cost(Decimal.t() | 0 | nil) :: String.t()
   def format_cost(nil), do: "-"
-  def format_cost(0), do: "$0.00"
+  def format_cost(0), do: Number.format_money(0, "USD", locale: :current)
 
   def format_cost(%Decimal{} = dollars) do
     places =
@@ -309,8 +309,7 @@ defmodule PhoenixKitAI.Request do
         true -> 2
       end
 
-    "$" <>
-      (dollars |> Decimal.round(places, :half_up) |> Decimal.to_string(:normal) |> pad(places))
+    Number.format_money(dollars, "USD", decimals: places, locale: :current)
   end
 
   # Three significant digits of an amount below a millionth: its first one is at
@@ -319,15 +318,6 @@ defmodule PhoenixKitAI.Request do
     %Decimal{coef: coef, exp: exp} = Decimal.normalize(dollars)
     first = -(exp + length(Integer.digits(coef)) - 1)
     first |> Kernel.+(2) |> max(10) |> min(18)
-  end
-
-  # `Decimal.round/3` keeps the places it was given, except for a whole number
-  # read back with fewer: pad so `$1` shows as `$1.00`.
-  defp pad(text, places) do
-    case String.split(text, ".") do
-      [whole] -> whole <> "." <> String.duplicate("0", places)
-      [whole, frac] -> whole <> "." <> String.pad_trailing(frac, places, "0")
-    end
   end
 
   @doc """

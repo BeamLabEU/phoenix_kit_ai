@@ -4,6 +4,23 @@ defmodule PhoenixKitAI.RequestTest do
 
   alias PhoenixKitAI.Request
 
+  describe "format_cost/1 in the page's language" do
+    # Core's Number.format_money/3 comes with the core release after 3.15.0.
+    @describetag :needs_unreleased_core
+
+    test "separators and the sign's place follow the locale" do
+      Gettext.with_locale(PhoenixKitWeb.Gettext, "et", fn ->
+        assert Request.format_cost(Decimal.new("1234.5")) == "1\u00A0234,50\u00A0$"
+        assert Request.format_cost(Decimal.new("0.00003")) == "0,000030\u00A0$"
+        assert Request.format_cost(0) == "0,00\u00A0$"
+      end)
+
+      Gettext.with_locale(PhoenixKitWeb.Gettext, "en", fn ->
+        assert Request.format_cost(Decimal.new("1234.5")) == "$1,234.50"
+      end)
+    end
+  end
+
   describe "format_cost/1" do
     defp cost(dollars), do: Request.format_cost(Decimal.new(dollars))
 

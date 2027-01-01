@@ -31,6 +31,7 @@ defmodule PhoenixKitAI.Web.LiveTalk do
   require Logger
 
   alias PhoenixKit.Modules.Storage.URLSigner
+  alias PhoenixKit.Utils.Number
   alias PhoenixKitAI, as: AI
   alias PhoenixKitAI.Endpoint
   alias PhoenixKitAI.Errors
@@ -723,8 +724,16 @@ defmodule PhoenixKitAI.Web.LiveTalk do
 
     if Decimal.eq?(rounded, 0) and Decimal.gt?(d, 0),
       do: "< $0.00001",
-      else: "$" <> (rounded |> Decimal.normalize() |> Decimal.to_string(:normal))
+      else: usd(rounded)
   end
+
+  defp usd(dollars),
+    do:
+      Number.format_money(dollars, "USD",
+        decimals: 0,
+        max_decimals: 5,
+        locale: :current
+      )
 
   # ── render ───────────────────────────────────────────────────────────
 
