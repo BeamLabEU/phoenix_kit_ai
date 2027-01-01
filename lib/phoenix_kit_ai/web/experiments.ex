@@ -999,8 +999,7 @@ defmodule PhoenixKitAI.Web.Experiments do
 
   defp money(nil), do: "—"
 
-  defp money(%Decimal{} = d),
-    do: "$" <> (d |> Decimal.round(5) |> Decimal.normalize() |> Decimal.to_string(:normal))
+  defp money(%Decimal{} = d), do: Lab.money(d)
 
   defp parent_result(nil, _r), do: nil
 

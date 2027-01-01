@@ -630,14 +630,7 @@ defmodule PhoenixKitAI.Web.LabChat do
 
   defp money(nil), do: "—"
 
-  # A reply can cost a fraction of a hundred-thousandth of a dollar.
-  defp money(%Decimal{} = d) do
-    rounded = Decimal.round(d, 5)
-
-    if Decimal.eq?(rounded, 0) and Decimal.gt?(d, 0),
-      do: "< $0.00001",
-      else: "$" <> (rounded |> Decimal.normalize() |> Decimal.to_string(:normal))
-  end
+  defp money(%Decimal{} = d), do: Lab.money(d)
 
   defp money(s) when is_binary(s) do
     case Decimal.parse(s) do

@@ -27,7 +27,7 @@ defmodule PhoenixKitAI.Web.Lab do
   import PhoenixKitWeb.Components.Core.Modal, only: [modal: 1]
 
   alias PhoenixKit.Utils.Routes
-  alias PhoenixKitAI.{Capabilities, Endpoint, Experiments, Transcription}
+  alias PhoenixKitAI.{Capabilities, Endpoint, Experiments, Money, Transcription}
   alias PhoenixKitAI.Web.Access
 
   # ── addresses ────────────────────────────────────────────────────────
@@ -44,6 +44,24 @@ defmodule PhoenixKitAI.Web.Lab do
   def path(:compose, uuid), do: Routes.path("/admin/ai/lab/#{uuid}")
   def path(:chat, uuid), do: Routes.path("/admin/ai/lab/chat/#{uuid}")
   def path(:live, uuid), do: Routes.path("/admin/ai/lab/live/#{uuid}")
+
+  # ── money ────────────────────────────────────────────────────────────
+
+  @smallest_cost Decimal.new("0.00001")
+
+  @doc """
+  A cost as the Lab shows it, in the page's language: up to five decimals,
+  trailing zeros dropped. An answer can cost a fraction of a hundred-thousandth
+  of a dollar, which reads "< $0.00001", not "$0".
+  """
+  @spec money(Decimal.t()) :: String.t()
+  def money(%Decimal{} = dollars) do
+    if Decimal.gt?(dollars, 0) and Decimal.eq?(Decimal.round(dollars, 5), 0),
+      do: "< " <> usd(@smallest_cost),
+      else: usd(dollars)
+  end
+
+  defp usd(dollars), do: Money.format(dollars, decimals: 0, max_decimals: 5)
 
   # ── who sees what ────────────────────────────────────────────────────
 

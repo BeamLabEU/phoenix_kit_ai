@@ -333,13 +333,15 @@ defmodule PhoenixKitAI.Web.Components.RecommendationsPanel do
 
   defp price_cell(_row, _estimate), do: gettext("price not known")
 
+  @smallest_price Decimal.new("0.000000000000000001")
+
   # Dollars (a float estimate here), through the usage tab's format; a price
   # below its last place says so instead of showing $0.00.
   defp format_price(dollars) do
     {:ok, decimal} = PhoenixKitAI.Money.to_decimal(dollars)
 
     if dollars > 0 and Decimal.equal?(PhoenixKitAI.Money.round_cost(decimal), 0),
-      do: "<$0.000000000000000001",
+      do: "<" <> Request.format_cost(@smallest_price),
       else: Request.format_cost(decimal)
   end
 

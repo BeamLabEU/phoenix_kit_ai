@@ -38,7 +38,7 @@ defmodule PhoenixKitAI.Web.LiveTalk do
   alias PhoenixKitAI.Money
   alias PhoenixKitAI.OpenRouterClient
   alias PhoenixKitAI.Realtime.Talk
-  alias PhoenixKitAI.Web.MessageShape
+  alias PhoenixKitAI.Web.{Lab, MessageShape}
 
   @default_voices [{"Eve", "eve"}, {"Ara", "ara"}, {"Leo", "leo"}, {"Rex", "rex"}, {"Sal", "sal"}]
   @default_model "grok-voice-latest"
@@ -722,16 +722,8 @@ defmodule PhoenixKitAI.Web.LiveTalk do
 
   defp clip_url(_clip), do: nil
 
-  defp total(%{results: [%{cost: %Decimal{} = c} | _]}), do: money(c)
+  defp total(%{results: [%{cost: %Decimal{} = c} | _]}), do: Lab.money(c)
   defp total(_item), do: nil
-
-  defp money(%Decimal{} = d) do
-    rounded = Decimal.round(d, 5)
-
-    if Decimal.eq?(rounded, 0) and Decimal.gt?(d, 0),
-      do: "< $0.00001",
-      else: "$" <> (rounded |> Decimal.normalize() |> Decimal.to_string(:normal))
-  end
 
   # ── render ───────────────────────────────────────────────────────────
 

@@ -122,4 +122,47 @@ defmodule PhoenixKitAI.MoneyTest do
       assert Decimal.equal?(Money.sum(3), 3)
     end
   end
+
+  describe "format/2" do
+    defp format_in(locale, dollars, opts \\ []) do
+      Gettext.with_locale(PhoenixKitWeb.Gettext, locale, fn -> Money.format(dollars, opts) end)
+    end
+
+    test "writes dollars as the page's language does" do
+      amount = Decimal.new("1234.5")
+
+      assert format_in("en", amount) == "$1,234.50"
+      assert format_in("en-US", amount) == "$1,234.50"
+      assert format_in("et", amount) == "1\u00A0234,50\u00A0$"
+      assert format_in("ru", amount) == "1\u00A0234,50\u00A0$"
+      assert format_in("de", amount) == "1.234,50\u00A0$"
+    end
+
+    test "every shipped language has formats of its own, with two decimals" do
+      for locale <- ~w(en de es et fr it ru zh) do
+        opts = [currency: "USD"]
+
+        assert format_in(locale, Decimal.new("1234.5")) ==
+                 BeamLabCountries.Formats.format_currency({:locale, locale}, 1234.5, opts)
+
+        assert format_in(locale, 7) =~ ~r/7[.,]00/
+      end
+    end
+
+    test "a language without formats is written as English" do
+      assert format_in("xx", Decimal.new("1234.5")) == "$1,234.50"
+    end
+
+    test "keeps the 18 places of the cost column" do
+      assert format_in("en", Decimal.new("0.000000000000000001"), max_decimals: 18) ==
+               "$0.000000000000000001"
+
+      assert format_in("en", Decimal.new("5"), max_decimals: 18) == "$5.00"
+    end
+
+    test "decimals: 0 drops the zeros a round amount does not need" do
+      assert format_in("en", Decimal.new("0.50"), decimals: 0, max_decimals: 5) == "$0.5"
+      assert format_in("en", Decimal.new("3"), decimals: 0, max_decimals: 5) == "$3"
+    end
+  end
 end
