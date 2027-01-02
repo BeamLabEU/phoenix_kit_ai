@@ -1,4 +1,4 @@
-## 0.36.0 - 2027-01-01
+## 0.36.0 - 2027-01-02
 
 No migration. Saved Automation workflows send what they sent before.
 
@@ -11,6 +11,7 @@ No migration. Saved Automation workflows send what they sent before.
 
 ### Added
 
+- **Ukrainian translation.**
 - **Max tokens and Temperature on the Automation nodes** that ask a model, and Audio quality on Video frames (#73). Blank sends nothing.
 - **Delete a Lab item with its files, and Clean up** (#76). Files only that item used go to Storage's trash. Clean up deletes your own unstarred runs and chats older than 30, 90 or 365 days; nothing is deleted by itself.
 - **Transcript is back in the Lab** (#76): each model writes down every attached audio file.
@@ -19,12 +20,14 @@ No migration. Saved Automation workflows send what they sent before.
 
 ### Changed
 
+- **Costs, limits and spend are written the way the page's language writes money** (#81), notifications in the recipient's. A cost too small for its last decimal is no longer shown as zero. This needs `beamlab_countries` 2.2.1 or later, which `mix deps.update phoenix_kit_ai` brings in.
 - The Lab's calls are the task named Lab on Tasks and Usage, and its library is named AI Lab; one made as AI Playground is renamed once (#76).
 - Video frames no longer enlarges a small video, and its frames share one deadline (#73, #74).
 - Lists, pagers, dialogs, numbers and dates use core's components and helpers (#79, #80). The pagers always offer the first and last page.
 
 ### Fixed
 
+- **The live call panel in the Lab no longer turns English once it connects** (#81).
 - **Parallel calls could pass a cap, a task limit or a run's ceiling together** (#75). Each call now holds every limit it falls under while it is checked, and a run's calls in flight count toward its ceiling.
 - **Billed calls counted at no cost** (#75): attempts that timed out, an image request answered in words, a judgement or transcript that could not be read, and the provider's own charge on a bring-your-own-key OpenRouter call.
 - **A revoked manager could still change other people's Lab items** from a page left open (#75).
